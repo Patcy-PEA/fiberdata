@@ -1,0 +1,28 @@
+import type { Metadata } from "next";
+import { connection } from "next/server";
+import { Suspense } from "react";
+import { CustomerForm } from "@/components/customers/customer-form";
+import { PageHeader } from "@/components/shell/page-header";
+import { getCurrentUser } from "@/lib/auth";
+import { createCustomer } from "../actions";
+import { ReadOnlyNotice } from "@/components/customers/read-only";
+
+export const metadata: Metadata = { title: "เพิ่มลูกค้า · Fiber Data" };
+
+async function NewCustomerForm() {
+  await connection();
+  const user = await getCurrentUser();
+  if (user.role !== "KBT") return <ReadOnlyNotice />;
+  return <CustomerForm action={createCustomer} cancelHref="/customers" submitLabel="บันทึกลูกค้า" />;
+}
+
+export default function NewCustomerPage() {
+  return (
+    <>
+      <PageHeader title="เพิ่มลูกค้า" description="บันทึกข้อมูลบริษัท แล้วเพิ่มผู้ประสานงานได้ในหน้ารายละเอียด" />
+      <Suspense>
+        <NewCustomerForm />
+      </Suspense>
+    </>
+  );
+}

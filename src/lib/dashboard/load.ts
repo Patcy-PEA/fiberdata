@@ -277,13 +277,6 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
 
   const active = scoped.filter((c) => c.status === "ACTIVE");
   const near = active.filter((c) => isNearExpiry(c.endDate, todayIso));
-  const statusRows: DetailRow[] = [
-    { label: "ใช้งาน", value: `${active.length} สัญญา`, barPct: pct(active.length, scoped.length), tone: "navy" },
-    { label: "ใกล้ครบกำหนด (≤ 90 วัน)", value: `${near.length} สัญญา`, barPct: pct(near.length, scoped.length), tone: "gold" },
-    { label: "ยกเลิก", value: `${scoped.filter((c) => c.status === "CANCELLED").length} สัญญา`, tone: "muted" },
-    { label: "หมดอายุ", value: `${scoped.filter((c) => c.status === "EXPIRED").length} สัญญา`, tone: "muted" },
-  ];
-  const withGroup = (g: ServiceGroup) => scoped.filter((c) => !groupTotals(perContract.get(c.id)?.get(ym))[g].isZero()).length;
   const servicesOf = (c: ContractIn) => {
     const a = perContract.get(c.id)?.get(ym);
     return SERVICE_GROUPS.filter((g) => !groupTotals(a)[g.key].isZero()).map((g) => g.label);
@@ -324,9 +317,6 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
     big: { label: "จำนวนสัญญา", value: fmtInt(scoped.length) },
     rowsTitle: "ตามเขต (12 เขต) · กดเพื่อดูรายชื่อบริษัท",
     rows: byRegionRows,
-    sections: [{ title: "ตามสถานะ", rows: statusRows }],
-    kv: SERVICE_GROUPS.map((g) => ({ k: g.label, v: `${withGroup(g.key)} สัญญา` })),
-    note: `เขตของสัญญาอนุมานจากช่วงสายที่ใช้ สัญญาที่ใช้หลายเขตนับในทุกเขตที่เกี่ยวข้อง · จำนวนตามบริการนับจากสัญญาที่มีค่าบริการในเดือน ${monthLabel(ym)}`,
   };
 
   const groupCounts = new Map<string, number>();

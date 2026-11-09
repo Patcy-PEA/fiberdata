@@ -159,7 +159,7 @@ export function RegionPicker({ f }: { f: DashboardView["filters"] }) {
         <span aria-hidden="true" className={cn("size-2.5 rounded-full", region ? regionBg(region.index) : "bg-primary")} />
         {region ? `${region.code} ${region.office}` : "ทุกเขต"} <ChevronDown className="size-3.5" aria-hidden="true" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="max-h-[min(340px,var(--available-height))] w-[260px] rounded-xl p-1.5 shadow-menu ring-border">
+      <DropdownMenuContent align="start" className="max-h-[min(340px,var(--available-height))] w-[260px] rounded-xl p-1.5 shadow-menu ring-border">
         <DropdownMenuItem className={cn(optCls(!region), "gap-2.5")} onClick={() => set({ r: null })}>
           <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full bg-primary" />
           ทุกเขต (12 เขต)

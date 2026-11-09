@@ -40,7 +40,6 @@ export function RegionCard({
             ยอดเรียกเก็บ {view.periodLabel} (ไม่รวม VAT)
           </p>
         </div>
-        <RegionPicker f={view.filters} />
       </div>
 
       {/* เขต */}
@@ -66,8 +65,9 @@ export function RegionCard({
         </div>
       </div>
 
-      {/* ช่วงเวลา */}
-      <div className="mb-4">
+      {/* ตัวกรอง: เขต · ช่วงเวลา · เดือน · ปี (แถวเดียวกัน) */}
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <RegionPicker f={view.filters} />
         <Filters f={view.filters} />
       </div>
 

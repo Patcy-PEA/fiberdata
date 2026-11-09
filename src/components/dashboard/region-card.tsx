@@ -10,6 +10,7 @@ import {
 import type { DashboardView } from "@/lib/dashboard/types";
 import { cn } from "@/lib/utils";
 import { selectTrigger, useFilterNav } from "./filters";
+import { regionBg } from "./tone";
 
 /** การ์ดข้อมูลเขต — แสดงตลอด เลือกเขตเองได้ (?rc=) ไม่ผูกกับตัวกรองการ์ดรายได้ */
 export function RegionCard({ region, regions, className }: { region: DashboardView["region"]; regions: DashboardView["filters"]["regions"]; className?: string }) {
@@ -34,6 +35,7 @@ export function RegionCard({ region, regions, className }: { region: DashboardVi
         </div>
         <DropdownMenu>
           <DropdownMenuTrigger aria-label={`เลือกเขต: ${region.code}`} className={selectTrigger}>
+            <span aria-hidden="true" className={cn("size-2.5 rounded-full", regionBg(region.index))} />
             {region.code} <ChevronDown className="size-3.5" aria-hidden="true" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="max-h-[340px] w-[240px] rounded-xl p-1.5 shadow-menu ring-border">
@@ -41,8 +43,9 @@ export function RegionCard({ region, regions, className }: { region: DashboardVi
               <DropdownMenuItem
                 key={r.code}
                 onClick={() => set({ rc: r.code })}
-                className={cn("rounded-lg px-3 py-2 text-sm", r.code === region.code && "bg-brand-purple-tint font-semibold text-primary")}
+                className={cn("gap-2.5 rounded-lg px-3 py-2 text-sm", r.code === region.code && "bg-brand-purple-tint font-semibold text-primary")}
               >
+                <span aria-hidden="true" className={cn("size-2.5 shrink-0 rounded-full", regionBg(r.index))} />
                 {r.code} {r.office}
               </DropdownMenuItem>
             ))}
@@ -51,7 +54,7 @@ export function RegionCard({ region, regions, className }: { region: DashboardVi
       </div>
 
       <div className="mb-4 flex items-center gap-3.5">
-        <div className="flex size-[52px] shrink-0 flex-col items-center justify-center rounded-card bg-primary leading-tight text-primary-foreground">
+        <div className={cn("flex size-[52px] shrink-0 flex-col items-center justify-center rounded-card leading-tight text-white", regionBg(region.index))}>
           <span className="text-[11px] opacity-80">เขต</span>
           <span className="text-[15px] font-bold">{region.short}</span>
         </div>

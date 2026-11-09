@@ -9,6 +9,8 @@ export type DetailRow = {
   /** 0–100 */
   barPct?: number;
   tone?: Tone;
+  /** ถ้าเป็นแถวของเขต: ลำดับเขต 1–12 → ใช้สีประจำเขตแทน tone */
+  regionIndex?: number;
   active?: boolean;
   /** แถวย่อยที่กดเปิด/ปิดได้ เช่น รายชื่อสัญญาในเขต */
   children?: DetailRow[];
@@ -58,11 +60,13 @@ export type DashboardView = {
     regionCode: string | null;
     years: number[];
     maxMonth: Record<number, number>;
-    regions: { code: string; office: string }[];
+    regions: { code: string; office: string; index: number }[];
   };
   /** การ์ดข้อมูลเขต (แสดงตลอด เลือกเขตเองได้) */
   region: {
     code: string;
+    /** ลำดับเขต 1–12 สำหรับสีประจำเขต */
+    index: number;
     short: string;
     office: string;
     provinces: string;

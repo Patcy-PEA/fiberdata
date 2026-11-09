@@ -12,6 +12,7 @@ import {
 import { MONTHS_TH } from "@/lib/dashboard/format";
 import type { DashboardView } from "@/lib/dashboard/types";
 import { cn } from "@/lib/utils";
+import { regionBg } from "./tone";
 
 /** ตัวกรองเก็บใน URL (?y=2569&m=11&r=กฟฉ.3) เพื่อแชร์ลิงก์ได้ และมีผลกับทั้งหน้า */
 export function useFilterNav() {
@@ -151,7 +152,8 @@ export function Filters({ f }: { f: DashboardView["filters"] }) {
             ทุกเขต (12 เขต)
           </DropdownMenuItem>
           {f.regions.map((r) => (
-            <DropdownMenuItem key={r.code} className={optCls(r.code === f.regionCode)} onClick={() => set({ r: r.code })}>
+            <DropdownMenuItem key={r.code} className={cn(optCls(r.code === f.regionCode), "gap-2.5")} onClick={() => set({ r: r.code })}>
+              <span aria-hidden="true" className={cn("size-2.5 shrink-0 rounded-full", regionBg(r.index))} />
               {r.code} {r.office}
             </DropdownMenuItem>
           ))}

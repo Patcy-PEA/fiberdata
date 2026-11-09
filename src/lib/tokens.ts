@@ -29,6 +29,14 @@ export const serviceColors: Record<ServiceGroup, string> = {
   duct: "#DBC27E",
 };
 
+/** สีประจำ 12 เขต เรียงตาม Region.sortOrder (กฟก.1 … กฟน.3) — ค่าเดียวกับ --fd-region-N ใน globals.css */
+export const regionColors = [
+  "#1D5C96", "#0E6C78", "#3B4BA8", // กฟก.1–3
+  "#6544B0", "#8A3A93", "#A0306A", // กฟฉ.1–3
+  "#A3323A", "#A2481A", "#866212", // กฟต.1–3
+  "#556B14", "#2E6E33", "#17705A", // กฟน.1–3
+] as const;
+
 /** สถานะ core: PENDING ใช้สีทอง และห้ามนับรวมกับ FREE (REQUIREMENTS §3) */
 export const coreStatusColors = {
   IN_USE: colors.primary,

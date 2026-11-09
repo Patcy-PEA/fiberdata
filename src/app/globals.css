@@ -31,6 +31,21 @@
   --fd-svc-site: #6e8ba8;
   --fd-svc-duct: #dbc27e;
 
+  /* ---- Region colors (12 เขต) — ไล่โทนตามภาค: กลาง=น้ำเงิน, อีสาน=ม่วง-ชมพู, ใต้=แดง-ส้ม, เหนือ=เขียว
+     ทุกสีตัดกับตัวอักษรขาว ≥ 5.5:1 ---- */
+  --fd-region-1: #1d5c96; /* กฟก.1 */
+  --fd-region-2: #0e6c78; /* กฟก.2 */
+  --fd-region-3: #3b4ba8; /* กฟก.3 */
+  --fd-region-4: #6544b0; /* กฟฉ.1 */
+  --fd-region-5: #8a3a93; /* กฟฉ.2 */
+  --fd-region-6: #a0306a; /* กฟฉ.3 */
+  --fd-region-7: #a3323a; /* กฟต.1 */
+  --fd-region-8: #a2481a; /* กฟต.2 */
+  --fd-region-9: #866212; /* กฟต.3 */
+  --fd-region-10: #556b14; /* กฟน.1 */
+  --fd-region-11: #2e6e33; /* กฟน.2 */
+  --fd-region-12: #17705a; /* กฟน.3 */
+
   /* ---- shadcn/ui semantic mapping ---- */
   --background: var(--fd-bg);
   --foreground: var(--fd-text);
@@ -88,6 +103,18 @@
   --color-svc-bw: var(--fd-svc-bw);
   --color-svc-site: var(--fd-svc-site);
   --color-svc-duct: var(--fd-svc-duct);
+  --color-region-1: var(--fd-region-1);
+  --color-region-2: var(--fd-region-2);
+  --color-region-3: var(--fd-region-3);
+  --color-region-4: var(--fd-region-4);
+  --color-region-5: var(--fd-region-5);
+  --color-region-6: var(--fd-region-6);
+  --color-region-7: var(--fd-region-7);
+  --color-region-8: var(--fd-region-8);
+  --color-region-9: var(--fd-region-9);
+  --color-region-10: var(--fd-region-10);
+  --color-region-11: var(--fd-region-11);
+  --color-region-12: var(--fd-region-12);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);

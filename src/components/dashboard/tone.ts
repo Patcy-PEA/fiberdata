@@ -17,6 +17,13 @@ export const TONE_CHIP: Record<Tone, string> = {
   muted: "bg-divider text-ink-muted",
 };
 
+/** สีประจำ 12 เขต (index 1–12 = Region.sortOrder) — เขียนเต็มเพื่อให้ Tailwind สแกนเจอ */
+const REGION_BG = [
+  "bg-region-1", "bg-region-2", "bg-region-3", "bg-region-4", "bg-region-5", "bg-region-6",
+  "bg-region-7", "bg-region-8", "bg-region-9", "bg-region-10", "bg-region-11", "bg-region-12",
+];
+export const regionBg = (index: number) => REGION_BG[(index - 1) % 12] ?? "bg-primary";
+
 export const ICONS: Record<IconKey, string> = {
   coin: "M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 1 0 0-17M12 7.5v9M9.3 15c0 1.1 1.1 1.8 2.7 1.8 1.9 0 2.8-.8 2.8-1.9 0-1.3-1.2-1.6-2.8-1.9-1.6-.3-2.7-.7-2.7-1.9 0-1 .9-1.8 2.7-1.8 1.4 0 2.4.5 2.7 1.4",
   bars: "M4 20h16M6 16V11M10 16V7M14 16v-6M18 16V5",

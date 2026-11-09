@@ -14,6 +14,7 @@ Assets: `design/assets/logo.png`, `design/assets/hero-fiber-bg.webp`
 | border | `#ECE7DC`, input `#E3DED2`, divider `#F1EDE3` | |
 | success `#3B6D11`, danger `#A32D2D` | delta บวก/ลบ | |
 | service colors | DF `primary`, BW `secondary`, สถานที่ `#6E8BA8`, ท่อ `#DBC27E` | |
+| region colors (12 เขต) | กฟก.1 `#1D5C96` · กฟก.2 `#0E6C78` · กฟก.3 `#3B4BA8` · กฟฉ.1 `#6544B0` · กฟฉ.2 `#8A3A93` · กฟฉ.3 `#A0306A` · กฟต.1 `#A3323A` · กฟต.2 `#A2481A` · กฟต.3 `#866212` · กฟน.1 `#556B14` · กฟน.2 `#2E6E33` · กฟน.3 `#17705A` | ป้ายเขต, จุดสีในตัวเลือกเขต, แถบในรายการตามเขต — ไล่โทนตามภาค ตัวอักษรขาวบนสี ≥ 5.5:1 |
 | font | Anuphan 400/500/600/700 | ทั้งระบบ |
 | radius | card 14px, control 10px, chip 999px | |
 | shadow | card `0 1px 2px rgba(16,24,40,.04)`, hover `0 6px 18px rgba(76,56,140,.10)` | |

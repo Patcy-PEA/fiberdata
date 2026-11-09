@@ -5,19 +5,25 @@ import { useId, useState } from "react";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import type { DetailPanel as Panel, DetailRow } from "@/lib/dashboard/types";
 import { cn } from "@/lib/utils";
-import { TONE_BG } from "./tone";
+import { regionBg, TONE_BG } from "./tone";
 
 function RowBody({ r }: { r: DetailRow }) {
   return (
     <>
       <div className="flex items-baseline justify-between gap-3">
-        <span className="min-w-0 text-sm font-medium">{r.label}</span>
+        <span className="flex min-w-0 items-baseline gap-2 text-sm font-medium">
+          {r.regionIndex && <span aria-hidden="true" className={cn("size-2.5 shrink-0 translate-y-px rounded-full", regionBg(r.regionIndex))} />}
+          {r.label}
+        </span>
         <span className="text-sm font-semibold whitespace-nowrap">{r.value}</span>
       </div>
       {r.sub && <p className="mt-0.5 text-[13px] text-ink-muted">{r.sub}</p>}
       {r.barPct !== undefined && (
         <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-divider">
-          <span className={cn("block h-full rounded-full", TONE_BG[r.tone ?? "navy"])} style={{ width: `${r.barPct}%` }} />
+          <span
+            className={cn("block h-full rounded-full", r.regionIndex ? regionBg(r.regionIndex) : TONE_BG[r.tone ?? "navy"])}
+            style={{ width: `${r.barPct}%` }}
+          />
         </span>
       )}
     </>

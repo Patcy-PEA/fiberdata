@@ -305,6 +305,7 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
       value: `${list.length} สัญญา`,
       barPct: pct(list.length, Math.max(1, contracts.length)),
       tone: "navy" as Tone,
+      regionIndex: r.sortOrder,
       children: list.map(contractRow),
       childrenLabel: `รายชื่อสัญญาใน ${r.code}`,
     };
@@ -392,6 +393,7 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
           : "ยังไม่มีข้อมูลช่วงสาย",
         barPct: pct(s.inUse, s.total),
         tone: "navy" as Tone,
+        regionIndex: r.sortOrder,
       };
     }),
   };
@@ -485,6 +487,7 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
   const extra = rcReg.districtOverrides.map((o) => `${o.province.name} (อ.${o.district})`);
   const region: DashboardView["region"] = {
     code: rcReg.code,
+    index: rcReg.sortOrder,
     short: rcReg.code.replace("กฟ", ""),
     office: rcReg.office,
     provinces: [...provNames, ...extra].join(" · "),
@@ -512,7 +515,7 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
       regionCode: cardReg?.code ?? null,
       years,
       maxMonth,
-      regions: regions.map((r) => ({ code: r.code, office: r.office })),
+      regions: regions.map((r) => ({ code: r.code, office: r.office, index: r.sortOrder })),
     },
     region,
     kpis,

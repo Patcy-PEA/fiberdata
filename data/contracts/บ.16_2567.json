@@ -1,0 +1,78 @@
+{
+  "contractNo": "บ.16/2567",
+  "customer": {
+    "companyName": "บริษัท โทรคมนาคมแห่งชาติ จำกัด (มหาชน)",
+    "taxId": "0107564000014",
+    "customerGroup": null,
+    "address": "เลขที่ 99 ถนนแจ้งวัฒนะ แขวงทุ่งสองห้อง เขตหลักสี่ กรุงเทพมหานคร รหัสไปรษณีย์ 10210",
+    "contacts": [
+      { "name": "นางบุษกร ปัญจาระ", "role": "COORDINATOR", "phone": "088-5790068", "email": "bootsakorn.p@nc.ntplc.co.th", "unit": "กลุ่มขายและปฏิบัติการลูกค้า ภาคใต้ บริษัท โทรคมนาคมแห่งชาติ จำกัด(มหาชน)" },
+      { "name": "นายประยงค์ หนูดำ", "role": "OPERATIONS", "phone": "081-417-0168", "email": "prayong.nu@ntplc.co.th", "unit": "กลุ่มขายและปฏิบัติการลูกค้า ภาคใต้ บริษัท โทรคมนาคมแห่งชาติ จำกัด(มหาชน)" },
+      { "name": "นางบุญเนื่อง แก้วมณี", "role": "FINANCE", "phone": "078-890102 ต่อ 4233, 088-7970197", "email": "boonnuang.k@nc.ntplc.co.th", "unit": "กลุ่มขายและปฏิบัติการลูกค้า ภาคใต้ บริษัท โทรคมนาคมแห่งชาติ จำกัด(มหาชน)" },
+      { "name": "นางบุญเนื่อง แก้วมณี", "role": "CONTRACT", "phone": "078-890102 ต่อ 4233, 088-7970197", "email": "boonnuang.k@nc.ntplc.co.th", "unit": "กลุ่มขายและปฏิบัติการลูกค้า ภาคใต้ บริษัท โทรคมนาคมแห่งชาติ จำกัด(มหาชน)" },
+      { "name": "นายศุภกิจ ยอดแก้ว", "role": "SIGNATORY", "phone": null, "email": null, "unit": "ผู้ช่วยกรรมการผู้จัดการใหญ่กลุ่มขายและปฏิบัติการลูกค้า ภาคใต้" },
+      { "name": "นายวัชรินทร์ ซ้ายเกลี้ยง", "role": "WITNESS", "phone": null, "email": null, "unit": null }
+    ]
+  },
+  "signedDate": "2024-08-09",
+  "startDate": "2024-04-01",
+  "endDate": "2027-12-31",
+  "autoRenewYears": 3,
+  "guaranteeType": null,
+  "paymentDays": 45,
+  "regionHint": {
+    "province": "กระบี่",
+    "district": null,
+    "regionCode": null,
+    "source": "ผนวก 2 (p11): หนังสือ NT ส่วนขายและบริการลูกค้า กระบี่ (โทรคมนาคมจังหวัดกระบี่) ขอเช่า Submarine เพื่อให้บริการลูกค้าในพื้นที่เกาะปู, เกาะจำ; ผนวก 3 (p13): บ้านแหลมหิน – บ้านคลองเตาะ (เกาะศรีบอยา), บ้านทุ่งไม้ไผ่ (เกาะศรีบอยา) – บ้านเกาะปู (เกาะปู). District/region code not printed."
+  },
+  "revisions": [
+    {
+      "revisionNo": 0,
+      "revisionType": "ORIGINAL",
+      "signedDate": "2024-08-09",
+      "documentRefs": [
+        "สัญญาบริการเส้นใยแก้วนำแสงและหรือช่องสัญญาณ และสถานที่ ที่ บ.16/2567 ลงวันที่ 9 ส.ค. 2567",
+        "ผนวก 1: หนังสือ กฟภ. ที่ มท 5303.14/6088 ลว. 22 ก.พ. 2567 (เสนอค่าบริการ 19,500.00 บาท/เดือน)",
+        "ผนวก 2: หนังสือ บริษัท ที่ เอ็นที บภก.3.1(กบ.)/130 ลว. 23 ม.ค. 2567 (ขอเช่าใช้ Submarine Cable 1 Core)",
+        "ผนวก 2: หนังสือ บริษัท ที่ เอ็นที ชภก.3/460 ลว. 21 มี.ค. 2567 (ยืนยันการใช้บริการ เริ่ม 1 เม.ย. 2567)"
+      ],
+      "totalContractValue": "877500.00",
+      "guaranteeAmount": null,
+      "sourceFile": "บ.16_2567 โทรคมนาคมแห่งชาติ.pdf",
+      "detailLevel": "FULL",
+      "phases": [
+        {
+          "phaseNo": 1,
+          "effectiveStart": "2024-04-01",
+          "effectiveEnd": "2027-12-31",
+          "monthlyTotal": "19500.00",
+          "lines": [
+            { "serviceType": "SUBMARINE", "cableType": "SUBMARINE", "origin": "บ้านแหลมหิน", "destination": "บ้านคลองเตาะ", "quantity": "1", "quantityUnit": "CORE", "circuitCount": null, "coreNumbers": [], "distanceKm": "1.000", "rate": "6500.00", "monthlyAmount": "6500.00", "note": "ผนวก 3: บ้านคลองเตาะ (เกาะศรีบอยา)" },
+            { "serviceType": "SUBMARINE", "cableType": "SUBMARINE", "origin": "บ้านทุ่งไม้ไผ่", "destination": "บ้านเกาะปู", "quantity": "1", "quantityUnit": "CORE", "circuitCount": null, "coreNumbers": [], "distanceKm": "2.000", "rate": "6500.00", "monthlyAmount": "13000.00", "note": "ผนวก 3: บ้านทุ่งไม้ไผ่ (เกาะศรีบอยา) – บ้านเกาะปู (เกาะปู)" }
+          ]
+        }
+      ],
+      "billingNotes": "ตารางคำนวณ (ผนวก 4): สัญญา 1 เม.ย. 2024 – 31 ธ.ค. 2027 (45 เดือน), Submarine 100%; เริ่มชำระในเดือนที่สัญญาแล้วเสร็จ โดยเรียกเก็บย้อนหลังตั้งแต่ 1 เม.ย. 2024 ถึงสิ้นเดือนที่สัญญาแล้วเสร็จ; ตารางแสดงยอดสะสม 'ค่าบริการระหว่างจัดทำสัญญา' เม.ย.–ก.ย. 2024 = 117,000.00 (6 เดือน × 19,500.00); เดือนถัดไปเก็บปกติ 19,500.00/เดือน (ไม่รวม VAT)"
+    }
+  ],
+  "checks": [
+    "phase 1 sum of lines 6,500.00 + 13,000.00 = 19,500.00 == monthlyTotal 19,500.00 ✓",
+    "line 1: 1 core × 1.000 km × 6,500 = 6,500.00 ✓",
+    "line 2: 1 core × 2.000 km × 6,500 = 13,000.00 ✓",
+    "rate 6,500.00 matches domain Submarine rate ✓",
+    "totalContractValue: 19,500.00 × 45 months (1 เม.ย. 2567 – 31 ธ.ค. 2570) = 877,500.00 == ข้อ 4.1 and ตารางคำนวณ ✓",
+    "ผนวก 3 total distance 3.00 km == 1.000 + 2.000 ✓"
+  ],
+  "notes": [
+    "Single file, original contract only (revision 0); no amendments or attachment changes present.",
+    "No หลักประกัน/guarantee clause found in ข้อ 1–12 of the contract body (pp.1–7); guaranteeType and guaranteeAmount left null. (10% rule would give 87,750.00, but the document does not require/state one.)",
+    "customerGroup left null: contract does not state a customer group (company is a telecom operator, but not classified in the document).",
+    "Contract body (ข้อ 1.1/2.3/2.4) is a generic 'เส้นใยแก้วนำแสงและหรือช่องสัญญาณ และสถานที่' form; only Submarine service is priced (Dark Fiber/Bandwidth/สถานที่ = 0.00).",
+    "Contract was signed 9 ส.ค. 2567 but effective retroactively from 1 เม.ย. 2567 (ข้อ 3.1); start date confirmed by NT letter ชภก.3/460 ลว. 21 มี.ค. 2567.",
+    "ผนวก 1 context: this is a new contract alongside existing contract บ.95/2555 (ลว. 19 ก.พ. 2556), which was to receive ข้อตกลงแก้ไขเพิ่มเติม ครั้งที่ 2; PEA letter 6088 cancels earlier offer มท5303.14/36918 ลว. 17 ต.ค. 2566 (39,500 บาท/เดือน).",
+    "Address used is the head office in the contract preamble; document delivery address (ผนวก 8): กลุ่มขายและปฏิบัติการลูกค้าภาคใต้ 2112 หมู่ 4 ถ.สนามบิน-ลพบุรีราเมศวร์ ต.ควนลัง อ.หาดใหญ่ จ.สงขลา 90110.",
+    "Contact name printed 'นางบุษกร ปัญจาระ' while email is 'bootsakorn.p@...' — transcribed as printed. The 'ค่าบริการระหว่างจัดทำสัญญา' column only shows Apr–Sep 2024 cumulative, implying billing started ~Oct 2024 (not explicitly stated).",
+    "Second witness on signature page, นางสาวเกษรบัว ศิริทรัพย์, is not listed in NT's contact form (presumably PEA's witness) so not included as a customer contact. PEA signatory: นายศุภกร แสงศรีธร (ผู้อำนวยการฝ่ายพัฒนาธุรกิจ). Other NT people: นายพิทยา มินชาติ (โทรคมนาคมจังหวัดกระบี่, signed letter 130)."
+  ]
+}

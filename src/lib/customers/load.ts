@@ -79,7 +79,7 @@ export async function listCustomers(query: CustomerQuery, now: Date = new Date()
     orderBy: { companyName: "asc" },
     include: {
       _count: { select: { contacts: true } },
-      contracts: { include: { revisions: latestRevisionInclude } },
+      contracts: { include: { region: true, revisions: latestRevisionInclude } },
       ductBookings: { select: { subDuct: { select: { mainDuct: { select: { route: { select: { region: true } } } } } } } },
     },
   });
@@ -89,6 +89,7 @@ export async function listCustomers(query: CustomerQuery, now: Date = new Date()
     const monthly: string[] = [];
     let active = 0;
     for (const k of c.contracts) {
+      if (k.region) regions.set(k.region.code, regionRef(k.region));
       const rev = k.revisions[0];
       for (const p of rev?.phases ?? [])
         for (const li of p.lineItems) if (li.fiberSegment?.region) regions.set(li.fiberSegment.region.code, regionRef(li.fiberSegment.region));

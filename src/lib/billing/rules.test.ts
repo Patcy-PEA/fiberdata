@@ -30,7 +30,9 @@ describe("lineMonthlyCharge", () => {
   it("Bandwidth = (Mbps ÷ 2) × 4,115 × วงจร", () => {
     expect(s(lineMonthlyCharge({ serviceType: "BANDWIDTH", quantity: 4 }))).toBe("8230.00");
     expect(s(lineMonthlyCharge({ serviceType: "BANDWIDTH", quantity: 2, circuitCount: 3 }))).toBe("12345.00");
-    expect(() => lineMonthlyCharge({ serviceType: "BANDWIDTH", quantity: 3 })).toThrow(/ทวีคูณของ 2/);
+    // บ.33/2560: 3 Mbps คิดตาม Mbps จริง = 1.5 × 4,115
+    expect(s(lineMonthlyCharge({ serviceType: "BANDWIDTH", quantity: 3 }))).toBe("6172.50");
+    expect(s(lineMonthlyCharge({ serviceType: "BANDWIDTH", quantity: 6 }))).toBe("12345.00");
   });
 
   it("สถานที่ = ตู้ × 10,000; ท่อ = km × 9,385 × ท่อย่อย", () => {
@@ -40,6 +42,9 @@ describe("lineMonthlyCharge", () => {
 
   it("ใช้ shareRatio กับเส้นทางร่วม", () => {
     expect(s(lineMonthlyCharge({ serviceType: "CONDUIT", quantity: 1, distanceKm: 2, shareRatio: "0.5" }))).toBe("9385.00");
+    // บ.7/2568 ใช้ร่วมกับ 2 บริษัท: DF 2 core × 1.097 km = 2,413.40 ÷ 2
+    expect(s(lineMonthlyCharge({ serviceType: "DARK_FIBER", quantity: 2, distanceKm: "1.097", shareRatio: "0.5" }))).toBe("1206.70");
+    expect(s(lineMonthlyCharge({ serviceType: "BANDWIDTH", quantity: 8, shareRatio: "0.5" }))).toBe("8230.00");
   });
 
   it("บริการที่คิดตามระยะต้องมี km", () => {

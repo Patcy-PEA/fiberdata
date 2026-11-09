@@ -15,7 +15,8 @@
     "db:seed": "prisma db seed",
     "db:reset": "prisma migrate reset --force",
     "db:studio": "prisma studio",
-    "notify:run": "tsx scripts/notifications.ts"
+    "notify:run": "tsx scripts/notifications.ts",
+    "contracts:check": "tsx scripts/validate-contracts.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

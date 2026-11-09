@@ -1,0 +1,339 @@
+{
+  "contractNo": "บ.7/2568",
+  "customer": {
+    "companyName": "บริษัท แสงไทยพลังงาน จำกัด",
+    "taxId": "0105564112830",
+    "customerGroup": null,
+    "address": "เลขที่ 87 อาคารเอ็มไทย ทาวเวอร์ ออลซีซั่นเพลส ชั้นที่ 10 ถนนวิทยุ แขวงลุมพินี เขตปทุมวัน กรุงเทพมหานคร 10330",
+    "contacts": [
+      {
+        "name": "นายปรีดี ลาดิ",
+        "role": "COORDINATOR",
+        "phone": "085-607-8513",
+        "email": "preedee.la@gulf.co.t",
+        "unit": "ฝ่ายวิศวกรรม"
+      },
+      {
+        "name": "นายวศิน เพ็ชรเมือง",
+        "role": "OPERATIONS",
+        "phone": "086-887-6849",
+        "email": "wasin.pe@gulf.co.th",
+        "unit": "ฝ่ายบริหารสินทรัพย์ (พลังงานหมุนเวียน)"
+      },
+      {
+        "name": "นางสาวทวีพร อดิทิพยางกูร",
+        "role": "FINANCE",
+        "phone": "086-571-9887",
+        "email": "taweeporn@gulf.co.t",
+        "unit": "ฝ่ายบัญชี"
+      },
+      {
+        "name": "นายชวัลวิชญ์ อัชรีวงศ์ไพศาล",
+        "role": "CONTRACT",
+        "phone": "097-824-4541",
+        "email": "chavanvich.ar@gulf.co.t",
+        "unit": "ฝ่ายกฎหมาย"
+      },
+      {
+        "name": "นางสาวศศิชา ลักษณโกเศศ",
+        "role": "SIGNATORY",
+        "phone": null,
+        "email": null,
+        "unit": "กรรมการ"
+      },
+      {
+        "name": "นายทศพล เจิ่มโนธรรม",
+        "role": "SIGNATORY",
+        "phone": null,
+        "email": null,
+        "unit": "กรรมการ"
+      },
+      {
+        "name": "นายณัฐพล ชะเอม",
+        "role": "WITNESS",
+        "phone": null,
+        "email": null,
+        "unit": null
+      }
+    ]
+  },
+  "signedDate": "2025-11-06",
+  "startDate": "2024-11-01",
+  "endDate": "2027-12-31",
+  "autoRenewYears": 3,
+  "guaranteeType": "E_LG",
+  "paymentDays": 45,
+  "regionHint": {
+    "province": "อุดรธานี",
+    "district": null,
+    "regionCode": null,
+    "source": "ผนวก 4 ตารางการคำนวณการงดเว้นค่าบริการ (p16) header 'บริษัท แสงไทยพลังงาน จำกัด จ.อุดรธานี'; all routes are สถานีไฟฟ้าอุดรธานี 1/3/5 and บ้านผือ"
+  },
+  "revisions": [
+    {
+      "revisionNo": 0,
+      "revisionType": "ORIGINAL",
+      "signedDate": "2025-11-06",
+      "documentRefs": [
+        "สัญญาบริการเส้นใยแก้วนำแสงและหรือช่องสัญญาณ และสถานที่ ที่ บ. 7/2568 ลว. 6 พ.ย. 2568",
+        "ผนวก 1 หนังสือ กฟภ. ที่ มท 5303.14/14915 ลว. 13 พ.ค. 2568 (เสนอค่าบริการ)",
+        "ผนวก 2 หนังสือ บริษัท ที่ STP O 5-2025/0016 ลว. 26 พ.ค. 2568 (แจ้งยืนยันการใช้บริการ)"
+      ],
+      "totalContractValue": "5482887.00",
+      "guaranteeAmount": "548289.00",
+      "sourceFile": "บ.7_2568 แสงไทยพลังงาน.pdf",
+      "detailLevel": "FULL",
+      "phases": [
+        {
+          "phaseNo": 1,
+          "effectiveStart": "2024-11-01",
+          "effectiveEnd": "2027-12-31",
+          "monthlyTotal": "144286.50",
+          "lines": [
+            {
+              "serviceType": "DARK_FIBER",
+              "cableType": null,
+              "origin": "ODF Outdoor ด้านหน้า บริษัท แสงไทยพลังงาน จำกัด",
+              "destination": "สถานีไฟฟ้าอุดรธานี 3",
+              "quantity": "6",
+              "quantityUnit": "CORE",
+              "circuitCount": null,
+              "coreNumbers": [],
+              "distanceKm": "9.028",
+              "rate": "1100.00",
+              "monthlyAmount": "59584.80",
+              "note": "ใช้ร่วมกับ 1 บริษัท (ใช้บริการและรับผิดชอบค่าใช้จ่ายเพียงรายเดียว)"
+            },
+            {
+              "serviceType": "DARK_FIBER",
+              "cableType": null,
+              "origin": "สถานีไฟฟ้าอุดรธานี 1",
+              "destination": "สถานีไฟฟ้าแรงสูงอุดรธานี 1 (กฟผ.) (เส้นที่ 1)",
+              "quantity": "2",
+              "quantityUnit": "CORE",
+              "circuitCount": null,
+              "coreNumbers": [],
+              "distanceKm": "1.097",
+              "rate": "1100.00",
+              "monthlyAmount": "1206.70",
+              "note": "ใช้ร่วมกับ 2 บริษัท: รับผิดชอบค่าใช้จ่ายร่วมกับบริษัท พลังงานรุ่งเรือง จำกัด (ค่าบริการเต็ม 2,413.40 หาร 2)",
+              "shareRatio": "0.500000"
+            },
+            {
+              "serviceType": "BANDWIDTH",
+              "cableType": null,
+              "origin": "สถานีไฟฟ้าอุดรธานี 1",
+              "destination": "สถานีไฟฟ้าอุดรธานี 3",
+              "quantity": "8",
+              "quantityUnit": "MBPS",
+              "circuitCount": 1,
+              "coreNumbers": [],
+              "distanceKm": null,
+              "rate": "4115.00",
+              "monthlyAmount": "8230.00",
+              "note": "ใช้ร่วมกับ 2 บริษัท: ร่วมกับบริษัท พลังงานรุ่งเรือง จำกัด (เต็ม 16,460.00 หาร 2)",
+              "shareRatio": "0.500000"
+            },
+            {
+              "serviceType": "BANDWIDTH",
+              "cableType": null,
+              "origin": "สถานีไฟฟ้าอุดรธานี 1",
+              "destination": "สถานีไฟฟ้าอุดรธานี 5",
+              "quantity": "8",
+              "quantityUnit": "MBPS",
+              "circuitCount": 1,
+              "coreNumbers": [],
+              "distanceKm": null,
+              "rate": "4115.00",
+              "monthlyAmount": "8230.00",
+              "note": "ใช้ร่วมกับ 2 บริษัท: ร่วมกับบริษัท พลังงานรุ่งเรือง จำกัด",
+              "shareRatio": "0.500000"
+            },
+            {
+              "serviceType": "BANDWIDTH",
+              "cableType": null,
+              "origin": "สถานีไฟฟ้าอุดรธานี 1",
+              "destination": "สถานีไฟฟ้าบ้านผือ",
+              "quantity": "8",
+              "quantityUnit": "MBPS",
+              "circuitCount": 1,
+              "coreNumbers": [],
+              "distanceKm": null,
+              "rate": "4115.00",
+              "monthlyAmount": "8230.00",
+              "note": "ใช้ร่วมกับ 2 บริษัท: ร่วมกับบริษัท พลังงานรุ่งเรือง จำกัด",
+              "shareRatio": "0.500000"
+            },
+            {
+              "serviceType": "BANDWIDTH",
+              "cableType": null,
+              "origin": "สถานีไฟฟ้าอุดรธานี 3",
+              "destination": "สถานีไฟฟ้าอุดรธานี 5",
+              "quantity": "8",
+              "quantityUnit": "MBPS",
+              "circuitCount": 1,
+              "coreNumbers": [],
+              "distanceKm": null,
+              "rate": "4115.00",
+              "monthlyAmount": "8230.00",
+              "note": "ใช้ร่วมกับ 2 บริษัท: ร่วมกับบริษัท พลังงานรุ่งเรือง จำกัด",
+              "shareRatio": "0.500000"
+            },
+            {
+              "serviceType": "BANDWIDTH",
+              "cableType": null,
+              "origin": "สถานีไฟฟ้าอุดรธานี 3",
+              "destination": "สถานีไฟฟ้าบ้านผือ",
+              "quantity": "8",
+              "quantityUnit": "MBPS",
+              "circuitCount": 1,
+              "coreNumbers": [],
+              "distanceKm": null,
+              "rate": "4115.00",
+              "monthlyAmount": "8230.00",
+              "note": "ใช้ร่วมกับ 2 บริษัท: ร่วมกับบริษัท พลังงานรุ่งเรือง จำกัด",
+              "shareRatio": "0.500000"
+            },
+            {
+              "serviceType": "BANDWIDTH",
+              "cableType": null,
+              "origin": "สถานีไฟฟ้าอุดรธานี 5",
+              "destination": "สถานีไฟฟ้าบ้านผือ",
+              "quantity": "4",
+              "quantityUnit": "MBPS",
+              "circuitCount": 1,
+              "coreNumbers": [],
+              "distanceKm": null,
+              "rate": "4115.00",
+              "monthlyAmount": "4115.00",
+              "note": "ใช้ร่วมกับ 2 บริษัท: ร่วมกับบริษัท พลังงานรุ่งเรือง จำกัด (เต็ม 8,230.00 หาร 2)",
+              "shareRatio": "0.500000"
+            },
+            {
+              "serviceType": "BANDWIDTH",
+              "cableType": null,
+              "origin": "สถานีไฟฟ้าอุดรธานี 3",
+              "destination": "DC (สำนักงานใหญ่)",
+              "quantity": "2",
+              "quantityUnit": "MBPS",
+              "circuitCount": 1,
+              "coreNumbers": [],
+              "distanceKm": null,
+              "rate": "4115.00",
+              "monthlyAmount": "4115.00",
+              "note": "ใช้ร่วมกับ 1 บริษัท (รับผิดชอบค่าใช้จ่ายเพียงรายเดียว)"
+            },
+            {
+              "serviceType": "BANDWIDTH",
+              "cableType": null,
+              "origin": "สถานีไฟฟ้าอุดรธานี 3",
+              "destination": "DRC (การไฟฟ้ารังสิต)",
+              "quantity": "2",
+              "quantityUnit": "MBPS",
+              "circuitCount": 1,
+              "coreNumbers": [],
+              "distanceKm": null,
+              "rate": "4115.00",
+              "monthlyAmount": "4115.00",
+              "note": "ใช้ร่วมกับ 1 บริษัท (รับผิดชอบค่าใช้จ่ายเพียงรายเดียว)"
+            },
+            {
+              "serviceType": "SITE",
+              "cableType": null,
+              "origin": "สถานีไฟฟ้าอุดรธานี 3",
+              "destination": null,
+              "quantity": "1",
+              "quantityUnit": "CABINET",
+              "circuitCount": null,
+              "coreNumbers": [],
+              "distanceKm": null,
+              "rate": "10000.00",
+              "monthlyAmount": "10000.00",
+              "note": "ใช้ร่วมกับ 1 บริษัท (รับผิดชอบค่าใช้จ่ายเพียงรายเดียว)"
+            },
+            {
+              "serviceType": "SITE",
+              "cableType": null,
+              "origin": "สถานีไฟฟ้าอุดรธานี 3",
+              "destination": null,
+              "quantity": "1",
+              "quantityUnit": "CABINET",
+              "circuitCount": null,
+              "coreNumbers": [],
+              "distanceKm": null,
+              "rate": "10000.00",
+              "monthlyAmount": "5000.00",
+              "note": "ใช้ร่วมกับ 2 บริษัท: ร่วมกับบริษัท พลังงานรุ่งเรือง จำกัด (10,000 หาร 2)",
+              "shareRatio": "0.500000"
+            },
+            {
+              "serviceType": "SITE",
+              "cableType": null,
+              "origin": "สถานีไฟฟ้าอุดรธานี 1",
+              "destination": null,
+              "quantity": "1",
+              "quantityUnit": "CABINET",
+              "circuitCount": null,
+              "coreNumbers": [],
+              "distanceKm": null,
+              "rate": "10000.00",
+              "monthlyAmount": "5000.00",
+              "note": "ใช้ร่วมกับ 2 บริษัท: ร่วมกับบริษัท พลังงานรุ่งเรือง จำกัด",
+              "shareRatio": "0.500000"
+            },
+            {
+              "serviceType": "SITE",
+              "cableType": null,
+              "origin": "สถานีไฟฟ้าอุดรธานี 5",
+              "destination": null,
+              "quantity": "1",
+              "quantityUnit": "CABINET",
+              "circuitCount": null,
+              "coreNumbers": [],
+              "distanceKm": null,
+              "rate": "10000.00",
+              "monthlyAmount": "5000.00",
+              "note": "ใช้ร่วมกับ 2 บริษัท: ร่วมกับบริษัท พลังงานรุ่งเรือง จำกัด",
+              "shareRatio": "0.500000"
+            },
+            {
+              "serviceType": "SITE",
+              "cableType": null,
+              "origin": "สถานีไฟฟ้าบ้านผือ",
+              "destination": null,
+              "quantity": "1",
+              "quantityUnit": "CABINET",
+              "circuitCount": null,
+              "coreNumbers": [],
+              "distanceKm": null,
+              "rate": "10000.00",
+              "monthlyAmount": "5000.00",
+              "note": "ใช้ร่วมกับ 2 บริษัท: ร่วมกับบริษัท พลังงานรุ่งเรือง จำกัด (หมายเหตุในเอกสารระบุ 'ลำดับ 2 – 4' แต่ตารางแสดงลำดับ 5 ใช้ร่วม 2 บริษัทด้วย)",
+              "shareRatio": "0.500000"
+            }
+          ]
+        }
+      ],
+      "billingNotes": "ค่าก่อสร้าง (ประมาณการ) 3,465,000.00; ค่าก่อสร้าง (จริง) 2,751,237.50 -> งดเว้นค่าบริการรายเดือน 1 พ.ย. 2024 – 3 มิ.ย. 2026 (ข้อ 4.1.1); ค่าบริการรับล่วงหน้า 713,762.50 -> งดเว้น 4 มิ.ย. 2026 – 1 พ.ย. 2026 (ข้อ 4.1.2); ค่าบริการตั้งแต่หมดยกเว้นถึงสิ้นสัญญา 2 พ.ย. 2026 – 31 ธ.ค. 2027 = 2,017,887.00. เริ่มชำระเดือน พ.ย. 2026 = 142,162.50 (2–30 พ.ย. 2026, 29/30 วัน) และตั้งแต่ ธ.ค. 2026 = 144,286.50/เดือน (ไม่รวม VAT). First Synchronization 1 พ.ย. 2567."
+    }
+  ],
+  "checks": [
+    "Phase 1 line sum: Dark Fiber 59,584.80 + 1,206.70 = 60,791.50 ✓; Bandwidth 5×8,230 + 3×4,115 = 53,495.00 ✓; สถานที่ 10,000 + 4×5,000 = 30,000.00 ✓; total 144,286.50 == monthlyTotal ✓ (also matches ผนวก 1 letter and ผนวก 4 summary)",
+    "Rate formula (with shared-cost split = amount / ใช้ร่วมกับ): DF1 6×9.028×1100 = 59,584.80 ✓; DF2 2×1.097×1100 = 2,413.40 /2 = 1,206.70 ✓; BW 8 Mbps (4×2Mbps)×4,115 = 16,460 /2 = 8,230 ✓ (×5); BW 4 Mbps 2×4,115 /2 = 4,115 ✓; BW 2 Mbps 1×4,115 /1 = 4,115 ✓ (×2); SITE 10,000 /1 ✓, 10,000 /2 = 5,000 ✓ (×4)",
+    "Total contract value 2,751,237.50 + 713,762.50 + 2,017,887.00 = 5,482,887.00 ✓",
+    "Remaining period 142,162.50 + 13×144,286.50 = 2,017,887.00 ✓",
+    "Guarantee 10% × 5,482,887.00 = 548,288.70 -> rounded up 548,289.00 ✓ (matches ข้อ 5 and ผนวก 1)"
+  ],
+  "notes": [
+    "Signing date stamp reads '06 พ.ย. 2568' (p1, ผนวก 3–8 headers; zoomed and confirmed พ.ย., not มิ.ย.) -> 2025-11-06, i.e. ~1 year after service start 1 พ.ย. 2567 (contract signed retroactively). Offer/acceptance letters are May 2568.",
+    "No revisions (amendments or attachment changes) are present in this PDF; only revision 0.",
+    "cableType of the Dark Fiber routes is not stated (rate 1,100 implies ADSS/Fig-8 but type left null). Core numbers not stated.",
+    "Most Bandwidth/Site items and DF line 2 are shared ('ใช้ร่วมกับ 2 บริษัท') with บริษัท พลังงานรุ่งเรือง จำกัด; monthlyAmount is this customer's half share. A DB rate-formula check must divide by the shared count.",
+    "Site table footnote says 'ลำดับ 2 – 4' are shared, but row 5 (สถานีไฟฟ้าบ้านผือ) also shows ใช้ร่วมกับ 2 and 5,000.00 — footnote likely a typo; printed amounts kept.",
+    "Three contact emails are printed as '@gulf.co.t' (preedee.la, taweeporn, chavanvich.ar) — probably truncated '@gulf.co.th' (wasin.pe is printed '@gulf.co.th'); kept as printed.",
+    "Contact form name 'นายปรีดี ลาดิ' (p23); the ผนวก 2 letter footer reads 'ผู้ประสานงาน: นายปรีดี ลาติ' โทร 02-080-4371 — spelling ลาดิ/ลาติ differs between pages.",
+    "customerGroup not stated in the document (null). regionCode not stated; province from summary sheet header.",
+    "ผนวก 4 summary sheets use Gregorian years (1 พ.ย. 2024 – 31 ธ.ค. 2027), consistent with ข้อ 3 (1 พ.ย. 2567 – 31 ธ.ค. 2570); auto-renew 3 years from 1 ม.ค. 2571 (2028-01-01).",
+    "Pages p5–p7 (legal boilerplate), p13 (route diagram), p18–p21 (blank test/fault forms) not transcribed."
+  ]
+}

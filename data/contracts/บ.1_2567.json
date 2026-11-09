@@ -1,0 +1,185 @@
+{
+  "contractNo": "บ.1/2567",
+  "customer": {
+    "companyName": "บริษัท ซุปเปอร์ โซล่าร์ ไฮบริด จำกัด",
+    "taxId": "0105564144111",
+    "customerGroup": "SPP",
+    "address": "เลขที่ 223/61 อาคารคันทรี่คอมเพล็กซ์ อาคารเอ ชั้น 14 ถนนสรรพาวุธ แขวงบางนาใต้ เขตบางนา กรุงเทพมหานคร 10260",
+    "contacts": [
+      {
+        "name": "นายจอมทรัพย์ โลจายะ",
+        "role": "SIGNATORY",
+        "phone": null,
+        "email": null,
+        "unit": "กรรมการผู้มีอำนาจลงนาม"
+      },
+      {
+        "name": "นายพงศกร แสงหงษา",
+        "role": "WITNESS",
+        "phone": null,
+        "email": null,
+        "unit": null
+      },
+      {
+        "name": "นางสาวพิมพ์ชนก บางทับ",
+        "role": "COORDINATOR",
+        "phone": "090-0595684",
+        "email": "pimchanok.b@supercorp.co.th",
+        "unit": "ฝ่ายบริหารโรงไฟฟ้า"
+      },
+      {
+        "name": "นายทรงศักดิ์ ทองฤทธิ์",
+        "role": "OPERATIONS",
+        "phone": "081-8466115",
+        "email": "songsak.t@supercorp.co.th",
+        "unit": "แผนกปฏิบัติการ"
+      },
+      {
+        "name": "นางสาวภัคนันท์ นิลม้าย",
+        "role": "FINANCE",
+        "phone": "02-3615599 ต่อ 1447",
+        "email": "pakkanan.n@supercorp.co.th",
+        "unit": "ฝ่ายบัญชี"
+      },
+      {
+        "name": "นางสาวยุพดี รัชดาภิสิทธิ์",
+        "role": "CONTRACT",
+        "phone": "085-9296554",
+        "email": "yupadee.r@supercorp.co.th",
+        "unit": "ฝ่ายบริหารโรงไฟฟ้า"
+      }
+    ]
+  },
+  "signedDate": "2024-02-12",
+  "startDate": "2022-11-07",
+  "endDate": "2027-12-31",
+  "autoRenewYears": 3,
+  "guaranteeType": "E_LG",
+  "paymentDays": 45,
+  "regionHint": {
+    "province": "สระแก้ว",
+    "district": "อรัญประเทศ",
+    "regionCode": null,
+    "source": "ต้นทางวงจร สถานีไฟฟ้าอรัญประเทศ 1 (อ.อรัญประเทศ จ.สระแก้ว) — เอกสารไม่ได้ระบุเขต"
+  },
+  "revisions": [
+    {
+      "revisionNo": 0,
+      "revisionType": "ORIGINAL",
+      "signedDate": "2024-02-12",
+      "documentRefs": [
+        "สัญญาบริการเส้นใยแก้วนำแสงและหรือช่องสัญญาณ และสถานที่ ที่ บ.1/2567 ลงวันที่ 12 ก.พ. 2567",
+        "ผนวก 1 หนังสือ กฟภ. ที่ มท 5303.4/28658 ลว. 17 ส.ค. 2566 (เสนอค่าบริการ)",
+        "ผนวก 2 หนังสือบริษัท ที่ SE-SSH-2909/2022/226 ลว. 29 ก.ย. 2565 (ขอเช่าช่องสัญญาณ IP ACCESS (ETHERNET))",
+        "ผนวก 2 หนังสือบริษัท ที่ SE-SSH-2410/23/939 ลว. 24 ต.ค. 2566 (ยืนยันการใช้บริการ, เริ่มใช้บริการ 7 พ.ย. 2565)"
+      ],
+      "totalContractValue": "204927.00",
+      "guaranteeAmount": "20493.00",
+      "sourceFile": "บ.1_2567 ซุปเปอร์ โซล่าร์ ไฮบริด.pdf (scan; pp.1-3 ข้อ 1-5, p.7 signatures, p.28 ผนวก 4 table, pp.29-30 calculation sheets, p.35 company contact form)",
+      "detailLevel": "FULL",
+      "phases": [
+        {
+          "phaseNo": 1,
+          "effectiveStart": "2022-11-07",
+          "effectiveEnd": "2026-12-31",
+          "monthlyTotal": "4115.00",
+          "lines": [
+            {
+              "serviceType": "BANDWIDTH",
+              "cableType": null,
+              "origin": "สถานีไฟฟ้าอรัญประเทศ 1",
+              "destination": "ศูนย์ควบคุมการจ่ายไฟ การไฟฟ้าส่วนภูมิภาค เขต 1 (ภาคกลาง) จังหวัดพระนครศรีอยุธยา",
+              "quantity": "2",
+              "quantityUnit": "MBPS",
+              "circuitCount": 1,
+              "coreNumbers": [],
+              "distanceKm": null,
+              "rate": "4115.00",
+              "monthlyAmount": "4115.00",
+              "note": null
+            }
+          ]
+        }
+      ],
+      "billingNotes": "ผนวก 4 calc sheet: contract 7 พ.ย. 2022 – 31 ธ.ค. 2026 (49 เดือน 24 วัน); first partial month 7–30 พ.ย. 2022 = 3,292.00 (24/30 days); PEA to bill arrears 07 พ.ย. 2022 – 31 ธ.ค. 2023 = 56,787.00 (printed as \"-56,787.00\") with the ธันวาคม 2023 invoice, then 4,115.00/month."
+    },
+    {
+      "revisionNo": 1,
+      "revisionType": "ATTACHMENT_CHANGE",
+      "signedDate": null,
+      "documentRefs": [
+        "เอกสารแนบท้ายสัญญา ที่ บ.1/2567 (เปลี่ยนแปลงการใช้บริการครั้งที่ 1) มีผลบังคับใช้ตั้งแต่วันที่ 4 ก.ค. 2567",
+        "หนังสือ กฟภ. ที่ มท 5303.14/23871 ลว. 31 ก.ค. 2568 (เสนอค่าบริการ; ปรับปรุงเพื่อเชื่อมต่อระบบ SCADA ใหม่)",
+        "หนังสือบริษัท ที่ SE-SSH-0408/25/0413 ลว. 4 ส.ค. 2568 (แจ้งยืนยันการใช้บริการ, รับ 19 ส.ค. 2568)"
+      ],
+      "totalContractValue": "344863.55",
+      "guaranteeAmount": "34487.00",
+      "sourceFile": "บ.1_2567 ซุปเปอร์ โซล่าร์ ไฮบริด (แก้ไข ครั้งที่ 1).pdf (p.1 cover, pp.2-3 PEA letter, p.4 customer confirmation, p.5 ผนวก 4, pp.6-7 calculation sheets, p.8 ผนวก 8 PEA, p.9 company contact form)",
+      "detailLevel": "FULL",
+      "phases": [
+        {
+          "phaseNo": 1,
+          "effectiveStart": "2024-07-04",
+          "effectiveEnd": "2027-12-31",
+          "monthlyTotal": "8230.00",
+          "lines": [
+            {
+              "serviceType": "BANDWIDTH",
+              "cableType": null,
+              "origin": "สถานีไฟฟ้าอรัญประเทศ 1",
+              "destination": "การไฟฟ้าส่วนภูมิภาค (สำนักงานใหญ่) (อาคาร DC)",
+              "quantity": "2",
+              "quantityUnit": "MBPS",
+              "circuitCount": 1,
+              "coreNumbers": [],
+              "distanceKm": null,
+              "rate": "4115.00",
+              "monthlyAmount": "4115.00",
+              "note": null
+            },
+            {
+              "serviceType": "BANDWIDTH",
+              "cableType": null,
+              "origin": "สถานีไฟฟ้าอรัญประเทศ 1",
+              "destination": "การไฟฟ้าส่วนภูมิภาคสาขารังสิต (อาคาร DRC)",
+              "quantity": "2",
+              "quantityUnit": "MBPS",
+              "circuitCount": 1,
+              "coreNumbers": [],
+              "distanceKm": null,
+              "rate": "4115.00",
+              "monthlyAmount": "4115.00",
+              "note": null
+            }
+          ]
+        }
+      ],
+      "billingNotes": "First bill พ.ย. 2025 = 73,671.78 (ส่วนต่างย้อนหลัง 4 ก.ค. 2024 – 31 ต.ค. 2025 = 65,441.78 + พ.ย. 8,230.00); from ธ.ค. 2025 normal monthly 8,230.00. Partial July 2024: 7,433.55 (28/31 days) of which 3,716.77 already paid, 3,716.78 due. Total contract value 344,863.55 covers only 4 ก.ค. 2024 – 31 ธ.ค. 2027 (3 ปี 5 เดือน 27 วัน)."
+    }
+  ],
+  "checks": [
+    "Rev 0 phase 1: sum of lines 4,115.00 == monthlyTotal 4,115.00 ✓",
+    "Rev 0 line 1: 1 circuit × (2 Mbps / 2) × 4,115 = 4,115.00 ✓",
+    "Rev 0 total value: 3,292.00 (7–30 พ.ย. 2022, 24/30) + 49 × 4,115.00 = 204,927.00 ✓ (matches ข้อ 4.1 and calc sheet)",
+    "Rev 0 guarantee: 10% × 204,927.00 = 20,492.70 → 20,493.00 ✓ (matches ข้อ 5)",
+    "Rev 0 arrears: 3,292.00 + 13 × 4,115.00 = 56,787.00 ✓",
+    "Rev 1 phase 1: sum of lines 4,115.00 + 4,115.00 = 8,230.00 == monthlyTotal ✓",
+    "Rev 1 lines: each 1 circuit × (2 Mbps / 2) × 4,115 = 4,115.00 ✓",
+    "Rev 1 total value: 7,433.55 (4–31 ก.ค. 2024, 28/31) + 41 × 8,230.00 (ส.ค. 2024 – ธ.ค. 2027) = 344,863.55 ✓",
+    "Rev 1 guarantee: 10% × 344,863.55 = 34,486.36 → 34,487.00 ✓",
+    "Rev 1 arrears: 3,716.78 + 15 × 4,115.00 = 65,441.78 ✓; + 8,230.00 = 73,671.78 ✓"
+  ],
+  "notes": [
+    "Original contract signed 12 ก.พ. 2567 (2024-02-12) but service started retroactively 7 พ.ย. 2565 (2022-11-07) per ข้อ 3.1 and customer letter SE-SSH-2410/23/939.",
+    "Original end date 31 ธ.ค. 2569 (2026-12-31), auto-renew 3 years from 1 ม.ค. 2570. Revision 1 (PEA letter มท 5303.14/23871) extends end to 31 ธ.ค. 2570 (2027-12-31) with auto-renew 3 years from 1 ม.ค. 2571. The rev-1 summary sheet shows the original period as 7 พ.ย. 2022 – 3 ก.ค. 2024 (i.e. superseded from 4 ก.ค. 2024); rev 0 phase effectiveEnd kept as printed in the original (2026-12-31).",
+    "Revision 1 is an ATTACHMENT_CHANGE (เอกสารแนบท้ายสัญญา เปลี่ยนแปลงการใช้บริการครั้งที่ 1) made via letters a year after its effective date (effective 4 ก.ค. 2567, letters ก.ค.–ส.ค. 2568); no signature page/sign date found, so signedDate = null.",
+    "Revision 1 changes destination: original route was สถานีไฟฟ้าอรัญประเทศ 1 → ศูนย์ควบคุมการจ่ายไฟ กฟภ. เขต 1 (ภาคกลาง) พระนครศรีอยุธยา; rev 1 has two circuits to PEA HQ (อาคาร DC) and PEA Rangsit (อาคาร DRC) for the new SCADA system. It is not stated explicitly whether the Ayutthaya circuit is cancelled; rev-1 table lists only the two new circuits.",
+    "customerGroup SPP inferred from customer letters naming the project 'โรงไฟฟ้า SPP HYBRID FIRM'; the contract body does not state a customer group.",
+    "Address: contract body says อาคารเอ ชั้น 14; the rev-1 company contact form says ชั้น 21 and postcode '101260' (typo for 10260). The shareholder register lists a related company at 223/96 ชั้น 21. Contract address used.",
+    "Contacts listed are from the latest (rev 1) company contact form (typed). Original contract form (p.35, handwritten) listed: coordinator & operations นายทรงศักดิ์ ทองฤทธิ์ 081-8466115 Songsak.t@supercorp.co.th; finance คุณพวงเพชร ใจแสง(?) 02-361-5599 finance@supercorp.co.th; contract คุณวีระชัย กันธิยะ 02-361-5599 ต่อ 1283 veerachai.k@supercorp.co.th; signatory คุณจอมทรัพย์ โลจายะ; witness นายพงศกร แสงหงษา. Finance name on p.35 is handwritten and uncertain.",
+    "Thai name spellings from low-res scans may be slightly off: นางสาวภัคนันท์ นิลม้าย (email pakkanan.n), นางสาวยุพดี รัชดาภิสิทธิ์ (email yupadee.r).",
+    "Contract witnesses: นายพงศกร แสงหงษา and นางธิดารัตน์ มัทราช (the latter likely PEA side; not included as customer contact). PEA signatory นายศุภกร แสงศรีธร ผู้อำนวยการฝ่ายพัฒนาธุรกิจ.",
+    "Original p.30 calc sheet prints arrears as '-56,787.00' (negative sign) — treated as amount to be billed.",
+    "Original PDF pages 13-26 are ID card, house registration, DBD certificate and shareholder list copies; not transcribed (personal data)."
+  ]
+}

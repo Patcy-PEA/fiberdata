@@ -56,7 +56,7 @@ const needsKm: ServiceType[] = ["DARK_FIBER", "SUBMARINE", "OPGW", "WAVELENGTH",
  * ค่าบริการรายเดือนของ 1 รายการ (ก่อนกฎขั้นต่ำ ADSS) ปัด 2 ตำแหน่ง
  * - Dark Fiber / OPGW / Submarine: core × km × อัตรา
  * - Wavelength: ความยาวคลื่น × km × อัตรา
- * - Bandwidth: (Mbps ÷ 2) × อัตรา × จำนวนวงจร — Mbps ต้องเป็นทวีคูณของ 2
+ * - Bandwidth: (Mbps ÷ 2) × อัตรา × จำนวนวงจร — คิดตาม Mbps จริง (เอกสารจริงมี 3 Mbps = 6,172.50)
  * - สถานที่: ตู้ × อัตรา
  * - ท่อร้อยสาย: km × อัตรา × ท่อย่อย
  */
@@ -83,12 +83,10 @@ export function lineMonthlyCharge(line: LineInput): Money {
     case "CONDUIT":
       amount = km.times(rate).times(qty);
       break;
-    case "BANDWIDTH": {
-      const units = qty.dividedBy(2);
-      if (!units.isInteger()) throw new Error(`Bandwidth ต้องเป็นทวีคูณของ 2 Mbps (ได้ ${qty.toString()})`);
-      amount = units.times(rate).times(line.circuitCount ?? 1);
+    case "BANDWIDTH":
+      // อัตราประกาศเป็น "ต่อ 2 Mbps" = 2,057.50 ต่อ Mbps (บ.33/2560 ครั้งที่ 2 เขียนแบบนี้)
+      amount = qty.dividedBy(2).times(rate).times(line.circuitCount ?? 1);
       break;
-    }
     case "SITE":
       amount = qty.times(rate);
       break;

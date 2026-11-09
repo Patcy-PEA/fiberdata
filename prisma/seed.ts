@@ -18,6 +18,7 @@ import {
   type QuantityUnit,
   type ServiceType,
 } from "../src/generated/prisma/client";
+import { seedContractFiles } from "./seed-contracts";
 
 const prisma = new PrismaClient({
   adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
@@ -446,6 +447,9 @@ async function main() {
   await seedRajaSolar(regionId);
   await seedBanpong();
   await seedTrue(regionId);
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date());
+  const imported = await seedContractFiles(prisma, regionId, root, today);
+  console.log(`นำเข้าสัญญาจาก data/contracts: ${imported} ไฟล์`);
   const n = await verifyPhaseTotals();
 
   const counts = {

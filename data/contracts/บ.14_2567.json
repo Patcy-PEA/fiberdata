@@ -1,0 +1,126 @@
+{
+  "contractNo": "บ.14/2567",
+  "customer": {
+    "companyName": "บริษัท โตโยต้า มอเตอร์ ประเทศไทย จำกัด (โรงงานบ้านโพธิ์)",
+    "taxId": "0105505001679",
+    "customerGroup": null,
+    "address": "186/1 หมู่ที่ 1 ถนนทางรถไฟเก่า ตำบลสำโรงใต้ อำเภอพระประแดง จังหวัดสมุทรปราการ รหัสไปรษณีย์ 10130",
+    "contacts": [
+      { "name": "นาย พีระยุทธ พละกุล", "role": "COORDINATOR", "phone": "081-751-4414", "email": "ppalakul@toyota.co.th / utilitybanpho@toyota.co.th", "unit": "ยูทิลิตี้" },
+      { "name": "นาย ไพรทิพย์ น้อยท่าทอง", "role": "OPERATIONS", "phone": "089-164-9928", "email": "pnoithat@toyota.co.th", "unit": "ยูทิลิตี้" },
+      { "name": "นาย ทองพูล เหลาแหลม", "role": "FINANCE", "phone": "087-860-7435", "email": "tlhaolha@toyota.co.th", "unit": "ยูทิลิตี้" },
+      { "name": "นาย ธวัชชัย อารมณ์", "role": "CONTRACT", "phone": "086-924-5405", "email": "tarrom@toyota.co.th", "unit": "ยูทิลิตี้" },
+      { "name": "นาย สานันท์ นุ่นสง", "role": "SIGNATORY", "phone": null, "email": null, "unit": "ผู้อำนวยการฝ่ายบริหารโรงงานบ้านโพธิ์" },
+      { "name": "นาย สถาพร แสงกำพลี", "role": "WITNESS", "phone": null, "email": null, "unit": null }
+    ]
+  },
+  "signedDate": "2024-10-31",
+  "startDate": "2023-03-15",
+  "endDate": "2028-12-31",
+  "autoRenewYears": 3,
+  "guaranteeType": "E_LG",
+  "paymentDays": 45,
+  "regionHint": {
+    "province": "ฉะเชิงเทรา",
+    "district": "บ้านโพธิ์",
+    "regionCode": null,
+    "source": "ที่อยู่โรงงาน 99 หมู่ 2 ต.ลาดขวาง อ.บ้านโพธิ์ จ.ฉะเชิงเทรา 24140 (หนังสือ UWB 011/2567 ผนวก 2 และแบบฟอร์มผู้ประสานงาน ผนวก 8); สถานีไฟฟ้าคลองใหม่. regionCode not stated in documents."
+  },
+  "revisions": [
+    {
+      "revisionNo": 0,
+      "revisionType": "ORIGINAL",
+      "signedDate": "2024-10-31",
+      "documentRefs": [
+        "หนังสือ กฟภ. ที่ มท 5303.14/5930 ลว. 21 ก.พ. 2567 (ผนวก 1 เสนอค่าบริการ)",
+        "หนังสือ บริษัท ที่ UWB 011/2567 ลว. 5 มี.ค. 2567 (ผนวก 2 แจ้งยืนยันการใช้บริการ)"
+      ],
+      "totalContractValue": "5488781.06",
+      "guaranteeAmount": "548879.00",
+      "sourceFile": "บ.14_2567 โตโยต้า มอเตอร์ ประเทศไทย (บ้านโพธิ์).pdf",
+      "detailLevel": "FULL",
+      "phases": [
+        {
+          "phaseNo": 1,
+          "effectiveStart": "2023-03-15",
+          "effectiveEnd": "2026-12-31",
+          "monthlyTotal": "120504.40",
+          "lines": [
+            { "serviceType": "DARK_FIBER", "cableType": null, "origin": "ODF สถานีไฟฟ้าคลองใหม่", "destination": "Outdoor ODF บริเวณด้านหน้า บริษัท โตโยต้า มอเตอร์ ประเทศไทย จำกัด โรงงานบ้านโพธิ์", "quantity": "2", "quantityUnit": "CORE", "circuitCount": null, "coreNumbers": [], "distanceKm": "7.378", "rate": "1100.00", "monthlyAmount": "16231.60", "note": null },
+            { "serviceType": "DARK_FIBER", "cableType": null, "origin": "ODF บริเวณด้านหน้า บริษัท โตโยต้า มอเตอร์ ประเทศไทย จำกัด โรงงานบ้านโพธิ์", "destination": "อาคารควบคุม บริษัท โตโยต้า มอเตอร์ ประเทศไทย จำกัด โรงงานบ้านโพธิ์", "quantity": "2", "quantityUnit": "CORE", "circuitCount": null, "coreNumbers": [], "distanceKm": "0.624", "rate": "1100.00", "monthlyAmount": "1372.80", "note": null },
+            { "serviceType": "DARK_FIBER", "cableType": null, "origin": "ค่าบำรุงรักษา (กรณีใช้บริการไม่ถึง 30 Cores.km)", "destination": null, "quantity": null, "quantityUnit": null, "circuitCount": null, "coreNumbers": [], "distanceKm": null, "rate": null, "monthlyAmount": "11750.00", "note": "ค่าบำรุงรักษา fixed amount printed as table row 3 of Dark Fiber table; no rate/qty given" },
+            { "serviceType": "BANDWIDTH", "cableType": null, "origin": "สถานีไฟฟ้าคลองใหม่", "destination": null, "quantity": "4", "quantityUnit": "MBPS", "circuitCount": 1, "coreNumbers": [], "distanceKm": null, "rate": "4115.00", "monthlyAmount": "8230.00", "note": null },
+            { "serviceType": "BANDWIDTH", "cableType": null, "origin": "สถานีไฟฟ้าบางปะกง 3", "destination": null, "quantity": "4", "quantityUnit": "MBPS", "circuitCount": 1, "coreNumbers": [], "distanceKm": null, "rate": "4115.00", "monthlyAmount": "8230.00", "note": null },
+            { "serviceType": "BANDWIDTH", "cableType": null, "origin": "สถานีไฟฟ้าบางวัว 1", "destination": null, "quantity": "4", "quantityUnit": "MBPS", "circuitCount": 1, "coreNumbers": [], "distanceKm": null, "rate": "4115.00", "monthlyAmount": "8230.00", "note": null },
+            { "serviceType": "BANDWIDTH", "cableType": null, "origin": "สถานีไฟฟ้าบางวัว 2", "destination": null, "quantity": "4", "quantityUnit": "MBPS", "circuitCount": 1, "coreNumbers": [], "distanceKm": null, "rate": "4115.00", "monthlyAmount": "8230.00", "note": null },
+            { "serviceType": "BANDWIDTH", "cableType": null, "origin": "สถานีไฟฟ้าบางสมัคร 2", "destination": null, "quantity": "4", "quantityUnit": "MBPS", "circuitCount": 1, "coreNumbers": [], "distanceKm": null, "rate": "4115.00", "monthlyAmount": "8230.00", "note": null },
+            { "serviceType": "SITE", "cableType": null, "origin": "สถานีไฟฟ้าคลองใหม่", "destination": null, "quantity": "1", "quantityUnit": "CABINET", "circuitCount": null, "coreNumbers": [], "distanceKm": null, "rate": "10000.00", "monthlyAmount": "10000.00", "note": null },
+            { "serviceType": "SITE", "cableType": null, "origin": "สถานีไฟฟ้าบางปะกง 3", "destination": null, "quantity": "1", "quantityUnit": "CABINET", "circuitCount": null, "coreNumbers": [], "distanceKm": null, "rate": "10000.00", "monthlyAmount": "10000.00", "note": null },
+            { "serviceType": "SITE", "cableType": null, "origin": "สถานีไฟฟ้าบางวัว 1", "destination": null, "quantity": "1", "quantityUnit": "CABINET", "circuitCount": null, "coreNumbers": [], "distanceKm": null, "rate": "10000.00", "monthlyAmount": "10000.00", "note": null },
+            { "serviceType": "SITE", "cableType": null, "origin": "สถานีไฟฟ้าบางวัว 2", "destination": null, "quantity": "1", "quantityUnit": "CABINET", "circuitCount": null, "coreNumbers": [], "distanceKm": null, "rate": "10000.00", "monthlyAmount": "10000.00", "note": null },
+            { "serviceType": "SITE", "cableType": null, "origin": "สถานีไฟฟ้าบางสมัคร 2", "destination": null, "quantity": "1", "quantityUnit": "CABINET", "circuitCount": null, "coreNumbers": [], "distanceKm": null, "rate": "10000.00", "monthlyAmount": "10000.00", "note": null }
+          ]
+        }
+      ],
+      "billingNotes": "ค่าก่อสร้าง (ประมาณการ) 2,475,000.00 / ค่าก่อสร้าง (จริง) 1,364,612.00 / ค่าบริการรับล่วงหน้า 1,110,388.00 (ex-VAT). ยกเว้นค่าบริการรายเดือนจากค่าก่อสร้างจริง 15 มี.ค. 2566–23 ก.พ. 2567 = 1,364,612.00 (DF 327,506.88 / BW 463,968.08 / สถานที่ 573,137.04); ยกเว้นจากค่าบริการรับล่วงหน้า 24 ก.พ. 2567–30 พ.ย. 2567 = 1,110,388.00 (DF 266,493.12 / BW 377,531.92 / สถานที่ 466,362.96). เริ่มชำระเดือน พ.ย. 2567 = 1,171.06; ตั้งแต่ ธ.ค. 2567 = 120,504.40/เดือน. ค่าบริการ 1 ธ.ค. 2567–31 ธ.ค. 2569 = 3,013,781.06. สัดส่วน DF 24% / BW 34% / สถานที่ 42%."
+    },
+    {
+      "revisionNo": 1,
+      "revisionType": "ATTACHMENT_CHANGE",
+      "signedDate": null,
+      "documentRefs": [
+        "หนังสือ กฟภ. ที่ มท 5303.14/29024 ลว. 22 ก.ย. 2568 (เสนอค่าบริการ)",
+        "หนังสือ บริษัท ที่ UWB 053/2568 ลว. 14 พ.ย. 2568 (แจ้งยืนยันการใช้บริการ; กฟภ. รับ 21 พ.ย. 2568)"
+      ],
+      "totalContractValue": "1575445.50",
+      "guaranteeAmount": "157545.00",
+      "sourceFile": "บ.14_2567 โตโยต้า มอเตอร์ ประเทศไทย (บ้านโพธิ์) (แก้ไข ครั้งที่ 1).pdf",
+      "detailLevel": "FULL",
+      "phases": [
+        {
+          "phaseNo": 1,
+          "effectiveStart": "2025-08-31",
+          "effectiveEnd": "2028-12-31",
+          "monthlyTotal": "39354.40",
+          "lines": [
+            { "serviceType": "DARK_FIBER", "cableType": null, "origin": "ODF สถานีไฟฟ้าคลองใหม่", "destination": "Outdoor ODF บริเวณด้านหน้า บริษัท โตโยต้า มอเตอร์ ประเทศไทย จำกัด (โรงงานบ้านโพธิ์)", "quantity": "2", "quantityUnit": "CORE", "circuitCount": null, "coreNumbers": [], "distanceKm": "7.378", "rate": "1100.00", "monthlyAmount": "16231.60", "note": null },
+            { "serviceType": "DARK_FIBER", "cableType": null, "origin": "Outdoor ODF บริเวณด้านหน้าบริษัท โตโยต้า มอเตอร์ ประเทศไทย จำกัด (โรงงานบ้านโพธิ์)", "destination": "อาคารควบคุมบริษัท โตโยต้า มอเตอร์ ประเทศไทย จำกัด (โรงงานบ้านโพธิ์)", "quantity": "2", "quantityUnit": "CORE", "circuitCount": null, "coreNumbers": [], "distanceKm": "0.624", "rate": "1100.00", "monthlyAmount": "1372.80", "note": null },
+            { "serviceType": "DARK_FIBER", "cableType": null, "origin": "ค่าบำรุงรักษา (กรณี ใช้บริการไม่ถึง 30 Cores.km)", "destination": null, "quantity": null, "quantityUnit": null, "circuitCount": null, "coreNumbers": [], "distanceKm": null, "rate": null, "monthlyAmount": "11750.00", "note": "ค่าบำรุงรักษา fixed amount printed as table row 3 of Dark Fiber table; no rate/qty given" },
+            { "serviceType": "SITE", "cableType": null, "origin": "สถานีไฟฟ้าคลองใหม่", "destination": null, "quantity": "1", "quantityUnit": "CABINET", "circuitCount": null, "coreNumbers": [], "distanceKm": null, "rate": "10000.00", "monthlyAmount": "10000.00", "note": null }
+          ]
+        }
+      ],
+      "billingNotes": "เหตุ: กฟภ. ปรับปรุงระบบสื่อสารเพื่อรองรับการเชื่อมต่อสถานีไฟฟ้าแรงสูงคลองใหม่ (กฟผ.) แล้วเสร็จ 31 ส.ค. 2568 — Bandwidth ทั้ง 5 วงจรและสถานที่ 4 แห่ง (บางปะกง 3, บางวัว 1, บางวัว 2, บางสมัคร 2) ถูกยกเลิก. สัดส่วน DF 74.6% / BW 0% / สถานที่ 25.4%. บริษัทชำระตามอัตราเดิม 120,504.40 ช่วง 31 ส.ค. 2568–30 พ.ย. 2568 รวม 365,400.44 → ชำระเกิน 246,067.74; งดเว้นค่าบริการ 1 ธ.ค. 2568–7 มิ.ย. 2569 รวม 245,309.09; เริ่มชำระเดือน มิ.ย. 2569 = 29,413.06 (8–30 มิ.ย. 30,171.71 หักเครดิตคงเหลือ 758.65); ตั้งแต่ ก.ค. 2569 = 39,354.40/เดือน (ex-VAT)."
+    }
+  ],
+  "checks": [
+    "Rev0 phase1: lines sum 16,231.60+1,372.80+11,750.00 (DF 29,354.40) + 5×8,230.00 (BW 41,150.00) + 5×10,000.00 (SITE 50,000.00) = 120,504.40 == monthlyTotal ✓",
+    "Rev0 DF formula: 2×7.378×1,100 = 16,231.60 ✓; 2×0.624×1,100 = 1,372.80 ✓; maintenance row 11,750.00 has no formula (n/a)",
+    "Rev0 BW formula: 4 Mbps = 2×2 Mbps × 4,115 × 1 circuit = 8,230.00 ✓ (×5)",
+    "Rev0 SITE formula: 1 × 10,000 = 10,000.00 ✓ (×5)",
+    "Rev0 contract value: 120,504.40 × 45 months (1 เม.ย. 2566–31 ธ.ค. 2569) + 120,504.40×17/31 (15–31 มี.ค. 2566 = 66,083.06) = 5,488,781.06 ✓",
+    "Rev0 guarantee: 10% × 5,488,781.06 = 548,878.106 → rounded up 548,879.00 ✓",
+    "Rev1 phase1: 16,231.60+1,372.80+11,750.00+10,000.00 = 39,354.40 == monthlyTotal ✓",
+    "Rev1 formula: DF rows ✓ (same as rev0); SITE 1×10,000 ✓",
+    "Rev1 contract value: 39,354.40 × 40 months (1 ก.ย. 2568–31 ธ.ค. 2571) + 39,354.40/31 (31 ส.ค. 2568 = 1,269.50) = 1,575,445.50 ✓",
+    "Rev1 guarantee: 10% × 1,575,445.50 = 157,544.55 → rounded up 157,545.00 ✓",
+    "Rev1 billing: overpaid 365,400.44 − (3×39,354.40 + 1,269.50 = 119,332.70) = 246,067.74 ✓; waiver 6×39,354.40 + 7/30×39,354.40 (9,182.69) = 245,309.09 ✓; June 2569 bill 30,171.71 − 758.65 = 29,413.06 ✓"
+  ],
+  "notes": [
+    "taxId taken from 'ทะเบียนเลขที่ 0105505001679' (juristic registration no.) on contract p.1; the documents do not label it explicitly as เลขประจำตัวผู้เสียภาษี.",
+    "customer.address is the registered head office from contract p.1; the factory / document delivery address is 99 หมู่ 2 ต.ลาดขวาง อ.บ้านโพธิ์ จ.ฉะเชิงเทรา 24140.",
+    "customerGroup is not stated in the documents (null). Context: fiber built to connect the company's power system with PEA's (likely an electricity user / parallel connection) but not stated as a category.",
+    "regionCode is not stated in the documents (null).",
+    "Contract signed 31 ต.ค. 2567 (2024-10-31) but effective retroactively from First Synchronization 15 มี.ค. 2566 (2023-03-15). Original end date 31 ธ.ค. 2569 (2026-12-31); revision 1 extends it to 31 ธ.ค. 2571 (2028-12-31), auto-renew 3 years from 1 ม.ค. 2572 (original auto-renew was from 1 ม.ค. 2570).",
+    "Revision 0 phase effectiveEnd kept at 2026-12-31 as printed in the original; in practice superseded by revision 1 from 2025-08-31.",
+    "Revision 1 is a เอกสารแนบท้าย (เปลี่ยนแปลงการใช้บริการ ครั้งที่ 1) under ข้อ 1.3 with no signature page / signing date, so signedDate = null. Effective 31 ส.ค. 2568. Customer confirmation letter UWB 053/2568 dated 14 พ.ย. 2568.",
+    "cableType for Dark Fiber not stated in the documents (null); rate 1,100 suggests ADSS/Fig-8.",
+    "The ค่าบำรุงรักษา 11,750.00 row (กรณีใช้บริการไม่ถึง 30 Cores.km) has no rate rule in the brief; total used is 16.004 core-km. It is not equal to a top-up to 30 core-km (30×1,100 − 17,604.40 = 15,395.60), so it appears to be a separate fixed fee. Recorded as a DARK_FIBER line with rate/quantity null.",
+    "Original ผนวก 4 Bandwidth table gives only ต้นทาง (no ปลายทาง), so destination = null.",
+    "Original summary sheet states duration '3 ปี 9 เดือน 16 วัน' for 15 มี.ค. 2566–31 ธ.ค. 2569 (minor counting convention; values reconcile).",
+    "Text layer of revision 1 p.5 shows the site total garbled as '1 | 0 | ,000.00'; PNG confirms 10,000.00.",
+    "Email 'tlhaolha@toyota.co.th' transcribed as printed (clear on revision 1 p.8).",
+    "PEA-side witness on the original signature page: นางสาวเกษรบัว ศิริทรัพย์ (not listed as a customer contact). PEA signatory: นายศุภกร แสงศรีธร, ผู้อำนวยการฝ่ายพัฒนาธุรกิจ. Customer signatory นายสานันท์ นุ่นสง signed under power of attorney dated 23 ก.พ. 2567.",
+    "Original contract pages 5–7 and 19–21 (legal boilerplate / blank test forms ผนวก 5–7) were not transcribed."
+  ]
+}

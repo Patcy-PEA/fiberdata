@@ -132,6 +132,7 @@ model Region {
   districtOverrides DistrictRegionOverride[]
   fiberSegments     FiberSegment[]
   conduitRoutes     ConduitRoute[]
+  contracts         Contract[]
 }
 
 /// จังหวัด → เขตปริยาย; ถ้าบางอำเภออยู่คนละเขต (ราชบุรี) ใช้ DistrictRegionOverride
@@ -224,6 +225,9 @@ model Contract {
   paymentDays      Int            @default(45)
   /// ดอกเบี้ยค้างชำระต่อปี คิดรายวัน
   lateInterestRate Decimal        @default(0.15) @db.Decimal(5, 4)
+  /// เขตหลักของสัญญา (จากจังหวัดที่ตั้งลูกค้า/เส้นทาง) — ใช้เมื่อสัญญาไม่มีช่วงสาย เช่น Bandwidth อย่างเดียว
+  regionId         String?
+  region           Region?        @relation(fields: [regionId], references: [id])
   note             String?
   createdAt        DateTime       @default(now())
   updatedAt        DateTime       @updatedAt
@@ -290,6 +294,8 @@ model ServiceLineItem {
   distanceKm     Decimal?      @db.Decimal(10, 3)
   rate           Decimal?      @db.Decimal(12, 2)
   monthlyAmount  Decimal       @db.Decimal(14, 2)
+  /// สัดส่วนที่สัญญานี้รับผิดชอบเมื่อใช้ร่วมกับรายอื่น (หารเท่ากัน 2 ราย = 0.5); null = รับผิดชอบเต็ม
+  shareRatio     Decimal?      @db.Decimal(9, 6)
   fiberSegmentId String?
   fiberSegment   FiberSegment? @relation(fields: [fiberSegmentId], references: [id])
   note           String?

@@ -103,7 +103,7 @@ function Stats({ c }: { c: CustomerDetail }) {
         {c.regions.length || c.provinces.length ? (
           <dl className="flex flex-col gap-2">
             <div className="flex items-center gap-3">
-              <dt className="w-12 shrink-0 text-[13px] text-ink-muted">เขต</dt>
+              <dt className="sr-only">เขต</dt>
               <dd className="flex flex-wrap gap-1">
                 {c.regions.length ? c.regions.map((r) => <RegionBadge key={r.code} region={r} />) : <span className="text-sm text-ink-subtle">—</span>}
               </dd>

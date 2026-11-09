@@ -1,0 +1,553 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>Fiber Data — Dashboard</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&amp;display=swap">
+<style>
+  body { margin: 0; font-family: 'Anuphan', sans-serif; }
+  a { color: inherit; text-decoration: none; }
+  button { font-family: 'Anuphan', sans-serif; color: inherit; }
+  .fd-hero { position: absolute; top: 0; left: 0; right: 0; height: 540px; background: url(/_blob/f7a4cd2a24b7fbe600bcc290458b9641) right top / cover no-repeat; pointer-events: none; z-index: 0; -webkit-mask-image: linear-gradient(to bottom, #000 62%, transparent 100%); mask-image: linear-gradient(to bottom, #000 62%, transparent 100%); }
+  .fd-tint { position: absolute; inset: 0; pointer-events: none; z-index: 0; background: linear-gradient(to bottom, rgba(124, 92, 214, 0.05), rgba(124, 92, 214, 0.015) 55%, transparent); }
+  .fd-card { background: #FFFFFF; border: 1px solid #ECE7DC; border-radius: 14px; box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04); }
+  .fd-nav { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; border: none; border-radius: 10px; background: transparent; color: #4B5563; font-size: 15px; text-align: left; cursor: pointer; }
+  .fd-nav:hover { background: #F4F1FA; }
+  .fd-label { font-size: 12px; font-weight: 600; letter-spacing: 0.06em; color: #8F897A; margin: 20px 12px 6px; }
+  .fd-select { display: flex; align-items: center; gap: 8px; min-height: 40px; box-sizing: border-box; padding: 0 12px 0 14px; background: #FFFFFF; border: 1px solid #E3DED2; border-radius: 10px; font-size: 14px; color: #374151; cursor: pointer; }
+  .fd-select:hover { border-color: #C9BEE6; }
+  .fd-click { cursor: pointer; transition: border-color .15s ease, box-shadow .15s ease, transform .15s ease; }
+  .fd-click:hover { border-color: #CFC4EC; box-shadow: 0 6px 18px rgba(76, 56, 140, 0.10); }
+  .fd-click:focus-visible, .fd-select:focus-visible, .fd-nav:focus-visible, .fd-row:focus-visible { outline: 2px solid #7E5FD6; outline-offset: 2px; }
+  .fd-row { display: flex; gap: 12px; width: 100%; padding: 14px 8px; margin: 0 -8px; border: none; background: transparent; border-radius: 10px; text-align: left; cursor: pointer; }
+  .fd-row:hover { background: #F7F4FC; }
+  .fd-menu { position: absolute; top: calc(100% + 6px); background: #FFFFFF; border: 1px solid #E7E1F2; border-radius: 12px; box-shadow: 0 12px 32px rgba(30, 20, 70, 0.14); padding: 6px; z-index: 30; }
+  .fd-opt { display: block; width: 100%; text-align: left; padding: 9px 12px; border: none; background: transparent; border-radius: 8px; font-size: 14px; cursor: pointer; white-space: nowrap; }
+  .fd-opt:hover { background: #F4F1FA; }
+</style>
+</helmet>
+
+<div style="display: flex; flex-wrap: wrap; min-height: 100vh; background-color: {{bg}}; color: #1F2430;">
+
+  <aside style="flex: 0 0 248px; background: #FFFFFF; border-right: 1px solid #ECE7DC; padding: 22px 14px; display: flex; flex-direction: column; box-sizing: border-box;">
+    <div style="padding: 0 6px 14px; border-bottom: 1px solid #F1EDE3; margin-bottom: 6px;">
+      <img src="/_blob/eacee43baf6c306ed913226157bac864" alt="Fiber Data" style="display: block; width: 210px; height: 48px; object-fit: cover; object-position: 50% 41%;">
+    </div>
+    <sc-for list="{{ navGroups }}" as="g" hint-placeholder-count="4">
+      <p class="fd-label">{{ g.label }}</p>
+      <sc-for list="{{ g.items }}" as="n" hint-placeholder-count="2">
+        <button class="fd-nav" style="{{ n.style }}" onClick="{{ n.go }}" aria-current="{{ n.current }}">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ n.icon }}"></path></svg>
+          {{ n.label }}
+        </button>
+      </sc-for>
+    </sc-for>
+    <p style="margin: auto 12px 0; padding-top: 24px; font-size: 13px; color: #8F897A; line-height: 1.5;">Better Connections<br>Brighter Tomorrow</p>
+  </aside>
+
+  <main style="flex: 999 1 560px; min-width: 0; position: relative; background-color: #FFFFFF;">
+    <div class="fd-tint" aria-hidden="true"></div>
+    <div class="fd-hero" aria-hidden="true"></div>
+
+    <sc-if value="{{ anyMenu }}" hint-placeholder-val="{{ false }}">
+      <button aria-label="ปิดเมนู" onClick="{{ closeMenus }}" style="position: fixed; inset: 0; z-index: 20; background: transparent; border: none; cursor: default;"></button>
+    </sc-if>
+
+    <div style="position: relative; z-index: 1; padding: 24px 36px 64px; max-width: 1280px; box-sizing: border-box;">
+
+      <header style="display: flex; align-items: center; gap: 12px; margin-bottom: 32px; padding: 12px 6px;">
+        <div style="flex: 1 1 auto; min-width: 0;">
+          <h1 style="font-size: 38px; font-weight: 700; line-height: 1.15; letter-spacing: -0.01em; margin: 0 0 6px; color: {{primary}};">{{ pageTitle }}</h1>
+          <p style="margin: 0; color: #6B7280; font-size: 16px;">{{ pageSub }}</p>
+        </div>
+
+        <div style="position: relative; z-index: 31;">
+          <button aria-label="การแจ้งเตือน" aria-expanded="{{ notiOpen }}" onClick="{{ toggleNoti }}" style="position: relative; width: 44px; height: 44px; border-radius: 10px; border: 1px solid #E3DED2; background: #FFFFFF; display: flex; align-items: center; justify-content: center; cursor: pointer;">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#374151" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 10a6 6 0 0 1 12 0c0 5 2 6 2 6H4s2-1 2-6"></path><path d="M10 20a2 2 0 0 0 4 0"></path></svg>
+            <sc-if value="{{ hasUnread }}" hint-placeholder-val="{{ true }}">
+              <span aria-hidden="true" style="position: absolute; top: 10px; right: 11px; width: 8px; height: 8px; border-radius: 50%; background: {{secondary}}; border: 1.5px solid #FFFFFF;"></span>
+            </sc-if>
+          </button>
+          <sc-if value="{{ notiOpen }}" hint-placeholder-val="{{ false }}">
+            <div class="fd-menu" style="right: 0; width: 340px;">
+              <div style="display: flex; align-items: center; justify-content: space-between; padding: 8px 10px 10px;">
+                <p style="margin: 0; font-size: 15px; font-weight: 600;">การแจ้งเตือน</p>
+                <button onClick="{{ markRead }}" style="border: none; background: none; font-size: 13px; color: {{primary}}; cursor: pointer; padding: 4px;">ทำเครื่องหมายว่าอ่านแล้ว</button>
+              </div>
+              <sc-for list="{{ notis }}" as="nt" hint-placeholder-count="3">
+                <div style="display: flex; gap: 10px; padding: 10px; border-top: 1px solid #F1EDE3;">
+                  <span aria-hidden="true" style="flex: 0 0 8px; height: 8px; margin-top: 7px; border-radius: 50%; background: {{ nt.dot }};"></span>
+                  <div>
+                    <p style="margin: 0; font-size: 14px; line-height: 1.45;">{{ nt.text }}</p>
+                    <p style="margin: 2px 0 0; font-size: 12px; color: #6B7280;">{{ nt.time }}</p>
+                  </div>
+                </div>
+              </sc-for>
+            </div>
+          </sc-if>
+        </div>
+
+        <div style="position: relative; z-index: 31;">
+          <button aria-label="บัญชีผู้ใช้: กบท." aria-expanded="{{ userOpen }}" onClick="{{ toggleUser }}" style="width: 44px; height: 44px; border-radius: 50%; border: 2px solid #FFFFFF; box-shadow: 0 0 0 1px #E3DED2; background: {{primary}}; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 600; line-height: 1; padding: 1px 0 0; box-sizing: border-box; cursor: pointer;">กบ</button>
+          <sc-if value="{{ userOpen }}" hint-placeholder-val="{{ false }}">
+            <div class="fd-menu" style="right: 0; width: 220px;">
+              <div style="padding: 8px 12px 10px; border-bottom: 1px solid #F1EDE3; margin-bottom: 4px;">
+                <p style="margin: 0; font-size: 14px; font-weight: 600;">กองธุรกิจบริหารสินทรัพย์</p>
+                <p style="margin: 2px 0 0; font-size: 12px; color: #6B7280;">สิทธิ์: กบท. (บริหารสัญญา)</p>
+              </div>
+              <button class="fd-opt" onClick="{{ closeMenus }}">โปรไฟล์</button>
+              <button class="fd-opt" onClick="{{ closeMenus }}">ตั้งค่าการแจ้งเตือน</button>
+              <button class="fd-opt" onClick="{{ closeMenus }}" style="color: #A32D2D;">ออกจากระบบ</button>
+            </div>
+          </sc-if>
+        </div>
+      </header>
+
+      <sc-if value="{{ isDashboard }}" hint-placeholder-val="{{ true }}">
+
+      <p style="margin: 0 0 14px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; font-weight: 500; letter-spacing: 0.04em; color: #7A6FA3;"><span aria-hidden="true" style="width: 18px; height: 3px; border-radius: 2px; background: {{secondary}};"></span>วันศุกร์ที่ 6 พฤศจิกายน 2569<span style="color: #B5ADCB;">·</span>กำลังแสดง {{ scopeLabel }}</p>
+
+      <sc-if value="{{ hasRegion }}" hint-placeholder-val="{{ false }}">
+        <section aria-label="ข้อมูลเขตที่เลือก" class="fd-card" style="display: flex; flex-wrap: wrap; align-items: center; gap: 20px; padding: 18px 22px; margin-bottom: 16px; border-color: #D9CFF0; background: linear-gradient(90deg, #F6F2FD, #FFFFFF 70%);">
+          <div style="display: flex; align-items: center; gap: 14px; flex: 1 1 320px; min-width: 0;">
+            <div style="width: 52px; height: 52px; border-radius: 14px; background: {{primary}}; color: #FFFFFF; display: flex; flex-direction: column; align-items: center; justify-content: center; flex-shrink: 0; line-height: 1.1;">
+              <span style="font-size: 11px; opacity: 0.8;">เขต</span>
+              <span style="font-size: 15px; font-weight: 700;">{{ regionShort }}</span>
+            </div>
+            <div style="min-width: 0;">
+              <p style="margin: 0; font-size: 18px; font-weight: 600;">{{ regionCode }} {{ regionCity }}</p>
+              <p style="margin: 3px 0 0; font-size: 13px; color: #6B7280; line-height: 1.5;">{{ regionProv }}</p>
+            </div>
+          </div>
+          <div style="display: flex; flex-wrap: wrap; gap: 10px;">
+            <sc-for list="{{ regionStats }}" as="rs" hint-placeholder-count="4">
+              <div style="min-width: 96px; padding: 10px 14px; border-radius: 10px; background: #FFFFFF; border: 1px solid #ECE7DC;">
+                <p style="margin: 0 0 2px; font-size: 12px; color: #6B7280;">{{ rs.k }}</p>
+                <p style="margin: 0; font-size: 17px; font-weight: 600;">{{ rs.v }}</p>
+              </div>
+            </sc-for>
+          </div>
+          <button class="fd-select" onClick="{{ clearRegion }}">ดูทุกเขต</button>
+        </section>
+      </sc-if>
+
+      <section aria-label="ตัวเลขสรุป" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 16px; margin-bottom: 20px;">
+        <sc-for list="{{ kpis }}" as="k" hint-placeholder-count="5">
+          <button class="fd-card fd-click" onClick="{{ k.open }}" style="padding: 18px 20px; text-align: left; font-size: inherit;">
+            <span style="display: flex; align-items: center; gap: 10px; margin-bottom: 14px;">
+              <span style="width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; background: {{ k.chip }};">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="{{ k.stroke }}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ k.icon }}"></path></svg>
+              </span>
+              <span style="font-size: 14px; color: #6B7280;">{{ k.label }}</span>
+            </span>
+            <span style="display: block; font-size: 28px; font-weight: 600; margin: 0 0 8px;">{{ k.value }}</span>
+            <span style="display: block; font-size: 13px; color: #6B7280;"><span style="font-weight: 600; color: {{ k.deltaColor }};">{{ k.delta }}</span> {{ k.note }}</span>
+          </button>
+        </sc-for>
+      </section>
+
+      <div style="display: grid; grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr); gap: 20px; align-items: start;">
+
+        <div style="display: flex; flex-direction: column; gap: 20px; min-width: 0;">
+
+          <section class="fd-card" style="padding: 22px 24px;">
+            <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 22px;">
+              <div>
+                <h2 style="font-size: 17px; font-weight: 600; margin: 0 0 2px;">รายได้ตามประเภทบริการ</h2>
+                <p style="margin: 0; font-size: 13px; color: #6B7280;">ยอดเรียกเก็บประจำเดือน (ไม่รวม VAT) · กดแต่ละแถวเพื่อดูรายละเอียด</p>
+              </div>
+              <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <div style="position: relative; z-index: 31;">
+                  <button class="fd-select" aria-expanded="{{ monthOpen }}" onClick="{{ toggleMonth }}">{{ monthLabel }} <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
+                  <sc-if value="{{ monthOpen }}" hint-placeholder-val="{{ false }}">
+                    <div class="fd-menu" style="left: 0; width: 220px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px;">
+                      <sc-for list="{{ monthOpts }}" as="o" hint-placeholder-count="12">
+                        <button class="fd-opt" onClick="{{ o.pick }}" style="{{ o.style }}">{{ o.label }}</button>
+                      </sc-for>
+                    </div>
+                  </sc-if>
+                </div>
+                <div style="position: relative; z-index: 31;">
+                  <button class="fd-select" aria-expanded="{{ yearOpen }}" onClick="{{ toggleYear }}">{{ year }} <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
+                  <sc-if value="{{ yearOpen }}" hint-placeholder-val="{{ false }}">
+                    <div class="fd-menu" style="left: 0; width: 120px;">
+                      <sc-for list="{{ yearOpts }}" as="o" hint-placeholder-count="2">
+                        <button class="fd-opt" onClick="{{ o.pick }}" style="{{ o.style }}">{{ o.label }}</button>
+                      </sc-for>
+                    </div>
+                  </sc-if>
+                </div>
+                <div style="position: relative; z-index: 31;">
+                  <button class="fd-select" aria-expanded="{{ regionOpen }}" onClick="{{ toggleRegion }}">{{ regionLabel }} <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
+                  <sc-if value="{{ regionOpen }}" hint-placeholder-val="{{ false }}">
+                    <div class="fd-menu" style="right: 0; width: 260px; max-height: 340px; overflow-y: auto;">
+                      <sc-for list="{{ regionOpts }}" as="o" hint-placeholder-count="13">
+                        <button class="fd-opt" onClick="{{ o.pick }}" style="{{ o.style }}">{{ o.label }}</button>
+                      </sc-for>
+                    </div>
+                  </sc-if>
+                </div>
+              </div>
+            </div>
+
+            <div style="display: flex; flex-direction: column; gap: 6px;">
+              <sc-for list="{{ services }}" as="s" hint-placeholder-count="4">
+                <button class="fd-row" onClick="{{ s.open }}" style="display: grid; grid-template-columns: 120px 1fr 72px 44px; align-items: center; gap: 14px; padding: 10px 8px;">
+                  <span style="font-size: 14px;">{{ s.label }}</span>
+                  <span style="display: block; height: 8px; background: #F1EDE3; border-radius: 999px; overflow: hidden;"><span style="display: block; height: 100%; width: {{ s.w }}; border-radius: 999px; background: {{ s.color }};"></span></span>
+                  <span style="text-align: right; font-size: 14px; font-weight: 600;">{{ s.value }}</span>
+                  <span style="text-align: right; font-size: 13px; color: #8F897A;">{{ s.pct }}</span>
+                </button>
+              </sc-for>
+            </div>
+
+            <div style="display: flex; align-items: baseline; justify-content: space-between; margin-top: 16px; padding-top: 16px; border-top: 1px solid #F1EDE3;">
+              <span style="font-size: 14px; font-weight: 600;">รวมทั้งหมด</span>
+              <span style="font-size: 20px; font-weight: 600; color: {{primary}};">{{ revTotal }}</span>
+            </div>
+          </section>
+
+          <section class="fd-card" style="padding: 22px 24px;">
+            <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 18px;">
+              <div>
+                <h2 style="font-size: 17px; font-weight: 600; margin: 0 0 2px;">อัตราการใช้ core ทั้งโครงข่าย</h2>
+                <p style="margin: 0; font-size: 13px; color: #6B7280;">{{ coreSub }}</p>
+              </div>
+              <p style="margin: 0; font-size: 26px; font-weight: 600; color: {{primary}};">{{ corePct }}</p>
+            </div>
+            <div role="img" aria-label="{{ coreAria }}" style="display: flex; height: 12px; border-radius: 999px; overflow: hidden; gap: 2px; margin-bottom: 16px;">
+              <div style="width: {{ coreUsedW }}; background: {{primary}};"></div>
+              <div style="width: {{ corePendW }}; background: {{secondary}};"></div>
+              <div style="flex: 1; background: #ECE7DC;"></div>
+            </div>
+            <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: 12px; align-items: end;">
+              <div><p style="margin: 0 0 2px; font-size: 13px; color: #6B7280; display: flex; align-items: center; gap: 6px;"><span style="width: 8px; height: 8px; border-radius: 2px; background: {{primary}};"></span>ใช้งาน</p><p style="margin: 0; font-size: 16px; font-weight: 600;">{{ coreUsed }}</p></div>
+              <div><p style="margin: 0 0 2px; font-size: 13px; color: #6B7280; display: flex; align-items: center; gap: 6px;"><span style="width: 8px; height: 8px; border-radius: 2px; background: {{secondary}};"></span>รอระบุ</p><p style="margin: 0; font-size: 16px; font-weight: 600;">{{ corePend }}</p></div>
+              <div><p style="margin: 0 0 2px; font-size: 13px; color: #6B7280; display: flex; align-items: center; gap: 6px;"><span style="width: 8px; height: 8px; border-radius: 2px; background: #D3CDBF;"></span>ว่าง</p><p style="margin: 0; font-size: 16px; font-weight: 600;">{{ coreFree }}</p></div>
+              <button class="fd-select" onClick="{{ openCore }}">ดูตามเขต <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg></button>
+            </div>
+          </section>
+
+        </div>
+
+        <section class="fd-card" style="padding: 22px 24px;">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
+            <h2 style="font-size: 17px; font-weight: 600; margin: 0;">ประวัติล่าสุด</h2>
+            <button onClick="{{ openHistAll }}" style="border: none; background: none; font-size: 14px; font-weight: 500; color: {{primary}}; cursor: pointer; padding: 8px 4px;">ดูทั้งหมด</button>
+          </div>
+          <sc-for list="{{ histTop }}" as="h" hint-placeholder-count="4">
+            <button class="fd-row" onClick="{{ h.open }}" style="border-bottom: 1px solid #F1EDE3; border-radius: 0;">
+              <span style="width: 36px; height: 36px; border-radius: 10px; background: {{ h.chip }}; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="{{ h.stroke }}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ h.icon }}"></path></svg>
+              </span>
+              <span style="min-width: 0;">
+                <span style="display: block; font-size: 15px; font-weight: 500;">{{ h.title }}</span>
+                <span style="display: block; margin-top: 3px; font-size: 13px; color: #6B7280;">{{ h.meta }}</span>
+              </span>
+            </button>
+          </sc-for>
+        </section>
+
+      </div>
+      </sc-if>
+
+      <sc-if value="{{ isPlaceholder }}" hint-placeholder-val="{{ false }}">
+        <section class="fd-card" style="padding: 56px 32px; text-align: center; max-width: 640px; margin: 24px auto 0;">
+          <div style="width: 56px; height: 56px; border-radius: 16px; background: #F2EDFB; display: flex; align-items: center; justify-content: center; margin: 0 auto 18px;">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="{{primary}}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ navIcon }}"></path></svg>
+          </div>
+          <h2 style="margin: 0 0 8px; font-size: 22px; font-weight: 600;">หน้า{{ pageTitle }} กำลังออกแบบ</h2>
+          <p style="margin: 0 0 24px; font-size: 15px; color: #6B7280; line-height: 1.6;">หน้านี้อยู่ในแผนออกแบบถัดไปของต้นแบบ Fiber Data<br>กลับไปที่ Dashboard เพื่อทดลองการใช้งานต่อได้</p>
+          <button onClick="{{ goDash }}" style="min-height: 44px; padding: 0 20px; border: none; border-radius: 10px; background: {{primary}}; color: #FFFFFF; font-size: 15px; font-weight: 500; cursor: pointer;">กลับไปที่ Dashboard</button>
+        </section>
+      </sc-if>
+
+    </div>
+  </main>
+
+  <sc-if value="{{ panelOpen }}" hint-placeholder-val="{{ false }}">
+    <button aria-label="ปิดรายละเอียด" onClick="{{ closePanel }}" style="position: fixed; inset: 0; z-index: 40; border: none; background: rgba(20, 16, 40, 0.28); cursor: default;"></button>
+    <aside role="dialog" aria-label="{{ panel.title }}" style="position: fixed; top: 0; right: 0; bottom: 0; width: min(440px, 100%); z-index: 41; background: #FFFFFF; box-shadow: -12px 0 40px rgba(20, 16, 40, 0.16); display: flex; flex-direction: column;">
+      <div style="display: flex; align-items: flex-start; gap: 12px; padding: 24px 24px 18px; border-bottom: 1px solid #F1EDE3;">
+        <div style="flex: 1; min-width: 0;">
+          <p style="margin: 0 0 4px; font-size: 13px; color: #7A6FA3; font-weight: 500;">{{ panel.eyebrow }}</p>
+          <h2 style="margin: 0; font-size: 21px; font-weight: 600; line-height: 1.3;">{{ panel.title }}</h2>
+          <p style="margin: 6px 0 0; font-size: 14px; color: #6B7280;">{{ panel.subtitle }}</p>
+        </div>
+        <button aria-label="ปิด" onClick="{{ closePanel }}" style="width: 44px; height: 44px; flex-shrink: 0; border-radius: 10px; border: 1px solid #E3DED2; background: #FFFFFF; display: flex; align-items: center; justify-content: center; cursor: pointer;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#374151" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg>
+        </button>
+      </div>
+
+      <div style="flex: 1; overflow-y: auto; padding: 20px 24px 28px; display: flex; flex-direction: column; gap: 22px;">
+
+        <sc-if value="{{ panel.hasBig }}" hint-placeholder-val="{{ true }}">
+          <div style="padding: 16px 18px; border-radius: 12px; background: #F7F4FC;">
+            <p style="margin: 0 0 2px; font-size: 13px; color: #6B7280;">{{ panel.bigLabel }}</p>
+            <p style="margin: 0; font-size: 30px; font-weight: 600; color: {{primary}};">{{ panel.big }}</p>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ panel.hasChart }}" hint-placeholder-val="{{ true }}">
+          <div>
+            <p style="margin: 0 0 12px; font-size: 14px; font-weight: 600;">{{ panel.chartTitle }}</p>
+            <div role="img" aria-label="{{ panel.chartAria }}" style="display: flex; align-items: flex-end; gap: 8px; height: 150px; padding-bottom: 4px; border-bottom: 1px solid #ECE7DC;">
+              <sc-for list="{{ panel.chart }}" as="c" hint-placeholder-count="6">
+                <div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; height: 100%;">
+                  <span style="font-size: 11px; color: #6B7280;">{{ c.val }}</span>
+                  <span style="display: block; width: 100%; max-width: 34px; height: {{ c.h }}; border-radius: 6px 6px 2px 2px; background: {{ c.color }};"></span>
+                </div>
+              </sc-for>
+            </div>
+            <div style="display: flex; gap: 8px; margin-top: 6px;">
+              <sc-for list="{{ panel.chart }}" as="c" hint-placeholder-count="6">
+                <span style="flex: 1; text-align: center; font-size: 12px; color: #6B7280;">{{ c.label }}</span>
+              </sc-for>
+            </div>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ panel.hasDiff }}" hint-placeholder-val="{{ false }}">
+          <div>
+            <p style="margin: 0 0 10px; font-size: 14px; font-weight: 600;">การเปลี่ยนแปลง</p>
+            <div style="display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 10px; align-items: center;">
+              <div style="padding: 12px 14px; border-radius: 10px; background: #F6F4F0;"><p style="margin: 0 0 2px; font-size: 12px; color: #6B7280;">ค่าเดิม</p><p style="margin: 0; font-size: 15px; font-weight: 500; text-decoration: line-through; color: #6B7280;">{{ panel.before }}</p></div>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#7A6FA3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+              <div style="padding: 12px 14px; border-radius: 10px; background: #F2EDFB;"><p style="margin: 0 0 2px; font-size: 12px; color: #6B7280;">ค่าใหม่</p><p style="margin: 0; font-size: 15px; font-weight: 600; color: {{primary}};">{{ panel.after }}</p></div>
+            </div>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ panel.hasRows }}" hint-placeholder-val="{{ true }}">
+          <div>
+            <p style="margin: 0 0 6px; font-size: 14px; font-weight: 600;">{{ panel.rowsTitle }}</p>
+            <sc-for list="{{ panel.rows }}" as="r" hint-placeholder-count="5">
+              <div style="padding: 12px 0; border-bottom: 1px solid #F1EDE3; background: {{ r.bg }};">
+                <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px;">
+                  <span style="font-size: 14px; font-weight: 500; min-width: 0;">{{ r.label }}</span>
+                  <span style="font-size: 14px; font-weight: 600; white-space: nowrap;">{{ r.value }}</span>
+                </div>
+                <sc-if value="{{ r.hasSub }}" hint-placeholder-val="{{ true }}">
+                  <p style="margin: 3px 0 0; font-size: 13px; color: #6B7280;">{{ r.sub }}</p>
+                </sc-if>
+                <sc-if value="{{ r.hasBar }}" hint-placeholder-val="{{ false }}">
+                  <span style="display: block; height: 6px; margin-top: 8px; background: #F1EDE3; border-radius: 999px; overflow: hidden;"><span style="display: block; height: 100%; width: {{ r.w }}; background: {{ r.color }}; border-radius: 999px;"></span></span>
+                </sc-if>
+              </div>
+            </sc-for>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ panel.hasKv }}" hint-placeholder-val="{{ false }}">
+          <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;">
+            <sc-for list="{{ panel.kv }}" as="kv" hint-placeholder-count="4">
+              <div style="padding: 12px 14px; border: 1px solid #ECE7DC; border-radius: 10px;">
+                <p style="margin: 0 0 2px; font-size: 12px; color: #6B7280;">{{ kv.k }}</p>
+                <p style="margin: 0; font-size: 15px; font-weight: 600;">{{ kv.v }}</p>
+              </div>
+            </sc-for>
+          </div>
+        </sc-if>
+
+        <p style="margin: 0; font-size: 12px; color: #8F897A;">ข้อมูลตัวอย่างสำหรับต้นแบบ ยังไม่เชื่อมต่อฐานข้อมูลจริง</p>
+      </div>
+    </aside>
+  </sc-if>
+</div>
+
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;primary&quot;:{&quot;editor&quot;:&quot;color&quot;,&quot;default&quot;:&quot;#0E2A47&quot;,&quot;options&quot;:[&quot;#0E2A47&quot;,&quot;#163B63&quot;,&quot;#1F2430&quot;]},&quot;secondary&quot;:{&quot;editor&quot;:&quot;color&quot;,&quot;default&quot;:&quot;#C69B2E&quot;,&quot;options&quot;:[&quot;#C69B2E&quot;,&quot;#B8902A&quot;,&quot;#DBC27E&quot;]},&quot;bg&quot;:{&quot;editor&quot;:&quot;color&quot;,&quot;default&quot;:&quot;#FBF7EF&quot;,&quot;options&quot;:[&quot;#FBF7EF&quot;,&quot;#FFFFFF&quot;,&quot;#F6F2E8&quot;]},&quot;$preview&quot;:{&quot;width&quot;:1440,&quot;height&quot;:1000}}">
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { month: 10, year: 2569, region: 'all', menu: null, panel: null, nav: 'dash', read: false };
+  }
+
+  renderVals() {
+    const P = this.props.primary ?? '#0E2A47';
+    const S = this.props.secondary ?? '#C69B2E';
+    const BG = this.props.bg ?? '#FBF7EF';
+    const st = this.state;
+    const set = (o) => this.setState(o);
+    const MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+    const REV = { 2569: [6.6, 7.5, 7.6, 7.7, 7.8, 8.0, 8.2, 8.4, 8.6, 11.79, 12.4], 2568: [5.8, 5.9, 6.0, 6.1, 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.7, 6.8] };
+    const SVC = [
+      { key: 'df', label: 'Dark Fiber', share: 0.62, color: P },
+      { key: 'bw', label: 'Bandwidth', share: 0.18, color: S },
+      { key: 'site', label: 'สถานที่', share: 0.12, color: '#6E8BA8' },
+      { key: 'duct', label: 'ท่อร้อยสาย', share: 0.08, color: '#DBC27E' }
+    ];
+    const REGIONS = [
+      ['กฟก.1', 'พระนครศรีอยุธยา', 12, 6120, 1980, 310], ['กฟก.2', 'ชลบุรี', 9, 5480, 2240, 420], ['กฟก.3', 'นครปฐม', 7, 4210, 1460, 180],
+      ['กฟฉ.1', 'อุดรธานี', 8, 6050, 1520, 260], ['กฟฉ.2', 'อุบลราชธานี', 6, 5520, 1190, 240], ['กฟฉ.3', 'นครราชสีมา', 5, 4980, 1380, 290],
+      ['กฟต.1', 'เพชรบุรี', 10, 4630, 1610, 210], ['กฟต.2', 'นครศรีธรรมราช', 7, 5340, 1880, 330], ['กฟต.3', 'ยะลา', 4, 3990, 980, 150],
+      ['กฟน.1', 'เชียงใหม่', 11, 5560, 1720, 280], ['กฟน.2', 'พิษณุโลก', 9, 5210, 1390, 230], ['กฟน.3', 'ลพบุรี', 8, 4304, 1146, 170]
+    ].map(([code, city, n, cores, used, pend]) => ({ code, city, n, cores, used, pend }));
+    const TOTAL_N = 96;
+    const reg = st.region === 'all' ? null : REGIONS.find((r) => r.code === st.region);
+    const f = reg ? reg.n / TOTAL_N : 1;
+    const MIX = { 'กฟก.1': [0.58, 0.22, 0.12, 0.08], 'กฟก.2': [0.52, 0.26, 0.14, 0.08], 'กฟก.3': [0.66, 0.16, 0.12, 0.06], 'กฟฉ.1': [0.70, 0.14, 0.10, 0.06], 'กฟฉ.2': [0.72, 0.12, 0.11, 0.05], 'กฟฉ.3': [0.51, 0.17, 0.32, 0.00], 'กฟต.1': [0.60, 0.15, 0.10, 0.15], 'กฟต.2': [0.74, 0.10, 0.12, 0.04], 'กฟต.3': [0.68, 0.18, 0.14, 0.00], 'กฟน.1': [0.55, 0.24, 0.13, 0.08], 'กฟน.2': [0.64, 0.18, 0.12, 0.06], 'กฟน.3': [0.63, 0.19, 0.12, 0.06] };
+    if (reg) { const mx = MIX[reg.code]; SVC.forEach((s, i) => { s.share = mx[i]; }); }
+    const PROV = { 'กฟก.1': 'พระนครศรีอยุธยา · อ่างทอง · สระบุรี · ปทุมธานี · นครนายก · ปราจีนบุรี · สระแก้ว', 'กฟก.2': 'ชลบุรี · ฉะเชิงเทรา · ระยอง · จันทบุรี · ตราด', 'กฟก.3': 'นครปฐม · สมุทรสาคร · สุพรรณบุรี · กาญจนบุรี · ราชบุรี (อ.บ้านโป่ง)', 'กฟฉ.1': 'อุดรธานี · ขอนแก่น · หนองบัวลำภู · เลย · หนองคาย · บึงกาฬ · นครพนม · สกลนคร', 'กฟฉ.2': 'อุบลราชธานี · อำนาจเจริญ · มุกดาหาร · กาฬสินธุ์ · มหาสารคาม · ร้อยเอ็ด · ยโสธร · ศรีสะเกษ', 'กฟฉ.3': 'นครราชสีมา · ชัยภูมิ · บุรีรัมย์ · สุรินทร์', 'กฟต.1': 'เพชรบุรี · ประจวบคีรีขันธ์ · ชุมพร · ระนอง · สมุทรสงคราม · ราชบุรี (ยกเว้น อ.บ้านโป่ง)', 'กฟต.2': 'นครศรีธรรมราช · ตรัง · กระบี่ · ภูเก็ต · พังงา · สุราษฎร์ธานี', 'กฟต.3': 'ยะลา · นราธิวาส · ปัตตานี · สงขลา · สตูล · พัทลุง', 'กฟน.1': 'เชียงใหม่ · แม่ฮ่องสอน · เชียงราย · พะเยา · ลำปาง · ลำพูน', 'กฟน.2': 'พิษณุโลก · พิจิตร · กำแพงเพชร · ตาก · สุโขทัย · แพร่ · น่าน · อุตรดิตถ์', 'กฟน.3': 'ลพบุรี · สิงห์บุรี · ชัยนาท · อุทัยธานี · นครสวรรค์ · เพชรบูรณ์' };
+    const fmtM = (v) => v >= 1 ? '฿' + v.toFixed(1) + 'M' : '฿' + Math.round(v * 1000) + 'K';
+    const fmtN = (v) => Math.round(v).toLocaleString('en-US');
+    const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0) + '%';
+
+    const yr = st.year;
+    const avail = REV[yr].length;
+    const m = Math.min(st.month, avail - 1);
+    const monthName = MONTHS[m];
+    const rev = (y, i) => (REV[y][i] ?? 0) * f;
+    const cur = rev(yr, m);
+    const prev = m > 0 ? rev(yr, m - 1) : (REV[yr - 1] ? rev(yr - 1, 11) : null);
+    const mom = prev ? ((cur - prev) / prev) * 100 : null;
+    let ytd = 0; for (let i = 0; i <= m; i++) ytd += rev(yr, i);
+    const regionLabel = reg ? reg.code + ' ' + reg.city : 'ทุกเขต (12 เขต)';
+    const scopeLabel = monthName + ' ' + yr + ' · ' + (reg ? reg.code : 'ทุกเขต');
+
+    const NEW = [
+      { no: 'บ.1/2569', name: 'ลูกค้าตัวอย่าง A', region: 'กฟก.1', svc: 'Dark Fiber', amt: '฿52,800', y: 2569 },
+      { no: 'บ.2/2569', name: 'บริษัท ราชา โซล่าร์ จำกัด', region: 'กฟฉ.3', svc: 'Dark Fiber · Bandwidth · สถานที่', amt: '฿94,219.80', y: 2569 },
+      { no: 'บ.3/2569', name: 'ลูกค้าตัวอย่าง B', region: 'กฟก.2', svc: 'Bandwidth', amt: '฿16,460', y: 2569 },
+      { no: 'บ.4/2569', name: 'ลูกค้าตัวอย่าง C', region: 'กฟต.2', svc: 'Dark Fiber', amt: '฿33,000', y: 2569 },
+      { no: 'บ.5/2569', name: 'ลูกค้าตัวอย่าง D', region: 'กฟน.1', svc: 'สถานที่', amt: '฿20,000', y: 2569 },
+      { no: 'บ.6/2569', name: 'ลูกค้าตัวอย่าง E', region: 'กฟต.1', svc: 'ท่อร้อยสาย', amt: '฿28,155', y: 2569 },
+      { no: 'บ.7/2569', name: 'ลูกค้าตัวอย่าง F', region: 'กฟน.2', svc: 'Dark Fiber', amt: '฿41,250', y: 2569 },
+      { no: 'บ.1/2568', name: 'ลูกค้าตัวอย่าง G', region: 'กฟก.1', svc: 'Dark Fiber', amt: '฿38,500', y: 2568 },
+      { no: 'บ.2/2568', name: 'ลูกค้าตัวอย่าง H', region: 'กฟฉ.1', svc: 'Bandwidth', amt: '฿8,230', y: 2568 },
+      { no: 'บ.3/2568', name: 'ลูกค้าตัวอย่าง I', region: 'กฟต.2', svc: 'Submarine', amt: '฿187,655', y: 2568 },
+      { no: 'บ.4/2568', name: 'ลูกค้าตัวอย่าง J', region: 'กฟน.3', svc: 'สถานที่', amt: '฿10,000', y: 2568 },
+      { no: 'บ.5/2568', name: 'ลูกค้าตัวอย่าง K', region: 'กฟก.3', svc: 'Dark Fiber', amt: '฿22,000', y: 2568 }
+    ];
+    const newList = NEW.filter((c) => c.y === yr && (!reg || c.region === reg.code));
+    const newPrev = NEW.filter((c) => c.y === yr - 1 && (!reg || c.region === reg.code)).length;
+    const nContracts = reg ? reg.n : TOTAL_N;
+    const GROUPS = [['Operator', 15], ['ผู้ใช้ไฟฟ้า', 14], ['หน่วยงานภาครัฐ', 12], ['VSPP', 10], ['ผู้ใช้ไฟฟ้าขนานเครื่อง', 9], ['SPP', 8]];
+    const nParties = Math.max(1, Math.round(68 * f));
+
+    const open = (p) => () => set({ panel: p, menu: null });
+    const ICON = {
+      coin: 'M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 1 0 0-17M12 7.5v9M9.3 15c0 1.1 1.1 1.8 2.7 1.8 1.9 0 2.8-.8 2.8-1.9 0-1.3-1.2-1.6-2.8-1.9-1.6-.3-2.7-.7-2.7-1.9 0-1 .9-1.8 2.7-1.8 1.4 0 2.4.5 2.7 1.4',
+      bars: 'M4 20h16M6 16V11M10 16V7M14 16v-6M18 16V5',
+      cal: 'M6.5 5h11A2.5 2.5 0 0 1 20 7.5v10a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5v-10A2.5 2.5 0 0 1 6.5 5M4 9.5h16M9 14l2 2 4-4',
+      doc: 'M7 3h7l4 4v14H7zM14 3v4h4M10 13h5M10 16.5h5',
+      org: 'M4 21V8l8-4 8 4v13M9 21v-6h6v6M9 11h.01M15 11h.01'
+    };
+    const up = (v) => (v >= 0 ? '+' : '') + v;
+    const kpis = [
+      { id: 'rev', label: 'รายได้เดือน ' + monthName + ' ' + yr, value: fmtM(cur), delta: mom === null ? '—' : up(mom.toFixed(1)) + '%', deltaColor: mom !== null && mom < 0 ? '#A32D2D' : '#3B6D11', note: 'จากเดือนก่อน', chip: '#FBF1DC', stroke: S, icon: ICON.coin },
+      { id: 'ytd', label: 'รายได้สะสมปี ' + yr, value: fmtM(ytd), delta: '', deltaColor: '#3B6D11', note: 'ม.ค. – ' + monthName + ' ' + yr, chip: '#FFF3FC', stroke: '#524012', icon: ICON.bars },
+      { id: 'new', label: 'สัญญาใหม่ปี ' + yr, value: String(newList.length), delta: newPrev ? up(newList.length - newPrev) : '', deltaColor: newList.length - newPrev < 0 ? '#A32D2D' : '#3B6D11', note: newPrev ? 'จากปีก่อน' : 'สัญญา', chip: '#F2E5FF', stroke: P, icon: ICON.cal },
+      { id: 'all', label: 'สัญญาทั้งหมด', value: String(nContracts), delta: reg ? '' : '+8%', deltaColor: '#3B6D11', note: reg ? 'ใน ' + reg.code : 'จากปีก่อน', chip: '#F0F9FC', stroke: P, icon: ICON.doc },
+      { id: 'party', label: 'จำนวนคู่สัญญา', value: String(nParties), delta: '', deltaColor: '#3B6D11', note: 'บริษัท / หน่วยงาน', chip: '#EDF3E8', stroke: P, icon: ICON.org }
+    ].map((k) => ({ ...k, open: open(k.id) }));
+
+    const services = SVC.map((s) => ({ ...s, value: fmtM(cur * s.share), pct: Math.round(s.share * 100) + '%', w: Math.round(s.share * 100) + '%', open: open('svc:' + s.key) }));
+
+    const cs = reg ? { cores: reg.cores, used: reg.used, pend: reg.pend } : REGIONS.reduce((a, r) => ({ cores: a.cores + r.cores, used: a.used + r.used, pend: a.pend + r.pend }), { cores: 0, used: 0, pend: 0 });
+    const free = cs.cores - cs.used - cs.pend;
+
+    const HIST = [
+      { title: 'แก้ไขอัตราค่าบริการ Dark Fiber', who: 'กบท.', time: '10 นาทีที่แล้ว', chip: '#FBF1DC', stroke: S, icon: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4', field: 'อัตรา ADSS / Fig-8', before: '฿1,000 / core / km / เดือน', after: '฿1,100 / core / km / เดือน', kv: [['มีผล', '1 ม.ค. 2570'], ['แจ้งเตือน', 'กองการเงิน']] },
+      { title: 'ปรับสถานะ core เส้นทางบุรีรัมย์ 2', who: 'กบข.', time: '2 ชั่วโมงที่แล้ว', chip: '#E8EDF3', stroke: P, icon: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 8h.01M15.5 10.5h.01M14 15h.01M10 15h.01M8.5 10.5h.01', field: 'core 5–8 · สฟฟ.บุรีรัมย์ 2 → ODF ราชา โซล่าร์', before: 'รอระบุ', after: 'ใช้งาน · ราชา โซล่าร์', kv: [['สัญญา', 'บ.2/2569'], ['เขต', 'กฟฉ.3']] },
+      { title: 'เพิ่มสัญญาใหม่ บ.5/2569', who: 'กบท.', time: 'เมื่อวาน', chip: '#E8EDF3', stroke: P, icon: 'M7 3h7l4 4v14H7zM14 3v4h4M12 11v6M9 14h6', field: 'สัญญา', before: '—', after: 'บ.5/2569 · ลูกค้าตัวอย่าง D', kv: [['บริการ', 'สถานที่ 2 ตู้'], ['ค่าบริการ', '฿20,000 / เดือน']] },
+      { title: 'อัปโหลดเอกสารแนบท้าย บ.23/2567', who: 'กบท.', time: '2 วันที่แล้ว', chip: '#FBF1DC', stroke: S, icon: 'M12 15V4M7.5 8.5 12 4l4.5 4.5M5 15v4h14v-4', field: 'เปลี่ยนแปลงการใช้บริการ ครั้งที่ 2 · ระยะที่ 2', before: '฿1,197,499.80 / เดือน', after: '฿1,602,449.80 / เดือน', kv: [['มีผล', '1 ต.ค. 2569'], ['เพิ่ม', 'Submarine 3 เส้นทาง']] },
+      { title: 'ต่ออายุหลักประกัน e-LG บ.7/2561', who: 'กบท.', time: '3 วันที่แล้ว', chip: '#E8EDF3', stroke: P, icon: 'M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z', field: 'วงเงินหลักประกัน', before: '฿656,000', after: '฿951,999', kv: [['สัญญา', 'บ.7/2561'], ['รูปแบบ', 'e-LG']] },
+      { title: 'บันทึกผลทดสอบ OTDR เกาะเต่า', who: 'กดส.', time: '5 วันที่แล้ว', chip: '#E8EDF3', stroke: P, icon: 'M3 12h4l2-6 4 12 2-6h6', field: 'Loss · Sea Joint เกาะพะงัน → เกาะเต่า', before: '0.42 dB/km', after: '0.38 dB/km', kv: [['ผล', 'ผ่าน'], ['รอบ', 'ครึ่งปีหลัง 2569']] }
+    ];
+    const histTop = HIST.slice(0, 4).map((h, i) => ({ ...h, meta: h.who + ' · ' + h.time, open: open('hist:' + i) }));
+
+    const chartFrom = (vals, labels, activeIdx, color) => {
+      const max = Math.max(...vals, 0.0001);
+      return vals.map((v, i) => ({ label: labels[i], val: v >= 1 ? v.toFixed(1) : (v * 1000).toFixed(0) + 'K', h: Math.max(4, Math.round((v / max) * 100)) + '%', color: i === activeIdx ? color : '#D9D1F1' }));
+    };
+    const last6 = []; for (let i = 5; i >= 0; i--) { let y = yr, mi = m - i; if (mi < 0) { y = yr - 1; mi += 12; } if (REV[y] && REV[y][mi] !== undefined) last6.push({ y, mi }); }
+
+    let panel = null;
+    const pk = st.panel;
+    const base = { eyebrow: '', title: '', subtitle: '', hasBig: false, hasChart: false, hasDiff: false, hasRows: false, hasKv: false, chart: [], rows: [], kv: [], big: '', bigLabel: '', chartTitle: '', chartAria: '', rowsTitle: '', before: '', after: '' };
+    const row = (label, value, sub, w, color, active) => ({ label, value, sub: sub || '', hasSub: !!sub, hasBar: !!w, w: w || '0%', color: color || P, bg: active ? '#F7F4FC' : 'transparent' });
+    if (pk === 'rev') {
+      panel = { ...base, eyebrow: 'รายได้', title: 'รายได้เดือน ' + monthName + ' ' + yr, subtitle: regionLabel, hasBig: true, bigLabel: 'ยอดเรียกเก็บ (ไม่รวม VAT)', big: fmtM(cur), hasChart: true, chartTitle: 'แนวโน้ม 6 เดือน (ล้านบาท)', chart: chartFrom(last6.map((x) => rev(x.y, x.mi)), last6.map((x) => MONTHS[x.mi]), last6.length - 1, P), chartAria: 'รายได้ 6 เดือนล่าสุด', hasRows: true, rowsTitle: 'แยกตามประเภทบริการ', rows: SVC.map((s) => row(s.label, fmtM(cur * s.share), Math.round(s.share * 100) + '% ของรายได้เดือนนี้', Math.round(s.share * 100) + '%', s.color)) };
+    } else if (pk === 'ytd') {
+      const vals = []; for (let i = 0; i <= m; i++) vals.push(rev(yr, i));
+      panel = { ...base, eyebrow: 'รายได้', title: 'รายได้สะสมปี ' + yr, subtitle: 'ม.ค. – ' + monthName + ' · ' + regionLabel, hasBig: true, bigLabel: 'รวมสะสม', big: fmtM(ytd), hasChart: true, chartTitle: 'รายได้รายเดือน (ล้านบาท)', chart: chartFrom(vals, MONTHS.slice(0, m + 1), m, S), chartAria: 'รายได้รายเดือนของปี', hasKv: true, kv: [{ k: 'เฉลี่ยต่อเดือน', v: fmtM(ytd / (m + 1)) }, { k: 'เดือนสูงสุด', v: MONTHS[vals.indexOf(Math.max(...vals))] }, { k: 'Dark Fiber สะสม', v: fmtM(ytd * 0.62) }, { k: 'บริการอื่นสะสม', v: fmtM(ytd * 0.38) }] };
+    } else if (pk === 'new') {
+      panel = { ...base, eyebrow: 'สัญญา', title: 'สัญญาใหม่ปี ' + yr, subtitle: regionLabel + ' · ' + newList.length + ' สัญญา', hasRows: true, rowsTitle: newList.length ? 'รายการสัญญา' : 'ยังไม่มีสัญญาใหม่ในขอบเขตนี้', rows: newList.map((c) => row(c.no + ' · ' + c.name, c.amt, c.region + ' · ' + c.svc)) };
+    } else if (pk === 'all') {
+      const sc = (v) => Math.max(0, Math.round(v * f));
+      const status = [['ใช้งาน', sc(82), P], ['ใกล้ครบกำหนด (≤ 90 วัน)', sc(9), S], ['รอลงนาม', sc(5), '#8F897A']];
+      panel = { ...base, eyebrow: 'สัญญา', title: 'สัญญาทั้งหมด', subtitle: regionLabel, hasBig: true, bigLabel: 'จำนวนสัญญา', big: String(nContracts), hasRows: true, rowsTitle: 'ตามสถานะ', rows: status.map(([l, v, c]) => row(l, v + ' สัญญา', '', pct(v, nContracts), c)), hasKv: true, kv: [{ k: 'Dark Fiber', v: sc(54) + ' สัญญา' }, { k: 'Bandwidth', v: sc(22) + ' สัญญา' }, { k: 'สถานที่', v: sc(14) + ' สัญญา' }, { k: 'ท่อร้อยสาย', v: sc(6) + ' สัญญา' }] };
+    } else if (pk === 'party') {
+      panel = { ...base, eyebrow: 'ลูกค้า', title: 'คู่สัญญาตามกลุ่มลูกค้า', subtitle: regionLabel, hasBig: true, bigLabel: 'จำนวนคู่สัญญา', big: String(nParties), hasRows: true, rowsTitle: 'กลุ่มลูกค้า', rows: GROUPS.map(([l, v]) => { const n = Math.round(v * f); return row(l, n + ' ราย', '', pct(v, 68), P); }) };
+    } else if (pk && pk.startsWith('svc:')) {
+      const s = SVC.find((x) => 'svc:' + x.key === pk);
+      const TOP = { df: [['บ.23/2567 · ทรู อินเทอร์เน็ต', '฿52,544.80', 'Dark Fiber 13 เส้นทาง'], ['บ.7/2561 · บ้านโป่ง ยูทิลิตี้', '฿163,966', 'Dark Fiber 7 เส้นทาง'], ['บ.2/2569 · ราชา โซล่าร์', '฿47,759.80', 'Dark Fiber 2 เส้นทาง']], bw: [['บ.7/2561 · บ้านโป่ง ยูทิลิตี้', '฿41,150', '4 วงจร'], ['บ.2/2569 · ราชา โซล่าร์', '฿16,460', '3 วงจร'], ['บ.3/2569 · ลูกค้าตัวอย่าง B', '฿16,460', '2 วงจร']], site: [['บ.7/2561 · บ้านโป่ง ยูทิลิตี้', '฿40,000', '4 ตู้'], ['บ.2/2569 · ราชา โซล่าร์', '฿30,000', '3 ตู้'], ['บ.23/2567 · ทรู อินเทอร์เน็ต', '฿20,000', 'สฟฟ.ขนอม 2 ตู้']], duct: [['บ.6/2569 · ลูกค้าตัวอย่าง E', '฿28,155', '3 กม. · ท่อย่อย 1'], ['บ.4/2568 · ลูกค้าตัวอย่าง J', '฿18,770', '2 กม. · ท่อย่อย 2']] }[s.key];
+      panel = { ...base, eyebrow: 'บริการ', title: 'รายได้ ' + s.label, subtitle: monthName + ' ' + yr + ' · ' + regionLabel, hasBig: true, bigLabel: Math.round(s.share * 100) + '% ของรายได้เดือนนี้', big: fmtM(cur * s.share), hasChart: true, chartTitle: 'แนวโน้ม 6 เดือน', chart: chartFrom(last6.map((x) => rev(x.y, x.mi) * s.share), last6.map((x) => MONTHS[x.mi]), last6.length - 1, s.color), chartAria: 'แนวโน้มรายได้ ' + s.label, hasRows: true, rowsTitle: 'สัญญาที่มีรายได้สูงสุด (ต่อเดือน)', rows: TOP.map(([l, v, sub]) => row(l, v, sub)) };
+    } else if (pk === 'core') {
+      panel = { ...base, eyebrow: 'โครงข่าย', title: 'การใช้ core ตามเขต', subtitle: 'เรียงตามรหัสเขต · กดเลือกเขตจากตัวกรองด้านบนเพื่อดูภาพรวมเฉพาะเขต', hasRows: true, rowsTitle: '12 เขต กฟภ.', rows: REGIONS.map((r) => row(r.code + ' ' + r.city, pct(r.used, r.cores), 'ใช้งาน ' + fmtN(r.used) + ' · รอระบุ ' + fmtN(r.pend) + ' · ทั้งหมด ' + fmtN(r.cores) + ' core', pct(r.used, r.cores), P, reg && reg.code === r.code)) };
+    } else if (pk && pk.startsWith('hist:')) {
+      const h = HIST[Number(pk.slice(5))];
+      panel = { ...base, eyebrow: 'ประวัติการแก้ไข', title: h.title, subtitle: 'โดย ' + h.who + ' · ' + h.time, hasDiff: true, before: h.before, after: h.after, hasRows: true, rowsTitle: 'ฟิลด์ที่แก้ไข', rows: [row(h.field, '', '')], hasKv: true, kv: h.kv.map(([k, v]) => ({ k, v })) };
+    } else if (pk === 'histAll') {
+      panel = { ...base, eyebrow: 'ประวัติการแก้ไข', title: 'ประวัติทั้งหมด', subtitle: 'บันทึกการเปลี่ยนแปลงล่าสุด ' + HIST.length + ' รายการ', hasRows: true, rowsTitle: 'ล่าสุด', rows: HIST.map((h) => row(h.title, h.who, h.time + ' · ' + h.before + ' → ' + h.after)) };
+    }
+
+    const NAV = [
+      { label: 'ภาพรวม', items: [['dash', 'Dashboard', 'M3.5 3.5h7v8h-7zM13.5 3.5h7v5h-7zM13.5 11.5h7v9h-7zM3.5 14.5h7v6h-7z']] },
+      { label: 'ข้อมูลธุรกิจ', items: [['cust', 'ลูกค้า', 'M9 4.8a3.2 3.2 0 1 0 0 6.4a3.2 3.2 0 1 0 0-6.4M3.5 20c0-3.3 2.5-5.5 5.5-5.5s5.5 2.2 5.5 5.5M17 6.4a2.6 2.6 0 1 0 0 5.2M15.5 14.2c2.6.3 4.5 2.2 4.5 5.3'], ['ctr', 'สัญญา', 'M7 3h7l4 4v14H7zM14 3v4h4M10 13h5M10 16.5h5']] },
+      { label: 'บริการ', items: [['fiber', 'Fiber optic', 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 7.6h.01M16 10.4h.01M14.5 15.3h.01M9.5 15.3h.01M8 10.4h.01M12 12h.01'], ['bw', 'Bandwidth', 'M3 12h4l2-6 4 12 2-6h6'], ['site', 'สถานที่', 'M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21zM12 7.1a2.4 2.4 0 1 0 0 4.8a2.4 2.4 0 1 0 0-4.8'], ['duct', 'ท่อร้อยสาย', 'M7.5 8h9a4 4 0 0 1 0 8h-9a4 4 0 0 1 0-8M8 12h.01M16 12h.01']] },
+      { label: 'ระบบ', items: [['docs', 'เอกสาร', 'M6 3h9l3 3v15H6zM9 11h6M9 14.5h6M9 18h4'], ['users', 'ผู้ใช้งาน', 'M12 4.8a3.2 3.2 0 1 0 0 6.4a3.2 3.2 0 1 0 0-6.4M5 20.5c0-3.6 3-6 7-6s7 2.4 7 6']] }
+    ];
+    let navLabel = 'Dashboard', navIcon = NAV[0].items[0][2];
+    const navGroups = NAV.map((g) => ({ label: g.label, items: g.items.map(([key, label, icon]) => { const on = st.nav === key; if (on) { navLabel = label; navIcon = icon; } return { label, icon, current: on ? 'page' : 'false', style: on ? 'background: ' + P + '; color: #FFFFFF; font-weight: 500;' : '', go: () => set({ nav: key, menu: null, panel: null }) }; }) }));
+
+    const tog = (k) => () => set({ menu: st.menu === k ? null : k });
+    const optStyle = (on) => on ? 'background: #F2EDFB; color: ' + P + '; font-weight: 600;' : '';
+    const monthOpts = MONTHS.slice(0, avail).map((l, i) => ({ label: l, style: optStyle(i === m), pick: () => set({ month: i, menu: null }) }));
+    const yearOpts = [2569, 2568].map((y) => ({ label: String(y), style: optStyle(y === yr), pick: () => set({ year: y, month: Math.min(st.month, REV[y].length - 1), menu: null }) }));
+    const regionOpts = [{ label: 'ทุกเขต (12 เขต)', style: optStyle(!reg), pick: () => set({ region: 'all', menu: null }) }].concat(REGIONS.map((r) => ({ label: r.code + ' ' + r.city, style: optStyle(reg && reg.code === r.code), pick: () => set({ region: r.code, menu: null }) })));
+
+    const notis = [
+      { text: 'สัญญา บ.4/2566 จะครบกำหนดใน 45 วัน', time: 'วันนี้ 08:30', dot: st.read ? '#D3CDBF' : S },
+      { text: 'กบข. ปรับสถานะ core เส้นทางบุรีรัมย์ 2', time: '2 ชั่วโมงที่แล้ว', dot: st.read ? '#D3CDBF' : P },
+      { text: 'ถึงรอบทดสอบ OTDR 5 เส้นทางในเดือนนี้', time: 'เมื่อวาน', dot: '#D3CDBF' }
+    ];
+
+    const isDash = st.nav === 'dash';
+    return {
+      primary: P, secondary: S, bg: BG,
+      navGroups, navIcon,
+      isDashboard: isDash, isPlaceholder: !isDash,
+      pageTitle: isDash ? 'Dashboard' : navLabel,
+      pageSub: isDash ? 'ภาพรวมสัญญา รายได้ และการใช้งานโครงข่ายทั้งหมด' : 'ต้นแบบหน้า' + navLabel,
+      goDash: () => set({ nav: 'dash' }),
+      scopeLabel, kpis, services, revTotal: fmtM(cur),
+      hasRegion: !!reg, regionCode: reg ? reg.code : '', regionCity: reg ? reg.city : '', regionShort: reg ? reg.code.replace('กฟ', '') : '', regionProv: reg ? 'จังหวัดในเขต: ' + PROV[reg.code] : '',
+      regionStats: reg ? [{ k: 'รายได้ ' + monthName, v: fmtM(cur) }, { k: 'สัญญา', v: String(reg.n) }, { k: 'คู่สัญญา', v: String(nParties) }, { k: 'ใช้ core', v: pct(reg.used, reg.cores) }] : [],
+      clearRegion: () => set({ region: 'all', menu: null }),
+      monthLabel: monthName, year: String(yr), regionLabel,
+      monthOpts, yearOpts, regionOpts,
+      monthOpen: st.menu === 'month', yearOpen: st.menu === 'year', regionOpen: st.menu === 'region', notiOpen: st.menu === 'noti', userOpen: st.menu === 'user',
+      anyMenu: !!st.menu,
+      toggleMonth: tog('month'), toggleYear: tog('year'), toggleRegion: tog('region'), toggleNoti: tog('noti'), toggleUser: tog('user'),
+      closeMenus: () => set({ menu: null }),
+      notis, hasUnread: !st.read, markRead: () => set({ read: true }),
+      coreSub: (reg ? reg.code + ' · ' : 'ทุกเขต · ') + 'รวม ' + fmtN(cs.cores) + ' core', corePct: pct(cs.used, cs.cores),
+      coreUsedW: pct(cs.used, cs.cores), corePendW: pct(cs.pend, cs.cores),
+      coreUsed: fmtN(cs.used), corePend: fmtN(cs.pend), coreFree: fmtN(free),
+      coreAria: 'ใช้งาน ' + fmtN(cs.used) + ' core, รอระบุ ' + fmtN(cs.pend) + ' core, ว่าง ' + fmtN(free) + ' core',
+      openCore: open('core'),
+      histTop, openHistAll: open('histAll'),
+      panelOpen: !!panel, panel: panel || base, closePanel: () => set({ panel: null })
+    };
+  }
+}
+</script>
+</body>
+</html>

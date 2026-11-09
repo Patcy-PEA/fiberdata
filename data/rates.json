@@ -1,0 +1,66 @@
+{
+  "_note": "บาท ไม่รวม VAT; เก็บเป็นประวัติ effective_from",
+  "currency": "THB",
+  "rates": [
+    {
+      "service_type": "DARK_FIBER",
+      "cable": [
+        "ADSS",
+        "Fig-8"
+      ],
+      "rate": 1100,
+      "unit": "core/km/month",
+      "effective_from": "2017-01-01",
+      "min_rule": {
+        "metric": "sum(core*km) per contract",
+        "threshold_lt": 30,
+        "add": 11750,
+        "cap": 33000
+      }
+    },
+    {
+      "service_type": "OPGW",
+      "rate": 2000,
+      "unit": "core/km/month",
+      "effective_from": "2017-01-01"
+    },
+    {
+      "service_type": "SUBMARINE",
+      "rate": 6500,
+      "unit": "core/km/month",
+      "effective_from": "2017-01-01"
+    },
+    {
+      "service_type": "WAVELENGTH",
+      "rate": 850,
+      "unit": "wavelength/km/month",
+      "effective_from": "2017-01-01"
+    },
+    {
+      "service_type": "BANDWIDTH",
+      "rate": 4115,
+      "unit": "per 2Mbps/circuit/month",
+      "effective_from": "2017-01-01"
+    },
+    {
+      "service_type": "SITE",
+      "rate": 10000,
+      "unit": "cabinet(<=1sqm)/month",
+      "effective_from": "2017-01-01"
+    },
+    {
+      "service_type": "CONDUIT",
+      "rate": 9385,
+      "unit": "km/month per sub-duct",
+      "effective_from": "2017-01-01"
+    }
+  ],
+  "terms": {
+    "payment_days_default": 45,
+    "late_interest_pa": 0.15,
+    "guarantee_ratio": 0.1,
+    "rate_change_notice_days": 30,
+    "termination_notice_days": 60,
+    "cost_share": "equal split by number of users"
+  }
+}

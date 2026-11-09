@@ -1,7 +1,7 @@
 import "server-only";
 import { db } from "@/lib/db";
 import { fromDbDate, Money, monthsBetween, sum, type YearMonth } from "@/lib/billing";
-import { formatFullDateTh, formatRelativeTh } from "@/lib/format";
+import { formatDateTimeBE, formatDmyBE, formatFullDateTh, formatRelativeTh } from "@/lib/format";
 import {
   aggregateRevenue,
   contractRevenueByMonth,
@@ -281,8 +281,8 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
     rows: newThisYear.map((c) => ({
       label: c.contractNo,
       label2: c.customerName,
-      value: fmtBaht(currentMonthly(c)),
-      sub: `${c.regionCodes.join(", ") || "ไม่ระบุเขต"} · ลงนาม ${c.signedDate}`,
+      value: `${fmtBaht(currentMonthly(c))}/เดือน`,
+      sub: `${c.regionCodes.join(", ") || "ไม่ระบุเขต"} · ลงนาม ${formatDmyBE(c.signedDate)}`,
     })),
     emptyRowsText: "ยังไม่มีสัญญาใหม่ในขอบเขตนี้",
   };
@@ -420,7 +420,7 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
         diff: { before: auditValue(a.oldValue), after: auditValue(a.newValue) },
         kv: [
           { k: "รายการ", v: `${ENTITY_LABEL[a.entity] ?? a.entity} #${a.entityId.slice(-6)}` },
-          { k: "เวลา", v: a.at.toLocaleString("th-TH", { timeZone: "Asia/Bangkok" }) },
+          { k: "เวลา", v: formatDateTimeBE(a.at) },
           ...(a.reason ? [{ k: "เหตุผล", v: a.reason }] : []),
         ],
       } satisfies DetailPanel,

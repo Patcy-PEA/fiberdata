@@ -10,7 +10,32 @@ export function formatRelativeTh(date: Date, now: Date = new Date()): string {
   if (abs < 3600) return rtf.format(Math.round(sec / 60), "minute");
   if (abs < 86400) return rtf.format(Math.round(sec / 3600), "hour");
   if (abs < 7 * 86400) return rtf.format(Math.round(sec / 86400), "day");
-  return formatDateTh(date);
+  return formatDmyBE(new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(date));
+}
+
+/** "2026-02-11" (ค.ศ.) → "11/02/2569" (วัน/เดือน/ปี พ.ศ.) */
+export function formatDmyBE(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  const [y, m, d] = iso.slice(0, 10).split("-");
+  return `${d}/${m}/${Number(y) + 543}`;
+}
+
+/** วันเวลา → "09/11/2569 10:30" (เวลาไทย) */
+export function formatDateTimeBE(date: Date): string {
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Asia/Bangkok",
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    })
+      .formatToParts(date)
+      .map((x) => [x.type, x.value]),
+  );
+  return `${p.day}/${p.month}/${Number(p.year) + 543} ${p.hour}:${p.minute}`;
 }
 
 /** "6 พ.ย. 2569" */

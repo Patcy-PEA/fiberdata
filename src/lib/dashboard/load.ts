@@ -492,7 +492,8 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
     const extra = cardReg.districtOverrides.map((o) => `${o.province.name} (อ.${o.district})`);
     provinces = [...provNames, ...extra].join(" · ");
   }
-  const revenueLabel = period === "month" ? "รายได้เดือนนี้" : period === "year" ? "รายได้ทั้งปี" : "รายได้ในช่วง";
+  // ระบุเดือน/ปีที่เลือกเสมอ เช่น "รายได้ ส.ค. 2569", "รายได้ ม.ค. – มี.ค. 2569", "รายได้ทั้งปี 2568"
+  const revenueLabel = periodLabel.startsWith("ทั้งปี") ? `รายได้${periodLabel}` : `รายได้ ${periodLabel}`;
   const region: DashboardView["region"] = {
     code: cardReg?.code ?? null,
     index: cardReg?.sortOrder ?? 0,

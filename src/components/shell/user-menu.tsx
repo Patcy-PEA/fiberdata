@@ -1,0 +1,37 @@
+"use client";
+
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+
+type Props = { initials: string; unitName: string; roleLabel: string };
+
+/** วงกลมผู้ใช้ → โปรไฟล์ / ตั้งค่าการแจ้งเตือน / ออกจากระบบ (TODO(auth): ต่อเมื่อมีระบบล็อกอิน) */
+export function UserMenu({ initials, unitName, roleLabel }: Props) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label={`บัญชีผู้ใช้: ${unitName}`}
+        className="flex size-11 items-center justify-center rounded-full border-2 border-surface bg-primary pt-px text-[15px] leading-none font-semibold text-primary-foreground shadow-[0_0_0_1px_var(--input)] outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+      >
+        {initials}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" sideOffset={6} className="w-[220px] rounded-xl p-1.5 shadow-menu ring-border">
+        <div className="px-3 pt-2 pb-2.5">
+          <p className="text-sm font-semibold">{unitName}</p>
+          <p className="mt-0.5 text-xs text-ink-muted">สิทธิ์: {roleLabel}</p>
+        </div>
+        <DropdownMenuSeparator className="bg-divider" />
+        <DropdownMenuItem className="rounded-lg px-3 py-2.5 text-sm">โปรไฟล์</DropdownMenuItem>
+        <DropdownMenuItem className="rounded-lg px-3 py-2.5 text-sm">ตั้งค่าการแจ้งเตือน</DropdownMenuItem>
+        <DropdownMenuItem variant="destructive" className="rounded-lg px-3 py-2.5 text-sm">
+          ออกจากระบบ
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}

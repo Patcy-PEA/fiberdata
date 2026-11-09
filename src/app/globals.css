@@ -133,6 +133,7 @@
 
   --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.04);
   --shadow-card-hover: 0 6px 18px rgba(76, 56, 140, 0.1);
+  --shadow-menu: 0 12px 32px rgba(30, 20, 70, 0.14);
 
   --container-content: 1280px;
   --spacing-sidebar: 248px;
@@ -155,21 +156,32 @@
 }
 
 @layer components {
-  /* พื้นหลังส่วนบน: ภาพเส้นใยวางขวาบน จางลงล่าง + tint ม่วงอ่อน */
+  /* พื้นหลังส่วนบนของพื้นที่เนื้อหา (ตามต้นแบบ .fd-hero + .fd-tint):
+     ภาพเส้นใยวางขวาบน cover สูง 540px จางลงล่าง + tint ม่วงอ่อนทั้งพื้นที่ */
   .hero-bg {
     position: relative;
     isolation: isolate;
   }
-  .hero-bg::before {
+  .hero-bg::before,
+  .hero-bg::after {
     content: "";
     position: absolute;
-    inset: 0 0 auto 0;
-    height: 420px;
-    z-index: -1;
-    background:
-      linear-gradient(180deg, rgb(242 237 251 / 0.55), rgb(251 247 239 / 0) 70%),
-      url("/brand/hero-fiber-bg.webp") right top / cover no-repeat;
-    mask-image: linear-gradient(180deg, #000 35%, transparent 100%);
     pointer-events: none;
+    z-index: -1;
+  }
+  .hero-bg::before {
+    inset: 0;
+    background: linear-gradient(
+      to bottom,
+      rgb(126 95 214 / 0.05),
+      rgb(126 95 214 / 0.015) 55%,
+      transparent
+    );
+  }
+  .hero-bg::after {
+    inset: 0 0 auto 0;
+    height: 540px;
+    background: url("/brand/hero-fiber-bg.webp") right top / cover no-repeat;
+    mask-image: linear-gradient(to bottom, #000 62%, transparent 100%);
   }
 }

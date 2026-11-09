@@ -1,0 +1,86 @@
+"use client";
+
+import { Bell } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { cn } from "@/lib/utils";
+
+export type BellItem = {
+  id: string;
+  text: string;
+  timeLabel: string;
+  unread: boolean;
+  /** สีจุด: gold = เรื่องสำคัญ/สัญญา, navy = เทคนิค */
+  tone: "gold" | "navy";
+};
+
+/**
+ * กระดิ่งแจ้งเตือน (DESIGN.md: Dashboard ข้อ 6)
+ * TODO(ขั้นที่ 6): ต่อ server action "ทำเครื่องหมายว่าอ่านแล้ว" + บันทึก audit
+ */
+export function NotificationBell({ items }: { items: BellItem[] }) {
+  const unread = items.filter((i) => i.unread).length;
+
+  return (
+    <Popover>
+      <PopoverTrigger
+        aria-label={unread ? `การแจ้งเตือน (ยังไม่อ่าน ${unread} รายการ)` : "การแจ้งเตือน"}
+        className="relative flex size-11 items-center justify-center rounded-control border border-input bg-surface text-ink transition-colors outline-none hover:border-brand-purple/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+      >
+        <Bell className="size-[19px]" strokeWidth={1.8} aria-hidden="true" />
+        {unread > 0 && (
+          <span
+            aria-hidden="true"
+            className="absolute top-2.5 right-[11px] size-2 rounded-full border-[1.5px] border-surface bg-brand-gold"
+          />
+        )}
+      </PopoverTrigger>
+      <PopoverContent align="end" sideOffset={6} className="w-[340px] gap-0 rounded-xl p-1.5 shadow-menu ring-border">
+        <div className="flex items-center justify-between px-2.5 pt-2 pb-2.5">
+          <p className="text-[15px] font-semibold">การแจ้งเตือน</p>
+          <button
+            type="button"
+            disabled={unread === 0}
+            className="rounded-md p-1 text-[13px] text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring disabled:text-ink-muted disabled:no-underline"
+          >
+            ทำเครื่องหมายว่าอ่านแล้ว
+          </button>
+        </div>
+        {items.length === 0 ? (
+          <p className="border-t border-divider px-2.5 py-6 text-center text-sm text-ink-muted">ไม่มีการแจ้งเตือน</p>
+        ) : (
+          <ul>
+            {items.map((n) => (
+              <li key={n.id} className="flex gap-2.5 border-t border-divider p-2.5">
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "mt-[7px] size-2 shrink-0 rounded-full",
+                    !n.unread ? "bg-input" : n.tone === "gold" ? "bg-brand-gold" : "bg-primary",
+                  )}
+                />
+                <div>
+                  <p className="text-sm leading-[1.45]">
+                    {n.unread && <span className="sr-only">ยังไม่อ่าน: </span>}
+                    {n.text}
+                  </p>
+                  <p className="mt-0.5 text-xs text-ink-muted">{n.timeLabel}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+export function NotificationBellSkeleton() {
+  return (
+    <div
+      aria-hidden="true"
+      className="flex size-11 items-center justify-center rounded-control border border-input bg-surface text-ink-muted"
+    >
+      <Bell className="size-[19px]" strokeWidth={1.8} />
+    </div>
+  );
+}

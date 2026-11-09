@@ -1,6 +1,8 @@
 "use client";
 
 import { Bell } from "lucide-react";
+import { useState, useTransition } from "react";
+import { markAllNotificationsRead } from "@/app/actions/notifications";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 
@@ -13,12 +15,18 @@ export type BellItem = {
   tone: "gold" | "navy";
 };
 
-/**
- * กระดิ่งแจ้งเตือน (DESIGN.md: Dashboard ข้อ 6)
- * TODO(ขั้นที่ 6): ต่อ server action "ทำเครื่องหมายว่าอ่านแล้ว" + บันทึก audit
- */
+/** กระดิ่งแจ้งเตือน (DESIGN.md: Dashboard ข้อ 6) */
 export function NotificationBell({ items }: { items: BellItem[] }) {
-  const unread = items.filter((i) => i.unread).length;
+  const [pending, start] = useTransition();
+  const [optimisticRead, setOptimisticRead] = useState(false);
+  const unread = optimisticRead ? 0 : items.filter((i) => i.unread).length;
+  const markRead = () => {
+    setOptimisticRead(true);
+    start(async () => {
+      await markAllNotificationsRead();
+      setOptimisticRead(false);
+    });
+  };
 
   return (
     <Popover>
@@ -39,7 +47,8 @@ export function NotificationBell({ items }: { items: BellItem[] }) {
           <p className="text-[15px] font-semibold">การแจ้งเตือน</p>
           <button
             type="button"
-            disabled={unread === 0}
+            onClick={markRead}
+            disabled={unread === 0 || pending}
             className="rounded-md p-1 text-[13px] text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring disabled:text-ink-muted disabled:no-underline"
           >
             ทำเครื่องหมายว่าอ่านแล้ว
@@ -55,12 +64,12 @@ export function NotificationBell({ items }: { items: BellItem[] }) {
                   aria-hidden="true"
                   className={cn(
                     "mt-[7px] size-2 shrink-0 rounded-full",
-                    !n.unread ? "bg-input" : n.tone === "gold" ? "bg-brand-gold" : "bg-primary",
+                    !n.unread || optimisticRead ? "bg-input" : n.tone === "gold" ? "bg-brand-gold" : "bg-primary",
                   )}
                 />
                 <div>
                   <p className="text-sm leading-[1.45]">
-                    {n.unread && <span className="sr-only">ยังไม่อ่าน: </span>}
+                    {n.unread && !optimisticRead && <span className="sr-only">ยังไม่อ่าน: </span>}
                     {n.text}
                   </p>
                   <p className="mt-0.5 text-xs text-ink-muted">{n.timeLabel}</p>

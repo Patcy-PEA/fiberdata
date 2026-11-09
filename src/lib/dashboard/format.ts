@@ -55,6 +55,26 @@ export const ENTITY_LABEL: Record<string, string> = {
   Document: "เอกสาร",
 };
 
+export const FIELD_LABEL: Record<string, string> = {
+  status: "สถานะ",
+  coreNumber: "หมายเลข core",
+  rate: "อัตรา",
+  effectiveFrom: "วันที่มีผล",
+  effectiveTo: "วันที่สิ้นสุด",
+  monthlyAmount: "ค่าบริการต่อเดือน",
+  monthlyTotal: "ค่าบริการรวมต่อเดือน",
+  guaranteeAmount: "หลักประกัน",
+  endDate: "วันสิ้นสุดสัญญา",
+  startDate: "วันเริ่มสัญญา",
+  companyName: "ชื่อบริษัท",
+  address: "ที่อยู่",
+  quantity: "จำนวน",
+  distanceKm: "ระยะทาง (km)",
+  origin: "ต้นทาง",
+  destination: "ปลายทาง",
+  paymentDays: "ระยะชำระ (วัน)",
+};
+
 /** แปลงค่าใน AuditLog (Json) เป็นข้อความสั้น */
 export function auditValue(v: unknown): string {
   if (v === null || v === undefined) return "—";

@@ -21,6 +21,7 @@ import {
   auditValue,
   CUSTOMER_GROUP_LABEL,
   ENTITY_LABEL,
+  FIELD_LABEL,
   fmtBaht,
   fmtInt,
   fmtShort,
@@ -404,7 +405,7 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
   const hist = audits.map((a) => {
     const action = a.oldValue === null ? "เพิ่ม" : a.newValue === null ? "ลบ" : "แก้ไข";
     const icon: IconKey = action === "เพิ่ม" ? "plus" : action === "ลบ" ? "trash" : a.entity === "CoreAssignment" ? "core" : "edit";
-    const title = `${action}${ENTITY_LABEL[a.entity] ?? a.entity}${a.field ? ` · ${a.field}` : ""}`;
+    const title = `${action}${ENTITY_LABEL[a.entity] ?? a.entity}${a.field ? ` · ${FIELD_LABEL[a.field] ?? a.field}` : ""}`;
     const who = `${ROLE_UNIT[a.role] ?? a.role} (${a.actor})`;
     const time = formatRelativeTh(a.at, now);
     return {

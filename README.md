@@ -24,6 +24,29 @@ npm run typecheck
 npm run build
 ```
 
+## การแก้ไขข้อมูล (Audit log)
+
+ทุกการเขียนข้อมูล (ยกเว้น `AuditLog`/`Notification`) ต้องอยู่ใน `auditedTransaction` — ถ้าเขียนตรงผ่าน `db` จะ throw `AuditRequiredError`
+
+```ts
+import { auditedTransaction } from "@/lib/audit";
+
+await auditedTransaction({ actor: user.id, role: user.role, reason: "ลูกค้าขอยกเลิก" }, async (tx) => {
+  await tx.contract.update({ where: { id }, data: { status: "CANCELLED" } }); // ใช้ tx เสมอ
+});
+```
+
+ระบบบันทึก AuditLog (1 แถวต่อฟิลด์ที่เปลี่ยน) และสร้างแจ้งเตือนตามกฎ REQUIREMENTS §9 ใน transaction เดียวกัน (`src/lib/audit`, `src/lib/notifications/rules.ts`)
+`prisma/seed.ts` ใช้ client แยกที่ไม่ผ่าน audit (ข้อมูลตั้งต้นเท่านั้น)
+
+## แจ้งเตือนตามรอบเวลา
+
+```bash
+npm run notify:run   # สัญญาใกล้ครบกำหนด 90/60 วัน, ถึงรอบ OTDR, ส่งอีเมลที่ค้าง — ตั้ง Task Scheduler ให้รันวันละครั้ง
+```
+
+อีเมลผู้รับต่อหน่วยงาน: `NOTIFY_EMAIL_KBT`, `NOTIFY_EMAIL_KBK`, `NOTIFY_EMAIL_KDS`, `NOTIFY_EMAIL_FINANCE`, `NOTIFY_EMAIL_KPR` (ยังไม่ได้ต่อ SMTP)
+
 ## โครงสร้าง
 
 - `src/app/globals.css` — design tokens (CSS variables + Tailwind theme) ตาม DESIGN.md

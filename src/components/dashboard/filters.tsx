@@ -147,7 +147,7 @@ export function Filters({ f }: { f: DashboardView["filters"] }) {
         <DropdownMenuTrigger aria-label={`เขต: ${region ? region.code : "ทุกเขต"}`} className={selectTrigger}>
           {region ? `${region.code} ${region.office}` : "ทุกเขต (12 เขต)"} <ChevronDown className="size-3.5" aria-hidden="true" />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="max-h-[340px] w-[260px] rounded-xl p-1.5 shadow-menu ring-border">
+        <DropdownMenuContent align="end" className="max-h-[min(340px,var(--available-height))] w-[260px] rounded-xl p-1.5 shadow-menu ring-border">
           <DropdownMenuItem className={optCls(!region)} onClick={() => set({ r: null })}>
             ทุกเขต (12 เขต)
           </DropdownMenuItem>

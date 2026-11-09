@@ -1,0 +1,90 @@
+/**
+ * Integration test กับฐานข้อมูลจริง (ต้องเปิด PostgreSQL + seed แล้ว)
+ * ทุกเคส rollback ตอนท้าย → ไม่ทิ้งข้อมูลไว้ในฐานข้อมูล
+ */
+import "dotenv/config";
+import { afterAll, describe, expect, it } from "vitest";
+import { db } from "@/lib/db";
+import { auditedTransaction, AuditRequiredError } from "./index";
+
+class Rollback extends Error {}
+const kbt = { actor: "test-kbt", role: "KBT" as const, reason: "integration test" };
+
+/** รัน fn ใน auditedTransaction แล้ว rollback เสมอ คืนค่าที่ fn คืน */
+async function inRollback<T>(fn: Parameters<typeof auditedTransaction<T>>[1], actor = kbt): Promise<T> {
+  let out: T;
+  await expect(
+    auditedTransaction(actor, async (tx) => {
+      out = await fn(tx);
+      throw new Rollback();
+    }),
+  ).rejects.toBeInstanceOf(Rollback);
+  return out!;
+}
+
+const reachable = await db.$queryRaw`SELECT 1`.then(() => true).catch(() => false);
+
+describe.skipIf(!reachable)("audit extension (DB)", () => {
+  afterAll(() => db.$disconnect());
+
+  it("เขียนนอก auditedTransaction ถูกปฏิเสธ", async () => {
+    const c = await db.customer.findFirstOrThrow();
+    await expect(db.customer.update({ where: { id: c.id }, data: { address: "x" } })).rejects.toBeInstanceOf(AuditRequiredError);
+    expect((await db.customer.findUniqueOrThrow({ where: { id: c.id } })).address).toBe(c.address);
+  });
+
+  it("update: บันทึก 1 แถวต่อฟิลด์ที่เปลี่ยน + แจ้งเตือน กบข./กดส. ใน transaction เดียวกัน แล้ว rollback พร้อมกัน", async () => {
+    const auditBefore = await db.auditLog.count();
+    const notiBefore = await db.notification.count();
+    const core = await db.coreAssignment.findFirstOrThrow({ where: { status: "FREE", coreNumber: 1 } });
+
+    const seen = await inRollback(async (tx) => {
+      await tx.coreAssignment.update({ where: { id: core.id }, data: { status: "RESERVED" } });
+      const logs = await tx.auditLog.findMany({ where: { entityId: core.id } });
+      const notis = await tx.notification.findMany({ where: { type: "CORE_CHANGED" }, orderBy: { recipientUnit: "asc" } });
+      return { logs, notis };
+    });
+
+    expect(seen.logs).toHaveLength(1);
+    expect(seen.logs[0]).toMatchObject({ entity: "CoreAssignment", field: "status", oldValue: "FREE", newValue: "RESERVED", actor: "test-kbt", role: "KBT", reason: "integration test" });
+    expect(seen.notis.map((n) => n.recipientUnit)).toEqual(["KBK", "KDS"]);
+    // rollback แล้วไม่เหลืออะไร
+    expect(await db.auditLog.count()).toBe(auditBefore);
+    expect(await db.notification.count()).toBe(notiBefore);
+    expect((await db.coreAssignment.findUniqueOrThrow({ where: { id: core.id } })).status).toBe("FREE");
+  });
+
+  it("ยกเลิกสัญญา → แจ้ง กปร. + ตั้งให้ส่งอีเมล", async () => {
+    const c = await db.contract.findFirstOrThrow({ where: { status: "ACTIVE" } });
+    const notis = await inRollback(async (tx) => {
+      await tx.contract.update({ where: { id: c.id }, data: { status: "CANCELLED" } });
+      return tx.notification.findMany({ where: { type: "CONTRACT_CANCELLED" } });
+    });
+    expect(notis).toHaveLength(1);
+    expect(notis[0]).toMatchObject({ recipientUnit: "KPR", sendEmail: true });
+  });
+
+  it("create/delete บันทึกทั้งแถว; Decimal เก็บเป็น string", async () => {
+    const logs = await inRollback(async (tx) => {
+      const r = await tx.rateTable.create({
+        data: { serviceType: "SITE", rate: "11000.50", unit: "ตู้/เดือน", effectiveFrom: new Date("2027-01-01") },
+      });
+      await tx.rateTable.delete({ where: { id: r.id } });
+      return tx.auditLog.findMany({ where: { entityId: r.id }, orderBy: { id: "asc" } });
+    });
+    expect(logs).toHaveLength(2);
+    expect(logs[0].oldValue).toBeNull();
+    expect((logs[0].newValue as Record<string, unknown>).rate).toBe("11000.5");
+    expect(logs[1].newValue).toBeNull();
+    expect((logs[1].oldValue as Record<string, unknown>).serviceType).toBe("SITE");
+  });
+
+  it("update ที่ไม่มีอะไรเปลี่ยน ไม่บันทึก", async () => {
+    const c = await db.customer.findFirstOrThrow();
+    const logs = await inRollback(async (tx) => {
+      await tx.customer.update({ where: { id: c.id }, data: { companyName: c.companyName } });
+      return tx.auditLog.findMany({ where: { entityId: c.id } });
+    });
+    expect(logs).toHaveLength(0);
+  });
+});

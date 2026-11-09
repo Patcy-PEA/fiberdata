@@ -38,7 +38,7 @@ export function RegionCard({ region, regions, className }: { region: DashboardVi
             <span aria-hidden="true" className={cn("size-2.5 rounded-full", regionBg(region.index))} />
             {region.code} <ChevronDown className="size-3.5" aria-hidden="true" />
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="max-h-[340px] w-[240px] rounded-xl p-1.5 shadow-menu ring-border">
+          <DropdownMenuContent align="end" className="max-h-[min(340px,var(--available-height))] w-[240px] rounded-xl p-1.5 shadow-menu ring-border">
             {regions.map((r) => (
               <DropdownMenuItem
                 key={r.code}

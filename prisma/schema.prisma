@@ -478,6 +478,10 @@ model Notification {
   type          String
   payload       Json
   sendEmail     Boolean   @default(false)
+  /// เวลาที่ส่งอีเมลแล้ว (null = ยังไม่ส่ง / ไม่ต้องส่ง)
+  emailedAt     DateTime?
+  /// กันแจ้งซ้ำสำหรับแจ้งเตือนตามรอบเวลา เช่น "expiry:<contractId>:90"
+  dedupeKey     String?   @unique
   readAt        DateTime?
   createdAt     DateTime  @default(now())
 

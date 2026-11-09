@@ -43,11 +43,6 @@ export function RegionCard({
         <RegionPicker f={view.filters} />
       </div>
 
-      {/* ช่วงเวลา */}
-      <div className="mb-5">
-        <Filters f={view.filters} />
-      </div>
-
       {/* เขต */}
       <div className="mb-4 flex items-center gap-3.5">
         <div
@@ -69,6 +64,11 @@ export function RegionCard({
             {r.provinces}
           </p>
         </div>
+      </div>
+
+      {/* ช่วงเวลา */}
+      <div className="mb-4">
+        <Filters f={view.filters} />
       </div>
 
       {/* ตัวเลขสรุป */}

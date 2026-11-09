@@ -58,8 +58,8 @@ export function CustomerFilters({ regions }: { regions: RegionRef[] }) {
       </label>
 
       <DropdownMenu>
-        <DropdownMenuTrigger aria-label={`กลุ่มลูกค้า: ${group?.label ?? "ทุกกลุ่ม"}`} className={selectTrigger}>
-          {group?.label ?? "ทุกกลุ่ม"} <ChevronDown className="size-3.5" aria-hidden="true" />
+        <DropdownMenuTrigger aria-label={`กลุ่มลูกค้า: ${group?.label ?? "ทุกกลุ่ม"}`} className={cn(selectTrigger, "w-[220px]")}>
+          <span className="truncate">{group?.label ?? "ทุกกลุ่ม"}</span> <ChevronDown className="ml-auto size-3.5 shrink-0" aria-hidden="true" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="max-h-[min(340px,var(--available-height))] w-[220px] rounded-xl p-1.5 shadow-menu ring-border">
           <DropdownMenuItem className={optCls(!group)} onClick={() => set({ g: null })}>
@@ -74,9 +74,9 @@ export function CustomerFilters({ regions }: { regions: RegionRef[] }) {
       </DropdownMenu>
 
       <DropdownMenu>
-        <DropdownMenuTrigger aria-label={`เขต: ${region?.code ?? "ทุกเขต"}`} className={selectTrigger}>
-          {region && <span aria-hidden="true" className={cn("size-2.5 rounded-full", regionBg(region.index))} />}
-          {region ? region.code : "ทุกเขต"} <ChevronDown className="size-3.5" aria-hidden="true" />
+        <DropdownMenuTrigger aria-label={`เขต: ${region?.code ?? "ทุกเขต"}`} className={cn(selectTrigger, "w-[130px]")}>
+          {region && <span aria-hidden="true" className={cn("size-2.5 shrink-0 rounded-full", regionBg(region.index))} />}
+          <span className="truncate">{region ? region.code : "ทุกเขต"}</span> <ChevronDown className="ml-auto size-3.5 shrink-0" aria-hidden="true" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="max-h-[min(340px,var(--available-height))] w-[260px] rounded-xl p-1.5 shadow-menu ring-border">
           <DropdownMenuItem className={optCls(!region)} onClick={() => set({ r: null })}>
@@ -92,8 +92,8 @@ export function CustomerFilters({ regions }: { regions: RegionRef[] }) {
       </DropdownMenu>
 
       <DropdownMenu>
-        <DropdownMenuTrigger aria-label={`สถานะ: ${status?.label ?? "ทุกสถานะ"}`} className={selectTrigger}>
-          {status?.label ?? "ทุกสถานะ"} <ChevronDown className="size-3.5" aria-hidden="true" />
+        <DropdownMenuTrigger aria-label={`สถานะ: ${status?.label ?? "ทุกสถานะ"}`} className={cn(selectTrigger, "w-[150px]")}>
+          <span className="truncate">{status?.label ?? "ทุกสถานะ"}</span> <ChevronDown className="ml-auto size-3.5 shrink-0" aria-hidden="true" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="max-h-[min(340px,var(--available-height))] w-[160px] rounded-xl p-1.5 shadow-menu ring-border">
           <DropdownMenuItem className={optCls(!status)} onClick={() => set({ s: null })}>

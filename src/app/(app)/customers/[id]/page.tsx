@@ -100,18 +100,26 @@ function Stats({ c }: { c: CustomerDetail }) {
       ))}
       {/* เขต/จังหวัด: จากช่วงสาย Fiber ในสัญญาของลูกค้า (ข้อมูลลูกค้าไม่มีเขตโดยตรง และที่อยู่มักเป็นสำนักงานใหญ่) */}
       <div className={cn(card, "px-5 py-4")}>
-        <p className="mb-1.5 text-[13px] text-ink-muted">เขต / จังหวัด</p>
         {c.regions.length || c.provinces.length ? (
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
-            {c.regions.map((r) => (
-              <RegionBadge key={r.code} region={r} />
-            ))}
-            {c.provinces.length > 0 && (
-              <span className="text-[17px] leading-tight font-semibold text-primary">จ.{c.provinces.join(", จ.")}</span>
-            )}
-          </div>
+          <dl className="flex flex-col gap-2">
+            <div className="flex items-center gap-3">
+              <dt className="w-12 shrink-0 text-[13px] text-ink-muted">เขต</dt>
+              <dd className="flex flex-wrap gap-1">
+                {c.regions.length ? c.regions.map((r) => <RegionBadge key={r.code} region={r} />) : <span className="text-sm text-ink-subtle">—</span>}
+              </dd>
+            </div>
+            <div className="flex items-baseline gap-3">
+              <dt className="w-12 shrink-0 text-[13px] text-ink-muted">จังหวัด</dt>
+              <dd className="text-[17px] leading-tight font-semibold text-primary">
+                {c.provinces.length ? c.provinces.join(", ") : <span className="text-sm font-normal text-ink-subtle">—</span>}
+              </dd>
+            </div>
+          </dl>
         ) : (
-          <p className="text-sm text-ink-subtle">ยังไม่มีเส้นทาง Fiber ในสัญญา</p>
+          <>
+            <p className="mb-1 text-[13px] text-ink-muted">เขต / จังหวัด</p>
+            <p className="text-sm text-ink-subtle">ยังไม่มีเส้นทาง Fiber ในสัญญา</p>
+          </>
         )}
       </div>
     </div>

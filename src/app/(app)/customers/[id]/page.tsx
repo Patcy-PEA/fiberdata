@@ -213,7 +213,7 @@ async function CustomerContent({ params }: { params: PageProps<"/customers/[id]"
         title={c.deletable ? "ลบลูกค้ารายนี้?" : "ลบลูกค้ารายนี้ไม่ได้"}
         description={
           c.deletable
-            ? `ลบ ${c.companyName} และผู้ประสานงานทั้งหมด ${c.contacts.length} คน — ประวัติการลบจะถูกบันทึกไว้`
+            ? `ลบ ${c.companyName} และผู้ประสานงานทั้งหมด — ประวัติการลบจะถูกบันทึกไว้`
             : "ลูกค้ารายนี้มีสัญญา การจองท่อ หรือเอกสารผูกอยู่ จึงลบไม่ได้ — ถ้าเลิกใช้บริการแล้วให้แก้ไขสถานะเป็น “ยกเลิกสัญญา”"
         }
         triggerLabel="ลบลูกค้า"

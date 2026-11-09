@@ -46,10 +46,6 @@ export function Contacts({
   canEdit: boolean;
 }) {
   const [editing, setEditing] = useState<Contact | "new" | null>(null);
-  const ordered = [
-    ...contacts.filter((c) => !SIGNING.includes(c.role)),
-    ...contacts.filter((c) => SIGNING.includes(c.role)),
-  ];
 
   return (
     <section
@@ -83,7 +79,7 @@ export function Contacts({
         </p>
       ) : (
         <ul className="px-2 py-3">
-          {ordered.map((c) => (
+          {contacts.map((c) => (
             <li
               key={c.id}
               className="flex items-start gap-3 rounded-xl px-3 py-2.5 hover:bg-brand-purple-soft/60"
@@ -252,8 +248,8 @@ function ContactForm({
             </span>
           </legend>
           <div className="grid grid-cols-1 gap-2 min-[400px]:grid-cols-2">
-            {/* ผู้ลงนาม/พยานไม่ให้เลือกในฟอร์มนี้ — ยกเว้นรายการเดิมที่เป็นบทบาทนั้นอยู่แล้ว (กันค่าเดิมหายตอนบันทึก) */}
-            {CONTACT_ROLES.filter((r) => !SIGNING.includes(r.value) || r.value === contact?.role).map((r) => (
+            {/* ผู้ลงนาม/พยานไม่แสดงและไม่ให้เลือกในหน้าลูกค้า */}
+            {CONTACT_ROLES.filter((r) => !SIGNING.includes(r.value)).map((r) => (
               <label
                 key={r.value}
                 className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-control border border-input bg-surface px-3.5 text-sm has-checked:border-brand-purple has-checked:bg-brand-purple-soft has-checked:font-semibold has-checked:text-primary has-focus-visible:ring-2 has-focus-visible:ring-ring"

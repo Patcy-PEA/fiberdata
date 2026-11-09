@@ -48,6 +48,9 @@ export type CustomerDetail = {
 
 const todayIso = (now: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(now);
 
+/** ผู้ลงนาม/พยานไม่แสดงในหน้าลูกค้า (เก็บไว้ในฐานข้อมูลสำหรับงานสัญญา) */
+const COORDINATOR_ROLES = { role: { notIn: ["SIGNATORY", "WITNESS"] as ContactRole[] } };
+
 const regionRef = (r: { code: string; office: string; sortOrder: number }): RegionRef => ({ code: r.code, office: r.office, index: r.sortOrder });
 
 const latestRevisionInclude = {
@@ -78,7 +81,7 @@ export async function listCustomers(query: CustomerQuery, now: Date = new Date()
   const rows = await db.customer.findMany({
     orderBy: { companyName: "asc" },
     include: {
-      _count: { select: { contacts: true } },
+      _count: { select: { contacts: { where: COORDINATOR_ROLES } } },
       contracts: { include: { region: true, revisions: latestRevisionInclude } },
       ductBookings: { select: { subDuct: { select: { mainDuct: { select: { route: { select: { region: true } } } } } } } },
     },
@@ -124,7 +127,7 @@ export async function getCustomer(id: string, now: Date = new Date()): Promise<C
   const c = await db.customer.findUnique({
     where: { id },
     include: {
-      contacts: { orderBy: [{ role: "asc" }, { name: "asc" }] },
+      contacts: { where: COORDINATOR_ROLES, orderBy: [{ role: "asc" }, { name: "asc" }] },
       contracts: { orderBy: { contractNo: "asc" }, include: { revisions: latestRevisionInclude } },
       _count: { select: { ductBookings: true, documents: true } },
     },

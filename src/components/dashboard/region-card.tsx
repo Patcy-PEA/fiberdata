@@ -81,7 +81,56 @@ export function RegionCard({
         ))}
       </div>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-2">
+      <div className="mt-6 flex flex-col gap-6">
+        {/* รายได้ตามประเภทบริการ */}
+        <div className="min-w-0">
+          <p className="mb-1 text-sm font-semibold" id="rev-title">
+            รายได้ตามประเภทบริการ
+          </p>
+          <p className="mb-2 text-[13px] text-ink-muted">
+            กดแต่ละแถวเพื่อดูรายละเอียด
+          </p>
+          <ul className="flex flex-col gap-1">
+            {view.services.map((s) => (
+              <li key={s.key}>
+                <button
+                  type="button"
+                  onClick={open(`svc:${s.key}`)}
+                  aria-haspopup="dialog"
+                  aria-label={`${s.label} ${s.exact} (${s.pct}%)`}
+                  className={cn(
+                    rowBtn,
+                    "-mx-2 grid w-[calc(100%+16px)] grid-cols-[88px_1fr_68px_36px] items-center gap-3 px-2 py-2 sm:grid-cols-[120px_1fr_84px_44px]",
+                  )}
+                >
+                  <span className="text-sm">{s.label}</span>
+                  <span className="block h-2 overflow-hidden rounded-full bg-divider">
+                    <span
+                      className={cn(
+                        "block h-full rounded-full",
+                        TONE_BG[s.tone],
+                      )}
+                      style={{ width: `${s.pct}%` }}
+                    />
+                  </span>
+                  <span className="text-right text-sm font-semibold">
+                    {s.value}
+                  </span>
+                  <span className="text-right text-[13px] text-ink-muted">
+                    {s.pct}%
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-3 flex items-baseline justify-between border-t border-divider pt-3">
+            <span className="text-sm font-semibold">รวมทั้งหมด</span>
+            <span className="text-xl font-semibold text-primary">
+              {view.revTotalExact}
+            </span>
+          </div>
+        </div>
+
         {/* สัญญาในเขต (3 รายการแรก) */}
         <div className="min-w-0">
           <div className="mb-1 flex items-center justify-between">
@@ -131,55 +180,6 @@ export function RegionCard({
               ))}
             </ul>
           )}
-        </div>
-
-        {/* รายได้ตามประเภทบริการ */}
-        <div className="min-w-0">
-          <p className="mb-1 text-sm font-semibold" id="rev-title">
-            รายได้ตามประเภทบริการ
-          </p>
-          <p className="mb-2 text-[13px] text-ink-muted">
-            กดแต่ละแถวเพื่อดูรายละเอียด
-          </p>
-          <ul className="flex flex-col gap-1">
-            {view.services.map((s) => (
-              <li key={s.key}>
-                <button
-                  type="button"
-                  onClick={open(`svc:${s.key}`)}
-                  aria-haspopup="dialog"
-                  aria-label={`${s.label} ${s.exact} (${s.pct}%)`}
-                  className={cn(
-                    rowBtn,
-                    "-mx-2 grid w-[calc(100%+16px)] grid-cols-[88px_1fr_68px_36px] items-center gap-3 px-2 py-2",
-                  )}
-                >
-                  <span className="text-sm">{s.label}</span>
-                  <span className="block h-2 overflow-hidden rounded-full bg-divider">
-                    <span
-                      className={cn(
-                        "block h-full rounded-full",
-                        TONE_BG[s.tone],
-                      )}
-                      style={{ width: `${s.pct}%` }}
-                    />
-                  </span>
-                  <span className="text-right text-sm font-semibold">
-                    {s.value}
-                  </span>
-                  <span className="text-right text-[13px] text-ink-muted">
-                    {s.pct}%
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-          <div className="mt-3 flex items-baseline justify-between border-t border-divider pt-3">
-            <span className="text-sm font-semibold">รวมทั้งหมด</span>
-            <span className="text-xl font-semibold text-primary">
-              {view.revTotalExact}
-            </span>
-          </div>
         </div>
       </div>
     </section>

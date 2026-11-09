@@ -1,0 +1,67 @@
+import { formatBaht, type MoneyInput, D } from "@/lib/billing";
+
+export const MONTHS_TH = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+
+export const toBE = (ceYear: number) => ceYear + 543;
+export const toCE = (beYear: number) => beYear - 543;
+
+/** YYYY-MM (ค.ศ.) จากปี พ.ศ. + เดือน 1–12 */
+export const ymOf = (beYear: number, month: number) => `${toCE(beYear)}-${String(month).padStart(2, "0")}`;
+
+export function monthLabel(ym: string): string {
+  const [y, m] = ym.split("-").map(Number);
+  return `${MONTHS_TH[m - 1]} ${toBE(y)}`;
+}
+
+/** ย่อเงิน: ฿1.94M / ฿94K / ฿0 */
+export function fmtShort(v: MoneyInput): string {
+  const n = D(v).toNumber();
+  if (n === 0) return "฿0";
+  if (Math.abs(n) >= 1_000_000) return `฿${(n / 1_000_000).toFixed(2)}M`;
+  if (Math.abs(n) >= 1_000) return `฿${Math.round(n / 1_000).toLocaleString("en-US")}K`;
+  return `฿${n.toFixed(0)}`;
+}
+
+export const fmtBaht = (v: MoneyInput) => `฿${formatBaht(v)}`;
+export const fmtInt = (n: number) => n.toLocaleString("en-US");
+export const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
+
+export const ROLE_UNIT: Record<string, string> = { KBT: "กบท.", TECH: "กบข./กดส.", EXEC: "ผู้บริหาร" };
+
+export const CUSTOMER_GROUP_LABEL: Record<string, string> = {
+  ELECTRICITY_USER: "ผู้ใช้ไฟฟ้า",
+  PARALLEL_GENERATOR: "ผู้ใช้ไฟฟ้าขนานเครื่อง",
+  GOVERNMENT: "หน่วยงานภาครัฐ",
+  OPERATOR: "Operator",
+  SPP: "SPP",
+  VSPP: "VSPP",
+};
+
+export const ENTITY_LABEL: Record<string, string> = {
+  Customer: "ลูกค้า",
+  CustomerContact: "ผู้ประสานงาน",
+  Contract: "สัญญา",
+  ContractRevision: "การแก้ไขสัญญา",
+  RevisionPhase: "ระยะของสัญญา",
+  ServiceLineItem: "รายการบริการ",
+  FiberSegment: "ช่วงสาย",
+  CoreAssignment: "สถานะ core",
+  CoreLossRecord: "ผลทดสอบ OTDR",
+  ConduitRoute: "เส้นทางท่อ",
+  SubDuct: "ท่อย่อย",
+  DuctBooking: "การจองท่อย่อย",
+  SiteEquipment: "อุปกรณ์ในสถานี",
+  RateTable: "อัตราค่าบริการ",
+  Document: "เอกสาร",
+};
+
+/** แปลงค่าใน AuditLog (Json) เป็นข้อความสั้น */
+export function auditValue(v: unknown): string {
+  if (v === null || v === undefined) return "—";
+  if (typeof v === "string") return v;
+  if (typeof v === "number" || typeof v === "boolean") return String(v);
+  if (Array.isArray(v)) return v.map(auditValue).join(", ");
+  const o = v as Record<string, unknown>;
+  if (typeof o.label === "string") return o.label;
+  return JSON.stringify(v);
+}

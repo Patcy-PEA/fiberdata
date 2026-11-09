@@ -1,0 +1,127 @@
+"use client";
+
+import { ArrowRight, X } from "lucide-react";
+import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
+import type { DetailPanel as Panel } from "@/lib/dashboard/types";
+import { cn } from "@/lib/utils";
+import { TONE_BG } from "./tone";
+
+/** แผงรายละเอียดเลื่อนจากขวา 440px (DESIGN.md: Dashboard ข้อ 3) */
+export function DetailPanel({ panel, onClose }: { panel: Panel | null; onClose: () => void }) {
+  return (
+    <Sheet open={!!panel} onOpenChange={(o) => !o && onClose()}>
+      <SheetContent
+        side="right"
+        showCloseButton={false}
+        className="w-full gap-0 border-l-0 p-0 shadow-[-12px_0_40px_rgba(20,16,40,0.16)] sm:max-w-[440px] data-[side=right]:w-full data-[side=right]:sm:max-w-[440px]"
+      >
+        {panel && (
+          <>
+            <div className="flex items-start gap-3 border-b border-divider px-6 pt-6 pb-[18px]">
+              <div className="min-w-0 flex-1">
+                <p className="mb-1 text-[13px] font-medium text-brand-purple">{panel.eyebrow}</p>
+                <SheetTitle className="text-[21px] leading-tight font-semibold">{panel.title}</SheetTitle>
+                <SheetDescription className="mt-1.5 text-sm text-ink-muted">{panel.subtitle}</SheetDescription>
+              </div>
+              <SheetClose
+                aria-label="ปิด"
+                className="flex size-11 shrink-0 items-center justify-center rounded-control border border-input bg-surface outline-none hover:border-brand-purple/40 focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <X className="size-[18px]" aria-hidden="true" />
+              </SheetClose>
+            </div>
+
+            <div className="flex flex-1 flex-col gap-[22px] overflow-y-auto px-6 pt-5 pb-7">
+              {panel.big && (
+                <div className="rounded-xl bg-brand-purple-soft px-[18px] py-4">
+                  <p className="mb-0.5 text-[13px] text-ink-muted">{panel.big.label}</p>
+                  <p className="text-[30px] font-semibold text-primary">{panel.big.value}</p>
+                </div>
+              )}
+
+              {panel.chart && (
+                <div>
+                  <p className="mb-3 text-sm font-semibold">{panel.chart.title}</p>
+                  <div role="img" aria-label={panel.chart.aria} className="flex h-[150px] items-end gap-2 border-b border-border pb-1">
+                    {panel.chart.bars.map((b) => (
+                      <div key={b.label} className="flex h-full flex-1 flex-col items-center justify-end gap-1.5">
+                        <span className="text-[11px] text-ink-muted">{b.display}</span>
+                        <span
+                          className={cn("block w-full max-w-[34px] rounded-t-md rounded-b-[2px]", b.active ? TONE_BG[panel.chart!.tone] : "bg-brand-purple-tint")}
+                          style={{ height: `${b.pct}%` }}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                  <div className="mt-1.5 flex gap-2" aria-hidden="true">
+                    {panel.chart.bars.map((b) => (
+                      <span key={b.label} className="flex-1 text-center text-xs text-ink-muted">
+                        {b.label}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {panel.diff && (
+                <div>
+                  <p className="mb-2.5 text-sm font-semibold">การเปลี่ยนแปลง</p>
+                  <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2.5">
+                    <div className="rounded-control bg-divider px-3.5 py-3">
+                      <p className="mb-0.5 text-xs text-ink-muted">ค่าเดิม</p>
+                      <p className="text-[15px] font-medium break-words text-ink-muted line-through">{panel.diff.before}</p>
+                    </div>
+                    <ArrowRight className="size-[18px] text-brand-purple" aria-label="เปลี่ยนเป็น" />
+                    <div className="rounded-control bg-brand-purple-tint px-3.5 py-3">
+                      <p className="mb-0.5 text-xs text-ink-muted">ค่าใหม่</p>
+                      <p className="text-[15px] font-semibold break-words text-primary">{panel.diff.after}</p>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {panel.rowsTitle && (
+                <div>
+                  <p className="mb-1.5 text-sm font-semibold">{panel.rowsTitle}</p>
+                  {panel.rows && panel.rows.length > 0 ? (
+                    <ul>
+                      {panel.rows.map((r, i) => (
+                        <li key={i} className={cn("border-b border-divider py-3", r.active && "-mx-2 rounded-lg bg-brand-purple-soft px-2")}>
+                          <div className="flex items-baseline justify-between gap-3">
+                            <span className="min-w-0 text-sm font-medium">{r.label}</span>
+                            <span className="text-sm font-semibold whitespace-nowrap">{r.value}</span>
+                          </div>
+                          {r.sub && <p className="mt-0.5 text-[13px] text-ink-muted">{r.sub}</p>}
+                          {r.barPct !== undefined && (
+                            <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-divider">
+                              <span className={cn("block h-full rounded-full", TONE_BG[r.tone ?? "navy"])} style={{ width: `${r.barPct}%` }} />
+                            </span>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="py-3 text-sm text-ink-muted">{panel.emptyRowsText ?? "ไม่มีข้อมูล"}</p>
+                  )}
+                </div>
+              )}
+
+              {panel.kv && panel.kv.length > 0 && (
+                <div className="grid grid-cols-2 gap-2.5">
+                  {panel.kv.map((kv) => (
+                    <div key={kv.k} className="rounded-control border border-border px-3.5 py-3">
+                      <p className="mb-0.5 text-xs text-ink-muted">{kv.k}</p>
+                      <p className="text-[15px] font-semibold">{kv.v}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {panel.note && <p className="text-xs text-ink-muted">{panel.note}</p>}
+            </div>
+          </>
+        )}
+      </SheetContent>
+    </Sheet>
+  );
+}

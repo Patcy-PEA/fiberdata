@@ -17,15 +17,9 @@ export function Sidebar() {
   return (
     <aside className="flex w-full shrink-0 flex-col border-b border-border bg-sidebar px-3.5 py-4 md:sticky md:top-0 md:h-dvh md:w-sidebar md:border-r md:border-b-0 md:py-[22px]">
       <div className="mb-1.5 border-b border-divider px-1.5 pb-3.5">
-        <Link href="/" aria-label="Fiber Data — ไปที่ Dashboard" className="block w-fit rounded-control">
-          <Image
-            src="/brand/logo.png"
-            alt="Fiber Data"
-            width={210}
-            height={48}
-            priority
-            className="h-12 w-[210px] object-cover object-[50%_41%]"
-          />
+        <Link href="/" aria-label="Fiber Data — ไปที่ Dashboard" className="relative block h-12 w-[210px] rounded-control">
+          {/* ภาพต้นฉบับมีขอบขาวมาก — ครอปแบบต้นแบบ (object-cover, 50% 41%) */}
+          <Image src="/brand/logo.png" alt="Fiber Data" fill sizes="210px" priority className="object-cover object-[50%_41%]" />
         </Link>
       </div>
 

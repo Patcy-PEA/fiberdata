@@ -1,0 +1,453 @@
+import "server-only";
+import { db } from "@/lib/db";
+import { fromDbDate, Money, monthsBetween, sum, type YearMonth } from "@/lib/billing";
+import { formatFullDateTh, formatRelativeTh } from "@/lib/format";
+import {
+  aggregateRevenue,
+  contractRevenueByMonth,
+  groupTotals,
+  isNearExpiry,
+  pctChange,
+  SERVICE_GROUPS,
+  SERVICE_LABEL,
+  summarizeCores,
+  totalOf,
+  type ContractIn,
+  type SegmentCoreIn,
+  type ServiceAmounts,
+  type ServiceGroup,
+} from "./compute";
+import {
+  auditValue,
+  CUSTOMER_GROUP_LABEL,
+  ENTITY_LABEL,
+  fmtBaht,
+  fmtInt,
+  fmtShort,
+  monthLabel,
+  MONTHS_TH,
+  pct,
+  ROLE_UNIT,
+  toBE,
+  toCE,
+  ymOf,
+} from "./format";
+import type { DashboardView, DetailPanel, DetailRow, IconKey, Tone } from "./types";
+
+const GROUP_TONE: Record<ServiceGroup, Tone> = { fiber: "navy", bw: "gold", site: "site", duct: "duct" };
+
+export type DashboardQuery = { year?: number; month?: number; region?: string | null };
+
+/** โหลดและคำนวณข้อมูลทั้งหมดของ Dashboard ตามตัวกรอง (เรียกจาก server component ใต้ <Suspense>) */
+export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): Promise<DashboardView> {
+  const todayIso = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(now); // YYYY-MM-DD
+
+  const [regions, contractsRaw, segmentsRaw, coreCounts, audits] = await Promise.all([
+    db.region.findMany({
+      orderBy: { sortOrder: "asc" },
+      include: {
+        provinces: { orderBy: { name: "asc" } },
+        districtOverrides: { include: { province: true } },
+      },
+    }),
+    db.contract.findMany({
+      orderBy: { contractNo: "asc" },
+      include: {
+        customer: true,
+        revisions: {
+          include: {
+            phases: {
+              include: { lineItems: { include: { fiberSegment: { select: { region: { select: { code: true } } } } } } },
+            },
+          },
+        },
+      },
+    }),
+    db.fiberSegment.findMany({ select: { id: true, totalCores: true, region: { select: { code: true } } } }),
+    db.coreAssignment.groupBy({ by: ["segmentId", "status"], _count: { _all: true } }),
+    db.auditLog.findMany({ orderBy: { at: "desc" }, take: 30 }),
+  ]);
+
+  // ───── สัญญา → ContractIn ─────
+  const contracts: ContractIn[] = contractsRaw.map((c) => {
+    const regionCodes = new Set<string>();
+    for (const r of c.revisions)
+      for (const p of r.phases) for (const li of p.lineItems) if (li.fiberSegment?.region) regionCodes.add(li.fiberSegment.region.code);
+    return {
+      id: c.id,
+      contractNo: c.contractNo,
+      customerId: c.customerId,
+      customerName: c.customer.companyName,
+      customerGroup: c.customer.customerGroup,
+      status: c.status,
+      signedDate: c.signedDate ? fromDbDate(c.signedDate) : null,
+      endDate: c.endDate ? fromDbDate(c.endDate) : null,
+      regionCodes: [...regionCodes],
+      revisions: c.revisions.map((r) => ({
+        revisionNo: r.revisionNo,
+        phases: r.phases.map((p) => ({
+          phaseNo: p.phaseNo,
+          effectiveStart: p.effectiveStart ? fromDbDate(p.effectiveStart) : null,
+          effectiveEnd: p.effectiveEnd ? fromDbDate(p.effectiveEnd) : null,
+          monthlyTotal: p.monthlyTotal.toString(),
+          lines: p.lineItems.map((li) => ({ serviceType: li.serviceType, monthlyAmount: li.monthlyAmount.toString() })),
+        })),
+      })),
+    };
+  });
+
+  // ───── ช่วงปี/เดือนที่เลือกได้ ─────
+  const earliest = contracts
+    .flatMap((c) => c.revisions.flatMap((r) => r.phases.map((p) => p.effectiveStart)))
+    .filter((d): d is string => !!d)
+    .sort()[0];
+  const firstYear = toBE(Number((earliest ?? todayIso).slice(0, 4)));
+  const thisYear = toBE(Number(todayIso.slice(0, 4)));
+  const years: number[] = [];
+  for (let y = thisYear; y >= firstYear; y--) years.push(y);
+  const maxMonth: Record<number, number> = Object.fromEntries(years.map((y) => [y, y === thisYear ? Number(todayIso.slice(5, 7)) : 12]));
+
+  const year = q.year && years.includes(q.year) ? q.year : thisYear;
+  const month = q.month && q.month >= 1 && q.month <= maxMonth[year] ? q.month : maxMonth[year];
+  const reg = q.region ? regions.find((r) => r.code === q.region) ?? null : null;
+  const ym = ymOf(year, month);
+  const prevYm = monthsBetween(`${toCE(year) - 1}-01`, ym).at(-2)!;
+
+  // ───── รายได้ ─────
+  const from: YearMonth = `${toCE(year) - 1}-01`;
+  const warnings: string[] = [];
+  const perContract = new Map<string, Map<YearMonth, ServiceAmounts>>();
+  for (const c of contracts) {
+    const r = contractRevenueByMonth(c, from, ym);
+    perContract.set(c.id, r.byMonth);
+    warnings.push(...r.warnings);
+  }
+
+  const inScope = (c: ContractIn) => !reg || c.regionCodes.includes(reg.code);
+  const scoped = contracts.filter(inScope);
+  const revenue = aggregateRevenue(perContract, scoped.map((c) => c.id));
+  const revOf = (m: YearMonth) => totalOf(revenue.get(m));
+
+  const cur = revOf(ym);
+  const prev = revOf(prevYm);
+  const mom = pctChange(cur, prev);
+  const ytdMonths = monthsBetween(`${toCE(year)}-01`, ym);
+  const ytd = sum(ytdMonths.map(revOf));
+  const last6 = monthsBetween(from, ym).slice(-6);
+  const groups = groupTotals(revenue.get(ym));
+
+  const regionLabel = reg ? `${reg.code} ${reg.office}` : "ทุกเขต (12 เขต)";
+  const scopeLabel = `${MONTHS_TH[month - 1]} ${year} · ${reg ? reg.code : "ทุกเขต"}`;
+
+  // ───── core ─────
+  const countsBySeg = new Map<string, SegmentCoreIn["counts"]>();
+  for (const row of coreCounts) {
+    const m = countsBySeg.get(row.segmentId) ?? {};
+    m[row.status] = row._count._all;
+    countsBySeg.set(row.segmentId, m);
+  }
+  const segIn: SegmentCoreIn[] = segmentsRaw.map((s) => ({
+    regionCode: s.region?.code ?? null,
+    totalCores: s.totalCores,
+    counts: countsBySeg.get(s.id) ?? {},
+  }));
+  const coreAll = summarizeCores(reg ? segIn.filter((s) => s.regionCode === reg.code) : segIn);
+
+  // ───── สัญญา / คู่สัญญา ─────
+  const newThisYear = scoped.filter((c) => c.signedDate && toBE(Number(c.signedDate.slice(0, 4))) === year);
+  const newPrevYear = scoped.filter((c) => c.signedDate && toBE(Number(c.signedDate.slice(0, 4))) === year - 1).length;
+  const parties = new Map(scoped.map((c) => [c.customerId, c]));
+  const currentMonthly = (c: ContractIn) => totalOf(perContract.get(c.id)?.get(ym));
+
+  // ───── panels ─────
+  const panels: Record<string, DetailPanel> = {};
+  const chart = (vals: Money[], labels: string[], tone: Tone, title: string, aria: string): DetailPanel["chart"] => {
+    const max = Math.max(...vals.map((v) => v.toNumber()), 0.0001);
+    return {
+      title,
+      aria,
+      tone,
+      bars: vals.map((v, i) => ({
+        label: labels[i],
+        display: fmtShort(v).replace("฿", ""),
+        pct: Math.max(3, Math.round((v.toNumber() / max) * 100)),
+        active: i === vals.length - 1,
+      })),
+    };
+  };
+  const svcRows = (amounts: Record<ServiceGroup, Money>, total: Money): DetailRow[] =>
+    SERVICE_GROUPS.map((g) => ({
+      label: g.label,
+      value: fmtBaht(amounts[g.key]),
+      sub: `${pct(amounts[g.key].toNumber(), total.toNumber())}% ของรายได้เดือนนี้`,
+      barPct: pct(amounts[g.key].toNumber(), total.toNumber()),
+      tone: GROUP_TONE[g.key],
+    }));
+  const dataNote =
+    "ยอดเรียกเก็บตามตารางค่าบริการในสัญญา (ไม่รวม VAT)" +
+    (warnings.length ? ` · มี ${warnings.length} ระยะที่ยังไม่มีวันที่จึงไม่นับรวม` : "");
+
+  panels.rev = {
+    eyebrow: "รายได้",
+    title: `รายได้เดือน ${monthLabel(ym)}`,
+    subtitle: regionLabel,
+    big: { label: "ยอดเรียกเก็บ (ไม่รวม VAT)", value: fmtBaht(cur) },
+    chart: chart(last6.map(revOf), last6.map((m) => MONTHS_TH[Number(m.slice(5)) - 1]), "navy", "แนวโน้ม 6 เดือน (ล้านบาท / พันบาท)", `รายได้ 6 เดือนล่าสุด: ${last6.map((m) => `${monthLabel(m)} ${fmtShort(revOf(m))}`).join(", ")}`),
+    rowsTitle: "แยกตามประเภทบริการ",
+    rows: svcRows(groups, cur),
+    note: dataNote,
+  };
+
+  const ytdVals = ytdMonths.map(revOf);
+  const ytdGroups = ytdMonths.reduce(
+    (acc, m) => {
+      const g = groupTotals(revenue.get(m));
+      for (const k of Object.keys(acc) as ServiceGroup[]) acc[k] = acc[k].plus(g[k]);
+      return acc;
+    },
+    { fiber: new Money(0), bw: new Money(0), site: new Money(0), duct: new Money(0) },
+  );
+  const maxIdx = ytdVals.reduce((bi, v, i, a) => (v.gt(a[bi]) ? i : bi), 0);
+  panels.ytd = {
+    eyebrow: "รายได้",
+    title: `รายได้สะสมปี ${year}`,
+    subtitle: `ม.ค. – ${MONTHS_TH[month - 1]} · ${regionLabel}`,
+    big: { label: "รวมสะสม", value: fmtBaht(ytd) },
+    chart: chart(ytdVals, ytdMonths.map((m) => MONTHS_TH[Number(m.slice(5)) - 1]), "gold", "รายได้รายเดือน", `รายได้รายเดือนปี ${year}`),
+    kv: [
+      { k: "เฉลี่ยต่อเดือน", v: fmtShort(ytd.dividedBy(ytdMonths.length)) },
+      { k: "เดือนสูงสุด", v: MONTHS_TH[Number(ytdMonths[maxIdx].slice(5)) - 1] },
+      ...SERVICE_GROUPS.filter((g) => !ytdGroups[g.key].isZero()).map((g) => ({ k: `${g.label} สะสม`, v: fmtShort(ytdGroups[g.key]) })),
+    ],
+    note: dataNote,
+  };
+
+  panels.new = {
+    eyebrow: "สัญญา",
+    title: `สัญญาใหม่ปี ${year}`,
+    subtitle: `${regionLabel} · ${newThisYear.length} สัญญา (นับจากวันที่ลงนาม)`,
+    rowsTitle: "รายการสัญญา",
+    rows: newThisYear.map((c) => ({
+      label: `${c.contractNo} · ${c.customerName}`,
+      value: fmtBaht(currentMonthly(c)),
+      sub: `${c.regionCodes.join(", ") || "ไม่ระบุเขต"} · ลงนาม ${c.signedDate}`,
+    })),
+    emptyRowsText: "ยังไม่มีสัญญาใหม่ในขอบเขตนี้",
+  };
+
+  const active = scoped.filter((c) => c.status === "ACTIVE");
+  const near = active.filter((c) => isNearExpiry(c.endDate, todayIso));
+  const statusRows: DetailRow[] = [
+    { label: "ใช้งาน", value: `${active.length} สัญญา`, barPct: pct(active.length, scoped.length), tone: "navy" },
+    { label: "ใกล้ครบกำหนด (≤ 90 วัน)", value: `${near.length} สัญญา`, barPct: pct(near.length, scoped.length), tone: "gold" },
+    { label: "ยกเลิก", value: `${scoped.filter((c) => c.status === "CANCELLED").length} สัญญา`, tone: "muted" },
+    { label: "หมดอายุ", value: `${scoped.filter((c) => c.status === "EXPIRED").length} สัญญา`, tone: "muted" },
+  ];
+  const withGroup = (g: ServiceGroup) => scoped.filter((c) => !groupTotals(perContract.get(c.id)?.get(ym))[g].isZero()).length;
+  panels.all = {
+    eyebrow: "สัญญา",
+    title: "สัญญาทั้งหมด",
+    subtitle: regionLabel,
+    big: { label: "จำนวนสัญญา", value: fmtInt(scoped.length) },
+    rowsTitle: "ตามสถานะ",
+    rows: statusRows,
+    kv: SERVICE_GROUPS.map((g) => ({ k: g.label, v: `${withGroup(g.key)} สัญญา` })),
+    note: `จำนวนสัญญาตามบริการ นับจากสัญญาที่มีค่าบริการในเดือน ${monthLabel(ym)}`,
+  };
+
+  const groupCounts = new Map<string, number>();
+  for (const c of parties.values()) {
+    const label = c.customerGroup ? CUSTOMER_GROUP_LABEL[c.customerGroup] : "ยังไม่ระบุกลุ่ม";
+    groupCounts.set(label, (groupCounts.get(label) ?? 0) + 1);
+  }
+  panels.party = {
+    eyebrow: "ลูกค้า",
+    title: "คู่สัญญาตามกลุ่มลูกค้า",
+    subtitle: regionLabel,
+    big: { label: "จำนวนคู่สัญญา", value: fmtInt(parties.size) },
+    rowsTitle: "กลุ่มลูกค้า",
+    rows: [...groupCounts.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .map(([label, n]) => ({ label, value: `${n} ราย`, barPct: pct(n, parties.size), tone: "navy" as Tone })),
+  };
+
+  for (const g of SERVICE_GROUPS) {
+    const top = scoped
+      .map((c) => {
+        const a = perContract.get(c.id)?.get(ym);
+        const v = groupTotals(a)[g.key];
+        const types = g.types.filter((t) => a && !a[t].isZero()).map((t) => SERVICE_LABEL[t]);
+        return { c, v, types };
+      })
+      .filter((x) => !x.v.isZero())
+      .sort((a, b) => b.v.comparedTo(a.v));
+    panels[`svc:${g.key}`] = {
+      eyebrow: "บริการ",
+      title: `รายได้ ${g.label}`,
+      subtitle: `${monthLabel(ym)} · ${regionLabel}`,
+      big: { label: `${pct(groups[g.key].toNumber(), cur.toNumber())}% ของรายได้เดือนนี้`, value: fmtBaht(groups[g.key]) },
+      chart: chart(
+        last6.map((m) => groupTotals(revenue.get(m))[g.key]),
+        last6.map((m) => MONTHS_TH[Number(m.slice(5)) - 1]),
+        GROUP_TONE[g.key],
+        "แนวโน้ม 6 เดือน",
+        `แนวโน้มรายได้ ${g.label}`,
+      ),
+      rowsTitle: "สัญญาที่มีรายได้สูงสุด (ต่อเดือน)",
+      rows: top.slice(0, 5).map((x) => ({ label: `${x.c.contractNo} · ${x.c.customerName}`, value: fmtBaht(x.v), sub: x.types.join(" · ") })),
+      emptyRowsText: "ไม่มีรายได้จากบริการนี้ในขอบเขตที่เลือก",
+      note: dataNote,
+    };
+  }
+
+  panels.core = {
+    eyebrow: "โครงข่าย",
+    title: "การใช้ core ตามเขต",
+    subtitle: "เรียงตามรหัสเขต · เลือกเขตจากตัวกรองเพื่อดูภาพรวมเฉพาะเขต",
+    rowsTitle: "12 เขต กฟภ.",
+    rows: regions.map((r) => {
+      const s = summarizeCores(segIn.filter((x) => x.regionCode === r.code));
+      return {
+        label: `${r.code} ${r.office}`,
+        value: s.total ? `${pct(s.inUse, s.total)}%` : "—",
+        sub: s.total
+          ? `ใช้งาน ${fmtInt(s.inUse)} · รอระบุ ${fmtInt(s.pending)} · ทั้งหมด ${fmtInt(s.total)} core`
+          : "ยังไม่มีข้อมูลช่วงสาย",
+        barPct: pct(s.inUse, s.total),
+        tone: "navy" as Tone,
+        active: reg?.code === r.code,
+      };
+    }),
+  };
+
+  // ───── ประวัติ (AuditLog) ─────
+  const hist = audits.map((a) => {
+    const action = a.oldValue === null ? "เพิ่ม" : a.newValue === null ? "ลบ" : "แก้ไข";
+    const icon: IconKey = action === "เพิ่ม" ? "plus" : action === "ลบ" ? "trash" : a.entity === "CoreAssignment" ? "core" : "edit";
+    const title = `${action}${ENTITY_LABEL[a.entity] ?? a.entity}${a.field ? ` · ${a.field}` : ""}`;
+    const who = `${ROLE_UNIT[a.role] ?? a.role} (${a.actor})`;
+    const time = formatRelativeTh(a.at, now);
+    return {
+      id: String(a.id),
+      title,
+      meta: `${ROLE_UNIT[a.role] ?? a.role} · ${time}`,
+      icon,
+      tone: (a.entity === "RateTable" || a.entity === "Document" ? "gold" : "navy") as Tone,
+      panel: {
+        eyebrow: "ประวัติการแก้ไข",
+        title,
+        subtitle: `โดย ${who} · ${time}`,
+        diff: { before: auditValue(a.oldValue), after: auditValue(a.newValue) },
+        kv: [
+          { k: "รายการ", v: `${ENTITY_LABEL[a.entity] ?? a.entity} #${a.entityId.slice(-6)}` },
+          { k: "เวลา", v: a.at.toLocaleString("th-TH", { timeZone: "Asia/Bangkok" }) },
+          ...(a.reason ? [{ k: "เหตุผล", v: a.reason }] : []),
+        ],
+      } satisfies DetailPanel,
+      row: { label: title, value: ROLE_UNIT[a.role] ?? a.role, sub: `${time} · ${auditValue(a.oldValue)} → ${auditValue(a.newValue)}` },
+    };
+  });
+  for (const h of hist) panels[`hist:${h.id}`] = h.panel;
+  panels.histAll = {
+    eyebrow: "ประวัติการแก้ไข",
+    title: "ประวัติทั้งหมด",
+    subtitle: `บันทึกการเปลี่ยนแปลงล่าสุด ${hist.length} รายการ`,
+    rowsTitle: "ล่าสุด",
+    rows: hist.map((h) => h.row),
+    emptyRowsText: "ยังไม่มีประวัติการแก้ไข",
+  };
+
+  // ───── KPI ─────
+  const up = (n: number) => `${n >= 0 ? "+" : ""}${n}`;
+  const kpis: DashboardView["kpis"] = [
+    {
+      id: "rev",
+      label: `รายได้เดือน ${MONTHS_TH[month - 1]} ${year}`,
+      value: fmtShort(cur),
+      delta: mom === null ? "—" : `${up(Number(mom.toFixed(1)))}%`,
+      deltaTone: mom === null ? "none" : mom < 0 ? "down" : "up",
+      note: "จากเดือนก่อน",
+      icon: "coin",
+      tone: "gold",
+    },
+    { id: "ytd", label: `รายได้สะสมปี ${year}`, value: fmtShort(ytd), deltaTone: "none", note: `ม.ค. – ${MONTHS_TH[month - 1]} ${year}`, icon: "bars", tone: "gold" },
+    {
+      id: "new",
+      label: `สัญญาใหม่ปี ${year}`,
+      value: fmtInt(newThisYear.length),
+      delta: newPrevYear ? up(newThisYear.length - newPrevYear) : undefined,
+      deltaTone: !newPrevYear ? "none" : newThisYear.length < newPrevYear ? "down" : "up",
+      note: newPrevYear ? "จากปีก่อน" : "สัญญา",
+      icon: "cal",
+      tone: "navy",
+    },
+    {
+      id: "all",
+      label: "สัญญาทั้งหมด",
+      value: fmtInt(scoped.length),
+      deltaTone: "none",
+      note: near.length ? `ใกล้ครบกำหนด ${near.length} สัญญา` : reg ? `ใน ${reg.code}` : `ใช้งาน ${active.length} สัญญา`,
+      icon: "doc",
+      tone: "navy",
+    },
+    { id: "party", label: "จำนวนคู่สัญญา", value: fmtInt(parties.size), deltaTone: "none", note: "บริษัท / หน่วยงาน", icon: "org", tone: "navy" },
+  ];
+
+  // ───── กล่องเขต ─────
+  let region: DashboardView["region"] = null;
+  if (reg) {
+    const provNames = reg.provinces.map((p) => {
+      const hasOverride = regions.some((r) => r.districtOverrides.some((o) => o.provinceId === p.id));
+      if (!hasOverride) return p.name;
+      const except = regions.flatMap((r) => r.districtOverrides.filter((o) => o.provinceId === p.id).map((o) => o.district));
+      return `${p.name} (ยกเว้น อ.${except.join(", อ.")})`;
+    });
+    const extra = reg.districtOverrides.map((o) => `${o.province.name} (อ.${o.district})`);
+    region = {
+      code: reg.code,
+      short: reg.code.replace("กฟ", ""),
+      office: reg.office,
+      provinces: [...provNames, ...extra].join(" · "),
+      stats: [
+        { k: "รายได้เดือนนี้", v: fmtShort(cur) },
+        { k: "จำนวนสัญญา", v: fmtInt(scoped.length) },
+        { k: "คู่สัญญา", v: fmtInt(parties.size) },
+        { k: "ใช้ core", v: coreAll.total ? `${pct(coreAll.inUse, coreAll.total)}%` : "—" },
+      ],
+    };
+  }
+
+  const totalCur = cur.toNumber();
+  return {
+    todayLabel: formatFullDateTh(now),
+    scopeLabel,
+    filters: { year, month, regionCode: reg?.code ?? null, years, maxMonth, regions: regions.map((r) => ({ code: r.code, office: r.office })) },
+    region,
+    kpis,
+    services: SERVICE_GROUPS.map((g) => ({
+      key: g.key,
+      label: g.label,
+      tone: GROUP_TONE[g.key],
+      value: fmtShort(groups[g.key]),
+      exact: fmtBaht(groups[g.key]),
+      pct: pct(groups[g.key].toNumber(), totalCur),
+    })),
+    revTotal: fmtShort(cur),
+    revTotalExact: fmtBaht(cur),
+    core: {
+      pct: coreAll.total ? `${pct(coreAll.inUse, coreAll.total)}%` : "—",
+      sub: coreAll.total
+        ? `${fmtInt(coreAll.total)} core ใน ${coreAll.segments} ช่วงสาย${reg ? ` · ${reg.code}` : ""}${coreAll.reserved || coreAll.faulty ? ` · จอง ${coreAll.reserved} · ชำรุด ${coreAll.faulty}` : ""}`
+        : "ยังไม่มีข้อมูลช่วงสายในขอบเขตนี้",
+      aria: `ใช้งาน ${coreAll.inUse} รอระบุ ${coreAll.pending} ว่าง ${coreAll.free} จากทั้งหมด ${coreAll.total} core`,
+      usedPct: coreAll.total ? (coreAll.inUse / coreAll.total) * 100 : 0,
+      pendingPct: coreAll.total ? (coreAll.pending / coreAll.total) * 100 : 0,
+      inUse: fmtInt(coreAll.inUse),
+      pending: fmtInt(coreAll.pending),
+      free: fmtInt(coreAll.free),
+    },
+    history: hist.slice(0, 4).map(({ id, title, meta, icon, tone }) => ({ id, title, meta, icon, tone })),
+    panels,
+    warnings,
+  };
+}

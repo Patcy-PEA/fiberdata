@@ -1,0 +1,32 @@
+import type { IconKey, Tone } from "@/lib/dashboard/types";
+
+/** สีตาม token เท่านั้น (DESIGN.md) */
+export const TONE_BG: Record<Tone, string> = {
+  navy: "bg-primary",
+  gold: "bg-brand-gold",
+  site: "bg-svc-site",
+  duct: "bg-svc-duct",
+  muted: "bg-ink-subtle",
+};
+
+export const TONE_CHIP: Record<Tone, string> = {
+  navy: "bg-brand-purple-tint text-primary",
+  gold: "bg-brand-gold/15 text-brand-gold", // ไอคอนตกแต่ง (aria-hidden) ไม่ใช่ข้อความ
+  site: "bg-svc-site/15 text-svc-site",
+  duct: "bg-svc-duct/25 text-primary",
+  muted: "bg-divider text-ink-muted",
+};
+
+export const ICONS: Record<IconKey, string> = {
+  coin: "M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 1 0 0-17M12 7.5v9M9.3 15c0 1.1 1.1 1.8 2.7 1.8 1.9 0 2.8-.8 2.8-1.9 0-1.3-1.2-1.6-2.8-1.9-1.6-.3-2.7-.7-2.7-1.9 0-1 .9-1.8 2.7-1.8 1.4 0 2.4.5 2.7 1.4",
+  bars: "M4 20h16M6 16V11M10 16V7M14 16v-6M18 16V5",
+  cal: "M6.5 5h11A2.5 2.5 0 0 1 20 7.5v10a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5v-10A2.5 2.5 0 0 1 6.5 5M4 9.5h16M9 14l2 2 4-4",
+  doc: "M7 3h7l4 4v14H7zM14 3v4h4M10 13h5M10 16.5h5",
+  org: "M4 21V8l8-4 8 4v13M9 21v-6h6v6M9 11h.01M15 11h.01",
+  edit: "M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4",
+  plus: "M7 3h7l4 4v14H7zM14 3v4h4M12 11v6M9 14h6",
+  trash: "M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3",
+  core: "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 8h.01M15.5 10.5h.01M14 15h.01M10 15h.01M8.5 10.5h.01",
+  upload: "M12 15V4M7.5 8.5 12 4l4.5 4.5M5 15v4h14v-4",
+  shield: "M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z",
+};

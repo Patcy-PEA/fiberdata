@@ -11,6 +11,7 @@
   /* ---- Brand (DESIGN.md) ---- */
   --fd-primary: #0e2a47; /* น้ำเงินกรมท่า */
   --fd-secondary: #c69b2e; /* ทอง — จุดเน้น, แจ้งเตือน, "รอระบุ" */
+  --fd-button-gold: #eac406; /* เหลืองทอง — ปุ่มหลักทั้งระบบ (ตัวอักษรกรมท่า ≈8.6:1) */
   --fd-accent: #7e5fd6; /* ม่วง — focus ring, hover */
   --fd-accent-tint: #f2edfb;
   --fd-accent-tint-soft: #f7f4fc;
@@ -88,6 +89,7 @@
   /* brand utilities: bg-brand-navy, text-brand-gold, border-divider ... */
   --color-brand-navy: var(--fd-primary);
   --color-brand-gold: var(--fd-secondary);
+  --color-button-gold: var(--fd-button-gold);
   --color-brand-purple: var(--fd-accent);
   --color-brand-purple-tint: var(--fd-accent-tint);
   --color-brand-purple-soft: var(--fd-accent-tint-soft);

@@ -7,8 +7,8 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        // ปุ่มหลักทั้งระบบ = สีทอง: ตัวอักษรกรมท่าบนทอง (≈5.7:1), hover เข้มขึ้นจาก token ทองเดิม (ยังคง ≥ 4.5:1)
-        default: "bg-brand-gold font-semibold text-primary hover:bg-[color-mix(in_oklch,var(--fd-secondary),black_14%)] aria-expanded:bg-[color-mix(in_oklch,var(--fd-secondary),black_14%)]",
+        // ปุ่มหลักทั้งระบบ = เหลืองทอง #EAC406: ตัวอักษรกรมท่า (≈8.6:1), hover ผสมดำ 14% (ยังคง ≥ 4.5:1)
+        default: "bg-button-gold font-semibold text-primary hover:bg-[color-mix(in_oklch,var(--fd-button-gold),black_14%)] aria-expanded:bg-[color-mix(in_oklch,var(--fd-button-gold),black_14%)]",
         outline:
           "border-border bg-background hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50",
         secondary:

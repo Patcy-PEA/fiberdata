@@ -42,6 +42,8 @@ export type CustomerDetail = {
   contracts: ContractRow[];
   segments: SegmentRow[];
   regions: RegionRef[];
+  /** จังหวัดของช่วงสายที่ลูกค้าใช้ */
+  provinces: string[];
   /** ลบได้เมื่อไม่มีสัญญา การจองท่อ หรือเอกสารผูกอยู่ */
   deletable: boolean;
 };
@@ -136,6 +138,7 @@ export async function getCustomer(id: string, now: Date = new Date()): Promise<C
 
   const segments = new Map<string, SegmentRow>();
   const regions = new Map<string, RegionRef>();
+  const provinces = new Set<string>();
   const contracts: ContractRow[] = c.contracts.map((k) => {
     const rev = k.revisions[0];
     for (const p of rev?.phases ?? []) {
@@ -146,6 +149,7 @@ export async function getCustomer(id: string, now: Date = new Date()): Promise<C
         if (!s) continue;
         const region = s.region ? regionRef(s.region) : null;
         if (region) regions.set(region.code, region);
+        if (s.province) provinces.add(s.province);
         const row =
           segments.get(s.id) ??
           ({
@@ -192,6 +196,7 @@ export async function getCustomer(id: string, now: Date = new Date()): Promise<C
     contracts,
     segments: [...segments.values()].sort((a, b) => (a.region?.index ?? 99) - (b.region?.index ?? 99) || a.nodeA.localeCompare(b.nodeA, "th")),
     regions: [...regions.values()].sort((a, b) => a.index - b.index),
+    provinces: [...provinces].sort((a, b) => a.localeCompare(b, "th")),
     deletable: c.contracts.length === 0 && c._count.ductBookings === 0 && c._count.documents === 0,
   };
 }

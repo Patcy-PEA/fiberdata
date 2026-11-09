@@ -87,7 +87,6 @@ function Stats({ c }: { c: CustomerDetail }) {
   const stats = [
     { label: "สัญญาที่ใช้งาน", value: `${active.length}`, unit: c.contracts.length > active.length ? `จาก ${c.contracts.length} ฉบับ` : "ฉบับ" },
     { label: "ค่าบริการรวม", value: fmtBaht(monthly), unit: "/เดือน" },
-    { label: "เส้นทาง Fiber ที่ใช้", value: `${c.segments.length}`, unit: "ช่วงสาย" },
   ];
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -99,6 +98,22 @@ function Stats({ c }: { c: CustomerDetail }) {
           </p>
         </div>
       ))}
+      {/* เขต/จังหวัด: จากช่วงสาย Fiber ในสัญญาของลูกค้า (ข้อมูลลูกค้าไม่มีเขตโดยตรง และที่อยู่มักเป็นสำนักงานใหญ่) */}
+      <div className={cn(card, "px-5 py-4")}>
+        <p className="mb-1.5 text-[13px] text-ink-muted">เขต / จังหวัด</p>
+        {c.regions.length || c.provinces.length ? (
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+            {c.regions.map((r) => (
+              <RegionBadge key={r.code} region={r} />
+            ))}
+            {c.provinces.length > 0 && (
+              <span className="text-[17px] leading-tight font-semibold text-primary">จ.{c.provinces.join(", จ.")}</span>
+            )}
+          </div>
+        ) : (
+          <p className="text-sm text-ink-subtle">ยังไม่มีเส้นทาง Fiber ในสัญญา</p>
+        )}
+      </div>
     </div>
   );
 }

@@ -46,7 +46,7 @@ export function ConfirmDelete({
           <button type="button" onClick={() => setOpen(false)} className={buttonVariants({ variant: "outline" })}>
             {blocked ? "ปิด" : "ยกเลิก"}
           </button>
-          {!blocked && (<button type="submit" disabled={pending} className={cn(buttonVariants(), "bg-danger hover:bg-danger/85")}>
+          {!blocked && (<button type="submit" disabled={pending} className={cn(buttonVariants(), "bg-danger text-white hover:bg-danger/85")}>
             {pending ? "กำลังลบ…" : "ยืนยันลบ"}
           </button>)}
         </form>

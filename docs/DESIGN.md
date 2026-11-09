@@ -6,8 +6,8 @@ Assets: `design/assets/logo.png`, `design/assets/hero-fiber-bg.webp`
 ## Tokens
 | Token | ค่า | ใช้กับ |
 |---|---|---|
-| primary | `#0E2A47` (น้ำเงินกรมท่า) | ปุ่มหลัก, เมนู active, ตัวเลขเด่น, หัวข้อ |
-| secondary | `#C69B2E` (ทอง) | จุดเน้น, จุดแจ้งเตือน, สถานะ "รอระบุ", ไอคอนเรื่องเงิน |
+| primary | `#0E2A47` (น้ำเงินกรมท่า) | เมนู active, ตัวเลขเด่น, หัวข้อ, ตัวอักษรบนปุ่มหลัก |
+| secondary | `#C69B2E` (ทอง) | ปุ่มหลัก (hover เข้มขึ้น), จุดเน้น, จุดแจ้งเตือน, สถานะ "รอระบุ", ไอคอนเรื่องเงิน |
 | accent-purple | `#7E5FD6` / tint `#F2EDFB`, `#F7F4FC` | focus ring, hover, แผงข้อมูล |
 | bg | `#FBF7EF` (ขาวครีม), พื้นที่เนื้อหา `#FFFFFF` | พื้นหลัง |
 | text | `#1F2430`, muted `#6B7280`, subtle `#8F897A` | |

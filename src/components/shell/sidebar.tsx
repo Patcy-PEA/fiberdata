@@ -15,8 +15,9 @@ export function Sidebar() {
   const pathname = usePathname();
 
   return (
-    // จอกว้าง: sidebar ยืดเต็มความสูงหน้า แสดงเมนูครบไม่มี scrollbar ภายใน
-    <aside className="flex w-full shrink-0 flex-col border-b border-border bg-sidebar px-3.5 py-4 md:min-h-dvh md:w-sidebar md:border-r md:border-b-0 md:py-[22px]">
+    // จอกว้าง: sidebar ตรึงอยู่กับที่ (sticky เต็มความสูงจอ) ไม่เลื่อนตามเนื้อหา
+    // ระยะห่างกระชับให้เมนูทั้งหมดอยู่ในจอเดียว; จอเตี้ยมากซ่อนสโลแกน และเลื่อนได้โดยไม่แสดง scrollbar
+    <aside className="flex w-full shrink-0 flex-col border-b border-border bg-sidebar px-3.5 py-4 md:sticky md:top-0 md:h-dvh md:w-sidebar md:border-r md:border-b-0 md:py-5">
       <div className="mb-1.5 border-b border-divider px-1.5 pb-3.5">
         <Link href="/" aria-label="Fiber Data — ไปที่ Dashboard" className="relative block h-12 w-[210px] rounded-control">
           {/* ภาพต้นฉบับมีขอบขาวมาก — ครอปแบบต้นแบบ (object-cover, 50% 41%) */}
@@ -24,11 +25,11 @@ export function Sidebar() {
         </Link>
       </div>
 
-      <nav aria-label="เมนูหลัก" className="-mx-3.5 [scrollbar-width:none] overflow-x-auto px-3.5 md:mx-0 md:overflow-visible md:px-0">
+      <nav aria-label="เมนูหลัก" className="-mx-3.5 [scrollbar-width:none] overflow-x-auto px-3.5 md:mx-0 md:min-h-0 md:flex-1 md:overflow-x-hidden md:overflow-y-auto md:px-0">
         <ul className="flex gap-1 md:block">
           {NAV.map((group) => (
             <li key={group.label} className="contents md:block">
-              <p className="mx-3 mt-5 mb-1.5 hidden text-xs font-semibold tracking-[0.06em] text-ink-muted md:block">
+              <p className="mx-3 mt-4 mb-1 hidden text-xs font-semibold tracking-[0.06em] text-ink-muted md:block">
                 {group.label}
               </p>
               <ul className="contents md:block md:space-y-0.5">
@@ -40,7 +41,7 @@ export function Sidebar() {
                         href={item.href}
                         aria-current={active ? "page" : undefined}
                         className={cn(
-                          "flex min-h-11 items-center gap-3 rounded-control px-3 py-2.5 text-[15px] whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+                          "flex min-h-11 items-center gap-3 rounded-control px-3 py-2 text-[15px] md:min-h-10 whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
                           active
                             ? "bg-primary font-medium text-primary-foreground"
                             : "text-ink-muted hover:bg-brand-purple-tint hover:text-ink",
@@ -58,7 +59,7 @@ export function Sidebar() {
         </ul>
       </nav>
 
-      <p className="mx-3 mt-auto hidden pt-6 text-[13px] leading-normal text-ink-muted md:block">
+      <p className="mx-3 hidden shrink-0 pt-4 text-[13px] leading-normal text-ink-muted md:[@media(min-height:700px)]:block">
         Better Connections
         <br />
         Brighter Tomorrow

@@ -1,97 +1,187 @@
 "use client";
 
-import { ChevronDown } from "lucide-react";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { ChevronRight } from "lucide-react";
 import type { DashboardView } from "@/lib/dashboard/types";
 import { cn } from "@/lib/utils";
-import { selectTrigger, useFilterNav } from "./filters";
-import { regionBg } from "./tone";
+import { Filters, RegionPicker } from "./filters";
+import { regionBg, TONE_BG } from "./tone";
 
-/** การ์ดข้อมูลเขต — แสดงตลอด เลือกเขตเองได้ (?rc=) ไม่ผูกกับตัวกรองการ์ดรายได้ */
-export function RegionCard({ region, regions, className }: { region: DashboardView["region"]; regions: DashboardView["filters"]["regions"]; className?: string }) {
-  const { set, pending } = useFilterNav();
+const rowBtn =
+  "flex w-full rounded-control text-left outline-none transition-colors hover:bg-brand-purple-soft focus-visible:ring-2 focus-visible:ring-ring";
+
+/**
+ * การ์ดข้อมูลเขต + รายได้ตามประเภทบริการ (ตัวกรองชุดเดียว: เขต/ทุกเขต · รายเดือน/ช่วง/ปี · เดือน · ปี)
+ * ตัวเลขทุกส่วนในการ์ดเปลี่ยนตามตัวกรองพร้อมกัน; KPI ด้านบนไม่เปลี่ยน
+ */
+export function RegionCard({
+  view,
+  open,
+}: {
+  view: DashboardView;
+  open: (key: string) => () => void;
+}) {
+  const r = view.region;
 
   return (
     <section
       aria-labelledby="region-title"
-      aria-busy={pending}
-      className={cn(
-        "rounded-card border border-brand-purple/25 bg-linear-to-b from-brand-purple-soft to-surface to-40% px-6 py-[22px] shadow-card",
-        pending && "opacity-70",
-        className,
-      )}
+      className="min-w-0 rounded-card border border-brand-purple/25 bg-linear-to-b from-brand-purple-soft to-surface to-[220px] px-6 py-[22px] shadow-card"
     >
-      <div className="mb-4 flex items-start justify-between gap-3">
+      {/* หัวการ์ด: ชื่อ + เลือกเขต */}
+      <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 id="region-title" className="mb-0.5 text-[17px] font-semibold">
             ข้อมูลเขต
           </h2>
-          <p className="text-[13px] text-ink-muted">ข้อมูล ณ {region.monthLabel}</p>
+          <p className="text-[13px] text-ink-muted">
+            ยอดเรียกเก็บ {view.periodLabel} (ไม่รวม VAT)
+          </p>
         </div>
-        <DropdownMenu>
-          <DropdownMenuTrigger aria-label={`เลือกเขต: ${region.code}`} className={selectTrigger}>
-            <span aria-hidden="true" className={cn("size-2.5 rounded-full", regionBg(region.index))} />
-            {region.code} <ChevronDown className="size-3.5" aria-hidden="true" />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="max-h-[min(340px,var(--available-height))] w-[240px] rounded-xl p-1.5 shadow-menu ring-border">
-            {regions.map((r) => (
-              <DropdownMenuItem
-                key={r.code}
-                onClick={() => set({ rc: r.code })}
-                className={cn("gap-2.5 rounded-lg px-3 py-2 text-sm", r.code === region.code && "bg-brand-purple-tint font-semibold text-primary")}
-              >
-                <span aria-hidden="true" className={cn("size-2.5 shrink-0 rounded-full", regionBg(r.index))} />
-                {r.code} {r.office}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <RegionPicker f={view.filters} />
       </div>
 
+      {/* ช่วงเวลา */}
+      <div className="mb-5">
+        <Filters f={view.filters} />
+      </div>
+
+      {/* เขต */}
       <div className="mb-4 flex items-center gap-3.5">
-        <div className={cn("flex size-[52px] shrink-0 flex-col items-center justify-center rounded-card leading-tight text-white", regionBg(region.index))}>
+        <div
+          className={cn(
+            "flex size-[52px] shrink-0 flex-col items-center justify-center rounded-card leading-tight text-white",
+            r.code ? regionBg(r.index) : "bg-primary",
+          )}
+        >
           <span className="text-[11px] opacity-80">เขต</span>
-          <span className="text-[15px] font-bold">{region.short}</span>
+          <span
+            className={cn("font-bold", r.code ? "text-[15px]" : "text-[12px]")}
+          >
+            {r.short}
+          </span>
         </div>
         <div className="min-w-0">
-          <p className="text-lg font-semibold">
-            {region.code} {region.office}
+          <p className="text-lg font-semibold">{r.title}</p>
+          <p className="mt-0.5 text-[13px] leading-normal text-ink-muted">
+            {r.provinces}
           </p>
-          <p className="mt-0.5 text-[13px] leading-normal text-ink-muted">{region.provinces}</p>
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-2.5">
-        {region.stats.map((s) => (
-          <div key={s.k} className="rounded-control border border-border bg-surface px-3.5 py-2.5">
+      {/* ตัวเลขสรุป */}
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+        {r.stats.map((s) => (
+          <div
+            key={s.k}
+            className="rounded-control border border-border bg-surface px-3.5 py-2.5"
+          >
             <p className="mb-0.5 text-xs text-ink-muted">{s.k}</p>
             <p className="text-[17px] font-semibold">{s.v}</p>
           </div>
         ))}
       </div>
 
-      <p className="mt-5 mb-1 text-sm font-semibold">สัญญาในเขต ({region.contracts.length})</p>
-      {region.contracts.length === 0 ? (
-        <p className="py-3 text-sm text-ink-muted">ยังไม่มีสัญญาในเขตนี้</p>
-      ) : (
-        <ul>
-          {region.contracts.map((c) => (
-            <li key={c.label} className="border-b border-divider py-2.5 last:border-b-0">
-              <div className="flex items-baseline justify-between gap-3">
-                <span className="min-w-0 text-sm font-medium">{c.label}</span>
-                <span className="text-sm font-semibold whitespace-nowrap">{c.value}</span>
-              </div>
-              {c.label2 && <p className="mt-0.5 text-sm">{c.label2}</p>}
-              {c.sub && <p className="mt-0.5 text-[13px] text-ink-muted">{c.sub}</p>}
-            </li>
-          ))}
-        </ul>
-      )}
+      <div className="mt-6 grid gap-6 lg:grid-cols-2">
+        {/* สัญญาในเขต (3 รายการแรก) */}
+        <div className="min-w-0">
+          <div className="mb-1 flex items-center justify-between">
+            <p className="text-sm font-semibold">
+              สัญญาในเขต ({r.contractCount})
+            </p>
+            {r.contractCount > 0 && (
+              <button
+                type="button"
+                onClick={open("scopeContracts")}
+                aria-haspopup="dialog"
+                className="flex items-center gap-0.5 rounded-md px-1 py-1.5 text-sm font-medium text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                ดูทั้งหมด{" "}
+                <ChevronRight className="size-3.5" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+          {r.topContracts.length === 0 ? (
+            <p className="py-3 text-sm text-ink-muted">
+              ยังไม่มีสัญญาในขอบเขตนี้
+            </p>
+          ) : (
+            <ul>
+              {r.topContracts.map((c) => (
+                <li
+                  key={c.label}
+                  className="border-b border-divider py-2.5 last:border-b-0"
+                >
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span className="min-w-0 text-sm font-medium">
+                      {c.label}
+                    </span>
+                    <span className="text-sm font-semibold whitespace-nowrap">
+                      {c.value}
+                    </span>
+                  </div>
+                  {c.label2 && (
+                    <p className="mt-0.5 truncate text-sm" title={c.label2}>
+                      {c.label2}
+                    </p>
+                  )}
+                  {c.sub && (
+                    <p className="mt-0.5 text-[13px] text-ink-muted">{c.sub}</p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        {/* รายได้ตามประเภทบริการ */}
+        <div className="min-w-0">
+          <p className="mb-1 text-sm font-semibold" id="rev-title">
+            รายได้ตามประเภทบริการ
+          </p>
+          <p className="mb-2 text-[13px] text-ink-muted">
+            กดแต่ละแถวเพื่อดูรายละเอียด
+          </p>
+          <ul className="flex flex-col gap-1">
+            {view.services.map((s) => (
+              <li key={s.key}>
+                <button
+                  type="button"
+                  onClick={open(`svc:${s.key}`)}
+                  aria-haspopup="dialog"
+                  aria-label={`${s.label} ${s.exact} (${s.pct}%)`}
+                  className={cn(
+                    rowBtn,
+                    "-mx-2 grid w-[calc(100%+16px)] grid-cols-[88px_1fr_68px_36px] items-center gap-3 px-2 py-2",
+                  )}
+                >
+                  <span className="text-sm">{s.label}</span>
+                  <span className="block h-2 overflow-hidden rounded-full bg-divider">
+                    <span
+                      className={cn(
+                        "block h-full rounded-full",
+                        TONE_BG[s.tone],
+                      )}
+                      style={{ width: `${s.pct}%` }}
+                    />
+                  </span>
+                  <span className="text-right text-sm font-semibold">
+                    {s.value}
+                  </span>
+                  <span className="text-right text-[13px] text-ink-muted">
+                    {s.pct}%
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-3 flex items-baseline justify-between border-t border-divider pt-3">
+            <span className="text-sm font-semibold">รวมทั้งหมด</span>
+            <span className="text-xl font-semibold text-primary">
+              {view.revTotalExact}
+            </span>
+          </div>
+        </div>
+      </div>
     </section>
   );
 }

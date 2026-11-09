@@ -46,8 +46,6 @@ export type DashboardQuery = {
   /** ช่วงของ "รายได้ตามประเภทบริการ": รายเดือน / ช่วงเดือน (from–month) / ทั้งปี */
   period?: Period;
   from?: number;
-  /** เขตของการ์ดข้อมูลเขต */
-  regionCard?: string | null;
 };
 
 /** โหลดและคำนวณข้อมูลทั้งหมดของ Dashboard ตามตัวกรอง (เรียกจาก server component ใต้ <Suspense>) */
@@ -476,34 +474,47 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
     { id: "party", label: "จำนวนคู่สัญญา", value: fmtInt(parties.size), deltaTone: "none", note: "บริษัท / หน่วยงาน", icon: "org", tone: "navy" },
   ];
 
-  // ───── การ์ดข้อมูลเขต (เลือกเขตได้เอง ไม่ผูกกับตัวกรองการ์ดรายได้) ─────
-  const regionRevenue = (code: string) =>
-    sum(contracts.filter((c) => c.regionCodes.includes(code)).map((c) => totalOf(perContract.get(c.id)?.get(ym))));
-  // ค่าเริ่มต้น: เขตที่มีรายได้เดือนปัจจุบันสูงสุด (เสมอกัน → ตามลำดับรหัสเขต)
-  const rcReg =
-    regions.find((r) => r.code === q.regionCard) ??
-    regions.reduce((best, r) => (regionRevenue(r.code).gt(regionRevenue(best.code)) ? r : best), regions[0]);
-  const rcContracts = contracts.filter((c) => c.regionCodes.includes(rcReg.code));
-  const rcCore = summarizeCores(segIn.filter((s) => s.regionCode === rcReg.code));
-  const provNames = rcReg.provinces.map((p) => {
-    const except = regions.flatMap((r) => r.districtOverrides.filter((o) => o.provinceId === p.id).map((o) => o.district));
-    return except.length ? `${p.name} (ยกเว้น อ.${except.join(", อ.")})` : p.name;
-  });
-  const extra = rcReg.districtOverrides.map((o) => `${o.province.name} (อ.${o.district})`);
+  // ───── การ์ดข้อมูลเขต + รายได้ตามประเภทบริการ (ใช้ตัวกรองเดียวกัน: เขต/ทุกเขต + ช่วงเวลา) ─────
+  const scopeCore = summarizeCores(cardReg ? segIn.filter((s) => s.regionCode === cardReg.code) : segIn);
+  const endMonthly = (c: ContractIn) => totalOf(perContract.get(c.id)?.get(cardYm));
+  const scopeRows = [...cardScoped]
+    .sort((a, b) => endMonthly(b).comparedTo(endMonthly(a)) || a.contractNo.localeCompare(b.contractNo, "th"))
+    .map((c) => ({
+      ...contractRow(c),
+      value: endMonthly(c).isZero() ? "—" : `${fmtBaht(endMonthly(c))}/เดือน`,
+    }));
+  let provinces = "รวมทุกเขต กฟภ. (กฟก. · กฟฉ. · กฟต. · กฟน.)";
+  if (cardReg) {
+    const provNames = cardReg.provinces.map((p) => {
+      const except = regions.flatMap((r) => r.districtOverrides.filter((o) => o.provinceId === p.id).map((o) => o.district));
+      return except.length ? `${p.name} (ยกเว้น อ.${except.join(", อ.")})` : p.name;
+    });
+    const extra = cardReg.districtOverrides.map((o) => `${o.province.name} (อ.${o.district})`);
+    provinces = [...provNames, ...extra].join(" · ");
+  }
+  const revenueLabel = period === "month" ? "รายได้เดือนนี้" : period === "year" ? "รายได้ทั้งปี" : "รายได้ในช่วง";
   const region: DashboardView["region"] = {
-    code: rcReg.code,
-    index: rcReg.sortOrder,
-    short: rcReg.code.replace("กฟ", ""),
-    office: rcReg.office,
-    provinces: [...provNames, ...extra].join(" · "),
-    monthLabel: `${MONTHS_TH[kMonth - 1]} ${kYear}`,
+    code: cardReg?.code ?? null,
+    index: cardReg?.sortOrder ?? 0,
+    short: cardReg ? cardReg.code.replace("กฟ", "") : "ทั้งหมด",
+    title: cardReg ? `${cardReg.code} ${cardReg.office}` : "ทุกเขต (12 เขต)",
+    provinces,
     stats: [
-      { k: "รายได้เดือนนี้", v: fmtShort(regionRevenue(rcReg.code)) },
-      { k: "จำนวนสัญญา", v: fmtInt(rcContracts.length) },
-      { k: "คู่สัญญา", v: fmtInt(new Set(rcContracts.map((c) => c.customerId)).size) },
-      { k: "ใช้ core", v: rcCore.total ? `${pct(rcCore.inUse, rcCore.total)}%` : "—" },
+      { k: revenueLabel, v: fmtShort(periodTotal) },
+      { k: "จำนวนสัญญา", v: fmtInt(cardScoped.length) },
+      { k: "คู่สัญญา", v: fmtInt(new Set(cardScoped.map((c) => c.customerId)).size) },
+      { k: "ใช้ core", v: scopeCore.total ? `${pct(scopeCore.inUse, scopeCore.total)}%` : "—" },
     ],
-    contracts: rcContracts.map(contractRow),
+    topContracts: scopeRows.slice(0, 3),
+    contractCount: scopeRows.length,
+  };
+  panels.scopeContracts = {
+    eyebrow: "สัญญา",
+    title: `สัญญาใน${cardReg ? ` ${cardReg.code} ${cardReg.office}` : "ทุกเขต"}`,
+    subtitle: `${scopeRows.length} สัญญา · ค่าบริการ ณ ${monthLabel(cardYm)} เรียงจากมากไปน้อย`,
+    rowsTitle: "รายการสัญญา",
+    rows: scopeRows,
+    emptyRowsText: "ยังไม่มีสัญญาในขอบเขตนี้",
   };
 
   const totalPeriod = periodTotal.toNumber();

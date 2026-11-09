@@ -74,7 +74,6 @@ function MonthPicker({
 
 export function Filters({ f }: { f: DashboardView["filters"] }) {
   const { set, pending } = useFilterNav();
-  const region = f.regions.find((r) => r.code === f.regionCode);
   const max = f.maxMonth[f.year];
   const periodLabel = PERIODS.find((p) => p.key === f.period)!.label;
 
@@ -142,23 +141,36 @@ export function Filters({ f }: { f: DashboardView["filters"] }) {
           ))}
         </DropdownMenuContent>
       </DropdownMenu>
-
-      <DropdownMenu>
-        <DropdownMenuTrigger aria-label={`เขต: ${region ? region.code : "ทุกเขต"}`} className={selectTrigger}>
-          {region ? `${region.code} ${region.office}` : "ทุกเขต (12 เขต)"} <ChevronDown className="size-3.5" aria-hidden="true" />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="max-h-[min(340px,var(--available-height))] w-[260px] rounded-xl p-1.5 shadow-menu ring-border">
-          <DropdownMenuItem className={optCls(!region)} onClick={() => set({ r: null })}>
-            ทุกเขต (12 เขต)
-          </DropdownMenuItem>
-          {f.regions.map((r) => (
-            <DropdownMenuItem key={r.code} className={cn(optCls(r.code === f.regionCode), "gap-2.5")} onClick={() => set({ r: r.code })}>
-              <span aria-hidden="true" className={cn("size-2.5 shrink-0 rounded-full", regionBg(r.index))} />
-              {r.code} {r.office}
-            </DropdownMenuItem>
-          ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
     </div>
+  );
+}
+
+/** เลือก ทุกเขต (ค่าเริ่มต้น) หรือรายเขต — ใช้ ?r= ร่วมกับการ์ดข้อมูลเขตและรายได้ตามประเภทบริการ */
+export function RegionPicker({ f }: { f: DashboardView["filters"] }) {
+  const { set, pending } = useFilterNav();
+  const region = f.regions.find((r) => r.code === f.regionCode);
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label={`เขต: ${region ? region.code : "ทุกเขต"}`}
+        aria-busy={pending}
+        className={cn(selectTrigger, pending && "opacity-60")}
+      >
+        <span aria-hidden="true" className={cn("size-2.5 rounded-full", region ? regionBg(region.index) : "bg-primary")} />
+        {region ? `${region.code} ${region.office}` : "ทุกเขต"} <ChevronDown className="size-3.5" aria-hidden="true" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="max-h-[min(340px,var(--available-height))] w-[260px] rounded-xl p-1.5 shadow-menu ring-border">
+        <DropdownMenuItem className={cn(optCls(!region), "gap-2.5")} onClick={() => set({ r: null })}>
+          <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full bg-primary" />
+          ทุกเขต (12 เขต)
+        </DropdownMenuItem>
+        {f.regions.map((r) => (
+          <DropdownMenuItem key={r.code} className={cn(optCls(r.code === f.regionCode), "gap-2.5")} onClick={() => set({ r: r.code })}>
+            <span aria-hidden="true" className={cn("size-2.5 shrink-0 rounded-full", regionBg(r.index))} />
+            {r.code} {r.office}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

@@ -64,17 +64,19 @@ export type DashboardView = {
     maxMonth: Record<number, number>;
     regions: { code: string; office: string; index: number }[];
   };
-  /** การ์ดข้อมูลเขต (แสดงตลอด เลือกเขตเองได้) */
+  /** การ์ดข้อมูลเขต (ทุกเขต หรือ เขตที่เลือก) ใช้ตัวกรองเดียวกับรายได้ตามประเภทบริการ */
   region: {
-    code: string;
-    /** ลำดับเขต 1–12 สำหรับสีประจำเขต */
+    /** null = ทุกเขต */
+    code: string | null;
+    /** ลำดับเขต 1–12 สำหรับสีประจำเขต (0 = ทุกเขต) */
     index: number;
     short: string;
-    office: string;
+    title: string;
     provinces: string;
-    monthLabel: string;
     stats: { k: string; v: string }[];
-    contracts: DetailRow[];
+    /** 3 สัญญาแรก (ค่าบริการมากสุด) — ทั้งหมดอยู่ใน panels.scopeContracts */
+    topContracts: DetailRow[];
+    contractCount: number;
   };
   kpis: Kpi[];
   services: { key: string; label: string; tone: Tone; value: string; exact: string; pct: number }[];

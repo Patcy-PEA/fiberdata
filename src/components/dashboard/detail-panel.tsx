@@ -17,6 +17,7 @@ function RowBody({ r }: { r: DetailRow }) {
         </span>
         <span className="text-sm font-semibold whitespace-nowrap">{r.value}</span>
       </div>
+      {r.label2 && <p className="mt-0.5 text-sm">{r.label2}</p>}
       {r.sub && <p className="mt-0.5 text-[13px] text-ink-muted">{r.sub}</p>}
       {r.barPct !== undefined && (
         <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-divider">

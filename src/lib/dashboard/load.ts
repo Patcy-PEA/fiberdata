@@ -279,7 +279,8 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
     subtitle: `${regionLabel} · ${newThisYear.length} สัญญา (นับจากวันที่ลงนาม)`,
     rowsTitle: "รายการสัญญา",
     rows: newThisYear.map((c) => ({
-      label: `${c.contractNo} · ${c.customerName}`,
+      label: c.contractNo,
+      label2: c.customerName,
       value: fmtBaht(currentMonthly(c)),
       sub: `${c.regionCodes.join(", ") || "ไม่ระบุเขต"} · ลงนาม ${c.signedDate}`,
     })),
@@ -293,8 +294,9 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
     return SERVICE_GROUPS.filter((g) => !groupTotals(a)[g.key].isZero()).map((g) => g.label);
   };
   const contractRow = (c: ContractIn): DetailRow => ({
-    label: `${c.contractNo} · ${c.customerName}`,
-    value: currentMonthly(c).isZero() ? "—" : `${fmtBaht(currentMonthly(c))}/ด.`,
+    label: c.contractNo,
+    label2: c.customerName,
+    value: currentMonthly(c).isZero() ? "—" : `${fmtBaht(currentMonthly(c))}/เดือน`,
     sub: [c.status === "ACTIVE" ? (isNearExpiry(c.endDate, todayIso) ? "ใกล้ครบกำหนด" : "ใช้งาน") : c.status === "CANCELLED" ? "ยกเลิก" : "หมดอายุ", ...servicesOf(c)].join(" · "),
   });
   // ตามเขต: แสดงครบ 12 เขต + สัญญาที่ยังระบุเขตไม่ได้
@@ -372,7 +374,7 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
         `แนวโน้มรายได้ ${g.label}`,
       ),
       rowsTitle: `สัญญาที่มีรายได้สูงสุด (${period === "month" ? "ต่อเดือน" : "รวมในช่วง"})`,
-      rows: top.slice(0, 5).map((x) => ({ label: `${x.c.contractNo} · ${x.c.customerName}`, value: fmtBaht(x.v), sub: x.types.join(" · ") })),
+      rows: top.slice(0, 5).map((x) => ({ label: x.c.contractNo, label2: x.c.customerName, value: fmtBaht(x.v), sub: x.types.join(" · ") })),
       emptyRowsText: "ไม่มีรายได้จากบริการนี้ในขอบเขตที่เลือก",
       note: dataNote,
     };

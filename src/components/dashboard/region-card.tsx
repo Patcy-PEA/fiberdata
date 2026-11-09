@@ -86,6 +86,7 @@ export function RegionCard({ region, regions, className }: { region: DashboardVi
                 <span className="min-w-0 text-sm font-medium">{c.label}</span>
                 <span className="text-sm font-semibold whitespace-nowrap">{c.value}</span>
               </div>
+              {c.label2 && <p className="mt-0.5 text-sm">{c.label2}</p>}
               {c.sub && <p className="mt-0.5 text-[13px] text-ink-muted">{c.sub}</p>}
             </li>
           ))}

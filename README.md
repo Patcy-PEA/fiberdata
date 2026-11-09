@@ -6,9 +6,13 @@
 
 ```bash
 powershell -File scripts/db-start.ps1   # เปิด PostgreSQL ในเครื่อง (localhost:5432)
-npm install
+npm install                              # รัน prisma generate ให้อัตโนมัติ
+npm run db:migrate                       # สร้าง/อัปเดตตาราง
+npm run db:seed                          # เขต, อัตรา, สัญญาตัวอย่าง 3 ฉบับ (รันซ้ำได้)
 npm run dev                              # http://localhost:3000
 ```
+
+`npm run db:reset` ล้างฐานข้อมูลทั้งหมดแล้ว migrate + seed ใหม่ (รวม AuditLog)
 
 คัดลอก `.env.example` เป็น `.env` แล้วใส่รหัสผ่านฐานข้อมูล
 

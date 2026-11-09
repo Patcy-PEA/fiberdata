@@ -1,0 +1,515 @@
+// Fiber Data — Prisma schema
+// แหล่งความจริง: docs/REQUIREMENTS.md §3 Data Model
+// กติกา: เงินเป็น Decimal (บาท ไม่รวม VAT), วันที่ทางธุรกิจเป็น @db.Date (ค.ศ.; แปลง พ.ศ. ที่ UI),
+//        สัญญาไม่เขียนทับ — การแก้ไขเป็น ContractRevision ใหม่เสมอ, AuditLog append-only (trigger ใน migration)
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────────────────── Enums ─────────────────────────
+
+enum UserRole {
+  KBT // กบท. บริหารสัญญา
+  TECH // กบข./กดส. เทคนิค
+  EXEC // ผู้บริหาร
+}
+
+/// หน่วยงานผู้รับแจ้งเตือน (REQUIREMENTS §9)
+enum OrgUnit {
+  KBT // กบท.
+  KBK // กบข.
+  KDS // กดส.
+  FINANCE // กองการเงิน
+  KPR // กปร.
+}
+
+enum CustomerGroup {
+  ELECTRICITY_USER // ผู้ใช้ไฟฟ้า
+  PARALLEL_GENERATOR // ผู้ใช้ไฟฟ้าขนานเครื่อง
+  GOVERNMENT // หน่วยงานภาครัฐ
+  OPERATOR
+  SPP
+  VSPP
+}
+
+enum CustomerStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum ContactRole {
+  COORDINATOR // ติดต่อประสานงาน
+  OPERATIONS // ปฏิบัติการและบำรุงรักษา
+  FINANCE // การเงิน
+  CONTRACT // สัญญา
+  SIGNATORY // ผู้ลงนาม
+  WITNESS // พยาน
+}
+
+enum ContractStatus {
+  ACTIVE // ใช้งาน
+  CANCELLED // ยกเลิก
+  EXPIRED // หมดอายุ
+}
+
+enum GuaranteeType {
+  E_LG
+  PAPER // กระดาษ
+}
+
+enum RevisionType {
+  ORIGINAL // ครั้งที่ 0 = สัญญาต้นฉบับ
+  AMENDMENT // ข้อตกลงแก้ไขเพิ่มเติม (มีหน้าลงนาม)
+  ATTACHMENT_CHANGE // เอกสารแนบท้ายสัญญา (เปลี่ยนแปลง) — จดหมายขอ + ยืนยัน
+}
+
+enum ServiceType {
+  DARK_FIBER
+  SUBMARINE
+  OPGW
+  WAVELENGTH
+  BANDWIDTH
+  SITE
+  CONDUIT
+}
+
+enum QuantityUnit {
+  CORE
+  WAVELENGTH
+  MBPS
+  CABINET
+  SUBDUCT
+}
+
+enum CableType {
+  ADSS
+  FIG8 // Fig-8
+  OPGW
+  SUBMARINE
+}
+
+enum CoreStatus {
+  PENDING // รอระบุ — ห้ามนับรวมกับ "ว่าง"
+  FREE // ว่าง
+  RESERVED // จอง
+  IN_USE // ใช้งาน
+  PEA_INTERNAL // กฟภ.ใช้เอง
+  FAULTY // ชำรุด
+}
+
+enum SubDuctStatus {
+  FREE
+  RESERVED
+  IN_USE
+}
+
+enum DocumentKind {
+  CONTRACT // สัญญา
+  ANNEX // ผนวก 1-8 (ดู annexNo)
+  E_LG
+  OTDR_RESULT // ผล OTDR
+  LETTER // จดหมาย
+  OTHER
+}
+
+// ───────────────────────── อ้างอิง: เขต / จังหวัด / อัตรา ─────────────────────────
+
+/// 12 เขต กฟภ. — sortOrder เรียง กฟก. → กฟฉ. → กฟต. → กฟน.
+model Region {
+  id        String @id @default(cuid())
+  code      String @unique // เช่น "กฟฉ.3"
+  office    String // ที่ตั้งสำนักงานเขต
+  area      String // กลาง / ตะวันออกเฉียงเหนือ / ใต้ / เหนือ
+  sortOrder Int    @unique
+
+  provinces         Province[]
+  districtOverrides DistrictRegionOverride[]
+  fiberSegments     FiberSegment[]
+  conduitRoutes     ConduitRoute[]
+}
+
+/// จังหวัด → เขตปริยาย; ถ้าบางอำเภออยู่คนละเขต (ราชบุรี) ใช้ DistrictRegionOverride
+model Province {
+  id              String @id @default(cuid())
+  name            String @unique
+  defaultRegionId String
+  defaultRegion   Region @relation(fields: [defaultRegionId], references: [id])
+
+  districtOverrides DistrictRegionOverride[]
+}
+
+/// เช่น ราชบุรี/บ้านโป่ง → กฟก.3 (อำเภออื่นของราชบุรี → กฟต.1 ตาม defaultRegion)
+model DistrictRegionOverride {
+  id         String   @id @default(cuid())
+  provinceId String
+  province   Province @relation(fields: [provinceId], references: [id])
+  district   String
+  regionId   String
+  region     Region   @relation(fields: [regionId], references: [id])
+
+  @@unique([provinceId, district])
+}
+
+/// อัตราค่าบริการ — เก็บเป็นประวัติ ห้ามเขียนทับ (ปิดช่วงด้วย effectiveTo แล้วเพิ่มแถวใหม่)
+model RateTable {
+  id            String         @id @default(cuid())
+  serviceType   ServiceType
+  cableTypes    CableType[] // ว่าง = ใช้กับทุกชนิดสาย
+  customerGroup CustomerGroup? // null = ทุกกลุ่ม (รองรับหลายอัตราในอนาคต)
+  rate          Decimal        @db.Decimal(12, 2)
+  unit          String
+  effectiveFrom DateTime       @db.Date
+  effectiveTo   DateTime?      @db.Date
+  /// กฎขั้นต่ำ/เพดาน เช่น ADSS: { metric, thresholdLt: 30, add: 11750, cap: 33000 }
+  minRule       Json?
+  createdAt     DateTime       @default(now())
+
+  @@index([serviceType, effectiveFrom])
+}
+
+// ───────────────────────── ลูกค้า ─────────────────────────
+
+model Customer {
+  id            String         @id @default(cuid())
+  companyName   String
+  taxId         String?        @unique
+  customerGroup CustomerGroup?
+  address       String?
+  status        CustomerStatus @default(ACTIVE)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  contacts     CustomerContact[]
+  contracts    Contract[]
+  ductBookings DuctBooking[]
+  documents    Document[]
+}
+
+model CustomerContact {
+  id         String      @id @default(cuid())
+  customerId String
+  customer   Customer    @relation(fields: [customerId], references: [id])
+  name       String
+  role       ContactRole
+  phone      String?
+  email      String?
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+
+  @@index([customerId])
+}
+
+// ───────────────────────── สัญญา: Contract → Revision → Phase → LineItem ─────────────────────────
+
+model Contract {
+  id               String         @id @default(cuid())
+  contractNo       String         @unique // เช่น "บ.2/2569"
+  customerId       String
+  customer         Customer       @relation(fields: [customerId], references: [id])
+  signedDate       DateTime?      @db.Date
+  startDate        DateTime?      @db.Date
+  endDate          DateTime?      @db.Date
+  autoRenewYears   Int            @default(3)
+  /// หลักประกันปัจจุบัน (= ของ revision ล่าสุด)
+  guaranteeAmount  Decimal?       @db.Decimal(14, 2)
+  guaranteeType    GuaranteeType?
+  status           ContractStatus @default(ACTIVE)
+  /// ระยะชำระ (วัน) นับจากรับใบแจ้งหนี้ — ค่าตั้งต่อสัญญา default 45 (REQUIREMENTS §5, §10)
+  paymentDays      Int            @default(45)
+  /// ดอกเบี้ยค้างชำระต่อปี คิดรายวัน
+  lateInterestRate Decimal        @default(0.15) @db.Decimal(5, 4)
+  note             String?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  revisions    ContractRevision[]
+  ductBookings DuctBooking[]
+  documents    Document[]
+
+  @@index([customerId])
+  @@index([status, endDate])
+}
+
+/// revisionNo นับต่อเนื่องข้ามประเภท (0 = ต้นฉบับ); ยอมให้มีช่องว่างได้ถ้ายังไม่ได้นำเข้าครั้งก่อนหน้า
+model ContractRevision {
+  id                 String       @id @default(cuid())
+  contractId         String
+  contract           Contract     @relation(fields: [contractId], references: [id])
+  revisionNo         Int
+  revisionType       RevisionType
+  signedDate         DateTime?    @db.Date
+  documentRefs       String[]
+  totalContractValue Decimal?     @db.Decimal(14, 2)
+  guaranteeAmount    Decimal?     @db.Decimal(14, 2)
+  note               String?
+  createdAt          DateTime     @default(now())
+
+  phases    RevisionPhase[]
+  documents Document[]
+
+  @@unique([contractId, revisionNo])
+}
+
+/// การแก้ไข 1 ครั้งมีได้หลายระยะ (เช่น บ.23/2567 ครั้งที่ 2 มี 2 ระยะ)
+model RevisionPhase {
+  id             String           @id @default(cuid())
+  revisionId     String
+  revision       ContractRevision @relation(fields: [revisionId], references: [id])
+  phaseNo        Int
+  effectiveStart DateTime?        @db.Date
+  effectiveEnd   DateTime?        @db.Date
+  monthlyTotal   Decimal          @db.Decimal(14, 2)
+
+  lineItems ServiceLineItem[]
+
+  @@unique([revisionId, phaseNo])
+}
+
+model ServiceLineItem {
+  id             String        @id @default(cuid())
+  phaseId        String
+  phase          RevisionPhase @relation(fields: [phaseId], references: [id])
+  lineNo         Int
+  serviceType    ServiceType
+  cableType      CableType?
+  origin         String
+  destination    String?
+  /// core / ความยาวคลื่น / Mbps / ตู้ / ท่อย่อย ตาม quantityUnit
+  quantity       Decimal?      @db.Decimal(10, 2)
+  quantityUnit   QuantityUnit?
+  /// จำนวนวงจร (Bandwidth)
+  circuitCount   Int?
+  /// หมายเลข core ตามที่ระบุในสัญญา เช่น [4, 11]
+  coreNumbers    Int[]
+  distanceKm     Decimal?      @db.Decimal(10, 3)
+  rate           Decimal?      @db.Decimal(12, 2)
+  monthlyAmount  Decimal       @db.Decimal(14, 2)
+  fiberSegmentId String?
+  fiberSegment   FiberSegment? @relation(fields: [fiberSegmentId], references: [id])
+  note           String?
+
+  coreAssignments CoreAssignment[]
+  costShares      RouteCostShare[]
+  siteEquipment   SiteEquipment[]
+
+  @@unique([phaseId, lineNo])
+  @@index([serviceType])
+  @@index([fiberSegmentId])
+}
+
+// ───────────────────────── Fiber: FiberSegment → CoreAssignment ─────────────────────────
+
+model FiberSegment {
+  id            String     @id @default(cuid())
+  nodeA         String
+  nodeB         String
+  cableType     CableType?
+  fiberStandard String? // G.652D / G.655 ...
+  totalCores    Int        @default(24)
+  distanceKm    Decimal    @db.Decimal(10, 3)
+  regionId      String?
+  region        Region?    @relation(fields: [regionId], references: [id])
+  province      String?
+  district      String?
+  note          String?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  coreAssignments CoreAssignment[]
+  lineItems       ServiceLineItem[]
+  costShares      RouteCostShare[]
+  documents       Document[]
+
+  @@index([regionId])
+}
+
+/// แถวที่มี coreNumber = core จริงบนสาย (1..totalCores)
+/// แถว PENDING ที่ coreNumber = null = core ที่สัญญาขอแล้วแต่ กบข./กดส. ยังไม่ระบุเลข
+model CoreAssignment {
+  id                String           @id @default(cuid())
+  segmentId         String
+  segment           FiberSegment     @relation(fields: [segmentId], references: [id])
+  coreNumber        Int?
+  status            CoreStatus       @default(FREE)
+  serviceLineItemId String?
+  serviceLineItem   ServiceLineItem? @relation(fields: [serviceLineItemId], references: [id])
+  updatedAt         DateTime         @updatedAt
+
+  lossRecords CoreLossRecord[]
+
+  @@unique([segmentId, coreNumber])
+  @@index([segmentId, status])
+  @@index([serviceLineItemId])
+}
+
+/// loss_history[] ของ core (ผล OTDR)
+model CoreLossRecord {
+  id               String         @id @default(cuid())
+  coreAssignmentId String
+  coreAssignment   CoreAssignment @relation(fields: [coreAssignmentId], references: [id])
+  measuredAt       DateTime       @db.Date
+  lossDb           Decimal        @db.Decimal(6, 2)
+  documentId       String?
+  document         Document?      @relation(fields: [documentId], references: [id])
+  createdAt        DateTime       @default(now())
+
+  @@index([coreAssignmentId, measuredAt])
+}
+
+/// เส้นทางร่วม 2-3 ราย หารเท่ากันตามจำนวนผู้ใช้ (2 ราย = 0.5, 3 ราย = 0.333333)
+model RouteCostShare {
+  id                String          @id @default(cuid())
+  segmentId         String?
+  segment           FiberSegment?   @relation(fields: [segmentId], references: [id])
+  conduitRouteId    String?
+  conduitRoute      ConduitRoute?   @relation(fields: [conduitRouteId], references: [id])
+  serviceLineItemId String
+  serviceLineItem   ServiceLineItem @relation(fields: [serviceLineItemId], references: [id])
+  shareRatio        Decimal         @db.Decimal(9, 6)
+
+  @@index([segmentId])
+  @@index([conduitRouteId])
+}
+
+// ───────────────────────── ท่อร้อยสาย: Route → MainDuct (1-2) → SubDuct (3) → Booking ─────────────────────────
+
+model ConduitRoute {
+  id          String   @id @default(cuid())
+  origin      String
+  destination String
+  distanceKm  Decimal  @db.Decimal(10, 3)
+  regionId    String?
+  region      Region?  @relation(fields: [regionId], references: [id])
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  mainDucts  MainDuct[]
+  costShares RouteCostShare[]
+}
+
+model MainDuct {
+  id      String       @id @default(cuid())
+  routeId String
+  route   ConduitRoute @relation(fields: [routeId], references: [id])
+  ductNo  Int // 1-2
+
+  subDucts SubDuct[]
+
+  @@unique([routeId, ductNo])
+}
+
+model SubDuct {
+  id         String        @id @default(cuid())
+  mainDuctId String
+  mainDuct   MainDuct      @relation(fields: [mainDuctId], references: [id])
+  subductNo  Int // 1-3
+  status     SubDuctStatus @default(FREE)
+
+  bookings DuctBooking[]
+
+  @@unique([mainDuctId, subductNo])
+}
+
+/// ท่อย่อยใช้ร่วมกันได้หลายราย (หารเท่ากัน)
+model DuctBooking {
+  id         String    @id @default(cuid())
+  subductId  String
+  subDuct    SubDuct   @relation(fields: [subductId], references: [id])
+  customerId String
+  customer   Customer  @relation(fields: [customerId], references: [id])
+  contractId String?
+  contract   Contract? @relation(fields: [contractId], references: [id])
+  startDate  DateTime  @db.Date
+  endDate    DateTime? @db.Date
+  createdAt  DateTime  @default(now())
+
+  documents Document[]
+
+  @@index([subductId])
+}
+
+// ───────────────────────── พื้นที่ติดตั้งอุปกรณ์ ─────────────────────────
+
+model SiteEquipment {
+  id                String          @id @default(cuid())
+  serviceLineItemId String
+  serviceLineItem   ServiceLineItem @relation(fields: [serviceLineItemId], references: [id])
+  substation        String
+  equipmentName     String
+  ownerName         String?
+  userName          String?
+  installedDate     DateTime?       @db.Date
+  rack              String?
+  position          String?
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  @@index([serviceLineItemId])
+}
+
+// ───────────────────────── ระบบ ─────────────────────────
+
+/// append-only — UPDATE/DELETE ถูกบล็อกด้วย trigger ในฐานข้อมูล
+model AuditLog {
+  id       BigInt   @id @default(autoincrement())
+  actor    String
+  role     UserRole
+  entity   String
+  entityId String
+  field    String?
+  oldValue Json?
+  newValue Json?
+  reason   String?
+  at       DateTime @default(now())
+
+  @@index([entity, entityId])
+  @@index([at])
+}
+
+model Notification {
+  id            String    @id @default(cuid())
+  recipientUnit OrgUnit
+  type          String
+  payload       Json
+  sendEmail     Boolean   @default(false)
+  readAt        DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@index([recipientUnit, readAt])
+}
+
+/// ไฟล์เก็บใน object storage อ้างอิงด้วย fileKey; owner ระบุด้วย FK ที่ไม่เป็น null
+model Document {
+  id         String       @id @default(cuid())
+  kind       DocumentKind
+  annexNo    Int? // ผนวก 1-8
+  title      String?
+  fileKey    String       @unique
+  fileName   String
+  mimeType   String?
+  sizeBytes  Int?
+  uploadedBy String
+  uploadedAt DateTime     @default(now())
+
+  customerId     String?
+  customer       Customer?         @relation(fields: [customerId], references: [id])
+  contractId     String?
+  contract       Contract?         @relation(fields: [contractId], references: [id])
+  revisionId     String?
+  revision       ContractRevision? @relation(fields: [revisionId], references: [id])
+  ductBookingId  String?
+  ductBooking    DuctBooking?      @relation(fields: [ductBookingId], references: [id])
+  fiberSegmentId String?
+  fiberSegment   FiberSegment?     @relation(fields: [fiberSegmentId], references: [id])
+
+  lossRecords CoreLossRecord[]
+
+  @@index([contractId])
+  @@index([revisionId])
+}

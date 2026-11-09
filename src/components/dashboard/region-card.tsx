@@ -34,7 +34,7 @@ export function RegionCard({
       <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 id="region-title" className="mb-0.5 text-[17px] font-semibold">
-            ข้อมูลเขต
+            ข้อมูลการใช้บริการ
           </h2>
           <p className="text-[13px] text-ink-muted">
             ยอดเรียกเก็บ {view.periodLabel} (ไม่รวม VAT)

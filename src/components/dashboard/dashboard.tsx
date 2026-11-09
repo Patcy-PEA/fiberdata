@@ -82,12 +82,12 @@ export function Dashboard({ view }: { view: DashboardView }) {
         ))}
       </section>
 
-      {/* ซ้าย: ข้อมูลเขต + รายได้ตามประเภทบริการ (ตัวกรองชุดเดียว)
-          ขวา: การใช้ core ทั้งโครงข่าย · ประวัติล่าสุด */}
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(300px,1fr)]">
+      {/* ข้อมูลเขต + รายได้ตามประเภทบริการ (ตัวกรองชุดเดียว) เต็มความกว้าง
+          ด้านล่าง: การใช้ core ทั้งโครงข่าย | ประวัติล่าสุด */}
+      <div className="flex flex-col gap-5">
         <RegionCard view={view} open={open} />
 
-        <div className="flex min-w-0 flex-col gap-5">
+        <div className="grid min-w-0 items-start gap-5 lg:grid-cols-2">
           {/* อัตราการใช้ core (ทั้งโครงข่าย) */}
           <section
             className={cn(card, "min-w-0 px-6 py-[22px]")}

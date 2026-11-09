@@ -38,24 +38,92 @@ export const selectTrigger =
 const optCls = (on: boolean) =>
   cn("rounded-lg px-3 py-2 text-sm whitespace-nowrap", on && "bg-brand-purple-tint font-semibold text-primary");
 
+const PERIODS = [
+  { key: "month", label: "รายเดือน" },
+  { key: "range", label: "ช่วงเดือน" },
+  { key: "year", label: "ทั้งปี" },
+] as const;
+
+function MonthPicker({
+  label,
+  value,
+  max,
+  onPick,
+}: {
+  label: string;
+  value: number;
+  max: number;
+  onPick: (m: number) => void;
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger aria-label={`${label}: ${MONTHS_TH[value - 1]}`} className={selectTrigger}>
+        {MONTHS_TH[value - 1]} <ChevronDown className="size-3.5" aria-hidden="true" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="grid w-[220px] grid-cols-3 gap-0.5 rounded-xl p-1.5 shadow-menu ring-border">
+        {MONTHS_TH.slice(0, max).map((m, i) => (
+          <DropdownMenuItem key={m} className={optCls(i + 1 === value)} onClick={() => onPick(i + 1)}>
+            {m}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 export function Filters({ f }: { f: DashboardView["filters"] }) {
   const { set, pending } = useFilterNav();
   const region = f.regions.find((r) => r.code === f.regionCode);
+  const max = f.maxMonth[f.year];
+  const periodLabel = PERIODS.find((p) => p.key === f.period)!.label;
 
   return (
-    <div className={cn("flex flex-wrap gap-2", pending && "opacity-60")} aria-busy={pending}>
+    <div className={cn("flex flex-wrap items-center gap-2", pending && "opacity-60")} aria-busy={pending}>
       <DropdownMenu>
-        <DropdownMenuTrigger aria-label={`เดือน: ${MONTHS_TH[f.month - 1]}`} className={selectTrigger}>
-          {MONTHS_TH[f.month - 1]} <ChevronDown className="size-3.5" aria-hidden="true" />
+        <DropdownMenuTrigger aria-label={`ช่วงข้อมูล: ${periodLabel}`} className={selectTrigger}>
+          {periodLabel} <ChevronDown className="size-3.5" aria-hidden="true" />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="grid w-[220px] grid-cols-3 gap-0.5 rounded-xl p-1.5 shadow-menu ring-border">
-          {MONTHS_TH.slice(0, f.maxMonth[f.year]).map((label, i) => (
-            <DropdownMenuItem key={label} className={optCls(i + 1 === f.month)} onClick={() => set({ m: String(i + 1) })}>
-              {label}
+        <DropdownMenuContent align="start" className="w-[140px] rounded-xl p-1.5 shadow-menu ring-border">
+          {PERIODS.map((p) => (
+            <DropdownMenuItem
+              key={p.key}
+              className={optCls(p.key === f.period)}
+              onClick={() =>
+                set({
+                  p: p.key === "month" ? null : p.key,
+                  // ช่วงเดือนเริ่มต้น: ม.ค. – เดือนที่เลือกอยู่
+                  f: p.key === "range" ? String(f.period === "range" ? f.fromMonth : 1) : null,
+                })
+              }
+            >
+              {p.label}
             </DropdownMenuItem>
           ))}
         </DropdownMenuContent>
       </DropdownMenu>
+
+      {f.period === "month" && <MonthPicker label="เดือน" value={f.month} max={max} onPick={(m) => set({ m: String(m) })} />}
+
+      {f.period === "range" && (
+        <span className="flex items-center gap-1.5">
+          {/* เลือกเดือนเริ่มหลังเดือนสิ้นสุด (หรือกลับกัน) → เลื่อนอีกฝั่งตาม เพื่อไม่ให้ช่วงกลับด้าน */}
+          <MonthPicker
+            label="ตั้งแต่เดือน"
+            value={f.fromMonth}
+            max={max}
+            onPick={(m) => set({ f: String(m), ...(m > f.toMonth ? { m: String(m) } : { m: String(f.toMonth) }) })}
+          />
+          <span aria-hidden="true" className="text-ink-muted">
+            –
+          </span>
+          <MonthPicker
+            label="ถึงเดือน"
+            value={f.toMonth}
+            max={max}
+            onPick={(m) => set({ m: String(m), f: String(Math.min(m, f.fromMonth)) })}
+          />
+        </span>
+      )}
 
       <DropdownMenu>
         <DropdownMenuTrigger aria-label={`ปี: ${f.year}`} className={selectTrigger}>

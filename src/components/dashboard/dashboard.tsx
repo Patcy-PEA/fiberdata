@@ -101,7 +101,9 @@ export function Dashboard({ view }: { view: DashboardView }) {
                 <h2 id="rev-title" className="mb-0.5 text-[17px] font-semibold">
                   รายได้ตามประเภทบริการ
                 </h2>
-                <p className="text-[13px] text-ink-muted">ยอดเรียกเก็บประจำเดือน (ไม่รวม VAT) · กดแต่ละแถวเพื่อดูรายละเอียด</p>
+                <p className="text-[13px] text-ink-muted">
+                  ยอดเรียกเก็บ {view.periodLabel} (ไม่รวม VAT) · กดแต่ละแถวเพื่อดูรายละเอียด
+                </p>
               </div>
               <Filters f={view.filters} />
             </div>
@@ -128,7 +130,9 @@ export function Dashboard({ view }: { view: DashboardView }) {
             </ul>
 
             <div className="mt-4 flex items-baseline justify-between border-t border-divider pt-4">
-              <span className="text-sm font-semibold">รวมทั้งหมด</span>
+              <span className="text-sm font-semibold">
+                รวมทั้งหมด{view.filters.period !== "month" && <span className="font-normal text-ink-muted"> · {view.periodLabel}</span>}
+              </span>
               <span className="text-xl font-semibold text-primary" title={view.revTotalExact}>
                 {view.revTotalExact}
               </span>

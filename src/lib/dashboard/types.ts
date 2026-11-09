@@ -10,6 +10,9 @@ export type DetailRow = {
   barPct?: number;
   tone?: Tone;
   active?: boolean;
+  /** แถวย่อยที่กดเปิด/ปิดได้ เช่น รายชื่อสัญญาในเขต */
+  children?: DetailRow[];
+  childrenLabel?: string;
 };
 
 export type DetailPanel = {
@@ -22,6 +25,8 @@ export type DetailPanel = {
   rowsTitle?: string;
   rows?: DetailRow[];
   emptyRowsText?: string;
+  /** กลุ่มแถวเพิ่มเติมต่อจาก rows */
+  sections?: { title: string; rows: DetailRow[] }[];
   kv?: { k: string; v: string }[];
   note?: string;
 };
@@ -42,9 +47,14 @@ export type Kpi = {
 export type DashboardView = {
   todayLabel: string;
   scopeLabel: string;
+  /** ช่วงที่ใช้กับ "รายได้ตามประเภทบริการ" เช่น "มี.ค. 2569", "ม.ค. – มี.ค. 2569", "ทั้งปี 2568" */
+  periodLabel: string;
   filters: {
     year: number; // พ.ศ.
-    month: number; // 1–12
+    month: number; // 1–12 (เดือนของ KPI และเดือนสิ้นสุดของช่วง)
+    period: "month" | "range" | "year";
+    fromMonth: number;
+    toMonth: number;
     regionCode: string | null;
     years: number[];
     maxMonth: Record<number, number>;

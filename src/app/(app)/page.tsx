@@ -16,8 +16,15 @@ const num = (v: string | string[] | undefined) => {
 async function DashboardContent({ searchParams }: { searchParams: PageProps<"/">["searchParams"] }) {
   await connection(); // ข้อมูลสดทุก request (ใช้วันที่ปัจจุบัน + ฐานข้อมูล)
   const sp = await searchParams;
-  const r = Array.isArray(sp.r) ? sp.r[0] : sp.r;
-  const view = await loadDashboard({ year: num(sp.y), month: num(sp.m), region: r ?? null });
+  const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
+  const p = one(sp.p);
+  const view = await loadDashboard({
+    year: num(sp.y),
+    month: num(sp.m),
+    region: one(sp.r) ?? null,
+    period: p === "range" || p === "year" ? p : "month",
+    from: num(sp.f),
+  });
   return <Dashboard view={view} />;
 }
 

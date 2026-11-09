@@ -36,7 +36,16 @@ import type { DashboardView, DetailPanel, DetailRow, IconKey, Tone } from "./typ
 
 const GROUP_TONE: Record<ServiceGroup, Tone> = { fiber: "navy", bw: "gold", site: "site", duct: "duct" };
 
-export type DashboardQuery = { year?: number; month?: number; region?: string | null };
+export type Period = "month" | "range" | "year";
+
+export type DashboardQuery = {
+  year?: number;
+  month?: number;
+  region?: string | null;
+  /** ช่วงของ "รายได้ตามประเภทบริการ": รายเดือน / ช่วงเดือน (from–month) / ทั้งปี */
+  period?: Period;
+  from?: number;
+};
 
 /** โหลดและคำนวณข้อมูลทั้งหมดของ Dashboard ตามตัวกรอง (เรียกจาก server component ใต้ <Suspense>) */
 export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): Promise<DashboardView> {
@@ -135,6 +144,37 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
   const ytd = sum(ytdMonths.map(revOf));
   const last6 = monthsBetween(from, ym).slice(-6);
   const groups = groupTotals(revenue.get(ym));
+
+  // ───── ช่วงของ "รายได้ตามประเภทบริการ" ─────
+  const period: Period = q.period === "range" || q.period === "year" ? q.period : "month";
+  let fromMonth = month;
+  let toMonth = month;
+  if (period === "year") {
+    fromMonth = 1;
+    toMonth = maxMonth[year];
+  } else if (period === "range") {
+    const f = q.from && q.from >= 1 && q.from <= maxMonth[year] ? q.from : 1;
+    [fromMonth, toMonth] = f <= month ? [f, month] : [month, f];
+  }
+  const periodMonths = monthsBetween(ymOf(year, fromMonth), ymOf(year, toMonth));
+  const periodGroups = periodMonths.reduce(
+    (acc, m) => {
+      const g = groupTotals(revenue.get(m));
+      for (const k of Object.keys(acc) as ServiceGroup[]) acc[k] = acc[k].plus(g[k]);
+      return acc;
+    },
+    { fiber: new Money(0), bw: new Money(0), site: new Money(0), duct: new Money(0) } as Record<ServiceGroup, Money>,
+  );
+  const periodTotal = sum(Object.values(periodGroups));
+  const isCurrentYear = year === toBE(Number(todayIso.slice(0, 4)));
+  const periodLabel =
+    period === "month"
+      ? `${MONTHS_TH[month - 1]} ${year}`
+      : period === "year" && !(isCurrentYear && toMonth < 12)
+        ? `ทั้งปี ${year}`
+        : `${MONTHS_TH[fromMonth - 1]} – ${MONTHS_TH[toMonth - 1]} ${year}${period === "year" ? " (ถึงปัจจุบัน)" : ""}`;
+  // กราฟในแผงบริการ: ถ้าเลือกหลายเดือนแสดงรายเดือนในช่วงนั้น (สูงสุด 12) ไม่เช่นนั้น 6 เดือนล่าสุด
+  const chartMonths = periodMonths.length > 1 ? periodMonths : last6;
 
   const regionLabel = reg ? `${reg.code} ${reg.office}` : "ทุกเขต (12 เขต)";
   const scopeLabel = `${MONTHS_TH[month - 1]} ${year} · ${reg ? reg.code : "ทุกเขต"}`;
@@ -244,15 +284,49 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
     { label: "หมดอายุ", value: `${scoped.filter((c) => c.status === "EXPIRED").length} สัญญา`, tone: "muted" },
   ];
   const withGroup = (g: ServiceGroup) => scoped.filter((c) => !groupTotals(perContract.get(c.id)?.get(ym))[g].isZero()).length;
+  const servicesOf = (c: ContractIn) => {
+    const a = perContract.get(c.id)?.get(ym);
+    return SERVICE_GROUPS.filter((g) => !groupTotals(a)[g.key].isZero()).map((g) => g.label);
+  };
+  const contractRow = (c: ContractIn): DetailRow => ({
+    label: `${c.contractNo} · ${c.customerName}`,
+    value: currentMonthly(c).isZero() ? "—" : `${fmtBaht(currentMonthly(c))}/ด.`,
+    sub: [c.status === "ACTIVE" ? (isNearExpiry(c.endDate, todayIso) ? "ใกล้ครบกำหนด" : "ใช้งาน") : c.status === "CANCELLED" ? "ยกเลิก" : "หมดอายุ", ...servicesOf(c)].join(" · "),
+  });
+  // ตามเขต: แสดงครบ 12 เขตเสมอ (ไฮไลต์เขตที่เลือก) + สัญญาที่ยังระบุเขตไม่ได้
+  const byRegionRows: DetailRow[] = regions.map((r) => {
+    const list = contracts.filter((c) => c.regionCodes.includes(r.code));
+    return {
+      label: `${r.code} ${r.office}`,
+      value: `${list.length} สัญญา`,
+      barPct: pct(list.length, Math.max(1, contracts.length)),
+      tone: "navy" as Tone,
+      active: reg?.code === r.code,
+      children: list.map(contractRow),
+      childrenLabel: `รายชื่อสัญญาใน ${r.code}`,
+    };
+  });
+  const noRegion = contracts.filter((c) => c.regionCodes.length === 0);
+  if (noRegion.length && !reg) {
+    byRegionRows.push({
+      label: "ยังไม่ระบุเขต",
+      value: `${noRegion.length} สัญญา`,
+      sub: "ยังไม่มีช่วงสายที่ผูกกับรายการบริการ",
+      tone: "muted",
+      children: noRegion.map(contractRow),
+      childrenLabel: "รายชื่อสัญญาที่ยังไม่ระบุเขต",
+    });
+  }
   panels.all = {
     eyebrow: "สัญญา",
     title: "สัญญาทั้งหมด",
     subtitle: regionLabel,
     big: { label: "จำนวนสัญญา", value: fmtInt(scoped.length) },
-    rowsTitle: "ตามสถานะ",
-    rows: statusRows,
+    rowsTitle: "ตามเขต (12 เขต) · กดเพื่อดูรายชื่อบริษัท",
+    rows: byRegionRows,
+    sections: [{ title: "ตามสถานะ", rows: statusRows }],
     kv: SERVICE_GROUPS.map((g) => ({ k: g.label, v: `${withGroup(g.key)} สัญญา` })),
-    note: `จำนวนสัญญาตามบริการ นับจากสัญญาที่มีค่าบริการในเดือน ${monthLabel(ym)}`,
+    note: `เขตของสัญญาอนุมานจากช่วงสายที่ใช้ สัญญาที่ใช้หลายเขตนับในทุกเขตที่เกี่ยวข้อง · จำนวนตามบริการนับจากสัญญาที่มีค่าบริการในเดือน ${monthLabel(ym)}`,
   };
 
   const groupCounts = new Map<string, number>();
@@ -274,9 +348,9 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
   for (const g of SERVICE_GROUPS) {
     const top = scoped
       .map((c) => {
-        const a = perContract.get(c.id)?.get(ym);
-        const v = groupTotals(a)[g.key];
-        const types = g.types.filter((t) => a && !a[t].isZero()).map((t) => SERVICE_LABEL[t]);
+        const months = periodMonths.map((m) => perContract.get(c.id)?.get(m));
+        const v = sum(months.map((a) => groupTotals(a)[g.key]));
+        const types = g.types.filter((t) => months.some((a) => a && !a[t].isZero())).map((t) => SERVICE_LABEL[t]);
         return { c, v, types };
       })
       .filter((x) => !x.v.isZero())
@@ -284,16 +358,19 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
     panels[`svc:${g.key}`] = {
       eyebrow: "บริการ",
       title: `รายได้ ${g.label}`,
-      subtitle: `${monthLabel(ym)} · ${regionLabel}`,
-      big: { label: `${pct(groups[g.key].toNumber(), cur.toNumber())}% ของรายได้เดือนนี้`, value: fmtBaht(groups[g.key]) },
+      subtitle: `${periodLabel} · ${regionLabel}`,
+      big: {
+        label: `${pct(periodGroups[g.key].toNumber(), periodTotal.toNumber())}% ของรายได้${period === "month" ? "เดือนนี้" : "ในช่วงที่เลือก"}`,
+        value: fmtBaht(periodGroups[g.key]),
+      },
       chart: chart(
-        last6.map((m) => groupTotals(revenue.get(m))[g.key]),
-        last6.map((m) => MONTHS_TH[Number(m.slice(5)) - 1]),
+        chartMonths.map((m) => groupTotals(revenue.get(m))[g.key]),
+        chartMonths.map((m) => MONTHS_TH[Number(m.slice(5)) - 1]),
         GROUP_TONE[g.key],
-        "แนวโน้ม 6 เดือน",
+        periodMonths.length > 1 ? "รายเดือนในช่วงที่เลือก" : "แนวโน้ม 6 เดือน",
         `แนวโน้มรายได้ ${g.label}`,
       ),
-      rowsTitle: "สัญญาที่มีรายได้สูงสุด (ต่อเดือน)",
+      rowsTitle: `สัญญาที่มีรายได้สูงสุด (${period === "month" ? "ต่อเดือน" : "รวมในช่วง"})`,
       rows: top.slice(0, 5).map((x) => ({ label: `${x.c.contractNo} · ${x.c.customerName}`, value: fmtBaht(x.v), sub: x.types.join(" · ") })),
       emptyRowsText: "ไม่มีรายได้จากบริการนี้ในขอบเขตที่เลือก",
       note: dataNote,
@@ -417,23 +494,34 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
     };
   }
 
-  const totalCur = cur.toNumber();
+  const totalPeriod = periodTotal.toNumber();
   return {
     todayLabel: formatFullDateTh(now),
-    scopeLabel,
-    filters: { year, month, regionCode: reg?.code ?? null, years, maxMonth, regions: regions.map((r) => ({ code: r.code, office: r.office })) },
+    scopeLabel: period === "month" ? scopeLabel : `${scopeLabel} · รายได้ตามบริการ ${periodLabel}`,
+    periodLabel,
+    filters: {
+      year,
+      month,
+      period,
+      fromMonth,
+      toMonth,
+      regionCode: reg?.code ?? null,
+      years,
+      maxMonth,
+      regions: regions.map((r) => ({ code: r.code, office: r.office })),
+    },
     region,
     kpis,
     services: SERVICE_GROUPS.map((g) => ({
       key: g.key,
       label: g.label,
       tone: GROUP_TONE[g.key],
-      value: fmtShort(groups[g.key]),
-      exact: fmtBaht(groups[g.key]),
-      pct: pct(groups[g.key].toNumber(), totalCur),
+      value: fmtShort(periodGroups[g.key]),
+      exact: fmtBaht(periodGroups[g.key]),
+      pct: pct(periodGroups[g.key].toNumber(), totalPeriod),
     })),
-    revTotal: fmtShort(cur),
-    revTotalExact: fmtBaht(cur),
+    revTotal: fmtShort(periodTotal),
+    revTotalExact: fmtBaht(periodTotal),
     core: {
       pct: coreAll.total ? `${pct(coreAll.inUse, coreAll.total)}%` : "—",
       sub: coreAll.total

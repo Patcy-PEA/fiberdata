@@ -1,10 +1,80 @@
 "use client";
 
-import { ArrowRight, X } from "lucide-react";
+import { ArrowRight, ChevronDown, X } from "lucide-react";
+import { useId, useState } from "react";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
-import type { DetailPanel as Panel } from "@/lib/dashboard/types";
+import type { DetailPanel as Panel, DetailRow } from "@/lib/dashboard/types";
 import { cn } from "@/lib/utils";
 import { TONE_BG } from "./tone";
+
+function RowBody({ r }: { r: DetailRow }) {
+  return (
+    <>
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="min-w-0 text-sm font-medium">{r.label}</span>
+        <span className="text-sm font-semibold whitespace-nowrap">{r.value}</span>
+      </div>
+      {r.sub && <p className="mt-0.5 text-[13px] text-ink-muted">{r.sub}</p>}
+      {r.barPct !== undefined && (
+        <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-divider">
+          <span className={cn("block h-full rounded-full", TONE_BG[r.tone ?? "navy"])} style={{ width: `${r.barPct}%` }} />
+        </span>
+      )}
+    </>
+  );
+}
+
+/** แถวที่มี children กดเปิดดูรายการย่อยได้ (เช่น เขต → รายชื่อสัญญา/บริษัท) */
+function ExpandableRow({ r }: { r: DetailRow }) {
+  const [open, setOpen] = useState(r.active ?? false);
+  const id = useId();
+  const has = (r.children?.length ?? 0) > 0;
+  return (
+    <li className={cn("border-b border-divider", r.active && "-mx-2 rounded-lg bg-brand-purple-soft px-2")}>
+      <button
+        type="button"
+        disabled={!has}
+        aria-expanded={has ? open : undefined}
+        aria-controls={has ? id : undefined}
+        onClick={() => setOpen((o) => !o)}
+        className="flex w-full items-start gap-2 rounded-md py-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default"
+      >
+        <span className="min-w-0 flex-1">
+          <RowBody r={r} />
+        </span>
+        <ChevronDown
+          aria-hidden="true"
+          className={cn("mt-0.5 size-4 shrink-0 text-ink-muted transition-transform", open && "rotate-180", !has && "invisible")}
+        />
+      </button>
+      {has && open && (
+        <ul id={id} aria-label={r.childrenLabel} className="mb-3 ml-1 border-l-2 border-brand-purple-tint pl-3">
+          {r.children!.map((c, i) => (
+            <li key={i} className="border-b border-divider py-2.5 last:border-b-0">
+              <RowBody r={c} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </li>
+  );
+}
+
+function RowList({ rows }: { rows: DetailRow[] }) {
+  return (
+    <ul>
+      {rows.map((r, i) =>
+        r.children ? (
+          <ExpandableRow key={`${i}-${r.label}`} r={r} />
+        ) : (
+          <li key={i} className={cn("border-b border-divider py-3", r.active && "-mx-2 rounded-lg bg-brand-purple-soft px-2")}>
+            <RowBody r={r} />
+          </li>
+        ),
+      )}
+    </ul>
+  );
+}
 
 /** แผงรายละเอียดเลื่อนจากขวา 440px (DESIGN.md: Dashboard ข้อ 3) */
 export function DetailPanel({ panel, onClose }: { panel: Panel | null; onClose: () => void }) {
@@ -84,27 +154,19 @@ export function DetailPanel({ panel, onClose }: { panel: Panel | null; onClose: 
                 <div>
                   <p className="mb-1.5 text-sm font-semibold">{panel.rowsTitle}</p>
                   {panel.rows && panel.rows.length > 0 ? (
-                    <ul>
-                      {panel.rows.map((r, i) => (
-                        <li key={i} className={cn("border-b border-divider py-3", r.active && "-mx-2 rounded-lg bg-brand-purple-soft px-2")}>
-                          <div className="flex items-baseline justify-between gap-3">
-                            <span className="min-w-0 text-sm font-medium">{r.label}</span>
-                            <span className="text-sm font-semibold whitespace-nowrap">{r.value}</span>
-                          </div>
-                          {r.sub && <p className="mt-0.5 text-[13px] text-ink-muted">{r.sub}</p>}
-                          {r.barPct !== undefined && (
-                            <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-divider">
-                              <span className={cn("block h-full rounded-full", TONE_BG[r.tone ?? "navy"])} style={{ width: `${r.barPct}%` }} />
-                            </span>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
+                    <RowList rows={panel.rows} />
                   ) : (
                     <p className="py-3 text-sm text-ink-muted">{panel.emptyRowsText ?? "ไม่มีข้อมูล"}</p>
                   )}
                 </div>
               )}
+
+              {panel.sections?.map((s) => (
+                <div key={s.title}>
+                  <p className="mb-1.5 text-sm font-semibold">{s.title}</p>
+                  <RowList rows={s.rows} />
+                </div>
+              ))}
 
               {panel.kv && panel.kv.length > 0 && (
                 <div className="grid grid-cols-2 gap-2.5">

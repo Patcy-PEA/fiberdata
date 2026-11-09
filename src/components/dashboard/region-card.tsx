@@ -6,6 +6,9 @@ import { cn } from "@/lib/utils";
 import { Filters, RegionPicker } from "./filters";
 import { regionBg, TONE_BG } from "./tone";
 
+/** กล่องย่อยภายในการ์ด — แยกส่วนรายได้กับสัญญาให้ชัด */
+const subBox = "min-w-0 rounded-card border border-border bg-surface px-5 py-4";
+
 const rowBtn =
   "flex w-full rounded-control text-left outline-none transition-colors hover:bg-brand-purple-soft focus-visible:ring-2 focus-visible:ring-ring";
 
@@ -81,10 +84,10 @@ export function RegionCard({
         ))}
       </div>
 
-      <div className="mt-6 flex flex-col gap-6">
-        {/* รายได้ตามประเภทบริการ */}
-        <div className="min-w-0">
-          <p className="mb-1 text-sm font-semibold" id="rev-title">
+      <div className="mt-5 flex flex-col gap-4">
+        {/* รายได้ตามประเภทบริการ — กล่องแยก */}
+        <div className={subBox}>
+          <p className="mb-1 text-[15px] font-semibold" id="rev-title">
             รายได้ตามประเภทบริการ
           </p>
           <p className="mb-2 text-[13px] text-ink-muted">
@@ -131,24 +134,14 @@ export function RegionCard({
           </div>
         </div>
 
-        {/* สัญญาในเขต (3 รายการแรก) */}
-        <div className="min-w-0">
-          <div className="mb-1 flex items-center justify-between">
-            <p className="text-sm font-semibold">
-              สัญญาในเขต ({r.contractCount})
-            </p>
-            {r.contractCount > 0 && (
-              <button
-                type="button"
-                onClick={open("scopeContracts")}
-                aria-haspopup="dialog"
-                className="flex items-center gap-0.5 rounded-md px-1 py-1.5 text-sm font-medium text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                ดูทั้งหมด{" "}
-                <ChevronRight className="size-3.5" aria-hidden="true" />
-              </button>
-            )}
-          </div>
+        {/* สัญญาในเขต (3 รายการแรก) — กล่องแยก, "ดูทั้งหมด" มุมขวาล่าง */}
+        <div className={subBox}>
+          <p className="mb-1 text-[15px] font-semibold">
+            สัญญาในเขต ({r.contractCount})
+          </p>
+          <p className="mb-1 text-[13px] text-ink-muted">
+            3 อันดับแรกตามค่าบริการต่อเดือน
+          </p>
           {r.topContracts.length === 0 ? (
             <p className="py-3 text-sm text-ink-muted">
               ยังไม่มีสัญญาในขอบเขตนี้
@@ -179,6 +172,19 @@ export function RegionCard({
                 </li>
               ))}
             </ul>
+          )}
+          {r.contractCount > 0 && (
+            <div className="mt-2 flex justify-end border-t border-divider pt-2">
+              <button
+                type="button"
+                onClick={open("scopeContracts")}
+                aria-haspopup="dialog"
+                className="flex items-center gap-0.5 rounded-md px-1 py-1.5 text-sm font-medium text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                ดูทั้งหมด ({r.contractCount}){" "}
+                <ChevronRight className="size-3.5" aria-hidden="true" />
+              </button>
+            </div>
           )}
         </div>
       </div>

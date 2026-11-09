@@ -12,7 +12,6 @@ import {
   Sheet,
   SheetClose,
   SheetContent,
-  SheetDescription,
   SheetTitle,
 } from "@/components/ui/sheet";
 import type { ContactRole } from "@/generated/prisma/enums";
@@ -219,9 +218,6 @@ function ContactForm({
           <SheetTitle className="text-[21px] leading-tight font-semibold">
             {contact ? "แก้ไขผู้ประสานงาน" : "เพิ่มผู้ประสานงาน"}
           </SheetTitle>
-          <SheetDescription className="mt-1.5 text-sm text-ink-muted">
-            ผู้ลงนามและพยานในสัญญาให้เลือกบทบาทแยก
-          </SheetDescription>
         </div>
         <SheetClose
           aria-label="ปิด"
@@ -256,7 +252,8 @@ function ContactForm({
             </span>
           </legend>
           <div className="grid grid-cols-1 gap-2 min-[400px]:grid-cols-2">
-            {CONTACT_ROLES.map((r) => (
+            {/* ผู้ลงนาม/พยานไม่ให้เลือกในฟอร์มนี้ — ยกเว้นรายการเดิมที่เป็นบทบาทนั้นอยู่แล้ว (กันค่าเดิมหายตอนบันทึก) */}
+            {CONTACT_ROLES.filter((r) => !SIGNING.includes(r.value) || r.value === contact?.role).map((r) => (
               <label
                 key={r.value}
                 className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-control border border-input bg-surface px-3.5 text-sm has-checked:border-brand-purple has-checked:bg-brand-purple-soft has-checked:font-semibold has-checked:text-primary has-focus-visible:ring-2 has-focus-visible:ring-ring"

@@ -59,17 +59,7 @@ function CompanyInfo({ c }: { c: CustomerDetail }) {
         <Info label="สถานะ">
           <CustomerStatusBadge status={c.status} />
         </Info>
-        <Info label="เขตที่ใช้บริการ">
-          {c.regions.length ? (
-            <span className="flex flex-wrap gap-1">
-              {c.regions.map((r) => (
-                <RegionBadge key={r.code} region={r} />
-              ))}
-            </span>
-          ) : (
-            <Empty>—</Empty>
-          )}
-        </Info>
+        <Info label="จังหวัด">{c.provinces.length ? c.provinces.join(", ") : <Empty>—</Empty>}</Info>
         <Info label="ที่อยู่" className="sm:col-span-2 lg:col-span-4">
           {c.address ? <span className="whitespace-pre-line">{c.address}</span> : <Empty />}
         </Info>
@@ -98,11 +88,15 @@ function Stats({ c }: { c: CustomerDetail }) {
           </p>
         </div>
       ))}
-      {/* จังหวัด: จากช่วงสาย Fiber ในสัญญาของลูกค้า (ข้อมูลลูกค้าไม่มีเขตโดยตรง และที่อยู่มักเป็นสำนักงานใหญ่) */}
+      {/* เขต/จังหวัด: จากช่วงสาย Fiber ในสัญญาของลูกค้า (ข้อมูลลูกค้าไม่มีเขตโดยตรง และที่อยู่มักเป็นสำนักงานใหญ่) */}
       <div className={cn(card, "px-5 py-4")}>
-        <p className="mb-1 text-[13px] text-ink-muted">จังหวัด</p>
-        {c.provinces.length ? (
-          <p className="text-[22px] leading-tight font-semibold text-primary">{c.provinces.join(", ")}</p>
+        <p className="mb-1.5 text-[13px] text-ink-muted">เขตที่ใช้บริการ</p>
+        {c.regions.length ? (
+          <div className="flex flex-wrap gap-1.5">
+            {c.regions.map((r) => (
+              <RegionBadge key={r.code} region={r} />
+            ))}
+          </div>
         ) : (
           <p className="text-sm text-ink-subtle">ยังไม่มีเส้นทาง Fiber ในสัญญา</p>
         )}

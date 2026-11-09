@@ -10,6 +10,9 @@ import type { RegionRef } from "@/lib/customers/compute";
 import { CUSTOMER_GROUPS, CUSTOMER_STATUSES } from "@/lib/customers/labels";
 import { cn } from "@/lib/utils";
 
+/** ตัวกรองทั้ง 3 กว้างเท่ากันและคงที่ — พอสำหรับข้อความยาวสุด "ผู้ใช้ไฟฟ้าขนานเครื่อง" */
+const FILTER_W = "w-[170px]";
+
 const optCls = (on: boolean) => cn("rounded-lg px-3 py-2 text-sm", on && "bg-brand-purple-tint font-semibold text-primary");
 
 /** ตัวกรองเก็บใน URL (?q=&g=&r=&s=) เพื่อแชร์ลิงก์ได้ — ใช้ replace ไม่ให้ประวัติรกตอนพิมพ์ค้นหา */
@@ -58,7 +61,7 @@ export function CustomerFilters({ regions }: { regions: RegionRef[] }) {
       </label>
 
       <DropdownMenu>
-        <DropdownMenuTrigger aria-label={`กลุ่มลูกค้า: ${group?.label ?? "ทุกกลุ่ม"}`} className={cn(selectTrigger, "w-[220px]")}>
+        <DropdownMenuTrigger aria-label={`กลุ่มลูกค้า: ${group?.label ?? "ทุกกลุ่ม"}`} className={cn(selectTrigger, FILTER_W)}>
           <span className="truncate">{group?.label ?? "ทุกกลุ่ม"}</span> <ChevronDown className="ml-auto size-3.5 shrink-0" aria-hidden="true" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="max-h-[min(340px,var(--available-height))] w-[220px] rounded-xl p-1.5 shadow-menu ring-border">
@@ -74,7 +77,7 @@ export function CustomerFilters({ regions }: { regions: RegionRef[] }) {
       </DropdownMenu>
 
       <DropdownMenu>
-        <DropdownMenuTrigger aria-label={`เขต: ${region?.code ?? "ทุกเขต"}`} className={cn(selectTrigger, "w-[130px]")}>
+        <DropdownMenuTrigger aria-label={`เขต: ${region?.code ?? "ทุกเขต"}`} className={cn(selectTrigger, FILTER_W)}>
           {region && <span aria-hidden="true" className={cn("size-2.5 shrink-0 rounded-full", regionBg(region.index))} />}
           <span className="truncate">{region ? region.code : "ทุกเขต"}</span> <ChevronDown className="ml-auto size-3.5 shrink-0" aria-hidden="true" />
         </DropdownMenuTrigger>
@@ -92,7 +95,7 @@ export function CustomerFilters({ regions }: { regions: RegionRef[] }) {
       </DropdownMenu>
 
       <DropdownMenu>
-        <DropdownMenuTrigger aria-label={`สถานะ: ${status?.label ?? "ทุกสถานะ"}`} className={cn(selectTrigger, "w-[150px]")}>
+        <DropdownMenuTrigger aria-label={`สถานะ: ${status?.label ?? "ทุกสถานะ"}`} className={cn(selectTrigger, FILTER_W)}>
           <span className="truncate">{status?.label ?? "ทุกสถานะ"}</span> <ChevronDown className="ml-auto size-3.5 shrink-0" aria-hidden="true" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="max-h-[min(340px,var(--available-height))] w-[160px] rounded-xl p-1.5 shadow-menu ring-border">

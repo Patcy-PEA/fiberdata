@@ -15,7 +15,8 @@ export function Sidebar() {
   const pathname = usePathname();
 
   return (
-    <aside className="flex w-full shrink-0 flex-col border-b border-border bg-sidebar px-3.5 py-4 md:sticky md:top-0 md:h-dvh md:w-sidebar md:border-r md:border-b-0 md:py-[22px]">
+    // จอกว้าง: sidebar ยืดเต็มความสูงหน้า แสดงเมนูครบไม่มี scrollbar ภายใน
+    <aside className="flex w-full shrink-0 flex-col border-b border-border bg-sidebar px-3.5 py-4 md:min-h-dvh md:w-sidebar md:border-r md:border-b-0 md:py-[22px]">
       <div className="mb-1.5 border-b border-divider px-1.5 pb-3.5">
         <Link href="/" aria-label="Fiber Data — ไปที่ Dashboard" className="relative block h-12 w-[210px] rounded-control">
           {/* ภาพต้นฉบับมีขอบขาวมาก — ครอปแบบต้นแบบ (object-cover, 50% 41%) */}
@@ -23,7 +24,7 @@ export function Sidebar() {
         </Link>
       </div>
 
-      <nav aria-label="เมนูหลัก" className="-mx-3.5 [scrollbar-width:none] overflow-x-auto px-3.5 md:mx-0 md:[scrollbar-width:thin] md:flex-1 md:overflow-y-auto md:px-0">
+      <nav aria-label="เมนูหลัก" className="-mx-3.5 [scrollbar-width:none] overflow-x-auto px-3.5 md:mx-0 md:overflow-visible md:px-0">
         <ul className="flex gap-1 md:block">
           {NAV.map((group) => (
             <li key={group.label} className="contents md:block">

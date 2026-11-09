@@ -37,7 +37,7 @@ async function AddButton() {
   const user = await getCurrentUser();
   if (user.role !== "KBT") return null;
   return (
-    <Link href="/customers/new" className={buttonVariants({ size: "lg" })}>
+    <Link href="/customers/new" className={buttonVariants({ variant: "gold", size: "lg" })}>
       <Plus aria-hidden="true" /> เพิ่มลูกค้า
     </Link>
   );

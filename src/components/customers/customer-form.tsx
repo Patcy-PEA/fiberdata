@@ -118,7 +118,7 @@ export function CustomerForm({
         <Link href={cancelHref} className={buttonVariants({ variant: "outline", size: "lg" })}>
           ยกเลิก
         </Link>
-        <button type="submit" disabled={pending} className={buttonVariants({ size: "lg" })}>
+        <button type="submit" disabled={pending} className={buttonVariants({ variant: "gold", size: "lg" })}>
           {pending ? "กำลังบันทึก…" : submitLabel}
         </button>
       </div>

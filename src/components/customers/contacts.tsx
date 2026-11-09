@@ -190,7 +190,7 @@ function ContactForm({ customerId, customerName, contact, onDone }: { customerId
 
       <div className="flex justify-end gap-2 border-t border-divider px-6 py-4">
         <SheetClose className={buttonVariants({ variant: "outline", size: "lg" })}>ยกเลิก</SheetClose>
-        <button type="submit" disabled={pending} className={buttonVariants({ size: "lg" })}>
+        <button type="submit" disabled={pending} className={buttonVariants({ variant: "gold", size: "lg" })}>
           {pending ? "กำลังบันทึก…" : "บันทึก"}
         </button>
       </div>

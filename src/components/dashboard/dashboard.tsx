@@ -6,7 +6,8 @@ import { NavIcon } from "@/components/shell/nav-icon";
 import type { DashboardView } from "@/lib/dashboard/types";
 import { cn } from "@/lib/utils";
 import { DetailPanel } from "./detail-panel";
-import { Filters, selectTrigger, useFilterNav } from "./filters";
+import { Filters, selectTrigger } from "./filters";
+import { RegionCard } from "./region-card";
 import { ICONS, TONE_BG, TONE_CHIP } from "./tone";
 
 const card = "rounded-card border border-border bg-card shadow-card";
@@ -17,7 +18,6 @@ const rowBtn =
 
 export function Dashboard({ view }: { view: DashboardView }) {
   const [panelKey, setPanelKey] = useState<string | null>(null);
-  const { set: setFilter } = useFilterNav();
   const open = (key: string) => () => setPanelKey(key);
   const panel = panelKey ? view.panels[panelKey] ?? null : null;
 
@@ -28,40 +28,8 @@ export function Dashboard({ view }: { view: DashboardView }) {
         <span aria-hidden="true" className="h-[3px] w-[18px] rounded-sm bg-brand-gold" />
         {view.todayLabel}
         <span aria-hidden="true">·</span>
-        <span aria-live="polite">กำลังแสดง {view.scopeLabel}</span>
+        <span>{view.scopeLabel}</span>
       </p>
-
-      {/* 2. กล่องข้อมูลเขต */}
-      {view.region && (
-        <section
-          aria-label="ข้อมูลเขตที่เลือก"
-          className={cn(card, "mb-4 flex flex-wrap items-center gap-5 border-brand-purple/25 bg-linear-to-r from-brand-purple-soft to-surface to-70% px-[22px] py-[18px]")}
-        >
-          <div className="flex min-w-0 flex-[1_1_320px] items-center gap-3.5">
-            <div className="flex size-[52px] shrink-0 flex-col items-center justify-center rounded-card bg-primary leading-tight text-primary-foreground">
-              <span className="text-[11px] opacity-80">เขต</span>
-              <span className="text-[15px] font-bold">{view.region.short}</span>
-            </div>
-            <div className="min-w-0">
-              <p className="text-lg font-semibold">
-                {view.region.code} {view.region.office}
-              </p>
-              <p className="mt-0.5 text-[13px] leading-normal text-ink-muted">{view.region.provinces}</p>
-            </div>
-          </div>
-          <div className="flex flex-wrap gap-2.5">
-            {view.region.stats.map((s) => (
-              <div key={s.k} className="min-w-24 rounded-control border border-border bg-surface px-3.5 py-2.5">
-                <p className="mb-0.5 text-xs text-ink-muted">{s.k}</p>
-                <p className="text-[17px] font-semibold">{s.v}</p>
-              </div>
-            ))}
-          </div>
-          <button type="button" className={selectTrigger} onClick={() => setFilter({ r: null })}>
-            ดูทุกเขต
-          </button>
-        </section>
-      )}
 
       {/* 3. KPI 5 ใบ */}
       <section aria-label="ตัวเลขสรุป" className="mb-5 grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-4">
@@ -92,10 +60,10 @@ export function Dashboard({ view }: { view: DashboardView }) {
         ))}
       </section>
 
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(300px,1fr)]">
-        <div className="flex min-w-0 flex-col gap-5">
-          {/* 4a. รายได้ตามประเภทบริการ */}
-          <section className={cn(card, "px-6 py-[22px]")} aria-labelledby="rev-title">
+      {/* แถว 1: รายได้ตามประเภทบริการ (ตัวกรองมีผลเฉพาะการ์ดนี้) | ข้อมูลเขต
+          แถว 2: การใช้ core | ประวัติล่าสุด */}
+      <div className="grid items-stretch gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(300px,1fr)]">
+          <section className={cn(card, "min-w-0 px-6 py-[22px]")} aria-labelledby="rev-title">
             <div className="mb-[22px] flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h2 id="rev-title" className="mb-0.5 text-[17px] font-semibold">
@@ -139,8 +107,10 @@ export function Dashboard({ view }: { view: DashboardView }) {
             </div>
           </section>
 
-          {/* 4b. อัตราการใช้ core */}
-          <section className={cn(card, "px-6 py-[22px]")} aria-labelledby="core-title">
+          <RegionCard region={view.region} regions={view.filters.regions} />
+
+          {/* อัตราการใช้ core (ทั้งโครงข่าย) */}
+          <section className={cn(card, "min-w-0 px-6 py-[22px]")} aria-labelledby="core-title">
             <div className="mb-[18px] flex items-start justify-between gap-3">
               <div>
                 <h2 id="core-title" className="mb-0.5 text-[17px] font-semibold">
@@ -174,9 +144,8 @@ export function Dashboard({ view }: { view: DashboardView }) {
               </button>
             </div>
           </section>
-        </div>
 
-        {/* 5. ประวัติล่าสุด */}
+        {/* ประวัติล่าสุด */}
         <section className={cn(card, "px-6 py-[22px]")} aria-labelledby="hist-title">
           <div className="mb-1.5 flex items-center justify-between">
             <h2 id="hist-title" className="text-[17px] font-semibold">

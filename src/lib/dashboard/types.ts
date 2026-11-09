@@ -60,12 +60,15 @@ export type DashboardView = {
     maxMonth: Record<number, number>;
     regions: { code: string; office: string }[];
   };
-  region: null | {
+  /** การ์ดข้อมูลเขต (แสดงตลอด เลือกเขตเองได้) */
+  region: {
     code: string;
     short: string;
     office: string;
     provinces: string;
+    monthLabel: string;
     stats: { k: string; v: string }[];
+    contracts: DetailRow[];
   };
   kpis: Kpi[];
   services: { key: string; label: string; tone: Tone; value: string; exact: string; pct: number }[];

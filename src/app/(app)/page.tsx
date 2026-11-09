@@ -24,6 +24,7 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/">
     region: one(sp.r) ?? null,
     period: p === "range" || p === "year" ? p : "month",
     from: num(sp.f),
+    regionCard: one(sp.rc) ?? null,
   });
   return <Dashboard view={view} />;
 }

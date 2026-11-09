@@ -45,6 +45,8 @@ export type DashboardQuery = {
   /** ช่วงของ "รายได้ตามประเภทบริการ": รายเดือน / ช่วงเดือน (from–month) / ทั้งปี */
   period?: Period;
   from?: number;
+  /** เขตของการ์ดข้อมูลเขต */
+  regionCard?: string | null;
 };
 
 /** โหลดและคำนวณข้อมูลทั้งหมดของ Dashboard ตามตัวกรอง (เรียกจาก server component ใต้ <Suspense>) */
@@ -116,14 +118,20 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
   for (let y = thisYear; y >= firstYear; y--) years.push(y);
   const maxMonth: Record<number, number> = Object.fromEntries(years.map((y) => [y, y === thisYear ? Number(todayIso.slice(5, 7)) : 12]));
 
+  // ตัวกรองของการ์ด "รายได้ตามประเภทบริการ" — มีผลเฉพาะการ์ดนั้น
   const year = q.year && years.includes(q.year) ? q.year : thisYear;
   const month = q.month && q.month >= 1 && q.month <= maxMonth[year] ? q.month : maxMonth[year];
-  const reg = q.region ? regions.find((r) => r.code === q.region) ?? null : null;
-  const ym = ymOf(year, month);
-  const prevYm = monthsBetween(`${toCE(year) - 1}-01`, ym).at(-2)!;
+  const cardReg = q.region ? regions.find((r) => r.code === q.region) ?? null : null;
+  const cardYm = ymOf(year, month);
+
+  // KPI 5 ใบ / การใช้ core / แผงภาพรวม = ทุกเขต ณ เดือนปัจจุบันเสมอ
+  const kYear = thisYear;
+  const kMonth = maxMonth[thisYear];
+  const ym = ymOf(kYear, kMonth);
+  const prevYm = monthsBetween(`${toCE(kYear) - 1}-01`, ym).at(-2)!;
 
   // ───── รายได้ ─────
-  const from: YearMonth = `${toCE(year) - 1}-01`;
+  const from: YearMonth = `${Math.min(toCE(year), toCE(kYear)) - 1}-01`;
   const warnings: string[] = [];
   const perContract = new Map<string, Map<YearMonth, ServiceAmounts>>();
   for (const c of contracts) {
@@ -132,18 +140,21 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
     warnings.push(...r.warnings);
   }
 
-  const inScope = (c: ContractIn) => !reg || c.regionCodes.includes(reg.code);
-  const scoped = contracts.filter(inScope);
+  const scoped = contracts;
   const revenue = aggregateRevenue(perContract, scoped.map((c) => c.id));
   const revOf = (m: YearMonth) => totalOf(revenue.get(m));
 
   const cur = revOf(ym);
   const prev = revOf(prevYm);
   const mom = pctChange(cur, prev);
-  const ytdMonths = monthsBetween(`${toCE(year)}-01`, ym);
+  const ytdMonths = monthsBetween(`${toCE(kYear)}-01`, ym);
   const ytd = sum(ytdMonths.map(revOf));
   const last6 = monthsBetween(from, ym).slice(-6);
   const groups = groupTotals(revenue.get(ym));
+
+  const cardScoped = contracts.filter((c) => !cardReg || c.regionCodes.includes(cardReg.code));
+  const cardRevenue = aggregateRevenue(perContract, cardScoped.map((c) => c.id));
+  const cardRegionLabel = cardReg ? `${cardReg.code} ${cardReg.office}` : "ทุกเขต (12 เขต)";
 
   // ───── ช่วงของ "รายได้ตามประเภทบริการ" ─────
   const period: Period = q.period === "range" || q.period === "year" ? q.period : "month";
@@ -159,7 +170,7 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
   const periodMonths = monthsBetween(ymOf(year, fromMonth), ymOf(year, toMonth));
   const periodGroups = periodMonths.reduce(
     (acc, m) => {
-      const g = groupTotals(revenue.get(m));
+      const g = groupTotals(cardRevenue.get(m));
       for (const k of Object.keys(acc) as ServiceGroup[]) acc[k] = acc[k].plus(g[k]);
       return acc;
     },
@@ -174,10 +185,10 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
         ? `ทั้งปี ${year}`
         : `${MONTHS_TH[fromMonth - 1]} – ${MONTHS_TH[toMonth - 1]} ${year}${period === "year" ? " (ถึงปัจจุบัน)" : ""}`;
   // กราฟในแผงบริการ: ถ้าเลือกหลายเดือนแสดงรายเดือนในช่วงนั้น (สูงสุด 12) ไม่เช่นนั้น 6 เดือนล่าสุด
-  const chartMonths = periodMonths.length > 1 ? periodMonths : last6;
+  const chartMonths = periodMonths.length > 1 ? periodMonths : monthsBetween(from, cardYm).slice(-6);
 
-  const regionLabel = reg ? `${reg.code} ${reg.office}` : "ทุกเขต (12 เขต)";
-  const scopeLabel = `${MONTHS_TH[month - 1]} ${year} · ${reg ? reg.code : "ทุกเขต"}`;
+  const regionLabel = "ทุกเขต (12 เขต)";
+  const scopeLabel = `ภาพรวม ${MONTHS_TH[kMonth - 1]} ${kYear} · ทุกเขต`;
 
   // ───── core ─────
   const countsBySeg = new Map<string, SegmentCoreIn["counts"]>();
@@ -191,11 +202,11 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
     totalCores: s.totalCores,
     counts: countsBySeg.get(s.id) ?? {},
   }));
-  const coreAll = summarizeCores(reg ? segIn.filter((s) => s.regionCode === reg.code) : segIn);
+  const coreAll = summarizeCores(segIn);
 
   // ───── สัญญา / คู่สัญญา ─────
-  const newThisYear = scoped.filter((c) => c.signedDate && toBE(Number(c.signedDate.slice(0, 4))) === year);
-  const newPrevYear = scoped.filter((c) => c.signedDate && toBE(Number(c.signedDate.slice(0, 4))) === year - 1).length;
+  const newThisYear = scoped.filter((c) => c.signedDate && toBE(Number(c.signedDate.slice(0, 4))) === kYear);
+  const newPrevYear = scoped.filter((c) => c.signedDate && toBE(Number(c.signedDate.slice(0, 4))) === kYear - 1).length;
   const parties = new Map(scoped.map((c) => [c.customerId, c]));
   const currentMonthly = (c: ContractIn) => totalOf(perContract.get(c.id)?.get(ym));
 
@@ -250,10 +261,10 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
   const maxIdx = ytdVals.reduce((bi, v, i, a) => (v.gt(a[bi]) ? i : bi), 0);
   panels.ytd = {
     eyebrow: "รายได้",
-    title: `รายได้สะสมปี ${year}`,
-    subtitle: `ม.ค. – ${MONTHS_TH[month - 1]} · ${regionLabel}`,
+    title: `รายได้สะสมปี ${kYear}`,
+    subtitle: `ม.ค. – ${MONTHS_TH[kMonth - 1]} · ${regionLabel}`,
     big: { label: "รวมสะสม", value: fmtBaht(ytd) },
-    chart: chart(ytdVals, ytdMonths.map((m) => MONTHS_TH[Number(m.slice(5)) - 1]), "gold", "รายได้รายเดือน", `รายได้รายเดือนปี ${year}`),
+    chart: chart(ytdVals, ytdMonths.map((m) => MONTHS_TH[Number(m.slice(5)) - 1]), "gold", "รายได้รายเดือน", `รายได้รายเดือนปี ${kYear}`),
     kv: [
       { k: "เฉลี่ยต่อเดือน", v: fmtShort(ytd.dividedBy(ytdMonths.length)) },
       { k: "เดือนสูงสุด", v: MONTHS_TH[Number(ytdMonths[maxIdx].slice(5)) - 1] },
@@ -264,7 +275,7 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
 
   panels.new = {
     eyebrow: "สัญญา",
-    title: `สัญญาใหม่ปี ${year}`,
+    title: `สัญญาใหม่ปี ${kYear}`,
     subtitle: `${regionLabel} · ${newThisYear.length} สัญญา (นับจากวันที่ลงนาม)`,
     rowsTitle: "รายการสัญญา",
     rows: newThisYear.map((c) => ({
@@ -286,7 +297,7 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
     value: currentMonthly(c).isZero() ? "—" : `${fmtBaht(currentMonthly(c))}/ด.`,
     sub: [c.status === "ACTIVE" ? (isNearExpiry(c.endDate, todayIso) ? "ใกล้ครบกำหนด" : "ใช้งาน") : c.status === "CANCELLED" ? "ยกเลิก" : "หมดอายุ", ...servicesOf(c)].join(" · "),
   });
-  // ตามเขต: แสดงครบ 12 เขตเสมอ (ไฮไลต์เขตที่เลือก) + สัญญาที่ยังระบุเขตไม่ได้
+  // ตามเขต: แสดงครบ 12 เขต + สัญญาที่ยังระบุเขตไม่ได้
   const byRegionRows: DetailRow[] = regions.map((r) => {
     const list = contracts.filter((c) => c.regionCodes.includes(r.code));
     return {
@@ -294,13 +305,12 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
       value: `${list.length} สัญญา`,
       barPct: pct(list.length, Math.max(1, contracts.length)),
       tone: "navy" as Tone,
-      active: reg?.code === r.code,
       children: list.map(contractRow),
       childrenLabel: `รายชื่อสัญญาใน ${r.code}`,
     };
   });
   const noRegion = contracts.filter((c) => c.regionCodes.length === 0);
-  if (noRegion.length && !reg) {
+  if (noRegion.length) {
     byRegionRows.push({
       label: "ยังไม่ระบุเขต",
       value: `${noRegion.length} สัญญา`,
@@ -336,7 +346,7 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
   };
 
   for (const g of SERVICE_GROUPS) {
-    const top = scoped
+    const top = cardScoped
       .map((c) => {
         const months = periodMonths.map((m) => perContract.get(c.id)?.get(m));
         const v = sum(months.map((a) => groupTotals(a)[g.key]));
@@ -348,13 +358,13 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
     panels[`svc:${g.key}`] = {
       eyebrow: "บริการ",
       title: `รายได้ ${g.label}`,
-      subtitle: `${periodLabel} · ${regionLabel}`,
+      subtitle: `${periodLabel} · ${cardRegionLabel}`,
       big: {
         label: `${pct(periodGroups[g.key].toNumber(), periodTotal.toNumber())}% ของรายได้${period === "month" ? "เดือนนี้" : "ในช่วงที่เลือก"}`,
         value: fmtBaht(periodGroups[g.key]),
       },
       chart: chart(
-        chartMonths.map((m) => groupTotals(revenue.get(m))[g.key]),
+        chartMonths.map((m) => groupTotals(cardRevenue.get(m))[g.key]),
         chartMonths.map((m) => MONTHS_TH[Number(m.slice(5)) - 1]),
         GROUP_TONE[g.key],
         periodMonths.length > 1 ? "รายเดือนในช่วงที่เลือก" : "แนวโน้ม 6 เดือน",
@@ -370,7 +380,7 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
   panels.core = {
     eyebrow: "โครงข่าย",
     title: "การใช้ core ตามเขต",
-    subtitle: "เรียงตามรหัสเขต · เลือกเขตจากตัวกรองเพื่อดูภาพรวมเฉพาะเขต",
+    subtitle: "เรียงตามรหัสเขต",
     rowsTitle: "12 เขต กฟภ.",
     rows: regions.map((r) => {
       const s = summarizeCores(segIn.filter((x) => x.regionCode === r.code));
@@ -382,7 +392,6 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
           : "ยังไม่มีข้อมูลช่วงสาย",
         barPct: pct(s.inUse, s.total),
         tone: "navy" as Tone,
-        active: reg?.code === r.code,
       };
     }),
   };
@@ -429,7 +438,7 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
   const kpis: DashboardView["kpis"] = [
     {
       id: "rev",
-      label: `รายได้เดือน ${MONTHS_TH[month - 1]} ${year}`,
+      label: `รายได้เดือน ${MONTHS_TH[kMonth - 1]} ${kYear}`,
       value: fmtShort(cur),
       delta: mom === null ? "—" : `${up(Number(mom.toFixed(1)))}%`,
       deltaTone: mom === null ? "none" : mom < 0 ? "down" : "up",
@@ -437,10 +446,10 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
       icon: "coin",
       tone: "gold",
     },
-    { id: "ytd", label: `รายได้สะสมปี ${year}`, value: fmtShort(ytd), deltaTone: "none", note: `ม.ค. – ${MONTHS_TH[month - 1]} ${year}`, icon: "bars", tone: "gold" },
+    { id: "ytd", label: `รายได้สะสมปี ${kYear}`, value: fmtShort(ytd), deltaTone: "none", note: `ม.ค. – ${MONTHS_TH[kMonth - 1]} ${kYear}`, icon: "bars", tone: "gold" },
     {
       id: "new",
-      label: `สัญญาใหม่ปี ${year}`,
+      label: `สัญญาใหม่ปี ${kYear}`,
       value: fmtInt(newThisYear.length),
       delta: newPrevYear ? up(newThisYear.length - newPrevYear) : undefined,
       deltaTone: !newPrevYear ? "none" : newThisYear.length < newPrevYear ? "down" : "up",
@@ -453,41 +462,46 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
       label: "สัญญาทั้งหมด",
       value: fmtInt(scoped.length),
       deltaTone: "none",
-      note: near.length ? `ใกล้ครบกำหนด ${near.length} สัญญา` : reg ? `ใน ${reg.code}` : `ใช้งาน ${active.length} สัญญา`,
+      note: near.length ? `ใกล้ครบกำหนด ${near.length} สัญญา` : `ใช้งาน ${active.length} สัญญา`,
       icon: "doc",
       tone: "navy",
     },
     { id: "party", label: "จำนวนคู่สัญญา", value: fmtInt(parties.size), deltaTone: "none", note: "บริษัท / หน่วยงาน", icon: "org", tone: "navy" },
   ];
 
-  // ───── กล่องเขต ─────
-  let region: DashboardView["region"] = null;
-  if (reg) {
-    const provNames = reg.provinces.map((p) => {
-      const hasOverride = regions.some((r) => r.districtOverrides.some((o) => o.provinceId === p.id));
-      if (!hasOverride) return p.name;
-      const except = regions.flatMap((r) => r.districtOverrides.filter((o) => o.provinceId === p.id).map((o) => o.district));
-      return `${p.name} (ยกเว้น อ.${except.join(", อ.")})`;
-    });
-    const extra = reg.districtOverrides.map((o) => `${o.province.name} (อ.${o.district})`);
-    region = {
-      code: reg.code,
-      short: reg.code.replace("กฟ", ""),
-      office: reg.office,
-      provinces: [...provNames, ...extra].join(" · "),
-      stats: [
-        { k: "รายได้เดือนนี้", v: fmtShort(cur) },
-        { k: "จำนวนสัญญา", v: fmtInt(scoped.length) },
-        { k: "คู่สัญญา", v: fmtInt(parties.size) },
-        { k: "ใช้ core", v: coreAll.total ? `${pct(coreAll.inUse, coreAll.total)}%` : "—" },
-      ],
-    };
-  }
+  // ───── การ์ดข้อมูลเขต (เลือกเขตได้เอง ไม่ผูกกับตัวกรองการ์ดรายได้) ─────
+  const regionRevenue = (code: string) =>
+    sum(contracts.filter((c) => c.regionCodes.includes(code)).map((c) => totalOf(perContract.get(c.id)?.get(ym))));
+  // ค่าเริ่มต้น: เขตที่มีรายได้เดือนปัจจุบันสูงสุด (เสมอกัน → ตามลำดับรหัสเขต)
+  const rcReg =
+    regions.find((r) => r.code === q.regionCard) ??
+    regions.reduce((best, r) => (regionRevenue(r.code).gt(regionRevenue(best.code)) ? r : best), regions[0]);
+  const rcContracts = contracts.filter((c) => c.regionCodes.includes(rcReg.code));
+  const rcCore = summarizeCores(segIn.filter((s) => s.regionCode === rcReg.code));
+  const provNames = rcReg.provinces.map((p) => {
+    const except = regions.flatMap((r) => r.districtOverrides.filter((o) => o.provinceId === p.id).map((o) => o.district));
+    return except.length ? `${p.name} (ยกเว้น อ.${except.join(", อ.")})` : p.name;
+  });
+  const extra = rcReg.districtOverrides.map((o) => `${o.province.name} (อ.${o.district})`);
+  const region: DashboardView["region"] = {
+    code: rcReg.code,
+    short: rcReg.code.replace("กฟ", ""),
+    office: rcReg.office,
+    provinces: [...provNames, ...extra].join(" · "),
+    monthLabel: `${MONTHS_TH[kMonth - 1]} ${kYear}`,
+    stats: [
+      { k: "รายได้เดือนนี้", v: fmtShort(regionRevenue(rcReg.code)) },
+      { k: "จำนวนสัญญา", v: fmtInt(rcContracts.length) },
+      { k: "คู่สัญญา", v: fmtInt(new Set(rcContracts.map((c) => c.customerId)).size) },
+      { k: "ใช้ core", v: rcCore.total ? `${pct(rcCore.inUse, rcCore.total)}%` : "—" },
+    ],
+    contracts: rcContracts.map(contractRow),
+  };
 
   const totalPeriod = periodTotal.toNumber();
   return {
     todayLabel: formatFullDateTh(now),
-    scopeLabel: period === "month" ? scopeLabel : `${scopeLabel} · รายได้ตามบริการ ${periodLabel}`,
+    scopeLabel,
     periodLabel,
     filters: {
       year,
@@ -495,7 +509,7 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
       period,
       fromMonth,
       toMonth,
-      regionCode: reg?.code ?? null,
+      regionCode: cardReg?.code ?? null,
       years,
       maxMonth,
       regions: regions.map((r) => ({ code: r.code, office: r.office })),
@@ -515,7 +529,7 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
     core: {
       pct: coreAll.total ? `${pct(coreAll.inUse, coreAll.total)}%` : "—",
       sub: coreAll.total
-        ? `${fmtInt(coreAll.total)} core ใน ${coreAll.segments} ช่วงสาย${reg ? ` · ${reg.code}` : ""}${coreAll.reserved || coreAll.faulty ? ` · จอง ${coreAll.reserved} · ชำรุด ${coreAll.faulty}` : ""}`
+        ? `${fmtInt(coreAll.total)} core ใน ${coreAll.segments} ช่วงสาย${coreAll.reserved || coreAll.faulty ? ` · จอง ${coreAll.reserved} · ชำรุด ${coreAll.faulty}` : ""}`
         : "ยังไม่มีข้อมูลช่วงสายในขอบเขตนี้",
       aria: `ใช้งาน ${coreAll.inUse} รอระบุ ${coreAll.pending} ว่าง ${coreAll.free} จากทั้งหมด ${coreAll.total} core`,
       usedPct: coreAll.total ? (coreAll.inUse / coreAll.total) * 100 : 0,

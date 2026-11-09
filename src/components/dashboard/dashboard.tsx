@@ -24,7 +24,7 @@ export function Dashboard({ view }: { view: DashboardView }) {
   return (
     <>
       {/* 1. บรรทัดวันที่ + ขอบเขตที่แสดง */}
-      <p className="mb-3.5 flex flex-wrap items-center gap-2 text-[13px] font-medium tracking-[0.04em] text-brand-purple">
+      <p className="mb-3.5 flex flex-wrap items-center gap-2 text-sm font-medium tracking-[0.04em] text-brand-purple">
         <span
           aria-hidden="true"
           className="h-[3px] w-[18px] rounded-sm bg-brand-gold"
@@ -45,9 +45,10 @@ export function Dashboard({ view }: { view: DashboardView }) {
             type="button"
             onClick={open(k.id)}
             aria-haspopup="dialog"
-            className={cn(card, clickCard, "px-5 py-[18px] text-left")}
+            className={cn(card, clickCard, "flex flex-col px-5 py-[18px] text-left")}
           >
-            <span className="mb-3.5 flex items-center gap-2.5">
+            {/* ชื่อการ์ดจองพื้นที่ 2 บรรทัดเท่ากันทุกใบ → ตัวเลขใหญ่อยู่แนวเดียวกัน */}
+            <span className="mb-3 flex min-h-10 items-center gap-2.5">
               <span
                 className={cn(
                   "flex size-9 shrink-0 items-center justify-center rounded-control",
@@ -56,12 +57,12 @@ export function Dashboard({ view }: { view: DashboardView }) {
               >
                 <NavIcon d={ICONS[k.icon]} />
               </span>
-              <span className="text-sm text-ink-muted">{k.label}</span>
+              <span className="line-clamp-2 text-sm leading-5 text-ink-muted">{k.label}</span>
             </span>
-            <span className="mb-2 block text-[28px] font-semibold">
+            <span className="mb-2 block text-[32px] leading-tight font-semibold tabular-nums">
               {k.value}
             </span>
-            <span className="block text-[13px] text-ink-muted">
+            <span className="block text-sm text-ink-muted">
               {k.delta && (
                 <span
                   className={cn(
@@ -97,13 +98,13 @@ export function Dashboard({ view }: { view: DashboardView }) {
               <div>
                 <h2
                   id="core-title"
-                  className="mb-0.5 text-[17px] font-semibold"
+                  className="mb-0.5 text-lg font-semibold"
                 >
                   อัตราการใช้ core ทั้งโครงข่าย
                 </h2>
-                <p className="text-[13px] text-ink-muted">{view.core.sub}</p>
+                <p className="text-sm text-ink-muted">{view.core.sub}</p>
               </div>
-              <p className="text-[26px] font-semibold text-primary">
+              <p className="text-2xl font-semibold text-primary">
                 {view.core.pct}
               </p>
             </div>
@@ -133,7 +134,7 @@ export function Dashboard({ view }: { view: DashboardView }) {
                 { l: "ว่าง", v: view.core.free, c: "bg-input" },
               ].map((x) => (
                 <div key={x.l}>
-                  <p className="mb-0.5 flex items-center gap-1.5 text-[13px] text-ink-muted">
+                  <p className="mb-0.5 flex items-center gap-1.5 text-sm text-ink-muted">
                     <span
                       aria-hidden="true"
                       className={cn("size-2 rounded-[2px]", x.c)}
@@ -164,7 +165,7 @@ export function Dashboard({ view }: { view: DashboardView }) {
             aria-labelledby="hist-title"
           >
             <div className="mb-1.5 flex items-center justify-between">
-              <h2 id="hist-title" className="text-[17px] font-semibold">
+              <h2 id="hist-title" className="text-lg font-semibold">
                 ประวัติล่าสุด
               </h2>
               <button
@@ -205,10 +206,10 @@ export function Dashboard({ view }: { view: DashboardView }) {
                         <NavIcon d={ICONS[h.icon]} />
                       </span>
                       <span className="min-w-0">
-                        <span className="block text-[15px] font-medium">
+                        <span className="block text-base font-medium">
                           {h.title}
                         </span>
-                        <span className="mt-0.5 block text-[13px] text-ink-muted">
+                        <span className="mt-0.5 block text-sm text-ink-muted">
                           {h.meta}
                         </span>
                       </span>

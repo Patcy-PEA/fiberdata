@@ -8,20 +8,26 @@ import { cn } from "@/lib/utils";
 import { NAV, isActive } from "./nav";
 import { NavIcon } from "./nav-icon";
 
+export function Logo({ className }: { className?: string }) {
+  return (
+    <Link href="/" aria-label="Fiber Data — ไปที่ Dashboard" className={cn("relative block h-12 w-[210px] rounded-control", className)}>
+      {/* ภาพต้นฉบับมีขอบขาวมาก — ครอปแบบต้นแบบ (object-cover, 50% 41%) */}
+      <Image src="/brand/logo.png" alt="Fiber Data" fill sizes="210px" priority className="object-cover object-[50%_41%]" />
+    </Link>
+  );
+}
+
 /**
- * Sidebar 248px (DESIGN.md: Layout)
- * จอแคบ (< md): ขึ้นไปอยู่ด้านบนเต็มความกว้าง เมนูเลื่อนแนวนอน
+ * Sidebar 248px (DESIGN.md: Layout) — เฉพาะจอ ≥ md
+ * ตรึงอยู่กับที่ (sticky เต็มความสูงจอ) ระยะกระชับให้เมนูทั้งหมดอยู่ในจอเดียว;
+ * จอเตี้ยมากซ่อนสโลแกน และเลื่อนได้โดยไม่แสดง scrollbar
+ * จอแคบใช้ MobileTopBar + ลิ้นชักเมนู (mobile-nav.tsx) แทน
  */
 export function Sidebar() {
   return (
-    // จอกว้าง: sidebar ตรึงอยู่กับที่ (sticky เต็มความสูงจอ) ไม่เลื่อนตามเนื้อหา
-    // ระยะห่างกระชับให้เมนูทั้งหมดอยู่ในจอเดียว; จอเตี้ยมากซ่อนสโลแกน และเลื่อนได้โดยไม่แสดง scrollbar
-    <aside className="flex w-full shrink-0 flex-col border-b border-border bg-sidebar px-3.5 py-4 md:sticky md:top-0 md:h-dvh md:w-sidebar md:border-r md:border-b-0 md:py-5">
+    <aside className="sticky top-0 hidden h-dvh w-sidebar shrink-0 flex-col border-r border-border bg-sidebar px-3.5 py-5 md:flex">
       <div className="mb-1.5 border-b border-divider px-1.5 pb-3.5">
-        <Link href="/" aria-label="Fiber Data — ไปที่ Dashboard" className="relative block h-12 w-[210px] rounded-control">
-          {/* ภาพต้นฉบับมีขอบขาวมาก — ครอปแบบต้นแบบ (object-cover, 50% 41%) */}
-          <Image src="/brand/logo.png" alt="Fiber Data" fill sizes="210px" priority className="object-cover object-[50%_41%]" />
-        </Link>
+        <Logo />
       </div>
 
       {/* usePathname อยู่ใต้ <Suspense> เพื่อให้หน้า dynamic route (เช่น /customers/[id]) prerender ส่วนอื่นได้ */}
@@ -29,7 +35,7 @@ export function Sidebar() {
         <ActiveNav />
       </Suspense>
 
-      <p className="mx-3 hidden shrink-0 pt-4 text-[13px] leading-normal text-ink-muted md:[@media(min-height:700px)]:block">
+      <p className="mx-3 hidden shrink-0 pt-4 text-xs leading-normal text-ink-muted [@media(min-height:700px)]:block">
         Better Connections
         <br />
         Brighter Tomorrow
@@ -38,32 +44,30 @@ export function Sidebar() {
   );
 }
 
-function ActiveNav() {
-  return <NavLinks pathname={usePathname()} />;
+export function ActiveNav({ onNavigate }: { onNavigate?: () => void }) {
+  return <NavLinks pathname={usePathname()} onNavigate={onNavigate} />;
 }
 
-function NavLinks({ pathname }: { pathname: string | null }) {
+/** รายการเมนูแนวตั้ง — ใช้ทั้งใน sidebar และลิ้นชักเมนูบนมือถือ */
+export function NavLinks({ pathname, onNavigate }: { pathname: string | null; onNavigate?: () => void }) {
   return (
-    <nav aria-label="เมนูหลัก" className="-mx-3.5 [scrollbar-width:none] overflow-x-auto px-3.5 md:mx-0 md:min-h-0 md:flex-1 md:overflow-x-hidden md:overflow-y-auto md:px-0">
-      <ul className="flex gap-1 md:block">
+    <nav aria-label="เมนูหลัก" className="min-h-0 flex-1 [scrollbar-width:none] overflow-x-hidden overflow-y-auto">
+      <ul>
         {NAV.map((group) => (
-          <li key={group.label} className="contents md:block">
-            <p className="mx-3 mt-4 mb-1 hidden text-xs font-semibold tracking-[0.06em] text-ink-muted md:block">
-              {group.label}
-            </p>
-            <ul className="contents md:block md:space-y-0.5">
+          <li key={group.label}>
+            <p className="mx-3 mt-4 mb-1 text-xs font-semibold tracking-[0.06em] text-ink-muted">{group.label}</p>
+            <ul className="space-y-0.5">
               {group.items.map((item) => {
                 const active = pathname !== null && isActive(pathname, item.href);
                 return (
-                  <li key={item.href} className="shrink-0">
+                  <li key={item.href}>
                     <Link
                       href={item.href}
+                      onClick={onNavigate}
                       aria-current={active ? "page" : undefined}
                       className={cn(
-                        "flex min-h-11 items-center gap-3 rounded-control px-3 py-2 text-[15px] md:min-h-10 whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
-                        active
-                          ? "bg-primary font-medium text-primary-foreground"
-                          : "text-ink-muted hover:bg-brand-purple-tint hover:text-ink",
+                        "flex min-h-11 items-center gap-3 rounded-control px-3 py-2 text-base whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 md:min-h-10",
+                        active ? "bg-primary font-medium text-primary-foreground" : "text-ink-muted hover:bg-brand-purple-tint hover:text-ink",
                       )}
                     >
                       <NavIcon d={item.icon} />

@@ -44,12 +44,12 @@ export function NotificationBell({ items }: { items: BellItem[] }) {
       </PopoverTrigger>
       <PopoverContent align="end" sideOffset={6} className="w-[340px] gap-0 rounded-xl p-1.5 shadow-menu ring-border">
         <div className="flex items-center justify-between px-2.5 pt-2 pb-2.5">
-          <p className="text-[15px] font-semibold">การแจ้งเตือน</p>
+          <p className="text-base font-semibold">การแจ้งเตือน</p>
           <button
             type="button"
             onClick={markRead}
             disabled={unread === 0 || pending}
-            className="rounded-md p-1 text-[13px] text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring disabled:text-ink-muted disabled:no-underline"
+            className="rounded-md p-1 text-sm text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring disabled:text-ink-muted disabled:no-underline"
           >
             ทำเครื่องหมายว่าอ่านแล้ว
           </button>

@@ -33,10 +33,10 @@ export function RegionCard({
       {/* หัวการ์ด: ชื่อ + เลือกเขต */}
       <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 id="region-title" className="mb-0.5 text-[17px] font-semibold">
+          <h2 id="region-title" className="mb-0.5 text-lg font-semibold">
             ข้อมูลการใช้บริการ
           </h2>
-          <p className="text-[13px] text-ink-muted">
+          <p className="text-sm text-ink-muted">
             ยอดเรียกเก็บ {view.periodLabel} (ไม่รวม VAT)
           </p>
         </div>
@@ -50,16 +50,16 @@ export function RegionCard({
             r.code ? regionBg(r.index) : "bg-primary",
           )}
         >
-          <span className="text-[11px] opacity-80">เขต</span>
+          <span className="text-xs opacity-80">เขต</span>
           <span
-            className={cn("font-bold", r.code ? "text-[15px]" : "text-[12px]")}
+            className={cn("font-bold", r.code ? "text-base" : "text-xs")}
           >
             {r.short}
           </span>
         </div>
         <div className="min-w-0">
           <p className="text-lg font-semibold">{r.title}</p>
-          <p className="mt-0.5 text-[13px] leading-normal text-ink-muted">
+          <p className="mt-0.5 text-sm leading-normal text-ink-muted">
             {r.provinces}
           </p>
         </div>
@@ -79,7 +79,7 @@ export function RegionCard({
             className="rounded-control border border-border bg-surface px-3.5 py-2.5"
           >
             <p className="mb-0.5 text-xs text-ink-muted">{s.k}</p>
-            <p className="text-[17px] font-semibold">{s.v}</p>
+            <p className="text-lg font-semibold">{s.v}</p>
           </div>
         ))}
       </div>
@@ -87,10 +87,10 @@ export function RegionCard({
       <div className="mt-5 flex flex-col gap-4">
         {/* รายได้ตามประเภทบริการ — กล่องแยก */}
         <div className={subBox}>
-          <p className="mb-1 text-[15px] font-semibold" id="rev-title">
+          <h3 className="mb-1 text-base font-semibold" id="rev-title">
             รายได้ตามประเภทบริการ
-          </p>
-          <p className="mb-2 text-[13px] text-ink-muted">
+          </h3>
+          <p className="mb-2 text-sm text-ink-muted">
             กดแต่ละแถวเพื่อดูรายละเอียด
           </p>
           <ul className="flex flex-col gap-1">
@@ -119,7 +119,7 @@ export function RegionCard({
                   <span className="text-right text-sm font-semibold">
                     {s.value}
                   </span>
-                  <span className="text-right text-[13px] text-ink-muted">
+                  <span className="text-right text-sm text-ink-muted">
                     {s.pct}%
                   </span>
                 </button>
@@ -128,7 +128,7 @@ export function RegionCard({
           </ul>
           <div className="mt-3 flex items-baseline justify-between border-t border-divider pt-3">
             <span className="text-sm font-semibold">รวมทั้งหมด</span>
-            <span className="text-xl font-semibold text-primary">
+            <span className="text-2xl font-semibold text-primary">
               {view.revTotalExact}
             </span>
           </div>
@@ -136,10 +136,10 @@ export function RegionCard({
 
         {/* สัญญาในเขต (3 รายการแรก) — กล่องแยก, "ดูทั้งหมด" มุมขวาล่าง */}
         <div className={subBox}>
-          <p className="mb-1 text-[15px] font-semibold">
+          <h3 className="mb-1 text-base font-semibold">
             สัญญาในเขต ({r.contractCount})
-          </p>
-          <p className="mb-1 text-[13px] text-ink-muted">
+          </h3>
+          <p className="mb-1 text-sm text-ink-muted">
             3 อันดับแรกตามค่าบริการต่อเดือน
           </p>
           {r.topContracts.length === 0 ? (
@@ -167,7 +167,7 @@ export function RegionCard({
                     </p>
                   )}
                   {c.sub && (
-                    <p className="mt-0.5 text-[13px] text-ink-muted">{c.sub}</p>
+                    <p className="mt-0.5 text-sm text-ink-muted">{c.sub}</p>
                   )}
                 </li>
               ))}

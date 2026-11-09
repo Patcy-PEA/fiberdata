@@ -10,11 +10,11 @@ export function ComingSoon({ label, icon }: { label: string; icon: string }) {
       <div className="mx-auto mb-[18px] flex size-14 items-center justify-center rounded-2xl bg-brand-purple-tint text-primary">
         <NavIcon d={icon} size={26} />
       </div>
-      <h2 className="mb-2 text-[22px] font-semibold">
+      <h2 className="mb-2 text-2xl font-semibold">
         หน้า{/^[A-Za-z]/.test(label) ? " " : ""}
         {label} กำลังพัฒนา
       </h2>
-      <p className="mb-6 text-[15px] leading-relaxed text-ink-muted">
+      <p className="mb-6 text-base leading-relaxed text-ink-muted">
         หน้านี้อยู่ในแผนงานขั้นถัดไปของระบบ Fiber Data
         <br />
         กลับไปที่ Dashboard เพื่อดูภาพรวมได้

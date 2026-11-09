@@ -14,11 +14,12 @@ export async function PageHeader({ title, description, actions }: { title: strin
   return (
     <header className="mb-8 flex flex-wrap items-center gap-3 px-1.5 py-3">
       <div className="min-w-0 flex-1 basis-64">
-        <h1 className="mb-1.5 text-[30px] leading-[1.15] font-bold tracking-[-0.01em] text-primary sm:text-[38px]">{title}</h1>
+        <h1 className="mb-1.5 text-[32px] leading-[1.15] font-bold tracking-[-0.01em] text-primary sm:text-[38px]">{title}</h1>
         {description && <p className="text-base text-ink-muted">{description}</p>}
       </div>
       {actions}
-      <div className="flex items-center gap-3">
+      {/* จอแคบ: กระดิ่ง/ผู้ใช้ย้ายไปอยู่ที่ MobileTopBar */}
+      <div className="hidden items-center gap-3 md:flex">
         <Suspense fallback={<NotificationBellSkeleton />}>
           <Notifications />
         </Suspense>

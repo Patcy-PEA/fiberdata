@@ -16,7 +16,7 @@ export function UserMenu({ initials, unitName, roleLabel }: Props) {
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label={`บัญชีผู้ใช้: ${unitName}`}
-        className="flex size-11 items-center justify-center rounded-full border-2 border-surface bg-primary pt-px text-[15px] leading-none font-semibold text-primary-foreground shadow-[0_0_0_1px_var(--input)] outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+        className="flex size-11 items-center justify-center rounded-full border-2 border-surface bg-primary pt-px text-base leading-none font-semibold text-primary-foreground shadow-[0_0_0_1px_var(--input)] outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
       >
         {initials}
       </DropdownMenuTrigger>

@@ -36,7 +36,8 @@ function StateBadge({ e }: { e: Effective }) {
   if (e.state === "EFFECTIVE") return <span className={cn(pill, "bg-success/10 text-success")}>มีผลอยู่</span>;
   if (e.state === "NOT_STARTED")
     return <span className={cn(pill, "bg-brand-gold/15 text-primary tabular-nums")}>ยังไม่มีผล · เริ่ม {formatDmyBE(e.startsOn)}</span>;
-  return <span className={cn(pill, "bg-divider text-ink-muted")}>สิ้นสุดแล้ว</span>;
+  // ENDED เกิดเฉพาะสัญญาที่ยกเลิก (สัญญาต่ออายุอัตโนมัติ)
+  return <span className={cn(pill, "bg-divider text-ink-muted")}>ยกเลิกแล้ว</span>;
 }
 
 /** แถบเลือกฉบับบรรทัดเดียว — เลือกครั้งไหน ไฟล์และตารางบริการเปลี่ยนตาม (?rev=n) */

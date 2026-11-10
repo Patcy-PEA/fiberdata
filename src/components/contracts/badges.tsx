@@ -7,9 +7,6 @@ const pill = "inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full px-2.5 
 
 const STATUS_TONE: Record<DisplayStatus, { chip: string; dot: string }> = {
   ACTIVE: { chip: "bg-success/10 text-success", dot: "bg-success" },
-  // ทองเป็นสีเน้น — ตัวอักษรใช้ primary เพื่อคอนทราสต์ ≥ 4.5:1
-  EXPIRING: { chip: "bg-brand-gold/15 text-primary", dot: "bg-brand-gold" },
-  EXPIRED: { chip: "bg-divider text-ink-muted", dot: "bg-ink-subtle" },
   CANCELLED: { chip: "bg-danger/10 text-danger", dot: "bg-danger" },
 };
 

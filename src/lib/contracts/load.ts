@@ -52,7 +52,7 @@ export async function listContracts(query: ContractQuery, now: Date = new Date()
       customerId: k.customer.id,
       companyName: k.customer.companyName,
       status: k.status,
-      ...displayStatus(k.status, endDate, today),
+      displayStatus: displayStatus(k.status),
       startDate: k.startDate ? fromDbDate(k.startDate) : null,
       endDate,
       revisionNo: rev?.revisionNo ?? 0,

@@ -2,18 +2,14 @@
 import type { CableType, CoreStatus, DocumentKind, GuaranteeType, QuantityUnit, RevisionType, ServiceType } from "@/generated/prisma/enums";
 import type { DisplayStatus } from "./compute";
 
-/** ตัวเลือกตัวกรองสถานะ — "ใช้งาน" รวมสัญญาใกล้หมดอายุด้วย */
+/** ตัวเลือกตัวกรองสถานะ — สัญญาต่ออายุอัตโนมัติ จึงมีแค่ใช้งาน/ยกเลิก */
 export const CONTRACT_STATUS_FILTERS: { value: DisplayStatus; label: string }[] = [
   { value: "ACTIVE", label: "ใช้งาน" },
-  { value: "EXPIRING", label: "ใกล้หมดอายุ" },
-  { value: "EXPIRED", label: "หมดอายุ" },
   { value: "CANCELLED", label: "ยกเลิก" },
 ];
 
 export const DISPLAY_STATUS_LABEL: Record<DisplayStatus, string> = {
   ACTIVE: "ใช้งาน",
-  EXPIRING: "ใกล้หมดอายุ",
-  EXPIRED: "หมดอายุ",
   CANCELLED: "ยกเลิก",
 };
 

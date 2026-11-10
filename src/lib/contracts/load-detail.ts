@@ -89,7 +89,6 @@ export type ContractDetail = {
   guaranteeType: GuaranteeType | null;
   status: ContractStatus;
   displayStatus: DisplayStatus;
-  daysLeft: number | null;
   paymentDays: number;
   lateInterestRate: string;
   note: string | null;
@@ -228,7 +227,7 @@ export async function getContract(id: string, now: Date = new Date()): Promise<C
     guaranteeAmount: str(k.guaranteeAmount),
     guaranteeType: k.guaranteeType,
     status: k.status,
-    ...displayStatus(k.status, endDate, today),
+    displayStatus: displayStatus(k.status),
     paymentDays: k.paymentDays,
     lateInterestRate: k.lateInterestRate.toString(),
     note: k.note,

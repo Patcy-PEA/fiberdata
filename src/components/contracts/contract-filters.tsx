@@ -73,7 +73,6 @@ export function ContractFilters({ regions }: { regions: RegionRef[] }) {
           {CONTRACT_STATUS_FILTERS.map((s) => (
             <DropdownMenuItem key={s.value} className={optCls(s.value === status?.value)} onClick={() => set({ s: s.value })}>
               {s.label}
-              {s.value === "EXPIRING" && <span className="ml-auto text-xs text-ink-muted">≤ 90 วัน</span>}
             </DropdownMenuItem>
           ))}
         </DropdownMenuContent>

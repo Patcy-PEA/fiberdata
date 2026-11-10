@@ -2,21 +2,10 @@ import { describe, expect, it } from "vitest";
 import { contractNoKey, displayStatus, filterContracts, sortContracts, type ContractListItem } from "./compute";
 
 describe("displayStatus", () => {
-  const today = "2026-11-10";
-  it("ใช้งาน เหลือ > 90 วัน → ACTIVE", () => {
-    expect(displayStatus("ACTIVE", "2028-12-31", today)).toEqual({ displayStatus: "ACTIVE", daysLeft: 782 });
-  });
-  it("ใช้งาน เหลือ ≤ 90 วัน → EXPIRING (รวมวันสุดท้าย = 0 วัน)", () => {
-    expect(displayStatus("ACTIVE", "2027-02-08", today)).toEqual({ displayStatus: "EXPIRING", daysLeft: 90 });
-    expect(displayStatus("ACTIVE", "2026-11-10", today)).toEqual({ displayStatus: "EXPIRING", daysLeft: 0 });
-  });
-  it("ใช้งานแต่เลยวันสิ้นสุด → EXPIRED; ไม่มีวันสิ้นสุด → ACTIVE", () => {
-    expect(displayStatus("ACTIVE", "2026-11-09", today).displayStatus).toBe("EXPIRED");
-    expect(displayStatus("ACTIVE", null, today)).toEqual({ displayStatus: "ACTIVE", daysLeft: null });
-  });
-  it("ยกเลิก/หมดอายุ ใช้สถานะเดิม", () => {
-    expect(displayStatus("CANCELLED", "2028-12-31", today).displayStatus).toBe("CANCELLED");
-    expect(displayStatus("EXPIRED", "2020-01-01", today).displayStatus).toBe("EXPIRED");
+  it("สัญญาต่ออายุอัตโนมัติ — มีแค่ใช้งานกับยกเลิก (EXPIRED เดิมในฐานข้อมูลนับเป็นใช้งาน)", () => {
+    expect(displayStatus("ACTIVE")).toBe("ACTIVE");
+    expect(displayStatus("EXPIRED")).toBe("ACTIVE");
+    expect(displayStatus("CANCELLED")).toBe("CANCELLED");
   });
 });
 
@@ -27,7 +16,6 @@ const item = (o: Partial<ContractListItem>): ContractListItem => ({
   companyName: "บริษัท ตัวอย่าง จำกัด",
   status: "ACTIVE",
   displayStatus: "ACTIVE",
-  daysLeft: null,
   startDate: null,
   endDate: null,
   revisionNo: 0,
@@ -49,7 +37,7 @@ describe("filterContracts", () => {
   const rg = { code: "กฟฉ.3", office: "นครราชสีมา", index: 6 };
   const items = [
     item({ id: "a", contractNo: "บ.2/2569", companyName: "บริษัท ราชา โซล่าร์ จำกัด", serviceTypes: ["DARK_FIBER", "BANDWIDTH"], regions: [rg] }),
-    item({ id: "b", contractNo: "บ.23/2567", companyName: "บริษัท ทรู จำกัด", displayStatus: "EXPIRING", serviceTypes: ["SUBMARINE"] }),
+    item({ id: "b", contractNo: "บ.23/2567", companyName: "บริษัท ทรู จำกัด", serviceTypes: ["SUBMARINE"] }),
     item({ id: "c", contractNo: "บ.7/2561", status: "CANCELLED", displayStatus: "CANCELLED" }),
   ];
   const ids = (q: Parameters<typeof filterContracts>[1]) => filterContracts(items, q).map((c) => c.id);
@@ -59,9 +47,8 @@ describe("filterContracts", () => {
     expect(ids({ q: "23/25" })).toEqual(["b"]);
     expect(ids({ q: "ราชาโซล่าร์" })).toEqual(["a"]);
   });
-  it("สถานะใช้งานรวมใกล้หมดอายุ; กรองใกล้หมดอายุ/ยกเลิกแยกได้", () => {
+  it("กรองสถานะใช้งาน / ยกเลิก", () => {
     expect(ids({ status: "ACTIVE" })).toEqual(["a", "b"]);
-    expect(ids({ status: "EXPIRING" })).toEqual(["b"]);
     expect(ids({ status: "CANCELLED" })).toEqual(["c"]);
   });
   it("กรองเขตและประเภทบริการ", () => {

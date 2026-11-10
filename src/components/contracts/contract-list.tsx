@@ -74,11 +74,8 @@ export function ContractList({ items, total, filtered }: { items: ContractListIt
                   <span className="text-ink-subtle">—</span>
                 )}
               </p>
-              <div className="flex items-center gap-2 xl:flex-col xl:gap-0.5">
+              <div className="flex items-center gap-2 xl:justify-center">
                 <DisplayStatusBadge status={c.displayStatus} />
-                {c.displayStatus === "EXPIRING" && c.daysLeft !== null && (
-                  <span className="text-xs whitespace-nowrap text-ink-muted tabular-nums">เหลือ {c.daysLeft} วัน</span>
-                )}
               </div>
               <ChevronRight
                 className="absolute top-4 right-4 size-5 text-ink-subtle transition-transform group-hover:translate-x-0.5 xl:static"
@@ -89,7 +86,7 @@ export function ContractList({ items, total, filtered }: { items: ContractListIt
         ))}
       </ul>
       <p className="border-t border-divider px-5 py-3 text-sm text-ink-muted">
-        แสดง {items.length} จาก {total} ฉบับ · ค่าบริการ = ยอดต่อเดือน ณ วันนี้ของการแก้ไขครั้งล่าสุด (ไม่รวม VAT) · ใกล้หมดอายุ = เหลือ ≤ 90 วัน
+        แสดง {items.length} จาก {total} ฉบับ · ค่าบริการ = ยอดต่อเดือน ณ วันนี้ของการแก้ไขครั้งล่าสุด (ไม่รวม VAT)
       </p>
     </section>
   );

@@ -4,6 +4,7 @@ import { buildTimeline, D, formatBaht, sum } from "@/lib/billing";
 import type { LineItemRow, PhaseRow, RevisionRow } from "./load-detail";
 import { SERVICE_ORDER, SERVICE_TYPE_LABEL } from "./labels";
 
+/** ENDED เกิดได้กรณีเดียว: สัญญาถูกยกเลิก */
 export type VersionState = "EFFECTIVE" | "NOT_STARTED" | "ENDED";
 export type EffectiveVersion = { revisionNo: number; state: VersionState; startsOn: string | null } | null;
 
@@ -14,18 +15,20 @@ export function effectiveVersion(revisions: RevisionRow[], today: string, opts?:
   const highest = [...revisions].sort(byRevDesc)[0];
   // สัญญาที่ยกเลิกแล้วไม่มีฉบับที่มีผลอยู่
   if (opts?.cancelled) return { revisionNo: highest.revisionNo, state: "ENDED", startsOn: null };
+  // สัญญาต่ออายุอัตโนมัติจนกว่าจะยกเลิก → เลยวันสิ้นสุดแล้ว (หรือข้อมูลช่วงเวลาไม่ครบ) ฉบับสูงสุดยังมีผลอยู่
+  const renewed: EffectiveVersion = { revisionNo: highest.revisionNo, state: "EFFECTIVE", startsOn: null };
   let segments;
   try {
     segments = buildTimeline(revisions).segments;
   } catch {
-    return { revisionNo: highest.revisionNo, state: "ENDED", startsOn: null };
+    return renewed;
   }
   const hit = segments.find((s) => s.start <= today && today <= s.end);
   if (hit) return { revisionNo: hit.revisionNo ?? highest.revisionNo, state: "EFFECTIVE", startsOn: null };
   // ยังไม่มีผล = ฉบับสูงสุดมีช่วงที่เริ่มหลังวันนี้ (รวมกรณีมีช่องว่างระหว่างระยะ)
   const upcoming = segments.filter((s) => s.revisionNo === highest.revisionNo && s.start > today).map((s) => s.start).sort();
   if (upcoming.length) return { revisionNo: highest.revisionNo, state: "NOT_STARTED", startsOn: upcoming[0] };
-  return { revisionNo: highest.revisionNo, state: "ENDED", startsOn: null };
+  return renewed;
 }
 
 function defaultPhase(phases: PhaseRow[], today: string): PhaseRow | null {

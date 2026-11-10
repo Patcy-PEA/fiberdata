@@ -47,9 +47,10 @@ describe("effectiveVersion", () => {
     const r = [rev(0, "ORIGINAL", [phase(1, "2027-01-01", "2028-12-31", "1.00")])];
     expect(effectiveVersion(r, TODAY)).toEqual({ revisionNo: 0, state: "NOT_STARTED", startsOn: "2027-01-01" });
   });
-  it("ENDED", () => {
+  it("เลยวันสิ้นสุดแต่ไม่ได้ยกเลิก = ต่ออายุอัตโนมัติ → ฉบับสูงสุดยังมีผล", () => {
     const r = [rev(0, "ORIGINAL", [phase(1, "2024-01-01", "2025-12-31", "1.00")])];
-    expect(effectiveVersion(r, TODAY)).toMatchObject({ revisionNo: 0, state: "ENDED" });
+    expect(effectiveVersion(r, TODAY)).toEqual({ revisionNo: 0, state: "EFFECTIVE", startsOn: null });
+    expect(pickView(r, TODAY, {}).phase?.phaseNo).toBe(1);
   });
   it("null when no revisions", () => {
     expect(effectiveVersion([], TODAY)).toBeNull();
@@ -67,9 +68,9 @@ describe("effectiveVersion", () => {
     expect(effectiveVersion(r, TODAY, { cancelled: true })).toEqual({ revisionNo: 0, state: "ENDED", startsOn: null });
     expect(pickView(r, TODAY, {}, { cancelled: true }).isEffective).toBe(false);
   });
-  it("falls back to highest revision ENDED when timeline throws", () => {
+  it("falls back to highest revision (still in force) when timeline throws", () => {
     const r = [rev(1, "AMENDMENT", [phase(1, "2026-01-01", "2028-12-31", "2.00")]), rev(0, "ORIGINAL", [phase(1, "2025-01-01", "2025-06-30", "1.00"), phase(2, "2025-06-01", "2026-12-31", "1.00")])];
-    expect(effectiveVersion(r, TODAY)).toEqual({ revisionNo: 1, state: "ENDED", startsOn: null });
+    expect(effectiveVersion(r, TODAY)).toEqual({ revisionNo: 1, state: "EFFECTIVE", startsOn: null });
   });
 });
 

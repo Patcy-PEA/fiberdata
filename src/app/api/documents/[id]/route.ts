@@ -1,11 +1,15 @@
 import { db } from "@/lib/db";
 import { contentDisposition, getStorage } from "@/lib/files/storage";
 
+function notFound(message: string, withBody: boolean) {
+  return withBody ? Response.json({ message }, { status: 404 }) : new Response(null, { status: 404 });
+}
+
 async function serve(req: Request, id: string, withBody: boolean) {
   const doc = await db.document.findUnique({ where: { id } });
-  if (!doc) return Response.json({ message: "ไม่พบเอกสาร" }, { status: 404 });
+  if (!doc) return notFound("ไม่พบเอกสาร", withBody);
   const file = await getStorage().get(doc.fileKey);
-  if (!file) return Response.json({ message: "ไม่พบไฟล์" }, { status: 404 });
+  if (!file) return notFound("ไม่พบไฟล์", withBody);
   const download = new URL(req.url).searchParams.has("download");
   return new Response(withBody ? Buffer.from(file.data) : null, {
     headers: {

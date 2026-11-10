@@ -7,8 +7,5 @@ export default defineConfig({
   },
   test: {
     include: ["src/**/*.test.ts"],
-    environment: "node",
-    // integration test ใช้ฐานข้อมูลร่วมกันและนับจำนวนแถว audit — รันทีละไฟล์กันนับเพี้ยน
-    fileParallelism: false,
-  },
+    environment: "node",  },
 });

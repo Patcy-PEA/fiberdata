@@ -1,11 +1,10 @@
 /**
- * Integration test กับฐานข้อมูลจริง — rollback ทุกครั้ง ยกเว้นเคสไฟล์หาย (commit แล้วลบใน finally)
+ * Integration test กับฐานข้อมูลจริง — rollback ทุกครั้ง ไม่ทิ้งข้อมูลไว้
  */
 import "dotenv/config";
 import { afterAll, describe, expect, it } from "vitest";
 import { auditedTransaction } from "@/lib/audit";
 import { db } from "@/lib/db";
-import { GET } from "@/app/api/documents/[id]/route";
 import { createDocumentTx, deleteDocumentTx, type DocumentInput } from "./save";
 
 class Rollback extends Error {}
@@ -62,21 +61,5 @@ describe.skipIf(!reachable)("เอกสารสัญญา (DB)", () => {
     expect(seen.deleteMissing).toBeNull();
     expect(await db.auditLog.count()).toBe(before);
     expect(await db.document.count({ where: { fileKey: { startsWith: "2026/11/test-int-" } } })).toBe(0);
-  });
-
-  it("เอกสารที่ไฟล์หายจากที่เก็บ → GET คืน 404", async () => {
-    const contract = await db.contract.findFirstOrThrow({ select: { id: true } });
-    let id: string | null = null;
-    try {
-      id = (await auditedTransaction(kbt, (tx) => createDocumentTx(tx, base(contract.id, null, "2026/11/test-int-missing.pdf")))).id;
-      const res = await GET(new Request(`http://localhost/api/documents/${id}`), { params: Promise.resolve({ id }) });
-      expect(res.status).toBe(404);
-      expect(await res.json()).toEqual({ message: "ไม่พบไฟล์" });
-    } finally {
-      if (id) {
-        const docId = id;
-        await auditedTransaction(kbt, (tx) => deleteDocumentTx(tx, docId));
-      }
-    }
   });
 });

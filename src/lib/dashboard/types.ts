@@ -79,9 +79,11 @@ export type DashboardView = {
     contractCount: number;
   };
   kpis: Kpi[];
-  services: { key: string; label: string; tone: Tone; value: string; exact: string; pct: number }[];
+  /** full = เต็มทศนิยม 2 ตำแหน่ง + "บาท" */
+  services: { key: string; label: string; tone: Tone; value: string; exact: string; full: string; pct: number }[];
   revTotal: string;
   revTotalExact: string;
+  revTotalFull: string;
   core: {
     pct: string;
     sub: string;

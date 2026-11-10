@@ -23,6 +23,8 @@ export function fmtShort(v: MoneyInput): string {
 }
 
 export const fmtBaht = (v: MoneyInput) => `฿${formatBaht(v)}`;
+/** เต็มจำนวนทศนิยม 2 ตำแหน่ง หน่วยภาษาไทย เช่น "2,000,000.50 บาท" */
+export const fmtBahtTh = (v: MoneyInput) => `${formatBaht(v)} บาท`;
 export const fmtInt = (n: number) => n.toLocaleString("en-US");
 export const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
 

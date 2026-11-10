@@ -23,6 +23,7 @@ import {
   ENTITY_LABEL,
   FIELD_LABEL,
   fmtBaht,
+  fmtBahtTh,
   fmtInt,
   fmtShort,
   monthLabel,
@@ -542,10 +543,12 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
       tone: GROUP_TONE[g.key],
       value: fmtShort(periodGroups[g.key]),
       exact: fmtBaht(periodGroups[g.key]),
+      full: fmtBahtTh(periodGroups[g.key]),
       pct: pct(periodGroups[g.key].toNumber(), totalPeriod),
     })),
     revTotal: fmtShort(periodTotal),
     revTotalExact: fmtBaht(periodTotal),
+    revTotalFull: fmtBahtTh(periodTotal),
     core: {
       pct: coreAll.total ? `${pct(coreAll.inUse, coreAll.total)}%` : "—",
       sub: coreAll.total

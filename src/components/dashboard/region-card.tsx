@@ -88,7 +88,10 @@ export function RegionCard({
         {/* รายได้ตามประเภทบริการ — กล่องแยก */}
         <div className={subBox}>
           <h3 className="mb-1 text-base font-semibold" id="rev-title">
-            รายได้ตามประเภทบริการ
+            รายได้ตามประเภทบริการ{" "}
+            <span className="font-normal text-ink-muted">
+              (ผลรวมค่าบริการตามสัญญาที่เรียกเก็บ {view.periodLabel} ไม่รวม VAT)
+            </span>
           </h3>
           <p className="mb-2 text-sm text-ink-muted">
             กดแต่ละแถวเพื่อดูรายละเอียด
@@ -100,14 +103,14 @@ export function RegionCard({
                   type="button"
                   onClick={open(`svc:${s.key}`)}
                   aria-haspopup="dialog"
-                  aria-label={`${s.label} ${s.exact} (${s.pct}%)`}
+                  aria-label={`${s.label} ${s.full} (${s.pct}%)`}
                   className={cn(
                     rowBtn,
-                    "-mx-2 grid w-[calc(100%+16px)] grid-cols-[88px_1fr_68px_36px] items-center gap-3 px-2 py-2 sm:grid-cols-[120px_1fr_84px_44px]",
+                    "-mx-2 grid w-[calc(100%+16px)] grid-cols-[minmax(0,1fr)_auto_44px] items-center gap-x-3 gap-y-1.5 px-2 py-2 sm:grid-cols-[120px_minmax(0,1fr)_170px_44px]",
                   )}
                 >
-                  <span className="text-sm">{s.label}</span>
-                  <span className="block h-2 overflow-hidden rounded-full bg-divider">
+                  <span className="col-start-1 row-start-1 text-sm">{s.label}</span>
+                  <span className="col-span-3 row-start-2 block h-2 overflow-hidden rounded-full bg-divider sm:col-span-1 sm:col-start-2 sm:row-start-1">
                     <span
                       className={cn(
                         "block h-full rounded-full",
@@ -116,20 +119,20 @@ export function RegionCard({
                       style={{ width: `${s.pct}%` }}
                     />
                   </span>
-                  <span className="text-right text-sm font-semibold">
-                    {s.value}
+                  <span className="col-start-2 row-start-1 text-right text-sm font-semibold whitespace-nowrap tabular-nums sm:col-start-3">
+                    {s.full}
                   </span>
-                  <span className="text-right text-sm text-ink-muted">
+                  <span className="col-start-3 row-start-1 text-right text-sm text-ink-muted tabular-nums sm:col-start-4">
                     {s.pct}%
                   </span>
                 </button>
               </li>
             ))}
           </ul>
-          <div className="mt-3 flex items-baseline justify-between border-t border-divider pt-3">
-            <span className="text-sm font-semibold">รวมทั้งหมด</span>
-            <span className="text-2xl font-semibold text-primary">
-              {view.revTotalExact}
+          <div className="mt-3 flex flex-wrap items-baseline justify-between gap-x-3 border-t border-divider pt-3">
+            <span className="text-sm font-semibold whitespace-nowrap">รวมทั้งหมด</span>
+            <span className="text-lg font-semibold whitespace-nowrap text-primary tabular-nums sm:text-2xl">
+              {view.revTotalFull}
             </span>
           </div>
         </div>

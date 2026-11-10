@@ -8,6 +8,7 @@ import { CABLE_LABEL, QUANTITY_UNIT_LABEL, SERVICE_ORDER, SERVICE_TYPE_LABEL, SE
 import type { SegmentOption } from "@/lib/contracts/load-form";
 import { computeLine, emptyLine, FIBER_TYPES, NEEDS_KM, parseNum, UNIT_OF, type LineDraft } from "@/lib/contracts/validate";
 import { cn } from "@/lib/utils";
+import { SERVICE_DOT } from "../badges";
 
 export const smallInput = cn(inputCls, "h-10 text-sm");
 
@@ -214,15 +215,7 @@ const orderOf = (t: ServiceType | "") => (t ? SERVICE_ORDER[t] : Number.MAX_SAFE
 /** เรียงรายการตามประเภท (stable) — ลำดับนี้คือลำดับที่บันทึก (lineNo) และลำดับ index ของ error */
 export const sortLines = (lines: LineDraft[]) => [...lines].sort((a, b) => orderOf(a.serviceType) - orderOf(b.serviceType));
 
-const DOT: Record<ServiceType, string> = {
-  DARK_FIBER: "bg-svc-df",
-  SUBMARINE: "bg-svc-df",
-  OPGW: "bg-svc-df",
-  WAVELENGTH: "bg-svc-df",
-  BANDWIDTH: "bg-svc-bw",
-  SITE: "bg-svc-site",
-  CONDUIT: "bg-svc-duct",
-};
+const DOT = SERVICE_DOT;
 
 /** หน่วยของอัตรา (เหมือนหัวตารางหน้ารายละเอียด) */
 const RATE_UNIT: Record<ServiceType, string> = {

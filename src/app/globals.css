@@ -28,6 +28,10 @@
 
   /* ---- Service colors ---- */
   --fd-svc-df: var(--fd-primary);
+  /* แยกสีบริการกลุ่ม Fiber ในหน้าสัญญา (Dashboard ยังรวมเป็นกลุ่ม Fiber optic สี svc-df) — ตัวอักษรขาวบนสี ≥ 4.5:1 */
+  --fd-svc-sub: #22679a; /* Submarine — ฟ้าทะเล */
+  --fd-svc-opgw: var(--fd-accent); /* OPGW — ม่วง */
+  --fd-svc-wl: #1f7a69; /* Wavelength — เขียวหัวเป็ด */
   --fd-svc-bw: var(--fd-secondary);
   --fd-svc-site: #6e8ba8;
   --fd-svc-duct: #dbc27e;
@@ -102,6 +106,9 @@
   --color-success: var(--fd-success);
   --color-danger: var(--fd-danger);
   --color-svc-df: var(--fd-svc-df);
+  --color-svc-sub: var(--fd-svc-sub);
+  --color-svc-opgw: var(--fd-svc-opgw);
+  --color-svc-wl: var(--fd-svc-wl);
   --color-svc-bw: var(--fd-svc-bw);
   --color-svc-site: var(--fd-svc-site);
   --color-svc-duct: var(--fd-svc-duct);

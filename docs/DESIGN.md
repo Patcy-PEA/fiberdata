@@ -14,7 +14,7 @@ Assets: `design/assets/logo.png`, `design/assets/hero-fiber-bg.webp`
 | text | `#1F2430`, muted `#6B7280`, subtle `#8F897A` | |
 | border | `#ECE7DC`, input `#E3DED2`, divider `#F1EDE3` | |
 | success `#3B6D11`, danger `#A32D2D` | delta บวก/ลบ | |
-| service colors | DF `primary`, BW `secondary`, สถานที่ `#6E8BA8`, ท่อ `#DBC27E` | |
+| service colors | DF `primary`, Submarine `#22679A`, OPGW `accent-purple`, Wavelength `#1F7A69`, BW `secondary`, สถานที่ `#6E8BA8`, ท่อ `#DBC27E` | จุดสี/วงกลมประเภทบริการ — Dashboard รวม DF/Submarine/OPGW/Wavelength เป็นกลุ่ม Fiber optic สี `primary` |
 | region colors (12 เขต) | กฟก.1 `#1D5C96` · กฟก.2 `#0E6C78` · กฟก.3 `#3B4BA8` · กฟฉ.1 `#6544B0` · กฟฉ.2 `#8A3A93` · กฟฉ.3 `#A0306A` · กฟต.1 `#A3323A` · กฟต.2 `#A2481A` · กฟต.3 `#866212` · กฟน.1 `#556B14` · กฟน.2 `#2E6E33` · กฟน.3 `#17705A` | ป้ายเขต, จุดสีในตัวเลือกเขต, แถบในรายการตามเขต — ไล่โทนตามภาค ตัวอักษรขาวบนสี ≥ 5.5:1 |
 | font | Anuphan 400/500/600/700 | ทั้งระบบ |
 | type scale | 12 · 14 · 16 · 18 · 24 · 32 · 38 px (`text-xs` · `text-sm` · `text-base` · `text-lg` · `text-2xl` · `text-[32px]` · `text-[38px]`) | 12 ป้าย/คำอธิบายเล็ก · 14 ข้อความรอง · 16 เนื้อหา · 18 หัวการ์ด · 24 ยอดรวม/หัวแผง · 32 ตัวเลข KPI · 38 หัวหน้า — ห้ามใช้ขนาดอื่น; ตัวเลขเงินใช้ `tabular-nums` |

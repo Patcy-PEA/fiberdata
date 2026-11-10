@@ -26,9 +26,9 @@ export function DisplayStatusBadge({ status }: { status: DisplayStatus }) {
 /** จุดสีตามกลุ่มบริการ (DESIGN.md service colors): Fiber = primary, Bandwidth = ทอง, สถานที่, ท่อ */
 export const SERVICE_DOT: Record<ServiceType, string> = {
   DARK_FIBER: "bg-svc-df",
-  SUBMARINE: "bg-svc-df",
-  OPGW: "bg-svc-df",
-  WAVELENGTH: "bg-svc-df",
+  SUBMARINE: "bg-svc-sub",
+  OPGW: "bg-svc-opgw",
+  WAVELENGTH: "bg-svc-wl",
   BANDWIDTH: "bg-svc-bw",
   SITE: "bg-svc-site",
   CONDUIT: "bg-svc-duct",

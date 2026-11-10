@@ -2,13 +2,17 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { D, formatBaht, sum } from "@/lib/billing";
 import type { LineItemRow } from "@/lib/contracts/load-detail";
+import type { ServiceType } from "@/generated/prisma/enums";
 import type { ServiceGroup, ServiceGroupKind } from "@/lib/contracts/view";
 import { cn } from "@/lib/utils";
 import { card, pill } from "./bits";
 
-const CIRCLE: Record<ServiceGroupKind, string> = {
-  ROUTE: "bg-svc-df text-white",
-  WAVELENGTH: "bg-svc-df text-white",
+/** วงกลมเลขข้อ — สีตามประเภทบริการ (ตรงกับจุดสีในรายการ/ตัวกรอง); สีอ่อน (ทอง, ทราย) ใช้ตัวอักษร primary */
+const CIRCLE: Record<ServiceType, string> = {
+  DARK_FIBER: "bg-svc-df text-white",
+  SUBMARINE: "bg-svc-sub text-white",
+  OPGW: "bg-svc-opgw text-white",
+  WAVELENGTH: "bg-svc-wl text-white",
   BANDWIDTH: "bg-svc-bw text-primary",
   SITE: "bg-svc-site text-white",
   CONDUIT: "bg-svc-duct text-primary",
@@ -78,7 +82,7 @@ function ServiceCard({ g }: { g: ServiceGroup }) {
   return (
     <section aria-labelledby={`svc-${g.no}`} className={cn(card, "overflow-hidden")}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-divider px-4 py-3">
-        <span aria-hidden="true" className={cn("flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-bold", CIRCLE[g.kind])}>
+        <span aria-hidden="true" className={cn("flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-bold", CIRCLE[g.serviceType])}>
           {g.no}
         </span>
         <h3 id={`svc-${g.no}`} className="text-base font-semibold text-primary">

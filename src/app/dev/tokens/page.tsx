@@ -26,6 +26,9 @@ const swatches = [
 
 const services = [
   { name: "Dark Fiber", cls: "bg-svc-df" },
+  { name: "Submarine", cls: "bg-svc-sub" },
+  { name: "OPGW", cls: "bg-svc-opgw" },
+  { name: "Wavelength", cls: "bg-svc-wl" },
   { name: "Bandwidth", cls: "bg-svc-bw" },
   { name: "สถานที่", cls: "bg-svc-site" },
   { name: "ท่อร้อยสาย", cls: "bg-svc-duct" },

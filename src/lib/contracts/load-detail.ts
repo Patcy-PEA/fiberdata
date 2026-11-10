@@ -22,6 +22,8 @@ export type LineItemRow = {
   shareRatio: string | null;
   fiberSegmentId: string | null;
   note: string | null;
+  /** core ที่ผูกกับรายการนี้: เลขที่ระบุแล้ว (เรียง) + จำนวนที่ยังรอระบุ */
+  cores: { numbered: number[]; pending: number };
 };
 
 export type PhaseRow = { id: string; phaseNo: number; effectiveStart: string | null; effectiveEnd: string | null; monthlyTotal: string; lineItems: LineItemRow[] };
@@ -66,6 +68,9 @@ export type DocumentRow = {
   uploadedBy: string;
   uploadedAt: Date;
   revisionNo: number | null;
+  mimeType: string | null;
+  sizeBytes: number | null;
+  revisionId: string | null;
 };
 
 export type HistoryRow = { id: string; actor: string; entity: string; field: string | null; oldValue: unknown; newValue: unknown; reason: string | null; at: Date };
@@ -256,6 +261,10 @@ export async function getContract(id: string, now: Date = new Date()): Promise<C
           shareRatio: str(l.shareRatio),
           fiberSegmentId: l.fiberSegmentId,
           note: l.note,
+          cores: {
+            numbered: l.coreAssignments.flatMap((a) => (a.coreNumber == null ? [] : [a.coreNumber])).sort((a, b) => a - b),
+            pending: l.coreAssignments.filter((a) => a.coreNumber == null).length,
+          },
         })),
       })),
     })),
@@ -269,6 +278,9 @@ export async function getContract(id: string, now: Date = new Date()): Promise<C
       uploadedBy: d.uploadedBy,
       uploadedAt: d.uploadedAt,
       revisionNo: d.revision?.revisionNo ?? null,
+      mimeType: d.mimeType,
+      sizeBytes: d.sizeBytes,
+      revisionId: d.revisionId,
     })),
     history: history.map((h) => ({ id: h.id.toString(), actor: h.actor, entity: h.entity, field: h.field, oldValue: h.oldValue, newValue: h.newValue, reason: h.reason, at: h.at })),
   };

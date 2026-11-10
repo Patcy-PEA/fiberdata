@@ -24,6 +24,7 @@ import {
   FIELD_LABEL,
   fmtBaht,
   fmtBahtTh,
+  fmtShortTh,
   fmtInt,
   fmtShort,
   monthLabel,
@@ -502,7 +503,7 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
     title: cardReg ? `${cardReg.code} ${cardReg.office}` : "ทุกเขต (12 เขต)",
     provinces,
     stats: [
-      { k: revenueLabel, v: fmtShort(periodTotal) },
+      { k: revenueLabel, v: fmtShortTh(periodTotal) },
       { k: "จำนวนสัญญา", v: fmtInt(cardScoped.length) },
       { k: "คู่สัญญา", v: fmtInt(new Set(cardScoped.map((c) => c.customerId)).size) },
       { k: "ใช้ core", v: scopeCore.total ? `${pct(scopeCore.inUse, scopeCore.total)}%` : "—" },

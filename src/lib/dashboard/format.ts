@@ -25,6 +25,12 @@ export function fmtShort(v: MoneyInput): string {
 export const fmtBaht = (v: MoneyInput) => `฿${formatBaht(v)}`;
 /** เต็มจำนวนทศนิยม 2 ตำแหน่ง หน่วยภาษาไทย เช่น "2,000,000.50 บาท" */
 export const fmtBahtTh = (v: MoneyInput) => `${formatBaht(v)} บาท`;
+/** ย่อแบบไทย: ≥ 1 ล้าน → "2.53 ล้านบาท"; น้อยกว่านั้นแสดงเต็ม "240,000.00 บาท" */
+export function fmtShortTh(v: MoneyInput): string {
+  const n = D(v).toNumber();
+  if (Math.abs(n) >= 1_000_000) return `${(n / 1_000_000).toFixed(2)} ล้านบาท`;
+  return fmtBahtTh(v);
+}
 export const fmtInt = (n: number) => n.toLocaleString("en-US");
 export const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
 

@@ -30,11 +30,12 @@ export function CustomerList({ items, total, filtered }: { items: CustomerListIt
     <section aria-label="รายการลูกค้า" className="overflow-hidden rounded-card border border-border bg-card shadow-card">
       <div className={`hidden border-b border-divider bg-brand-purple-soft px-5 py-3 text-[13px] font-medium text-ink-muted ${COLS}`}>
         <span>บริษัท</span>
-        <span>กลุ่มลูกค้า</span>
-        <span>เขต</span>
-        <span className="text-right">สัญญา</span>
-        <span className="text-right">ค่าบริการ</span>
-        <span>สถานะ</span>
+        {/* หัวคอลัมน์กึ่งกลาง ข้อมูลในแถวกึ่งกลางตาม — ยกเว้นบริษัทชิดซ้าย (ชื่อยาว + บรรทัดรอง) */}
+        <span className="text-center">กลุ่มลูกค้า</span>
+        <span className="text-center">เขต</span>
+        <span className="text-center">สัญญา</span>
+        <span className="text-center">ค่าบริการ</span>
+        <span className="text-center">สถานะ</span>
         <span />
       </div>
       <ul className="divide-y divide-divider">
@@ -53,27 +54,27 @@ export function CustomerList({ items, total, filtered }: { items: CustomerListIt
                   <span className="text-ink-subtle"> · ผู้ประสานงาน {c.contactCount} คน</span>
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-1.5 xl:block">
+              <div className="flex flex-wrap items-center gap-1.5 xl:block xl:text-center">
                 {c.customerGroup ? <GroupChip label={GROUP_LABEL[c.customerGroup]} /> : <span className="text-sm text-ink-subtle">ไม่ระบุกลุ่ม</span>}
                 <span className="xl:hidden">
                   <CustomerStatusBadge status={c.status} />
                 </span>
               </div>
-              <div className={c.regions.length ? "flex flex-wrap gap-1" : "hidden xl:flex"}>
+              <div className={c.regions.length ? "flex flex-wrap gap-1 xl:justify-center" : "hidden xl:flex xl:justify-center"}>
                 {c.regions.length ? c.regions.map((r) => <RegionBadge key={r.code} region={r} />) : <span className="text-sm text-ink-subtle">—</span>}
               </div>
-              <p className="text-sm xl:text-right">
+              <p className="text-sm tabular-nums xl:text-center">
                 <span className="text-ink-muted xl:hidden">สัญญา </span>
                 <span className="font-semibold">{c.activeContractCount}</span>
                 {c.contractCount > c.activeContractCount && <span className="text-ink-muted"> / {c.contractCount}</span>}
                 <span className="text-ink-muted"> ฉบับ</span>
               </p>
-              <p className="text-sm whitespace-nowrap xl:text-right">
+              <p className="text-sm whitespace-nowrap tabular-nums xl:text-center">
                 <span className="text-ink-muted xl:hidden">ค่าบริการ </span>
                 <span className="font-semibold whitespace-nowrap text-primary">{fmtBaht(c.monthlyTotal)}</span>
                 <span className="text-ink-muted">/เดือน</span>
               </p>
-              <span className="hidden xl:block">
+              <span className="hidden xl:block xl:text-center">
                 <CustomerStatusBadge status={c.status} />
               </span>
               <ChevronRight

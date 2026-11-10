@@ -81,10 +81,12 @@ describe.skipIf(!reachable)("audit extension (DB)", () => {
 
   it("update ที่ไม่มีอะไรเปลี่ยน ไม่บันทึก", async () => {
     const c = await db.customer.findFirstOrThrow();
-    const logs = await inRollback(async (tx) => {
+    // นับเฉพาะแถวที่เกิดใน transaction นี้ — ลูกค้าอาจมีประวัติจริงจากการแก้ไขผ่านหน้าจออยู่แล้ว
+    const before = await db.auditLog.count({ where: { entityId: c.id } });
+    const after = await inRollback(async (tx) => {
       await tx.customer.update({ where: { id: c.id }, data: { companyName: c.companyName } });
-      return tx.auditLog.findMany({ where: { entityId: c.id } });
+      return tx.auditLog.count({ where: { entityId: c.id } });
     });
-    expect(logs).toHaveLength(0);
+    expect(after).toBe(before);
   });
 });

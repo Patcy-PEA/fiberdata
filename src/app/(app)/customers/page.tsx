@@ -21,9 +21,9 @@ const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) 
 async function CustomersContent({ searchParams }: { searchParams: PageProps<"/customers">["searchParams"] }) {
   await connection(); // ข้อมูลสดทุก request
   const sp = await searchParams;
-  const query = { q: one(sp.q), group: one(sp.g), region: one(sp.r), status: one(sp.s) };
+  const query = { q: one(sp.q), group: one(sp.g), region: one(sp.r) };
   const [{ items, total }, regions] = await Promise.all([listCustomers(query), loadRegions()]);
-  const filtered = !!(query.q || query.group || query.region || query.status);
+  const filtered = !!(query.q || query.group || query.region);
 
   return (
     <div className="flex flex-col gap-4">

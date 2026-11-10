@@ -7,7 +7,7 @@ import { selectTrigger } from "@/components/dashboard/filters";
 import { regionBg } from "@/components/dashboard/tone";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import type { RegionRef } from "@/lib/customers/compute";
-import { CUSTOMER_GROUPS, CUSTOMER_STATUSES } from "@/lib/customers/labels";
+import { CUSTOMER_GROUPS } from "@/lib/customers/labels";
 import { cn } from "@/lib/utils";
 
 /** ตัวกรองทั้ง 3 กว้างเท่ากันและคงที่ — พอสำหรับข้อความยาวสุด "ผู้ใช้ไฟฟ้าขนานเครื่อง" */
@@ -43,8 +43,7 @@ export function CustomerFilters({ regions }: { regions: RegionRef[] }) {
 
   const group = CUSTOMER_GROUPS.find((g) => g.value === params.get("g"));
   const region = regions.find((r) => r.code === params.get("r"));
-  const status = CUSTOMER_STATUSES.find((s) => s.value === params.get("s"));
-  const any = !!(params.get("q") || group || region || status);
+  const any = !!(params.get("q") || group || region);
 
   return (
     <div className={cn("flex flex-wrap items-center gap-2", pending && "opacity-70")} aria-busy={pending}>
@@ -94,22 +93,6 @@ export function CustomerFilters({ regions }: { regions: RegionRef[] }) {
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <DropdownMenu modal={false}>
-        <DropdownMenuTrigger aria-label={`สถานะ: ${status?.label ?? "ทุกสถานะ"}`} className={cn(selectTrigger, FILTER_W)}>
-          <span className="truncate">{status?.label ?? "ทุกสถานะ"}</span> <ChevronDown className="ml-auto size-3.5 shrink-0" aria-hidden="true" />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="max-h-[min(340px,var(--available-height))] w-[160px] rounded-xl p-1.5 shadow-menu ring-border">
-          <DropdownMenuItem className={optCls(!status)} onClick={() => set({ s: null })}>
-            ทุกสถานะ
-          </DropdownMenuItem>
-          {CUSTOMER_STATUSES.map((s) => (
-            <DropdownMenuItem key={s.value} className={optCls(s.value === status?.value)} onClick={() => set({ s: s.value })}>
-              {s.label}
-            </DropdownMenuItem>
-          ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
-
       {/* จองที่ไว้เสมอ (ซ่อนแบบ invisible เมื่อไม่มีตัวกรอง) — ช่องค้นหาและ dropdown จะได้ไม่ขยับตอนเลือกตัวกรอง */}
       <button
         type="button"
@@ -118,7 +101,7 @@ export function CustomerFilters({ regions }: { regions: RegionRef[] }) {
         tabIndex={any ? 0 : -1}
         onClick={() => {
           setQ("");
-          set({ q: null, g: null, r: null, s: null });
+          set({ q: null, g: null, r: null });
         }}
         className={cn(
           "flex min-h-10 items-center gap-1.5 rounded-control px-3 text-sm font-medium text-primary outline-none hover:bg-brand-purple-soft focus-visible:ring-2 focus-visible:ring-ring",

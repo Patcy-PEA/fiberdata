@@ -60,7 +60,7 @@ export function CustomerFilters({ regions }: { regions: RegionRef[] }) {
         />
       </label>
 
-      <DropdownMenu>
+      <DropdownMenu modal={false}>
         <DropdownMenuTrigger aria-label={`กลุ่มลูกค้า: ${group?.label ?? "ทุกกลุ่ม"}`} className={cn(selectTrigger, FILTER_W)}>
           <span className="truncate">{group?.label ?? "ทุกกลุ่ม"}</span> <ChevronDown className="ml-auto size-3.5 shrink-0" aria-hidden="true" />
         </DropdownMenuTrigger>
@@ -76,7 +76,7 @@ export function CustomerFilters({ regions }: { regions: RegionRef[] }) {
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <DropdownMenu>
+      <DropdownMenu modal={false}>
         <DropdownMenuTrigger aria-label={`เขต: ${region?.code ?? "ทุกเขต"}`} className={cn(selectTrigger, FILTER_W)}>
           {region && <span aria-hidden="true" className={cn("size-2.5 shrink-0 rounded-full", regionBg(region.index))} />}
           <span className="truncate">{region ? region.code : "ทุกเขต"}</span> <ChevronDown className="ml-auto size-3.5 shrink-0" aria-hidden="true" />
@@ -94,7 +94,7 @@ export function CustomerFilters({ regions }: { regions: RegionRef[] }) {
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <DropdownMenu>
+      <DropdownMenu modal={false}>
         <DropdownMenuTrigger aria-label={`สถานะ: ${status?.label ?? "ทุกสถานะ"}`} className={cn(selectTrigger, FILTER_W)}>
           <span className="truncate">{status?.label ?? "ทุกสถานะ"}</span> <ChevronDown className="ml-auto size-3.5 shrink-0" aria-hidden="true" />
         </DropdownMenuTrigger>
@@ -110,18 +110,23 @@ export function CustomerFilters({ regions }: { regions: RegionRef[] }) {
         </DropdownMenuContent>
       </DropdownMenu>
 
-      {any && (
-        <button
-          type="button"
-          onClick={() => {
-            setQ("");
-            set({ q: null, g: null, r: null, s: null });
-          }}
-          className="flex min-h-10 items-center gap-1.5 rounded-control px-3 text-sm font-medium text-primary outline-none hover:bg-brand-purple-soft focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <X className="size-3.5" aria-hidden="true" /> ล้างตัวกรอง
-        </button>
-      )}
+      {/* จองที่ไว้เสมอ (ซ่อนแบบ invisible เมื่อไม่มีตัวกรอง) — ช่องค้นหาและ dropdown จะได้ไม่ขยับตอนเลือกตัวกรอง */}
+      <button
+        type="button"
+        disabled={!any}
+        aria-hidden={!any}
+        tabIndex={any ? 0 : -1}
+        onClick={() => {
+          setQ("");
+          set({ q: null, g: null, r: null, s: null });
+        }}
+        className={cn(
+          "flex min-h-10 items-center gap-1.5 rounded-control px-3 text-sm font-medium text-primary outline-none hover:bg-brand-purple-soft focus-visible:ring-2 focus-visible:ring-ring",
+          !any && "invisible max-sm:hidden",
+        )}
+      >
+        <X className="size-3.5" aria-hidden="true" /> ล้างตัวกรอง
+      </button>
     </div>
   );
 }

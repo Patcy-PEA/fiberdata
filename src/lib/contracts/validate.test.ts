@@ -1,0 +1,165 @@
+import { describe, expect, it } from "vitest";
+import { effectivePhaseIndex, planCores } from "./cores";
+import {
+  computeLine,
+  computePhase,
+  contractValueWith,
+  emptyLine,
+  parseCoreNumbers,
+  parseDmyBE,
+  parseHeader,
+  parseRevision,
+  suggestedGuarantee,
+  toDmyBE,
+  type LineDraft,
+  type RevisionDraft,
+} from "./validate";
+
+const line = (o: Partial<LineDraft>): LineDraft => ({ ...emptyLine(o.serviceType ?? ""), ...o });
+
+describe("วันที่ พ.ศ.", () => {
+  it("แปลงไป-กลับ และปฏิเสธวันที่ไม่มีจริง", () => {
+    expect(parseDmyBE("1/10/2568")).toBe("2025-10-01");
+    expect(parseDmyBE("29/02/2571")).toBe("2028-02-29");
+    expect(parseDmyBE("29/02/2569")).toBeNull();
+    expect(parseDmyBE("2025-10-01")).toBeNull();
+    expect(toDmyBE("2028-12-31")).toBe("31/12/2571");
+  });
+  it("เลข core", () => {
+    expect(parseCoreNumbers("12, 14 16,19")).toEqual([12, 14, 16, 19]);
+    expect(parseCoreNumbers("")).toEqual([]);
+    expect(parseCoreNumbers("4, x")).toBeNull();
+  });
+});
+
+// บ.2/2569 — รายการจริงจาก REQUIREMENTS §6
+const b2_2569 = [
+  line({ serviceType: "DARK_FIBER", origin: "สฟฟ.แรงสูงบุรีรัมย์", destination: "สฟฟ.บุรีรัมย์ 1", quantity: "2", distanceKm: "1.015" }),
+  line({ serviceType: "DARK_FIBER", origin: "สฟฟ.บุรีรัมย์ 2", destination: "ODF Outdoor", quantity: "4", distanceKm: "10.347" }),
+  line({ serviceType: "BANDWIDTH", origin: "บุรีรัมย์ 1", destination: "บุรีรัมย์ 2", quantity: "4" }),
+  line({ serviceType: "BANDWIDTH", origin: "บุรีรัมย์ 2", destination: "สนญ.", quantity: "2" }),
+  line({ serviceType: "BANDWIDTH", origin: "บุรีรัมย์ 2", destination: "สาขารังสิต", quantity: "2" }),
+  line({ serviceType: "SITE", origin: "สฟฟ.บุรีรัมย์ 1", quantity: "1" }),
+  line({ serviceType: "SITE", origin: "สฟฟ.บุรีรัมย์ 2", quantity: "2" }),
+];
+
+describe("คำนวณยอด", () => {
+  it("รายการตามสูตร", () => {
+    expect(computeLine(b2_2569[1])!.toFixed(2)).toBe("45526.80");
+    expect(computeLine(b2_2569[2])!.toFixed(2)).toBe("8230.00");
+    expect(computeLine(line({ serviceType: "DARK_FIBER", quantity: "2" }))).toBeNull(); // ไม่มีระยะทาง
+  });
+  it("บ.2/2569 รวม 94,219.80/เดือน (Σcore×km ≥ 30 ไม่มีส่วนเพิ่ม)", () => {
+    const r = computePhase(b2_2569);
+    expect(r.total.toFixed(2)).toBe("94219.80");
+    expect(r.adssAdjustment.isZero()).toBe(true);
+  });
+  it("ขั้นต่ำ ADSS: 2 core × 10 km → 33,000 (ส่วนเพิ่ม 11,000)", () => {
+    const r = computePhase([line({ serviceType: "DARK_FIBER", origin: "A", quantity: "2", distanceKm: "10" })]);
+    expect(r.total.toFixed(2)).toBe("33000.00");
+    expect(r.adssAdjustment.toFixed(2)).toBe("11000.00");
+  });
+  it("กรอกยอดเองแทนสูตร และสัดส่วนใช้ร่วมเป็น %", () => {
+    expect(computePhase([line({ serviceType: "SITE", origin: "A", quantity: "1", monthlyAmount: "12,345.60" })]).total.toFixed(2)).toBe("12345.60");
+    expect(computeLine(line({ serviceType: "DARK_FIBER", quantity: "2", distanceKm: "1.097", shareRatio: "50" }))!.toFixed(2)).toBe("1206.70");
+  });
+  it("มูลค่าทั้งสัญญา + หลักประกัน 10% ปัดขึ้น", () => {
+    const total = contractValueWith([], { revisionNo: 0, phases: [{ phaseNo: 1, effectiveStart: "2025-10-01", effectiveEnd: "2028-12-31", monthlyTotal: "94219.80" }] });
+    expect(total!.toFixed(2)).toBe("3674572.20");
+    expect(suggestedGuarantee(total)!.toFixed(2)).toBe("367458.00");
+  });
+});
+
+const draft = (o: Partial<RevisionDraft> = {}): RevisionDraft => ({
+  revisionType: "ORIGINAL",
+  signedDate: "11/02/2569",
+  documentRefs: "สัญญาเลขที่ บ.2/2569",
+  note: "",
+  guaranteeAmount: "",
+  phases: [{ effectiveStart: "01/10/2568", effectiveEnd: "31/12/2571", lines: b2_2569 }],
+  ...o,
+});
+
+describe("parseRevision", () => {
+  it("ข้อมูลครบ → บันทึกได้ พร้อมยอดระยะและหน่วย", () => {
+    const r = parseRevision(draft());
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.data.signedDate).toBe("2026-02-11");
+    expect(r.data.phases[0].monthlyTotal).toBe("94219.80");
+    expect(r.data.phases[0].lines[0]).toMatchObject({ lineNo: 1, quantityUnit: "CORE", monthlyAmount: "2233.00", distanceKm: "1.015" });
+    expect(r.data.phases[0].lines[5]).toMatchObject({ quantityUnit: "CABINET", monthlyAmount: "10000.00" });
+  });
+  it("error ราย path", () => {
+    const r = parseRevision(
+      draft({
+        phases: [
+          { effectiveStart: "01/10/2568", effectiveEnd: "31/12/2568", lines: [line({ serviceType: "DARK_FIBER", origin: "", quantity: "2", coreNumbers: "1, 2, 3" })] },
+          { effectiveStart: "15/12/2568", effectiveEnd: "31/12/2569", lines: [line({})] },
+        ],
+      }),
+    );
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.errors).toMatchObject({
+      "phases.0.lines.0.origin": expect.any(String),
+      "phases.0.lines.0.distanceKm": "ระบุระยะทาง (km)",
+      "phases.0.lines.0.coreNumbers": "ระบุเลข core ได้ไม่เกิน 2 core",
+      "phases.1.effectiveStart": "ต้องเริ่มหลังระยะที่ 1 สิ้นสุด",
+      "phases.1.lines.0.serviceType": "เลือกประเภทบริการ",
+    });
+  });
+  it("หัวสัญญา: รูปแบบเลขที่ และค่าตั้งต้น", () => {
+    const ok = parseHeader({ contractNo: "บ. 2/2569", customerId: "c", guaranteeType: "E_LG", regionId: "", autoRenewYears: "", paymentDays: "", note: "" });
+    expect(ok).toMatchObject({ ok: true, data: { contractNo: "บ.2/2569", autoRenewYears: 3, paymentDays: 45, regionId: null } });
+    expect(parseHeader({ contractNo: "2/2569", customerId: "", guaranteeType: "", regionId: "", autoRenewYears: "", paymentDays: "0", note: "" })).toMatchObject({
+      ok: false,
+      errors: { contractNo: expect.any(String), customerId: expect.any(String), paymentDays: expect.any(String) },
+    });
+  });
+});
+
+describe("planCores", () => {
+  const ex = (id: string, coreNumber: number | null, segmentId = "S") => ({ id, segmentId, coreNumber, status: coreNumber ? "IN_USE" : "PENDING" });
+
+  it("สัญญาใหม่: เลขที่ระบุ → จอง core ว่าง, ที่เหลือ → รอระบุ", () => {
+    expect(planCores([], [{ key: "a", segmentId: "S", cores: 4, coreNumbers: [4, 11] }])).toEqual({
+      relink: [],
+      claim: [
+        { segmentId: "S", coreNumber: 4, key: "a" },
+        { segmentId: "S", coreNumber: 11, key: "a" },
+      ],
+      createPending: [{ segmentId: "S", key: "a", count: 2 }],
+      release: [],
+      remove: [],
+    });
+  });
+
+  it("แก้ไขสัญญา: ย้าย core เดิมมาผูกรายการใหม่ (เลขตรงก่อน) แล้วเพิ่มรอระบุส่วนที่ขาด", () => {
+    const p = planCores([ex("c4", 4), ex("c11", 11), ex("p1", null)], [{ key: "a", segmentId: "S", cores: 4, coreNumbers: [11] }]);
+    expect(p.relink).toEqual([
+      { id: "c11", key: "a" },
+      { id: "c4", key: "a" },
+      { id: "p1", key: "a" },
+    ]);
+    expect(p.createPending).toEqual([{ segmentId: "S", key: "a", count: 1 }]);
+    expect(p.release).toEqual([]);
+  });
+
+  it("ลดจำนวน/เลิกเส้นทาง: core มีเลขคืนเป็นว่าง รอระบุลบทิ้ง", () => {
+    const p = planCores([ex("c4", 4), ex("p1", null), ex("x1", 7, "T")], [{ key: "a", segmentId: "S", cores: 1, coreNumbers: [4] }]);
+    expect(p.relink).toEqual([{ id: "c4", key: "a" }]);
+    expect(p.remove).toEqual(["p1"]);
+    expect(p.release).toEqual(["x1"]);
+  });
+
+  it("ระยะที่มีผล", () => {
+    const ph = [
+      { effectiveStart: "2025-02-19", effectiveEnd: "2026-09-30" },
+      { effectiveStart: "2026-10-01", effectiveEnd: "2028-12-31" },
+    ];
+    expect(effectivePhaseIndex(ph, "2026-11-10")).toBe(1);
+    expect(effectivePhaseIndex(ph, "2024-01-01")).toBe(0);
+    expect(effectivePhaseIndex(ph, "2030-01-01")).toBe(1);
+  });
+});

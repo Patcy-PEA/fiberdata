@@ -20,6 +20,7 @@ export type LineItemRow = {
   rate: string | null;
   monthlyAmount: string;
   shareRatio: string | null;
+  fiberSegmentId: string | null;
   note: string | null;
 };
 
@@ -253,6 +254,7 @@ export async function getContract(id: string, now: Date = new Date()): Promise<C
           rate: str(l.rate),
           monthlyAmount: l.monthlyAmount.toString(),
           shareRatio: str(l.shareRatio),
+          fiberSegmentId: l.fiberSegmentId,
           note: l.note,
         })),
       })),

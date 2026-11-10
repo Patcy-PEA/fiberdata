@@ -1,4 +1,5 @@
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, Pencil } from "lucide-react";
+import { getCurrentUser } from "@/lib/auth";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -93,8 +94,9 @@ function Stats({ c, total, today }: { c: ContractDetail; total: string | null; t
 async function ContractContent({ params, searchParams }: PageProps<"/contracts/[id]">) {
   await connection();
   const [{ id }, sp] = await Promise.all([params, searchParams]);
-  const c = await getContract(id);
+  const [c, user] = await Promise.all([getContract(id), getCurrentUser()]);
   if (!c) notFound();
+  const canRevise = user.role === "KBT" && c.status !== "CANCELLED";
 
   const tab = toTab(one(sp.tab));
   const today = todayIso();
@@ -116,9 +118,16 @@ async function ContractContent({ params, searchParams }: PageProps<"/contracts/[
         title={c.contractNo}
         description={c.customer.companyName}
         actions={
-          <Link href={`/customers/${c.customer.id}`} className={buttonVariants({ variant: "outline", size: "lg" })}>
-            ดูข้อมูลลูกค้า
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <Link href={`/customers/${c.customer.id}`} className={buttonVariants({ variant: "outline", size: "lg" })}>
+              ดูข้อมูลลูกค้า
+            </Link>
+            {canRevise && (
+              <Link href={`/contracts/${c.id}/revise`} className={buttonVariants({ size: "lg" })}>
+                <Pencil aria-hidden="true" /> แก้ไขสัญญา
+              </Link>
+            )}
+          </div>
         }
       />
       <div className="flex flex-col gap-5">

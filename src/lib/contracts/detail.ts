@@ -1,5 +1,5 @@
 /** รายละเอียดสัญญา — pure functions (ทดสอบได้โดยไม่ต้องมีฐานข้อมูล) */
-import { buildTimeline, D, DEFAULT_TERMS, Money, monthlySchedule, sum, type RevisionInput, type ScheduleRow } from "@/lib/billing";
+import { buildTimeline, guaranteeAmount, Money, monthlySchedule, sum, type RevisionInput, type ScheduleRow } from "@/lib/billing";
 
 export type ScheduleYear = { year: number; rows: ScheduleRow[]; total: Money };
 
@@ -34,10 +34,8 @@ export function contractSchedule(revisions: RevisionInput[]): ContractSchedule {
   return { years, total: sum(rows.map((r) => r.amount)), months: rows.length, warnings };
 }
 
-/** หลักประกันอ้างอิง = 10% ของมูลค่าทั้งสัญญา ปัดขึ้นเป็นบาทเต็ม (ตรงกับ e-LG ในเอกสารจริง เช่น 3,674,572.20 → 367,458.00) */
-export function guaranteeReference(totalValue: { toString(): string }): Money {
-  return D(totalValue).times(DEFAULT_TERMS.guaranteeRatio).toDecimalPlaces(0, Money.ROUND_CEIL);
-}
+/** หลักประกันอ้างอิง = 10% ของมูลค่าทั้งสัญญา ปัดขึ้นเป็นบาทเต็ม (ใช้ guaranteeAmount ของ billing) */
+export const guaranteeReference = (totalValue: { toString(): string }): Money => guaranteeAmount(totalValue);
 
 /** "3 ปี 3 เดือน" จากจำนวนเดือน */
 export function monthsLabel(n: number): string {

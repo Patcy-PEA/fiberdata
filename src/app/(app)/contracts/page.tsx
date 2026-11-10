@@ -1,4 +1,6 @@
+import { Plus } from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { ContractFilters } from "@/components/contracts/contract-filters";
@@ -6,6 +8,8 @@ import { ContractList } from "@/components/contracts/contract-list";
 import { ContractListSkeleton } from "@/components/contracts/skeleton";
 import { navItem } from "@/components/shell/nav";
 import { PageHeader } from "@/components/shell/page-header";
+import { buttonVariants } from "@/components/ui/button";
+import { getCurrentUser } from "@/lib/auth";
 import { listContracts } from "@/lib/contracts/load";
 import { loadRegions } from "@/lib/customers/load";
 
@@ -30,10 +34,20 @@ async function ContractsContent({ searchParams }: { searchParams: PageProps<"/co
   );
 }
 
+async function AddButton() {
+  const user = await getCurrentUser();
+  if (user.role !== "KBT") return null;
+  return (
+    <Link href="/contracts/new" className={buttonVariants({ size: "lg" })}>
+      <Plus aria-hidden="true" /> เพิ่มสัญญา
+    </Link>
+  );
+}
+
 export default function ContractsPage({ searchParams }: PageProps<"/contracts">) {
   return (
     <>
-      <PageHeader title={item.label} description={item.description} />
+      <PageHeader title={item.label} description={item.description} actions={<AddButton />} />
       <Suspense fallback={<ContractListSkeleton />}>
         <ContractsContent searchParams={searchParams} />
       </Suspense>

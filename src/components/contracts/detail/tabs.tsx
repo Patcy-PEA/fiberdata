@@ -18,7 +18,7 @@ export const toTab = (v: string | undefined): TabKey => (TABS.some((t) => t.key 
 /** แท็บเป็นลิงก์ (?tab=) — แชร์ลิงก์ตรงแท็บได้ ไม่ต้องใช้ JS */
 export function TabNav({ id, active, counts }: { id: string; active: TabKey; counts: Partial<Record<TabKey, number>> }) {
   return (
-    <nav aria-label="ส่วนของสัญญา" className="-mx-1 overflow-x-auto border-b border-border">
+    <nav aria-label="ส่วนของสัญญา" className="-mx-1 overflow-x-auto border-b border-border [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       <ul className="flex min-w-max gap-1 px-1">
         {TABS.map((t) => {
           const on = t.key === active;

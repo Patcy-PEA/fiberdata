@@ -25,12 +25,12 @@ function LineTable({ items }: { items: LineItemRow[] }) {
       <table className="w-full min-w-[760px] text-sm">
         <thead className="bg-brand-purple-soft text-ink-muted">
           <tr className="text-left">
-            <th scope="col" className="w-10 px-5 py-2.5 font-medium">ที่</th>
-            <th scope="col" className="px-3 py-2.5 font-medium">บริการ / เส้นทาง</th>
-            <th scope="col" className="px-3 py-2.5 text-right font-medium">จำนวน</th>
-            <th scope="col" className="px-3 py-2.5 text-right font-medium">ระยะทาง</th>
-            <th scope="col" className="px-3 py-2.5 text-right font-medium">อัตรา (บาท)</th>
-            <th scope="col" className="px-5 py-2.5 text-right font-medium">ค่าบริการ/เดือน (บาท)</th>
+            <th scope="col" className="w-10 px-5 py-2.5 font-medium whitespace-nowrap">ที่</th>
+            <th scope="col" className="px-3 py-2.5 font-medium whitespace-nowrap">บริการ / เส้นทาง</th>
+            <th scope="col" className="px-3 py-2.5 text-right font-medium whitespace-nowrap">จำนวน</th>
+            <th scope="col" className="px-3 py-2.5 text-right font-medium whitespace-nowrap">ระยะทาง</th>
+            <th scope="col" className="px-3 py-2.5 text-right font-medium whitespace-nowrap">อัตรา (บาท)</th>
+            <th scope="col" className="px-5 py-2.5 text-right font-medium whitespace-nowrap">ค่าบริการ/เดือน (บาท)</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-divider">

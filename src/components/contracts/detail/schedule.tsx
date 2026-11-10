@@ -53,9 +53,9 @@ export function Schedule({ s, thisMonth, recordedTotal }: { s: ContractSchedule;
                   <table className="w-full min-w-[560px] text-sm">
                     <thead className="bg-brand-purple-soft text-ink-muted">
                       <tr className="text-left">
-                        <th scope="col" className="px-5 py-2 font-medium">เดือน</th>
-                        <th scope="col" className="px-3 py-2 font-medium">ช่วงที่คิดค่าบริการ</th>
-                        <th scope="col" className="px-5 py-2 text-right font-medium">ค่าบริการ (บาท)</th>
+                        <th scope="col" className="px-5 py-2 font-medium whitespace-nowrap">เดือน</th>
+                        <th scope="col" className="px-3 py-2 font-medium whitespace-nowrap">ช่วงที่คิดค่าบริการ</th>
+                        <th scope="col" className="px-5 py-2 text-right font-medium whitespace-nowrap">ค่าบริการ (บาท)</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-divider">

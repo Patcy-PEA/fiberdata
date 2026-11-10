@@ -34,7 +34,7 @@ export function useFilterNav() {
 }
 
 export const selectTrigger =
-  "flex min-h-10 items-center gap-2 rounded-control border border-input bg-surface pr-3 pl-3.5 text-sm text-ink transition-colors outline-none hover:border-brand-purple/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 aria-expanded:border-brand-purple/40";
+  "flex min-h-10 shrink-0 items-center justify-between gap-2 rounded-control border border-input bg-surface pr-3 pl-3.5 text-sm text-ink transition-colors outline-none hover:border-brand-purple/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 aria-expanded:border-brand-purple/40";
 
 const optCls = (on: boolean) =>
   cn("rounded-lg px-3 py-2 text-sm whitespace-nowrap", on && "bg-brand-purple-tint font-semibold text-primary");
@@ -57,9 +57,9 @@ function MonthPicker({
   onPick: (m: number) => void;
 }) {
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger aria-label={`${label}: ${MONTHS_TH[value - 1]}`} className={selectTrigger}>
-        {MONTHS_TH[value - 1]} <ChevronDown className="size-3.5" aria-hidden="true" />
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger aria-label={`${label}: ${MONTHS_TH[value - 1]}`} className={cn(selectTrigger, "w-[84px]")}>
+        {MONTHS_TH[value - 1]} <ChevronDown className="size-3.5 shrink-0" aria-hidden="true" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="grid w-[220px] grid-cols-3 gap-0.5 rounded-xl p-1.5 shadow-menu ring-border">
         {MONTHS_TH.slice(0, max).map((m, i) => (
@@ -79,9 +79,9 @@ export function Filters({ f }: { f: DashboardView["filters"] }) {
 
   return (
     <div className={cn("flex flex-wrap items-center gap-2", pending && "opacity-60")} aria-busy={pending}>
-      <DropdownMenu>
-        <DropdownMenuTrigger aria-label={`ช่วงข้อมูล: ${periodLabel}`} className={selectTrigger}>
-          {periodLabel} <ChevronDown className="size-3.5" aria-hidden="true" />
+      <DropdownMenu modal={false}>
+        <DropdownMenuTrigger aria-label={`ช่วงข้อมูล: ${periodLabel}`} className={cn(selectTrigger, "w-[116px]")}>
+          {periodLabel} <ChevronDown className="size-3.5 shrink-0" aria-hidden="true" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-[140px] rounded-xl p-1.5 shadow-menu ring-border">
           {PERIODS.map((p) => (
@@ -125,9 +125,9 @@ export function Filters({ f }: { f: DashboardView["filters"] }) {
         </span>
       )}
 
-      <DropdownMenu>
-        <DropdownMenuTrigger aria-label={`ปี: ${f.year}`} className={selectTrigger}>
-          {f.year} <ChevronDown className="size-3.5" aria-hidden="true" />
+      <DropdownMenu modal={false}>
+        <DropdownMenuTrigger aria-label={`ปี: ${f.year}`} className={cn(selectTrigger, "w-[88px]")}>
+          {f.year} <ChevronDown className="size-3.5 shrink-0" aria-hidden="true" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-[120px] rounded-xl p-1.5 shadow-menu ring-border">
           {f.years.map((y) => (
@@ -150,14 +150,17 @@ export function RegionPicker({ f }: { f: DashboardView["filters"] }) {
   const { set, pending } = useFilterNav();
   const region = f.regions.find((r) => r.code === f.regionCode);
   return (
-    <DropdownMenu>
+    <DropdownMenu modal={false}>
       <DropdownMenuTrigger
         aria-label={`เขต: ${region ? region.code : "ทุกเขต"}`}
         aria-busy={pending}
-        className={cn(selectTrigger, pending && "opacity-60")}
+        className={cn(selectTrigger, "w-[236px]", pending && "opacity-60")}
       >
-        <span aria-hidden="true" className={cn("size-2.5 rounded-full", region ? regionBg(region.index) : "bg-primary")} />
-        {region ? `${region.code} ${region.office}` : "ทุกเขต"} <ChevronDown className="size-3.5" aria-hidden="true" />
+        <span className="flex min-w-0 items-center gap-2">
+          <span aria-hidden="true" className={cn("size-2.5 shrink-0 rounded-full", region ? regionBg(region.index) : "bg-primary")} />
+          <span className="truncate">{region ? `${region.code} ${region.office}` : "ทุกเขต"}</span>
+        </span>
+        <ChevronDown className="size-3.5 shrink-0" aria-hidden="true" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="max-h-[min(340px,var(--available-height))] w-[260px] rounded-xl p-1.5 shadow-menu ring-border">
         <DropdownMenuItem className={cn(optCls(!region), "gap-2.5")} onClick={() => set({ r: null })}>

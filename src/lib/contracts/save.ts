@@ -1,5 +1,8 @@
 import { fromDbDate, guaranteeAmount, type RevisionInput } from "@/lib/billing";
+import { currentAudit } from "@/lib/audit/context";
 import type { TX } from "@/lib/db";
+import { createDocumentTx, type DocumentInputBase } from "@/lib/documents/save";
+import { assertSafeKey, getStorage } from "@/lib/files/storage";
 import { effectivePhaseIndex, planCores, type CoreNeed } from "./cores";
 import { contractValueWith, type FieldErrors, type ParsedHeader, type ParsedRevision } from "./validate";
 
@@ -9,6 +12,29 @@ import { contractValueWith, type FieldErrors, type ParsedHeader, type ParsedRevi
  */
 
 type Out = { id: string } | { errors: FieldErrors } | { message: string };
+
+export const ATTACHMENT_MISSING = "ไม่พบไฟล์ที่อัปโหลด กรุณาอัปโหลดใหม่";
+
+/**
+ * ไฟล์ที่อัปโหลดไว้ระหว่างกรอกฟอร์มต้องมีอยู่จริงใน storage (ตรวจก่อนเขียนแถวใด ๆ)
+ * คืนข้อมูลไฟล์โดยใช้ชนิด/ขนาดตามที่เก็บจริง (ไม่เชื่อค่าจาก client) — ไม่พบ/key ไม่ปลอดภัย → null
+ */
+async function storedAttachment(a: DocumentInputBase): Promise<DocumentInputBase | null> {
+  try {
+    assertSafeKey(a.key);
+  } catch {
+    return null;
+  }
+  const f = await getStorage().get(a.key);
+  return f ? { ...a, mimeType: f.mimeType, sizeBytes: f.data.byteLength } : null;
+}
+
+/** สร้างแถว Document ของไฟล์แนบ ผูกกับฉบับที่เพิ่งบันทึก — ผู้อัปโหลด = ผู้ทำรายการของ auditedTransaction */
+async function attachToRevision(tx: TX, a: DocumentInputBase, contractId: string, revisionId: string) {
+  const uploadedBy = currentAudit()?.actor;
+  if (!uploadedBy) throw new Error("ต้องบันทึกไฟล์แนบภายใน auditedTransaction");
+  await createDocumentTx(tx, { ...a, contractId, revisionId, uploadedBy });
+}
 
 const iso = (d: Date | null) => (d ? fromDbDate(d) : null);
 const asDate = (s: string) => new Date(`${s}T00:00:00Z`);
@@ -89,8 +115,10 @@ const asInput = (no: number, rev: ParsedRevision) => ({
   phases: rev.phases.map((p) => ({ phaseNo: p.phaseNo, effectiveStart: p.effectiveStart, effectiveEnd: p.effectiveEnd, monthlyTotal: p.monthlyTotal })),
 });
 
-export async function createContractTx(tx: TX, h: ParsedHeader, rev: ParsedRevision, today: string): Promise<Out> {
+export async function createContractTx(tx: TX, h: ParsedHeader, rev: ParsedRevision, today: string, attachment?: DocumentInputBase | null): Promise<Out> {
   const errors: FieldErrors = {};
+  const file = attachment ? await storedAttachment(attachment) : null;
+  if (attachment && !file) errors.attachment = ATTACHMENT_MISSING;
   if (await tx.contract.findUnique({ where: { contractNo: h.contractNo }, select: { id: true } })) errors.contractNo = "เลขที่สัญญานี้มีในระบบแล้ว";
   if (!(await tx.customer.findUnique({ where: { id: h.customerId }, select: { id: true } }))) errors.customerId = "ไม่พบคู่สัญญา";
   if (h.regionId && !(await tx.region.findUnique({ where: { id: h.regionId }, select: { id: true } }))) errors.regionId = "เขตไม่ถูกต้อง";
@@ -109,13 +137,14 @@ export async function createContractTx(tx: TX, h: ParsedHeader, rev: ParsedRevis
     },
     select: { id: true },
   });
-  const { needs } = await writeRevision(tx, c.id, 0, { ...rev, revisionType: "ORIGINAL" }, total?.toFixed(2) ?? null, guarantee, today);
+  const { revisionId, needs } = await writeRevision(tx, c.id, 0, { ...rev, revisionType: "ORIGINAL" }, total?.toFixed(2) ?? null, guarantee, today);
   await applyCores(tx, c.id, needs);
+  if (file) await attachToRevision(tx, file, c.id, revisionId);
   return { id: c.id };
 }
 
 /** การแก้ไขสัญญา = revision ใหม่เสมอ (ไม่แก้ revision เดิม); หัวสัญญาอัปเดตเฉพาะค่าที่สะท้อน revision ล่าสุด */
-export async function reviseContractTx(tx: TX, contractId: string, rev: ParsedRevision, today: string): Promise<Out> {
+export async function reviseContractTx(tx: TX, contractId: string, rev: ParsedRevision, today: string, attachment?: DocumentInputBase | null): Promise<Out> {
   const k = await tx.contract.findUnique({
     where: { id: contractId },
     select: {
@@ -127,6 +156,8 @@ export async function reviseContractTx(tx: TX, contractId: string, rev: ParsedRe
   if (!k) return { message: "ไม่พบสัญญานี้ อาจถูกลบไปแล้ว" };
   if (k.status === "CANCELLED") return { message: "สัญญานี้ถูกยกเลิกแล้ว แก้ไขไม่ได้" };
   const errors = await segmentErrors(tx, rev);
+  const file = attachment ? await storedAttachment(attachment) : null;
+  if (attachment && !file) errors.attachment = ATTACHMENT_MISSING;
   if (Object.keys(errors).length) return { errors };
 
   const revisionNo = Math.max(-1, ...k.revisions.map((r) => r.revisionNo)) + 1;
@@ -137,7 +168,7 @@ export async function reviseContractTx(tx: TX, contractId: string, rev: ParsedRe
   const total = contractValueWith(previous, asInput(revisionNo, rev));
   const guarantee = rev.guaranteeAmount ?? (total ? guaranteeAmount(total).toFixed(2) : null);
 
-  const { needs } = await writeRevision(tx, contractId, revisionNo, rev, total?.toFixed(2) ?? null, guarantee, today);
+  const { revisionId, needs } = await writeRevision(tx, contractId, revisionNo, rev, total?.toFixed(2) ?? null, guarantee, today);
   const first = rev.phases[0].effectiveStart;
   const start = iso(k.startDate);
   await tx.contract.update({
@@ -151,5 +182,6 @@ export async function reviseContractTx(tx: TX, contractId: string, rev: ParsedRe
     },
   });
   await applyCores(tx, contractId, needs);
+  if (file) await attachToRevision(tx, file, contractId, revisionId);
   return { id: contractId };
 }

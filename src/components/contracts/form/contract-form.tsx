@@ -17,12 +17,14 @@ import {
   emptyPhase,
   parseDmyBE,
   suggestedGuarantee,
+  type AttachmentDraft,
   type ContractHeaderDraft,
   type PhaseDraft,
   type RevisionDraft,
 } from "@/lib/contracts/validate";
 import { cn } from "@/lib/utils";
-import { fp, LineEditor, smallInput } from "./line-editor";
+import { fp, ServiceLineGroups, smallInput, sortLines } from "./line-editor";
+import { PdfPane } from "./pdf-pane";
 
 const card = "rounded-card border border-border bg-card shadow-card";
 const field = cn(inputCls, "h-11");
@@ -51,10 +53,12 @@ export function ContractForm(props: Props) {
     documentRefs: "",
     note: "",
     guaranteeAmount: "",
-    phases: props.mode === "revise" && props.initialPhases.length ? props.initialPhases : [emptyPhase()],
+    // รายการเรียงตามประเภทบริการเสมอ — ลำดับที่แสดง = ลำดับที่บันทึก = index ของ error จาก server
+    phases: (props.mode === "revise" && props.initialPhases.length ? props.initialPhases : [emptyPhase()]).map((p) => ({ ...p, lines: sortLines(p.lines) })),
   }));
-  const initial = useRef(JSON.stringify({ header, rev }));
-  const isDirty = () => JSON.stringify({ header, rev }) !== initial.current;
+  const [attachment, setAttachment] = useState<AttachmentDraft | null>(null);
+  const initial = useRef(JSON.stringify({ header, rev, attachment }));
+  const isDirty = () => JSON.stringify({ header, rev, attachment }) !== initial.current;
 
   const setPhase = (i: number, next: PhaseDraft) => setRev((r) => ({ ...r, phases: r.phases.map((p, j) => (j === i ? next : p)) }));
 
@@ -75,10 +79,12 @@ export function ContractForm(props: Props) {
 
   return (
     <form action={formAction} noValidate className="flex flex-col gap-5">
-      <input type="hidden" name="payload" value={JSON.stringify(props.mode === "create" ? { header, revision: rev } : { revision: rev })} />
+      <input type="hidden" name="payload" value={JSON.stringify(props.mode === "create" ? { header, revision: rev, attachment } : { revision: rev, attachment })} />
       <FormMessage message={state.message ?? (errorCount ? `ข้อมูลยังไม่ครบหรือไม่ถูกต้อง ${errorCount} จุด — ตรวจช่องที่มีข้อความสีแดง` : undefined)} />
 
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
+      {/* ซ้าย: ไฟล์สัญญาเปิดค้างไว้ขณะกรอก · ขวา: ฟอร์ม — จอแคบ ไฟล์อยู่บน ฟอร์มอยู่ล่าง */}
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+        <PdfPane value={attachment} onChange={setAttachment} defaultKind={rev.revisionType === "ATTACHMENT_CHANGE" ? "LETTER" : "CONTRACT"} error={errors.attachment} />
         <div className="flex min-w-0 flex-col gap-5">
           {props.mode === "create" ? (
             <section aria-labelledby="h-title" className={cn(card, "px-5 py-5 sm:px-6")}>
@@ -204,25 +210,7 @@ export function ContractForm(props: Props) {
               </div>
               <div className="flex flex-col gap-3 px-5 py-4 sm:px-6">
                 {errors[`phases.${pi}.lines`] && <p className="text-sm text-danger">{errors[`phases.${pi}.lines`]}</p>}
-                {p.lines.map((l, li) => (
-                  <LineEditor
-                    key={li}
-                    line={l}
-                    index={li}
-                    path={`phases.${pi}.lines.${li}`}
-                    errors={errors}
-                    segments={options.segments}
-                    onChange={(next) => setPhase(pi, { ...p, lines: p.lines.map((x, j) => (j === li ? next : x)) })}
-                    onRemove={p.lines.length > 1 ? () => setPhase(pi, { ...p, lines: p.lines.filter((_, j) => j !== li) }) : undefined}
-                  />
-                ))}
-                <button
-                  type="button"
-                  onClick={() => setPhase(pi, { ...p, lines: [...p.lines, emptyLine()] })}
-                  className="inline-flex min-h-10 items-center gap-1.5 self-start rounded-control px-3 text-sm font-medium text-primary outline-none hover:bg-brand-purple-soft focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <Plus className="size-4" aria-hidden="true" /> เพิ่มรายการบริการ
-                </button>
+                <ServiceLineGroups lines={p.lines} pathPrefix={`phases.${pi}.lines`} errors={errors} segments={options.segments} onChange={(lines) => setPhase(pi, { ...p, lines })} />
               </div>
               <p className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-divider bg-brand-purple-soft px-5 py-3 text-sm sm:px-6">
                 <span className="text-ink-muted">{p.lines.length} รายการ</span>
@@ -255,60 +243,60 @@ export function ContractForm(props: Props) {
           >
             <Plus aria-hidden="true" /> เพิ่มระยะ
           </button>
-        </div>
 
-        {/* สรุปยอด — ติดขอบบนบนจอกว้าง */}
-        <aside aria-labelledby="sum-title" className={cn(card, "flex flex-col gap-4 px-5 py-5 xl:sticky xl:top-6")}>
-          <h2 id="sum-title" className="text-lg font-semibold">
-            สรุปยอด
-          </h2>
-          <ul className="flex flex-col gap-1.5 text-sm">
-            {rev.phases.map((p, i) => (
-              <li key={i} className="flex justify-between gap-3">
-                <span className="text-ink-muted">{rev.phases.length > 1 ? `ระยะที่ ${i + 1}` : "ค่าบริการ"}</span>
-                <span className="whitespace-nowrap tabular-nums">
-                  {formatBaht(phaseTotals[i].total)} <span className="text-ink-muted">บาท/เดือน</span>
-                </span>
-              </li>
-            ))}
-          </ul>
-          <div className="border-t border-divider pt-3">
-            <p className="text-sm text-ink-muted">มูลค่าทั้งสัญญา{props.mode === "revise" ? " (รวมช่วงก่อนหน้า)" : ""}</p>
-            <p className="text-2xl font-semibold text-primary tabular-nums">
-              {total ? formatBaht(total) : "—"} <span className="text-sm font-normal text-ink-muted">บาท</span>
-            </p>
-            {!total && <p className="text-xs text-ink-muted">ระบุวันเริ่ม–สิ้นสุดของทุกระยะเพื่อคำนวณ</p>}
-          </div>
-          {props.mode === "create" && (
-            <Field id="guaranteeType" label="ประเภทหลักประกัน" error={errors.guaranteeType}>
-              <select {...fp("guaranteeType", errors)} value={header.guaranteeType} onChange={(e) => setHeader({ ...header, guaranteeType: e.target.value as ContractHeaderDraft["guaranteeType"] })} className={cn(field, "pr-8")}>
-                <option value="">— ไม่ระบุ —</option>
-                {Object.entries(GUARANTEE_TYPE_LABEL).map(([k, v]) => (
-                  <option key={k} value={k}>
-                    {v}
-                  </option>
-                ))}
-              </select>
+          {/* สรุปยอด — อยู่ใต้ระยะ (ไม่ติดขอบบน เพราะคอลัมน์ซ้ายเป็นไฟล์) */}
+          <aside aria-labelledby="sum-title" className={cn(card, "flex flex-col gap-4 px-5 py-5 sm:px-6")}>
+            <h2 id="sum-title" className="text-lg font-semibold">
+              สรุปยอด
+            </h2>
+            <ul className="flex flex-col gap-1.5 text-sm">
+              {rev.phases.map((p, i) => (
+                <li key={i} className="flex justify-between gap-3">
+                  <span className="text-ink-muted">{rev.phases.length > 1 ? `ระยะที่ ${i + 1}` : "ค่าบริการ"}</span>
+                  <span className="whitespace-nowrap tabular-nums">
+                    {formatBaht(phaseTotals[i].total)} <span className="text-ink-muted">บาท/เดือน</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <div className="border-t border-divider pt-3">
+              <p className="text-sm text-ink-muted">มูลค่าทั้งสัญญา{props.mode === "revise" ? " (รวมช่วงก่อนหน้า)" : ""}</p>
+              <p className="text-2xl font-semibold text-primary tabular-nums">
+                {total ? formatBaht(total) : "—"} <span className="text-sm font-normal text-ink-muted">บาท</span>
+              </p>
+              {!total && <p className="text-xs text-ink-muted">ระบุวันเริ่ม–สิ้นสุดของทุกระยะเพื่อคำนวณ</p>}
+            </div>
+            {props.mode === "create" && (
+              <Field id="guaranteeType" label="ประเภทหลักประกัน" error={errors.guaranteeType}>
+                <select {...fp("guaranteeType", errors)} value={header.guaranteeType} onChange={(e) => setHeader({ ...header, guaranteeType: e.target.value as ContractHeaderDraft["guaranteeType"] })} className={cn(field, "pr-8")}>
+                  <option value="">— ไม่ระบุ —</option>
+                  {Object.entries(GUARANTEE_TYPE_LABEL).map(([k, v]) => (
+                    <option key={k} value={k}>
+                      {v}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            )}
+            <Field id="guaranteeAmount" label="หลักประกัน (บาท)" hint={guarantee ? `ว่าง = 10% ของมูลค่า ${formatBaht(guarantee)} บาท` : "ว่าง = 10% ของมูลค่าทั้งสัญญา"} error={errors.guaranteeAmount}>
+              <input
+                {...fp("guaranteeAmount", errors)}
+                value={rev.guaranteeAmount}
+                onChange={(e) => setRev({ ...rev, guaranteeAmount: e.target.value })}
+                inputMode="decimal"
+                placeholder={guarantee ? formatBaht(guarantee) : ""}
+                className={cn(field, "tabular-nums")}
+              />
             </Field>
-          )}
-          <Field id="guaranteeAmount" label="หลักประกัน (บาท)" hint={guarantee ? `ว่าง = 10% ของมูลค่า ${formatBaht(guarantee)} บาท` : "ว่าง = 10% ของมูลค่าทั้งสัญญา"} error={errors.guaranteeAmount}>
-            <input
-              {...fp("guaranteeAmount", errors)}
-              value={rev.guaranteeAmount}
-              onChange={(e) => setRev({ ...rev, guaranteeAmount: e.target.value })}
-              inputMode="decimal"
-              placeholder={guarantee ? formatBaht(guarantee) : ""}
-              className={cn(field, "tabular-nums")}
-            />
-          </Field>
-          <p className="text-xs text-ink-muted">ยอดไม่รวม VAT · ระบบคำนวณซ้ำตอนบันทึก</p>
-          <div className="flex flex-wrap justify-end gap-2 border-t border-divider pt-4">
-            <CancelButton href={cancelHref} isDirty={isDirty} />
-            <button type="submit" disabled={pending} className={buttonVariants({ size: "lg" })}>
-              {pending ? "กำลังบันทึก…" : submitLabel}
-            </button>
-          </div>
-        </aside>
+            <p className="text-xs text-ink-muted">ยอดไม่รวม VAT · ระบบคำนวณซ้ำตอนบันทึก</p>
+            <div className="flex flex-wrap justify-end gap-2 border-t border-divider pt-4">
+              <CancelButton href={cancelHref} isDirty={isDirty} />
+              <button type="submit" disabled={pending} className={buttonVariants({ size: "lg" })}>
+                {pending ? "กำลังบันทึก…" : submitLabel}
+              </button>
+            </div>
+          </aside>
+        </div>
       </div>
     </form>
   );

@@ -3,7 +3,8 @@
  * ฟอร์มเก็บค่าเป็นข้อความ (Draft) → parse เป็นข้อมูลที่บันทึกได้ (Parsed) พร้อม error ราย path เช่น "phases.0.lines.1.distanceKm"
  * ยอดเงินใช้ Decimal เสมอ; ค่าบริการรายการคำนวณจาก lineMonthlyCharge ถ้าผู้ใช้ไม่ได้กำหนดยอดเอง
  */
-import type { CableType, GuaranteeType, QuantityUnit, RevisionType, ServiceType } from "@/generated/prisma/enums";
+import type { CableType, DocumentKind, GuaranteeType, QuantityUnit, RevisionType, ServiceType } from "@/generated/prisma/enums";
+import type { PendingUpload } from "@/lib/documents/save";
 import { buildTimeline, D, DEFAULT_RATES, guaranteeAmount, lineMonthlyCharge, Money, phaseMonthlyCharge, sum, totalContractValue, type RevisionInput } from "@/lib/billing";
 
 export type FieldErrors = Record<string, string>;
@@ -49,6 +50,9 @@ export type ContractHeaderDraft = {
   paymentDays: string;
   note: string;
 };
+
+/** ไฟล์สัญญาที่อัปโหลดไว้ระหว่างกรอกฟอร์ม — สร้างเป็น Document ผูกกับฉบับตอนบันทึก (annexNo เป็นข้อความ เหมือนช่องอื่นของฟอร์ม) */
+export type AttachmentDraft = PendingUpload & { kind: DocumentKind; annexNo: string; title: string };
 
 export const emptyLine = (serviceType: ServiceType | "" = ""): LineDraft => ({
   serviceType,

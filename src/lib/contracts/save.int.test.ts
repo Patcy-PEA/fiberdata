@@ -5,6 +5,7 @@ import "dotenv/config";
 import { afterAll, describe, expect, it } from "vitest";
 import { auditedTransaction } from "@/lib/audit";
 import { db } from "@/lib/db";
+import { getStorage, newFileKey } from "@/lib/files/storage";
 import { createContractTx, reviseContractTx } from "./save";
 import { emptyLine, parseHeader, parseRevision, type LineDraft, type RevisionDraft } from "./validate";
 
@@ -91,5 +92,61 @@ describe.skipIf(!reachable)("สร้าง/แก้ไขสัญญา (DB)
     expect(await db.contract.count()).toBe(before.contracts);
     expect(await db.auditLog.count()).toBe(before.audit);
     expect(await db.coreAssignment.count()).toBe(before.cores);
+  });
+
+  it("แนบไฟล์ที่อัปโหลดไว้ → สร้าง Document ผูกกับฉบับต้นฉบับใน transaction เดียวกัน; key ไม่มีไฟล์ → error แล้ว rollback", async () => {
+    const customer = await db.customer.findFirstOrThrow({ select: { id: true } });
+    const before = { contracts: await db.contract.count(), audit: await db.auditLog.count(), docs: await db.document.count() };
+    const rev0: RevisionDraft = {
+      revisionType: "ORIGINAL",
+      signedDate: "01/10/2569",
+      documentRefs: "",
+      note: "",
+      guaranteeAmount: "",
+      phases: [{ effectiveStart: "01/10/2569", effectiveEnd: "30/09/2572", lines: [line({ serviceType: "SITE", origin: "สฟฟ.ทดสอบ", quantity: "1" })] }],
+    };
+    const h = parseHeader({ contractNo: "บ.9998/2569", customerId: customer.id, guaranteeType: "E_LG", regionId: "", autoRenewYears: "", paymentDays: "", note: "ตัวอย่างสำหรับทดสอบ" });
+    const r0 = parseRevision(rev0);
+    const r1 = parseRevision({ ...rev0, revisionType: "AMENDMENT", phases: [{ ...rev0.phases[0], effectiveStart: "01/01/2570" }] });
+    if (!h.ok || !r0.ok || !r1.ok) throw new Error("parse failed");
+
+    const bytes = new TextEncoder().encode("%PDF-1.4\n% ตัวอย่างสำหรับทดสอบ\n");
+    const key = newFileKey("pdf");
+    await getStorage().put(key, bytes, "application/pdf");
+    const att = { key, fileName: "สัญญาตัวอย่าง.pdf", mimeType: "application/pdf", sizeBytes: bytes.byteLength, kind: "CONTRACT" as const, annexNo: null, title: null };
+    const ATT_ERR = { errors: { attachment: "ไม่พบไฟล์ที่อัปโหลด กรุณาอัปโหลดใหม่" } };
+
+    let seen: Record<string, unknown> = {};
+    try {
+      await expect(
+        auditedTransaction(kbt, async (tx) => {
+          const created = await createContractTx(tx, h.data, r0.data, TODAY, att);
+          if (!("id" in created)) throw new Error(JSON.stringify(created));
+          const rev = await tx.contractRevision.findFirstOrThrow({ where: { contractId: created.id, revisionNo: 0 }, select: { id: true } });
+          seen = {
+            docs: await tx.document.findMany({ where: { contractId: created.id }, select: { kind: true, revisionId: true, fileKey: true, fileName: true, sizeBytes: true, uploadedBy: true } }),
+            rev0Id: rev.id,
+            missing: await reviseContractTx(tx, created.id, r1.data, TODAY, { ...att, key: newFileKey("pdf") }),
+            unsafe: await reviseContractTx(tx, created.id, r1.data, TODAY, { ...att, key: "../../etc/passwd" }),
+            revisions: await tx.contractRevision.count({ where: { contractId: created.id } }),
+          };
+          throw new Rollback();
+        }),
+      ).rejects.toBeInstanceOf(Rollback);
+    } finally {
+      await getStorage().delete(key);
+    }
+
+    expect(seen.docs).toEqual([{ kind: "CONTRACT", revisionId: seen.rev0Id, fileKey: key, fileName: "สัญญาตัวอย่าง.pdf", sizeBytes: bytes.byteLength, uploadedBy: kbt.actor }]);
+    expect(seen.missing).toEqual(ATT_ERR);
+    expect(seen.unsafe).toEqual(ATT_ERR);
+    // revise ที่ error ไม่เขียน revision ใหม่
+    expect(seen.revisions).toBe(1);
+
+    // rollback ครบ + ไฟล์ทดสอบถูกลบ
+    expect(await db.contract.count()).toBe(before.contracts);
+    expect(await db.auditLog.count()).toBe(before.audit);
+    expect(await db.document.count()).toBe(before.docs);
+    expect(await getStorage().get(key)).toBeNull();
   });
 });

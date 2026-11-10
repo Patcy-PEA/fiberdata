@@ -12,6 +12,9 @@ export type DocumentInput = PendingUpload & {
   uploadedBy: string;
 };
 
+/** ข้อมูลไฟล์แนบที่ผู้เรียกส่งมา — contractId / revisionId / uploadedBy ระบบกำหนดเอง */
+export type DocumentInputBase = Omit<DocumentInput, "contractId" | "revisionId" | "uploadedBy">;
+
 export async function createDocumentTx(tx: TX, d: DocumentInput): Promise<{ id: string }> {
   if (d.kind === "ANNEX" && !(d.annexNo !== null && Number.isInteger(d.annexNo) && d.annexNo >= 1 && d.annexNo <= 8)) {
     throw new Error("ภาคผนวกต้องระบุเลขที่ 1–8");

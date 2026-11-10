@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { auditedTransaction } from "@/lib/audit";
 import { getCurrentUser } from "@/lib/auth";
 import type { TX } from "@/lib/db";
+import { deleteCustomerCascade } from "@/lib/customers/delete";
 import { parseContact, parseCustomer, type FieldErrors } from "@/lib/customers/validate";
 
 /** ผลของ action ที่ใช้กับ useActionState */
@@ -62,27 +63,17 @@ export async function updateCustomer(id: string, _prev: FormState, fd: FormData)
   redirect(`/customers/${id}`);
 }
 
-/** ลบได้เฉพาะลูกค้าที่ไม่มีสัญญา/การจองท่อ/เอกสาร — ลบผู้ประสานงานทั้งหมดใน transaction เดียวกัน */
+/** ลบลูกค้าพร้อมสัญญาและข้อมูลที่ผูกทั้งหมด (กรณีกรอกผิด) — เฉพาะ กบท.; ทุกแถวที่ลบบันทึก audit log ใน transaction เดียวกัน */
 export async function deleteCustomer(id: string): Promise<FormState> {
   const actor = await kbtActor();
   if (!actor) return NO_PERMISSION;
 
-  const result = await auditedTransaction(actor, async (tx) => {
-    const c = await tx.customer.findUnique({
-      where: { id },
-      select: { _count: { select: { contracts: true, ductBookings: true, documents: true } } },
-    });
-    if (!c) return "missing" as const;
-    const n = c._count;
-    if (n.contracts || n.ductBookings || n.documents) return "linked" as const;
-    // ลบทีละแถวเพื่อให้ audit log เก็บค่าเดิมของผู้ประสานงานแต่ละคน
-    const contacts = await tx.customerContact.findMany({ where: { customerId: id }, select: { id: true } });
-    for (const x of contacts) await tx.customerContact.delete({ where: { id: x.id } });
-    await tx.customer.delete({ where: { id } });
-    return "ok" as const;
+  const summary = await auditedTransaction({ ...actor, reason: "ลบลูกค้าพร้อมข้อมูลที่ผูก" }, (tx) => deleteCustomerCascade(tx, id)).catch((e: unknown) => {
+    console.error("deleteCustomer failed", id, e);
+    return undefined;
   });
-  if (result === "linked") return { message: "ลบไม่ได้ เพราะลูกค้ารายนี้มีสัญญา การจองท่อ หรือเอกสารผูกอยู่ — เปลี่ยนสถานะเป็น “ยกเลิกสัญญา” แทน" };
-  if (result === "missing") return { message: "ไม่พบลูกค้ารายนี้ อาจถูกลบไปแล้ว" };
+  if (summary === undefined) return { message: "ลบไม่สำเร็จ ข้อมูลยังไม่ถูกเปลี่ยน — ลองใหม่อีกครั้ง" };
+  if (summary === null) return { message: "ไม่พบลูกค้ารายนี้ อาจถูกลบไปแล้ว" };
   redirect("/customers");
 }
 

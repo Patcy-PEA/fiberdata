@@ -1,11 +1,11 @@
-import { ChevronLeft, Pencil, Trash2 } from "lucide-react";
+import { ChevronLeft, Pencil } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { ContractStatusBadge, CustomerStatusBadge, RegionBadge } from "@/components/customers/badges";
-import { ConfirmDelete } from "@/components/customers/confirm-delete";
+import { DeleteCustomer } from "@/components/customers/delete-customer";
 import { Contacts } from "@/components/customers/contacts";
 import { DetailSkeleton } from "@/components/customers/skeleton";
 import { PageHeader } from "@/components/shell/page-header";
@@ -197,42 +197,6 @@ function Routes({ rows }: { rows: SegmentRow[] }) {
   );
 }
 
-/** ส่วนลบลูกค้า — แยกไว้ล่างสุด ห่างจากปุ่มแก้ไข เพื่อลดการกดผิด */
-function DeleteSection({ c }: { c: CustomerDetail }) {
-  const dangerBtn = cn(buttonVariants({ size: "lg" }), "bg-danger text-white hover:bg-danger/85 aria-expanded:bg-danger/85");
-  return (
-    <section aria-labelledby="delete-title" className={cn(card, "flex flex-wrap items-center gap-4 border-danger/25 px-5 py-5 sm:px-6")}>
-      <div className="min-w-0 flex-1 basis-72">
-        <h2 id="delete-title" className="mb-1 text-[17px] font-semibold text-danger">
-          ลบลูกค้า
-        </h2>
-        <p className="text-sm leading-relaxed text-ink-muted">
-          {c.deletable
-            ? "ลบข้อมูลบริษัทและผู้ประสานงานทั้งหมดออกจากระบบ — ลบได้เฉพาะลูกค้าที่ไม่มีสัญญา การจองท่อ หรือเอกสาร และประวัติการลบจะถูกบันทึกไว้"
-            : "ลูกค้ารายนี้มีสัญญา การจองท่อ หรือเอกสารผูกอยู่ จึงลบไม่ได้ — ถ้าเลิกใช้บริการแล้วให้แก้ไขสถานะเป็น “ยกเลิกสัญญา”"}
-        </p>
-      </div>
-      {c.deletable ? (
-        <ConfirmDelete
-          action={deleteCustomer.bind(null, c.id)}
-          title="ลบลูกค้ารายนี้?"
-          description={`ลบ ${c.companyName} และผู้ประสานงานทั้งหมด — ประวัติการลบจะถูกบันทึกไว้`}
-          triggerClassName={dangerBtn}
-          trigger={
-            <>
-              <Trash2 aria-hidden="true" /> ลบลูกค้า
-            </>
-          }
-        />
-      ) : (
-        <button type="button" disabled className={dangerBtn}>
-          <Trash2 aria-hidden="true" /> ลบลูกค้า
-        </button>
-      )}
-    </section>
-  );
-}
-
 async function CustomerContent({ params }: { params: PageProps<"/customers/[id]">["params"] }) {
   await connection();
   const { id } = await params;
@@ -258,9 +222,11 @@ async function CustomerContent({ params }: { params: PageProps<"/customers/[id]"
             <Contracts rows={c.contracts} companyName={c.companyName} />
             <Routes rows={c.segments} />
           </div>
-          <Contacts customerId={c.id} customerName={c.companyName} contacts={c.contacts} canEdit={canEdit} />
+          <div className="flex min-w-0 flex-col gap-5">
+            <Contacts customerId={c.id} customerName={c.companyName} contacts={c.contacts} canEdit={canEdit} />
+            {canEdit && <DeleteCustomer action={deleteCustomer.bind(null, c.id)} companyName={c.companyName} contractCount={c.contracts.length} />}
+          </div>
         </div>
-        {canEdit && <DeleteSection c={c} />}
       </div>
     </>
   );

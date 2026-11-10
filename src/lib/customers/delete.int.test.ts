@@ -1,0 +1,69 @@
+/**
+ * Integration test กับฐานข้อมูลจริง (ต้องเปิด PostgreSQL + seed แล้ว) — rollback ทุกครั้ง ไม่ทิ้งข้อมูลไว้
+ */
+import "dotenv/config";
+import { afterAll, describe, expect, it } from "vitest";
+import { auditedTransaction } from "@/lib/audit";
+import { db } from "@/lib/db";
+import { deleteCustomerCascade } from "./delete";
+
+class Rollback extends Error {}
+const kbt = { actor: "test-kbt", role: "KBT" as const, reason: "integration test" };
+
+const reachable = await db.$queryRaw`SELECT 1`.then(() => true).catch(() => false);
+
+describe.skipIf(!reachable)("deleteCustomerCascade (DB)", () => {
+  afterAll(() => db.$disconnect());
+
+  it("ลบลูกค้าที่มีสัญญาพร้อมข้อมูลที่ผูก บันทึก audit ทุกแถว ปล่อย core คืน แล้ว rollback ได้ครบ", async () => {
+    // ลูกค้าที่มีรายการบริการผูกช่วงสายมากที่สุด
+    const customers = await db.customer.findMany({
+      select: { id: true, contracts: { select: { revisions: { select: { phases: { select: { _count: { select: { lineItems: true } } } } } } } } },
+    });
+    const count = (c: (typeof customers)[number]) =>
+      c.contracts.flatMap((k) => k.revisions.flatMap((r) => r.phases.map((p) => p._count.lineItems))).reduce((a, b) => a + b, 0);
+    const target = customers.sort((a, b) => count(b) - count(a))[0];
+    expect(count(target)).toBeGreaterThan(0);
+
+    const before = { customers: await db.customer.count(), contracts: await db.contract.count(), audit: await db.auditLog.count() };
+    const lineItemIds = (
+      await db.serviceLineItem.findMany({ where: { phase: { revision: { contract: { customerId: target.id } } } }, select: { id: true } })
+    ).map((x) => x.id);
+    const numberedCores = await db.coreAssignment.count({ where: { serviceLineItemId: { in: lineItemIds }, coreNumber: { not: null } } });
+
+    let seen: Record<string, unknown> = {};
+    await expect(
+      auditedTransaction(kbt, async (tx) => {
+        const summary = await deleteCustomerCascade(tx, target.id);
+        seen = {
+          summary,
+          customerGone: (await tx.customer.findUnique({ where: { id: target.id } })) === null,
+          contractsLeft: await tx.contract.count({ where: { customerId: target.id } }),
+          linkedCoresLeft: await tx.coreAssignment.count({ where: { serviceLineItemId: { in: lineItemIds } } }),
+          auditEntities: (await tx.auditLog.findMany({ where: { actor: "test-kbt" }, select: { entity: true }, distinct: ["entity"] })).map((x) => x.entity),
+        };
+        throw new Rollback();
+      }),
+    ).rejects.toBeInstanceOf(Rollback);
+
+    expect(seen.customerGone).toBe(true);
+    expect(seen.contractsLeft).toBe(0);
+    expect(seen.linkedCoresLeft).toBe(0);
+    expect(seen.summary).toMatchObject({ lineItems: lineItemIds.length, coresReleased: numberedCores });
+    expect(seen.auditEntities).toEqual(expect.arrayContaining(["Customer", "Contract", "ContractRevision", "RevisionPhase", "ServiceLineItem"]));
+
+    // rollback แล้วกลับมาครบ
+    expect(await db.customer.count()).toBe(before.customers);
+    expect(await db.contract.count()).toBe(before.contracts);
+    expect(await db.auditLog.count()).toBe(before.audit);
+  });
+
+  it("ไม่พบลูกค้า → null", async () => {
+    await expect(
+      auditedTransaction(kbt, async (tx) => {
+        expect(await deleteCustomerCascade(tx, "no-such-id")).toBeNull();
+        throw new Rollback();
+      }),
+    ).rejects.toBeInstanceOf(Rollback);
+  });
+});

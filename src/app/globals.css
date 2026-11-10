@@ -181,6 +181,8 @@
   }
   html {
     @apply font-sans;
+    /* จองที่แถบเลื่อนไว้เสมอ — หน้าที่เนื้อหาสั้น/ยาวสลับกัน (เช่น กรองรายการ) จะได้ไม่ขยับซ้ายขวา 16px */
+    scrollbar-gutter: stable;
   }
   body {
     @apply bg-background text-foreground;

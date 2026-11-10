@@ -299,7 +299,19 @@ export function ServiceLineGroups({
                 path={`${pathPrefix}.${i}`}
                 errors={errors}
                 segments={segments}
-                onChange={(next) => update(lines.map((x, j) => (j === i ? next : x)))}
+                onChange={(next) => {
+                  const sorted = sortLines(lines.map((x, j) => (j === i ? next : x)));
+                  onChange(sorted);
+                  // เปลี่ยนประเภทแล้วรายการย้ายไปกลุ่มใหม่ — ตามไปโฟกัสช่องประเภทที่ตำแหน่งใหม่ ไม่ให้คีย์บอร์ดหลุด
+                  if (next.serviceType !== line.serviceType) {
+                    const at = sorted.indexOf(next);
+                    requestAnimationFrame(() => {
+                      const el = document.getElementById(`${pathPrefix}.${at}.serviceType`);
+                      el?.focus();
+                      el?.scrollIntoView({ block: "center", behavior: "smooth" });
+                    });
+                  }
+                }}
                 onRemove={lines.length > 1 ? () => update(lines.filter((_, j) => j !== i)) : undefined}
               />
             ))}

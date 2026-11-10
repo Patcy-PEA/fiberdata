@@ -8,13 +8,16 @@ function notFound(message: string, withBody: boolean) {
 async function serve(req: Request, id: string, withBody: boolean) {
   const doc = await db.document.findUnique({ where: { id } });
   if (!doc) return notFound("ไม่พบเอกสาร", withBody);
-  const file = await getStorage().get(doc.fileKey);
+  const storage = getStorage();
+  // HEAD ใช้เช็กว่าไฟล์ยังอยู่ — อ่านแค่ขนาด/ชนิด ไม่อ่านทั้งไฟล์
+  const file = withBody ? await storage.get(doc.fileKey) : await storage.stat(doc.fileKey);
   if (!file) return notFound("ไม่พบไฟล์", withBody);
+  const size = "data" in file ? file.data.byteLength : file.size;
   const download = new URL(req.url).searchParams.has("download");
-  return new Response(withBody ? Buffer.from(file.data) : null, {
+  return new Response("data" in file ? Buffer.from(file.data) : null, {
     headers: {
       "content-type": file.mimeType,
-      "content-length": String(file.data.byteLength),
+      "content-length": String(size),
       "content-disposition": contentDisposition(doc.fileName, download),
       "cache-control": "private, max-age=0",
     },

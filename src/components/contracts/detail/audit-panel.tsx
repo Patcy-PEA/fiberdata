@@ -17,12 +17,25 @@ export function History({ rows }: { rows: HistoryRow[] }) {
     <ul className="divide-y divide-divider">
       {rows.map((h) => {
         const created = !h.field && h.oldValue == null;
+        const deleted = !h.field && h.newValue == null && h.oldValue != null;
         const entity = ENTITY_LABEL[h.entity] ?? h.entity;
+        // เอกสาร: บอกชื่อไฟล์ เพราะเอกสารที่ลบแล้วไม่มีให้เปิดดูในหน้าอีก
+        const row = (created ? h.newValue : h.oldValue) as { fileName?: unknown } | null;
+        const fileName = h.entity === "Document" && typeof row?.fileName === "string" ? row.fileName : null;
+        const action = fileName
+          ? `${created ? "อัปโหลด" : "ลบ"} ${fileName}`
+          : created
+            ? "สร้างข้อมูล"
+            : deleted
+              ? "ลบข้อมูล"
+              : h.field
+                ? (FIELD_LABEL[h.field] ?? h.field)
+                : "แก้ไขข้อมูล";
         return (
           <li key={h.id} className="px-5 py-3.5">
             <p className="text-sm">
               <span className={cn(pill, "mr-2 bg-brand-purple-tint text-primary")}>{entity}</span>
-              <span className="font-medium">{created ? "สร้างข้อมูล" : h.field ? (FIELD_LABEL[h.field] ?? h.field) : "แก้ไขข้อมูล"}</span>
+              <span className="font-medium break-all">{action}</span>
             </p>
             {!created && h.field && (
               <p className="mt-1 flex flex-wrap items-center gap-1.5 text-sm break-all">
@@ -50,6 +63,8 @@ export function AuditPanel({ rows }: { rows: HistoryRow[] }) {
       <button
         type="button"
         onClick={() => setOpen(true)}
+        aria-haspopup="dialog"
+        aria-expanded={open}
         className="inline-flex min-h-10 items-center gap-1.5 self-start rounded-control px-1.5 text-sm text-ink-muted outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
       >
         <HistoryIcon className="size-4" aria-hidden="true" /> ประวัติการแก้ไขข้อมูล ({rows.length})

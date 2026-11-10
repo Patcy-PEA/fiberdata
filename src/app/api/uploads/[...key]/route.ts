@@ -12,12 +12,13 @@ async function serve(segments: string[], withBody: boolean) {
   } catch {
     return Response.json({ message: "ไม่พบไฟล์" }, { status: 404 });
   }
-  const file = await getStorage().get(key);
+  const storage = getStorage();
+  const file = withBody ? await storage.get(key) : await storage.stat(key);
   if (!file) return Response.json({ message: "ไม่พบไฟล์" }, { status: 404 });
-  return new Response(withBody ? Buffer.from(file.data) : null, {
+  return new Response("data" in file ? Buffer.from(file.data) : null, {
     headers: {
       "content-type": file.mimeType,
-      "content-length": String(file.data.byteLength),
+      "content-length": String("data" in file ? file.data.byteLength : file.size),
       "content-disposition": "inline",
       "cache-control": "private, max-age=0",
     },

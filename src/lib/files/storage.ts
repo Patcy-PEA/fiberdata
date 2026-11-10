@@ -7,6 +7,8 @@ export type StoredFile = { data: Uint8Array; mimeType: string };
 export interface FileStorage {
   put(key: string, data: Uint8Array, mimeType: string): Promise<void>;
   get(key: string): Promise<StoredFile | null>;
+  /** ขนาดและชนิดไฟล์โดยไม่อ่านเนื้อไฟล์ — ใช้เช็กว่าไฟล์มีอยู่ (HEAD, ตรวจไฟล์แนบก่อนบันทึก) */
+  stat(key: string): Promise<{ size: number; mimeType: string } | null>;
   delete(key: string): Promise<void>;
   list(): Promise<{ key: string; modifiedAt: Date }[]>;
 }
@@ -70,6 +72,15 @@ export function localFileStorage(rootDir: string): FileStorage {
     }
   }
 
+  async function readMime(full: string) {
+    try {
+      return (await readFile(full + MIME_SUFFIX, "utf8")).trim() || "application/octet-stream";
+    } catch (e) {
+      if (isNotFound(e)) return "application/octet-stream";
+      throw e;
+    }
+  }
+
   return {
     async put(key, data, mimeType) {
       const full = resolve(key);
@@ -81,13 +92,18 @@ export function localFileStorage(rootDir: string): FileStorage {
       const full = resolve(key);
       try {
         const data = await readFile(full);
-        let mimeType = "application/octet-stream";
-        try {
-          mimeType = (await readFile(full + MIME_SUFFIX, "utf8")).trim() || mimeType;
-        } catch (e) {
-          if (!isNotFound(e)) throw e;
-        }
-        return { data: new Uint8Array(data), mimeType };
+        return { data: new Uint8Array(data), mimeType: await readMime(full) };
+      } catch (e) {
+        if (isNotFound(e)) return null;
+        throw e;
+      }
+    },
+    async stat(key) {
+      const full = resolve(key);
+      try {
+        const st = await stat(full);
+        if (!st.isFile()) return null;
+        return { size: st.size, mimeType: await readMime(full) };
       } catch (e) {
         if (isNotFound(e)) return null;
         throw e;

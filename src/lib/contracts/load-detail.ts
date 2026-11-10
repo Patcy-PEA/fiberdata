@@ -204,7 +204,14 @@ export async function getContract(id: string, now: Date = new Date()): Promise<C
     ["ServiceLineItem", k.revisions.flatMap((r) => r.phases.flatMap((p) => p.lineItems.map((l) => l.id)))],
   ];
   const history = await db.auditLog.findMany({
-    where: { OR: groups.filter(([, xs]) => xs.length).map(([entity, xs]) => ({ entity, entityId: { in: xs } })) },
+    where: {
+      OR: [
+        ...groups.filter(([, xs]) => xs.length).map(([entity, xs]) => ({ entity, entityId: { in: xs } })),
+        // เอกสาร: ใช้ contractId ในค่าที่บันทึก — เอกสารที่ลบแล้วไม่อยู่ใน k.documents แต่ยังต้องเห็นในประวัติ
+        { entity: "Document", newValue: { path: ["contractId"], equals: k.id } },
+        { entity: "Document", oldValue: { path: ["contractId"], equals: k.id } },
+      ],
+    },
     orderBy: { at: "desc" },
     take: 50,
   });

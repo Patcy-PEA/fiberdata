@@ -151,7 +151,14 @@ export function ContractForm(props: Props) {
                         rev.revisionType === t ? "border-brand-purple bg-brand-purple-soft font-medium text-primary" : "border-input hover:border-brand-purple/40",
                       )}
                     >
-                      <input type="radio" name="revisionType" value={t} checked={rev.revisionType === t} onChange={() => setRev({ ...rev, revisionType: t })} className="accent-primary" />
+                      <input type="radio" name="revisionType" value={t} checked={rev.revisionType === t} onChange={() => {
+                          // ประเภทเอกสารแนบตามประเภทการแก้ไข — เปลี่ยนให้เฉพาะเมื่อผู้ใช้ยังไม่ได้เลือกเอง (ยังเป็นค่าตั้งต้นเดิม)
+                          const kindFor = (x: RevisionType) => (x === "ATTACHMENT_CHANGE" ? "LETTER" : "CONTRACT");
+                          if (attachment && attachment.kind === kindFor(rev.revisionType)) setAttachment({ ...attachment, kind: kindFor(t) });
+                          setRev({ ...rev, revisionType: t });
+                        }}
+                        className="accent-primary"
+                      />
                       {REVISION_TYPE_LABEL[t]}
                     </label>
                   ))}

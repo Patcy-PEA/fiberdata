@@ -22,8 +22,11 @@ describe("localFileStorage", () => {
     expect(Array.from(got!.data)).toEqual([1, 2, 3]);
     expect(got!.mimeType).toBe("application/pdf");
     expect((await s.list()).map((f) => f.key)).toContain(key);
+    expect(await s.stat(key)).toEqual({ size: 3, mimeType: "application/pdf" });
     await s.delete(key);
     expect(await s.get(key)).toBeNull();
+    expect(await s.stat(key)).toBeNull();
+    await expect(s.stat("../x.pdf")).rejects.toThrow();
     expect((await s.list()).map((f) => f.key)).not.toContain(key);
   });
 

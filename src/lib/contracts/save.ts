@@ -25,8 +25,8 @@ async function storedAttachment(a: DocumentInputBase): Promise<DocumentInputBase
   } catch {
     return null;
   }
-  const f = await getStorage().get(a.key);
-  return f ? { ...a, mimeType: f.mimeType, sizeBytes: f.data.byteLength } : null;
+  const f = await getStorage().stat(a.key);
+  return f ? { ...a, mimeType: f.mimeType, sizeBytes: f.size } : null;
 }
 
 /** สร้างแถว Document ของไฟล์แนบ ผูกกับฉบับที่เพิ่งบันทึก — ผู้อัปโหลด = ผู้ทำรายการของ auditedTransaction */

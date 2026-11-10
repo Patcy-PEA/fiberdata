@@ -33,7 +33,12 @@ export function UploadDocument({
   const [kind, setKind] = useState<DocumentKind>("CONTRACT");
   const [tooBig, setTooBig] = useState(false);
   const [state, formAction, pending] = useActionState(async (prev: DocFormState, fd: FormData) => {
-    const r = await attachDocument(contractId, prev, fd);
+    let r: DocFormState;
+    try {
+      r = await attachDocument(contractId, prev, fd);
+    } catch {
+      return { message: "อัปโหลดไม่สำเร็จ — ไฟล์อาจใหญ่เกินไป หรือการเชื่อมต่อขัดข้อง" };
+    }
     if (r.ok) {
       setOpen(false);
       setKind("CONTRACT");
@@ -129,7 +134,7 @@ export function UploadDocument({
             <button type="button" onClick={() => setOpen(false)} className={buttonVariants({ variant: "outline" })}>
               ยกเลิก
             </button>
-            <button type="submit" disabled={pending || tooBig} className={buttonVariants()}>
+            <button type="submit" disabled={pending || tooBig} className={buttonVariants({ size: "lg" })}>
               {pending ? "กำลังอัปโหลด…" : "อัปโหลด"}
             </button>
           </div>

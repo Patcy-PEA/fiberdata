@@ -51,9 +51,13 @@ function DeleteButton({ doc }: { doc: DocumentRow }) {
             disabled={pending}
             onClick={() =>
               startTransition(async () => {
-                const r = await deleteDocument(doc.id);
-                if (r.ok) setOpen(false);
-                else setMessage(r.message ?? "ลบไม่สำเร็จ");
+                try {
+                  const r = await deleteDocument(doc.id);
+                  if (r.ok) setOpen(false);
+                  else setMessage(r.message ?? "ลบไม่สำเร็จ");
+                } catch {
+                  setMessage("ลบไม่สำเร็จ ลองใหม่อีกครั้ง");
+                }
               })
             }
             className={cn(buttonVariants(), "bg-danger text-white hover:bg-danger/85")}
@@ -113,10 +117,14 @@ export function FileViewer({
   canEdit: boolean;
   revisions: { id: string; revisionNo: number }[];
 }) {
-  const shown = [
+  // ฉบับที่เลือก → ระดับสัญญา → (ดูครั้งที่ ≥ 1) สัญญาต้นฉบับที่ผูกกับครั้งที่ 0 (/contracts/new ผูกไว้ที่ revision 0)
+  const selectedNo = revisions.find((r) => r.id === selectedRevisionId)?.revisionNo ?? null;
+  const ordered = [
     ...docs.filter((d) => selectedRevisionId != null && d.revisionId === selectedRevisionId),
     ...docs.filter((d) => d.revisionId == null),
+    ...(selectedNo != null && selectedNo !== 0 ? docs.filter((d) => d.revisionNo === 0 && d.kind === "CONTRACT") : []),
   ];
+  const shown = ordered.filter((d, i) => ordered.findIndex((x) => x.id === d.id) === i);
   // "newest" = หลังอัปโหลดเสร็จ เลือกไฟล์ล่าสุดเมื่อรายการรีเฟรช
   const [sel, setSel] = useState<string | null>(null);
   const newest = shown.reduce<DocumentRow | null>((a, d) => (!a || new Date(d.uploadedAt) > new Date(a.uploadedAt) ? d : a), null);

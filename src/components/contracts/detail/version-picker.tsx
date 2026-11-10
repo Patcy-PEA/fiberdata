@@ -128,7 +128,7 @@ export function VersionPicker({
       )}
       <span className="ml-auto text-sm text-ink-subtle">ทั้งหมด {list.length} ฉบับ</span>
       {canAdd && (
-        <Link href={`/contracts/${contractId}/revise`} className={buttonVariants()}>
+        <Link href={`/contracts/${contractId}/revise`} className={buttonVariants({ size: "lg" })}>
           <Plus aria-hidden="true" /> เพิ่มการแก้ไข
         </Link>
       )}

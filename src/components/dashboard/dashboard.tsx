@@ -60,7 +60,18 @@ export function Dashboard({ view }: { view: DashboardView }) {
               <span className="line-clamp-2 text-sm leading-5 text-ink-muted">{k.label}</span>
             </span>
             <span className="mb-2 block text-[32px] leading-tight font-semibold tabular-nums">
-              {k.value}
+              {(() => {
+                // "2.53 ล้านบาท" → ตัวเลขใหญ่ + หน่วยเล็ก ให้พอดีการ์ด
+                const m = /^(.*?)\s+((?:ล้าน)?บาท)$/.exec(k.value);
+                return m ? (
+                  <>
+                    {m[1]}{" "}
+                    <span className="text-base font-medium text-ink-muted">{m[2]}</span>
+                  </>
+                ) : (
+                  k.value
+                );
+              })()}
             </span>
             <span className="block text-sm text-ink-muted">
               {k.delta && (

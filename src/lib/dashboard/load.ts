@@ -446,14 +446,14 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
     {
       id: "rev",
       label: `รายได้เดือน ${MONTHS_TH[kMonth - 1]} ${kYear}`,
-      value: fmtShort(cur),
+      value: fmtShortTh(cur),
       delta: mom === null ? "—" : `${up(Number(mom.toFixed(1)))}%`,
       deltaTone: mom === null ? "none" : mom < 0 ? "down" : "up",
       note: "จากเดือนก่อน",
       icon: "coin",
       tone: "gold",
     },
-    { id: "ytd", label: `รายได้สะสมปี ${kYear}`, value: fmtShort(ytd), deltaTone: "none", note: `ม.ค. – ${MONTHS_TH[kMonth - 1]} ${kYear}`, icon: "bars", tone: "gold" },
+    { id: "ytd", label: `รายได้สะสมปี ${kYear}`, value: fmtShortTh(ytd), deltaTone: "none", note: `ม.ค. – ${MONTHS_TH[kMonth - 1]} ${kYear}`, icon: "bars", tone: "gold" },
     {
       id: "new",
       label: `สัญญาใหม่ปี ${kYear}`,

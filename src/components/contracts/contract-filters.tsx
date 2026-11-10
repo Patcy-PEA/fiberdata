@@ -115,7 +115,7 @@ export function ContractFilters({ regions }: { regions: RegionRef[] }) {
         </DropdownMenuContent>
       </DropdownMenu>
 
-      {/* จองที่ไว้เสมอ (ซ่อนแบบ invisible เมื่อไม่มีตัวกรอง) — ช่องค้นหาและ dropdown จะได้ไม่ขยับตอนเลือกตัวกรอง */}
+      {/* แสดงเฉพาะเมื่อมีตัวกรอง — ไม่จองที่ไว้ แถวตัวกรองจึงกว้างเต็มเท่าตาราง (ช่องค้นหาหดลงเมื่อปุ่มนี้ปรากฏ) */}
       <button
         type="button"
         disabled={!any}
@@ -127,7 +127,7 @@ export function ContractFilters({ regions }: { regions: RegionRef[] }) {
         }}
         className={cn(
           "flex min-h-10 items-center gap-1.5 rounded-control px-3 text-sm font-medium text-primary outline-none hover:bg-brand-purple-soft focus-visible:ring-2 focus-visible:ring-ring",
-          !any && "invisible max-sm:hidden",
+          !any && "hidden",
         )}
       >
         <X className="size-3.5" aria-hidden="true" /> ล้างตัวกรอง

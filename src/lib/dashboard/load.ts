@@ -214,6 +214,8 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
 
   // ───── panels ─────
   const panels: Record<string, DetailPanel> = {};
+  const formatNum = (v: Money, dp: number) =>
+    v.toNumber().toLocaleString("en-US", { minimumFractionDigits: dp, maximumFractionDigits: dp });
   const chart = (
     vals: Money[],
     labels: string[],
@@ -224,13 +226,15 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
   ): DetailPanel["chart"] => {
     const activeIdx = opts.active ?? vals.length - 1;
     const max = Math.max(...vals.map((v) => v.toNumber()), 0.0001);
+    // หน่วยของตัวเลขบนแท่ง (ระบุในหัวกราฟ) — แท่งแคบ ใส่หน่วยทุกแท่งไม่พอ
+    const [div, unit, dp] = max >= 1_000_000 ? [1_000_000, "ล้านบาท", 2] : [1_000, "พันบาท", 1];
     return {
-      title,
+      title: `${title} (${unit})`,
       aria,
       tone,
       bars: vals.map((v, i) => ({
         label: labels[i],
-        display: fmtShort(v).replace("฿", ""),
+        display: formatNum(v.dividedBy(div), dp),
         pct: Math.max(3, Math.round((v.toNumber() / max) * 100)),
         active: i === activeIdx,
         panelKey: opts.keys?.[i],
@@ -266,7 +270,7 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
         last6.map(revOf),
         last6.map(shortMonth),
         "navy",
-        "แนวโน้ม 6 เดือน — กดแท่งเพื่อดูเดือนนั้น",
+        "แนวโน้ม 6 เดือน",
         `รายได้ 6 เดือนล่าสุด: ${last6.map((x) => `${monthLabel(x)} ${fmtShortTh(revOf(x))}`).join(", ")}`,
         { active: idx, keys: last6.map(revKey) },
       ),
@@ -296,7 +300,7 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
     title: `รายได้สะสมปี ${kYear}`,
     subtitle: `ม.ค. – ${MONTHS_TH[kMonth - 1]} · ${regionLabel}`,
     big: { label: "รวมสะสม", value: fmtBaht(ytd) },
-    chart: chart(ytdVals, ytdMonths.map(shortMonth), "gold", "รายได้รายเดือน — กดแท่งเพื่อดูเดือนนั้น", `รายได้รายเดือนปี ${kYear}`, { keys: ytdMonths.map(revKey) }),
+    chart: chart(ytdVals, ytdMonths.map(shortMonth), "gold", "รายได้รายเดือน", `รายได้รายเดือนปี ${kYear}`, { keys: ytdMonths.map(revKey) }),
     kv: [
       { k: "เฉลี่ยต่อเดือน", v: fmtShort(ytd.dividedBy(ytdMonths.length)) },
       { k: "เดือนสูงสุด", v: MONTHS_TH[Number(ytdMonths[maxIdx].slice(5)) - 1] },

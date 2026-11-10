@@ -127,7 +127,10 @@ export function DetailPanel({
 
               {panel.chart && (
                 <div>
-                  <h3 className="mb-3 text-sm font-semibold">{panel.chart.title}</h3>
+                  <h3 className={cn("text-sm font-semibold", panel.chart.bars.some((b) => b.panelKey) ? "mb-0.5" : "mb-3")}>{panel.chart.title}</h3>
+                  {panel.chart.bars.some((b) => b.panelKey) && onNavigate && (
+                    <p className="mb-3 text-xs text-ink-muted">กดแท่งเพื่อดูรายละเอียดเดือนนั้น</p>
+                  )}
                   <div
                     role={panel.chart.bars.some((b) => b.panelKey) ? "group" : "img"}
                     aria-label={panel.chart.aria}

@@ -5,18 +5,10 @@ import { TruncatedName } from "@/components/customers/truncated-name";
 import { NavIcon } from "@/components/shell/nav-icon";
 import { formatBaht } from "@/lib/billing";
 import type { ContractListItem } from "@/lib/contracts/compute";
-import { formatDmyBE } from "@/lib/format";
 import { DisplayStatusBadge, ServiceChip } from "./badges";
+import { termLabel } from "./detail/bits";
 
 const DOC_ICON = "M7 3h7l4 4v14H7zM14 3v4h4M10 13h5M10 16.5h5";
-
-/** "01/10/2568 – 31/12/2571"; ขาดวันใดวันหนึ่ง → "ถึง …" / "ตั้งแต่ …" */
-function termLabel(start: string | null, end: string | null): string {
-  if (start && end) return `${formatDmyBE(start)} – ${formatDmyBE(end)}`;
-  if (end) return `ถึง ${formatDmyBE(end)}`;
-  if (start) return `ตั้งแต่ ${formatDmyBE(start)}`;
-  return "—";
-}
 
 const COLS =
   "xl:grid xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1.3fr)_80px_172px_180px_104px_20px] xl:items-center xl:gap-4";

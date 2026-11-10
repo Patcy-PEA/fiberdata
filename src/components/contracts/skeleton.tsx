@@ -1,5 +1,22 @@
 import { Skeleton } from "@/components/ui/skeleton";
 
+export function ContractDetailSkeleton() {
+  return (
+    <div className="flex flex-col gap-5" aria-busy="true" aria-label="กำลังโหลดข้อมูลสัญญา">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {[0, 1, 2, 3].map((i) => (
+          <Skeleton key={i} className="h-24 rounded-card" />
+        ))}
+      </div>
+      <Skeleton className="h-11 rounded-control" />
+      <div className="grid gap-5 xl:grid-cols-[3fr_2fr]">
+        <Skeleton className="h-72 rounded-card" />
+        <Skeleton className="h-72 rounded-card" />
+      </div>
+    </div>
+  );
+}
+
 export function ContractListSkeleton() {
   return (
     <div className="flex flex-col gap-4" aria-busy="true" aria-label="กำลังโหลดรายการสัญญา">

@@ -25,20 +25,20 @@ describe("normalizeTaxId / formatTaxId", () => {
 
 describe("parseCustomer", () => {
   it("ข้อมูลครบ → ตัดช่องว่าง ค่าว่างเป็น null", () => {
-    const r = parseCustomer(form({ companyName: "  บริษัท  ตัวอย่าง จำกัด ", taxId: "", customerGroup: "", address: "  ", status: "ACTIVE" }));
+    const r = parseCustomer(form({ companyName: "  บริษัท  ตัวอย่าง จำกัด ", taxId: "", customerGroup: "", address: "  ", regionId: "", provinceId: "" }));
     expect(r).toEqual({
       ok: true,
-      data: { companyName: "บริษัท ตัวอย่าง จำกัด", taxId: null, customerGroup: null, address: null, status: "ACTIVE" },
+      data: { companyName: "บริษัท ตัวอย่าง จำกัด", taxId: null, customerGroup: null, address: null, regionId: null, provinceId: null },
     });
   });
-  it("ไม่ส่งสถานะ → ACTIVE", () => {
-    const r = parseCustomer(form({ companyName: "บริษัท ตัวอย่าง จำกัด", customerGroup: "VSPP" }));
-    expect(r.ok && r.data).toMatchObject({ status: "ACTIVE", customerGroup: "VSPP" });
+  it("รับเขต/จังหวัด และไม่มีช่องสถานะ (คำนวณจากสัญญา)", () => {
+    const r = parseCustomer(form({ companyName: "บริษัท ตัวอย่าง จำกัด", customerGroup: "VSPP", regionId: "r1", provinceId: "p1", status: "INACTIVE" }));
+    expect(r.ok && r.data).toEqual({ companyName: "บริษัท ตัวอย่าง จำกัด", taxId: null, customerGroup: "VSPP", address: null, regionId: "r1", provinceId: "p1" });
   });
   it("รวมข้อผิดพลาดหลายช่อง", () => {
-    const r = parseCustomer(form({ companyName: "", taxId: "123", customerGroup: "XX", status: "NOPE" }));
+    const r = parseCustomer(form({ companyName: "", taxId: "123", customerGroup: "XX" }));
     expect(r.ok).toBe(false);
-    if (!r.ok) expect(Object.keys(r.errors).sort()).toEqual(["companyName", "customerGroup", "status", "taxId"]);
+    if (!r.ok) expect(Object.keys(r.errors).sort()).toEqual(["companyName", "customerGroup", "taxId"]);
   });
 });
 

@@ -1,8 +1,8 @@
 import "server-only";
-import type { ContactRole, ContractStatus, CustomerGroup, CustomerStatus } from "@/generated/prisma/enums";
+import type { ContactRole, ContractStatus, CustomerGroup } from "@/generated/prisma/enums";
 import { fromDbDate, sum } from "@/lib/billing";
 import { db } from "@/lib/db";
-import { currentMonthly, filterCustomers, type CustomerListItem, type CustomerQuery, type RegionRef } from "./compute";
+import { currentMonthly, deriveStatus, filterCustomers, type CustomerListItem, type CustomerQuery, type DerivedStatus, type RegionRef } from "./compute";
 
 export type { CustomerListItem, CustomerQuery, RegionRef };
 
@@ -35,14 +35,14 @@ export type CustomerDetail = {
   taxId: string | null;
   customerGroup: CustomerGroup | null;
   address: string | null;
-  status: CustomerStatus;
+  status: DerivedStatus;
   createdAt: Date;
   updatedAt: Date;
   contacts: { id: string; name: string; role: ContactRole; phone: string | null; email: string | null }[];
   contracts: ContractRow[];
   segments: SegmentRow[];
+  /** เขต/จังหวัดที่กรอกเองในข้อมูลลูกค้า ถ้าไม่ได้กรอก = ที่หาจากช่วงสาย Fiber ในสัญญา */
   regions: RegionRef[];
-  /** จังหวัดของช่วงสายที่ลูกค้าใช้ */
   provinces: string[];
 };
 
@@ -81,6 +81,7 @@ export async function listCustomers(query: CustomerQuery, now: Date = new Date()
   const rows = await db.customer.findMany({
     orderBy: { companyName: "asc" },
     include: {
+      region: true,
       _count: { select: { contacts: { where: COORDINATOR_ROLES } } },
       contracts: { include: { region: true, revisions: latestRevisionInclude } },
       ductBookings: { select: { subDuct: { select: { mainDuct: { select: { route: { select: { region: true } } } } } } } },
@@ -110,12 +111,12 @@ export async function listCustomers(query: CustomerQuery, now: Date = new Date()
       companyName: c.companyName,
       taxId: c.taxId,
       customerGroup: c.customerGroup,
-      status: c.status,
+      status: deriveStatus(c.contracts.map((k) => k.status)),
       contactCount: c._count.contacts,
       contractCount: c.contracts.length,
       activeContractCount: active,
       monthlyTotal: sum(monthly).toFixed(2),
-      regions: [...regions.values()].sort((a, b) => a.index - b.index),
+      regions: c.region ? [regionRef(c.region)] : [...regions.values()].sort((a, b) => a.index - b.index),
     };
   });
 
@@ -127,6 +128,8 @@ export async function getCustomer(id: string, now: Date = new Date()): Promise<C
   const c = await db.customer.findUnique({
     where: { id },
     include: {
+      region: true,
+      province: true,
       contacts: { where: COORDINATOR_ROLES, orderBy: [{ role: "asc" }, { name: "asc" }] },
       contracts: { orderBy: { contractNo: "asc" }, include: { revisions: latestRevisionInclude } },
     },
@@ -186,13 +189,33 @@ export async function getCustomer(id: string, now: Date = new Date()): Promise<C
     taxId: c.taxId,
     customerGroup: c.customerGroup,
     address: c.address,
-    status: c.status,
+    status: deriveStatus(c.contracts.map((k) => k.status)),
     createdAt: c.createdAt,
     updatedAt: c.updatedAt,
     contacts: c.contacts.map((x) => ({ id: x.id, name: x.name, role: x.role, phone: x.phone, email: x.email })),
     contracts,
     segments: [...segments.values()].sort((a, b) => (a.region?.index ?? 99) - (b.region?.index ?? 99) || a.nodeA.localeCompare(b.nodeA, "th")),
-    regions: [...regions.values()].sort((a, b) => a.index - b.index),
-    provinces: [...provinces].sort((a, b) => a.localeCompare(b, "th")),
+    regions: c.region ? [regionRef(c.region)] : [...regions.values()].sort((a, b) => a.index - b.index),
+    provinces: c.province ? [c.province.name] : [...provinces].sort((a, b) => a.localeCompare(b, "th")),
+  };
+}
+
+export type LocationOptions = {
+  regions: (RegionRef & { id: string })[];
+  /** จังหวัดเรียงตามชื่อ พร้อมเขตปริยาย (ราชบุรีบางอำเภออยู่คนละเขต → ผู้ใช้เปลี่ยนเขตเองได้) */
+  provinces: { id: string; name: string; defaultRegionId: string; regionIds: string[] }[];
+};
+
+/** ตัวเลือกเขต/จังหวัดสำหรับฟอร์มลูกค้า */
+export async function loadLocationOptions(): Promise<LocationOptions> {
+  const [regions, provinces] = await Promise.all([
+    db.region.findMany({ orderBy: { sortOrder: "asc" } }),
+    db.province.findMany({ select: { id: true, name: true, defaultRegionId: true, districtOverrides: { select: { regionId: true } } } }),
+  ]);
+  return {
+    regions: regions.map((r) => ({ id: r.id, ...regionRef(r) })),
+    provinces: provinces
+      .map((p) => ({ id: p.id, name: p.name, defaultRegionId: p.defaultRegionId, regionIds: [...new Set([p.defaultRegionId, ...p.districtOverrides.map((o) => o.regionId)])] }))
+      .sort((a, b) => a.name.localeCompare(b.name, "th")),
   };
 }

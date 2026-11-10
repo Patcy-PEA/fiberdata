@@ -3,31 +3,36 @@
 import { useActionState, useEffect, useRef } from "react";
 import type { FormState } from "@/app/(app)/customers/actions";
 import { buttonVariants } from "@/components/ui/button";
-import type { CustomerGroup, CustomerStatus } from "@/generated/prisma/enums";
-import { CUSTOMER_GROUPS, CUSTOMER_STATUSES } from "@/lib/customers/labels";
+import type { CustomerGroup } from "@/generated/prisma/enums";
+import type { LocationOptions } from "@/lib/customers/load";
+import { CUSTOMER_GROUPS } from "@/lib/customers/labels";
 import { formatTaxId } from "@/lib/customers/validate";
 import { cn } from "@/lib/utils";
 import { CancelButton, serializeForm } from "./cancel-button";
 import { Field, fieldProps, FormMessage, inputCls } from "./form-bits";
+import { LocationFields } from "./location-fields";
 
 export type CustomerFormValues = {
   companyName: string;
   taxId: string | null;
   customerGroup: CustomerGroup | null;
   address: string | null;
-  status: CustomerStatus;
+  regionId: string | null;
+  provinceId: string | null;
 };
 
-const EMPTY: CustomerFormValues = { companyName: "", taxId: null, customerGroup: null, address: null, status: "ACTIVE" };
+const EMPTY: CustomerFormValues = { companyName: "", taxId: null, customerGroup: null, address: null, regionId: null, provinceId: null };
 
 export function CustomerForm({
   action,
   initial = EMPTY,
   cancelHref,
   submitLabel,
+  locations,
 }: {
   action: (prev: FormState, fd: FormData) => Promise<FormState>;
   initial?: CustomerFormValues;
+  locations: LocationOptions;
   cancelHref: string;
   submitLabel: string;
 }) {
@@ -106,21 +111,12 @@ export function CustomerForm({
         />
       </Field>
 
-      <fieldset className="flex flex-col gap-2">
-        <legend className="mb-1.5 text-sm font-medium">สถานะ</legend>
-        <div className="flex flex-wrap gap-2">
-          {CUSTOMER_STATUSES.map((s) => (
-            <label
-              key={s.value}
-              className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-control border border-input bg-surface px-4 text-sm has-checked:border-brand-purple has-checked:bg-brand-purple-soft has-checked:font-semibold has-checked:text-primary has-focus-visible:ring-2 has-focus-visible:ring-ring"
-            >
-              <input type="radio" name="status" value={s.value} defaultChecked={val("status", initial.status) === s.value} className="accent-primary" />
-              {s.label}
-            </label>
-          ))}
-        </div>
-        {e.status && <p className="text-[13px] text-danger">{e.status}</p>}
-      </fieldset>
+      <LocationFields
+        options={locations}
+        initialRegionId={val("regionId", initial.regionId ?? "")}
+        initialProvinceId={val("provinceId", initial.provinceId ?? "")}
+        errors={{ regionId: e.regionId, provinceId: e.provinceId }}
+      />
 
       <div className="flex flex-wrap justify-end gap-2 border-t border-divider pt-5">
         <CancelButton href={cancelHref} isDirty={isDirty} />

@@ -1,14 +1,23 @@
-import type { CustomerGroup, CustomerStatus } from "@/generated/prisma/enums";
+import type { ContractStatus, CustomerGroup } from "@/generated/prisma/enums";
 import { fromDbDate } from "@/lib/billing";
 
 export type RegionRef = { code: string; office: string; index: number };
+
+/** สถานะลูกค้าคำนวณจากสัญญา (ไม่ได้กรอกเอง) */
+export type DerivedStatus = "ACTIVE" | "INACTIVE" | "NONE";
+
+/** มีสัญญาใช้งานอย่างน้อย 1 ฉบับ → ใช้งาน; มีสัญญาแต่ไม่มีฉบับที่ใช้งาน → ยกเลิกสัญญา; ยังไม่มีสัญญา → NONE */
+export function deriveStatus(contractStatuses: ContractStatus[]): DerivedStatus {
+  if (contractStatuses.includes("ACTIVE")) return "ACTIVE";
+  return contractStatuses.length ? "INACTIVE" : "NONE";
+}
 
 export type CustomerListItem = {
   id: string;
   companyName: string;
   taxId: string | null;
   customerGroup: CustomerGroup | null;
-  status: CustomerStatus;
+  status: DerivedStatus;
   contactCount: number;
   contractCount: number;
   activeContractCount: number;

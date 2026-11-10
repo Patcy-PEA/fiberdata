@@ -1,12 +1,12 @@
 import { regionBg } from "@/components/dashboard/tone";
-import type { ContractStatus, CustomerStatus } from "@/generated/prisma/enums";
-import type { RegionRef } from "@/lib/customers/compute";
+import type { ContractStatus } from "@/generated/prisma/enums";
+import type { DerivedStatus, RegionRef } from "@/lib/customers/compute";
 import { CONTRACT_STATUS_LABEL, STATUS_LABEL } from "@/lib/customers/labels";
 import { cn } from "@/lib/utils";
 
 const pill = "inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium whitespace-nowrap";
 
-export function CustomerStatusBadge({ status }: { status: CustomerStatus }) {
+export function CustomerStatusBadge({ status }: { status: DerivedStatus }) {
   return (
     <span className={cn(pill, status === "ACTIVE" ? "bg-success/10 text-success" : "bg-divider text-ink-muted")}>
       <span aria-hidden="true" className={cn("size-1.5 rounded-full", status === "ACTIVE" ? "bg-success" : "bg-ink-subtle")} />

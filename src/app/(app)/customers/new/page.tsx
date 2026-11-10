@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { CustomerForm } from "@/components/customers/customer-form";
 import { PageHeader } from "@/components/shell/page-header";
 import { getCurrentUser } from "@/lib/auth";
+import { loadLocationOptions } from "@/lib/customers/load";
 import { createCustomer } from "../actions";
 import { ReadOnlyNotice } from "@/components/customers/read-only";
 
@@ -13,7 +14,7 @@ async function NewCustomerForm() {
   await connection();
   const user = await getCurrentUser();
   if (user.role !== "KBT") return <ReadOnlyNotice />;
-  return <CustomerForm action={createCustomer} cancelHref="/customers" submitLabel="บันทึกลูกค้า" />;
+  return <CustomerForm action={createCustomer} cancelHref="/customers" submitLabel="บันทึกลูกค้า" locations={await loadLocationOptions()} />;
 }
 
 export default function NewCustomerPage() {

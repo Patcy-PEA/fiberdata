@@ -31,19 +31,29 @@ async function taxIdTaken(tx: TX, taxId: string | null, exceptId?: string) {
 
 const TAX_TAKEN: FieldErrors = { taxId: "เลขประจำตัวผู้เสียภาษีนี้มีในระบบแล้ว" };
 
+/** เขต/จังหวัดที่เลือกต้องมีอยู่จริง */
+async function locationErrors(tx: TX, d: { regionId: string | null; provinceId: string | null }): Promise<FieldErrors | null> {
+  const errors: FieldErrors = {};
+  if (d.regionId && !(await tx.region.findUnique({ where: { id: d.regionId }, select: { id: true } }))) errors.regionId = "เขตไม่ถูกต้อง";
+  if (d.provinceId && !(await tx.province.findUnique({ where: { id: d.provinceId }, select: { id: true } }))) errors.provinceId = "จังหวัดไม่ถูกต้อง";
+  return Object.keys(errors).length ? errors : null;
+}
+
 export async function createCustomer(_prev: FormState, fd: FormData): Promise<FormState> {
   const actor = await kbtActor();
   if (!actor) return NO_PERMISSION;
   const parsed = parseCustomer(fd);
   if (!parsed.ok) return { errors: parsed.errors, values: valuesOf(fd) };
 
-  const id = await auditedTransaction(actor, async (tx) => {
-    if (await taxIdTaken(tx, parsed.data.taxId)) return null;
+  const result = await auditedTransaction(actor, async (tx) => {
+    const loc = await locationErrors(tx, parsed.data);
+    if (loc) return { errors: loc };
+    if (await taxIdTaken(tx, parsed.data.taxId)) return { errors: TAX_TAKEN };
     const c = await tx.customer.create({ data: parsed.data, select: { id: true } });
-    return c.id;
+    return { id: c.id };
   });
-  if (!id) return { errors: TAX_TAKEN, values: valuesOf(fd) };
-  redirect(`/customers/${id}`);
+  if ("errors" in result) return { errors: result.errors, values: valuesOf(fd) };
+  redirect(`/customers/${result.id}`);
 }
 
 export async function updateCustomer(id: string, _prev: FormState, fd: FormData): Promise<FormState> {
@@ -54,12 +64,14 @@ export async function updateCustomer(id: string, _prev: FormState, fd: FormData)
 
   const result = await auditedTransaction(actor, async (tx) => {
     if (!(await tx.customer.findUnique({ where: { id }, select: { id: true } }))) return "missing" as const;
-    if (await taxIdTaken(tx, parsed.data.taxId, id)) return "taken" as const;
+    const loc = await locationErrors(tx, parsed.data);
+    if (loc) return loc;
+    if (await taxIdTaken(tx, parsed.data.taxId, id)) return TAX_TAKEN;
     await tx.customer.update({ where: { id }, data: parsed.data });
     return "ok" as const;
   });
   if (result === "missing") return { message: "ไม่พบลูกค้ารายนี้ อาจถูกลบไปแล้ว" };
-  if (result === "taken") return { errors: TAX_TAKEN, values: valuesOf(fd) };
+  if (result !== "ok") return { errors: result, values: valuesOf(fd) };
   redirect(`/customers/${id}`);
 }
 

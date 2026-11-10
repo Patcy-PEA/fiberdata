@@ -98,7 +98,7 @@ function Stats({ c }: { c: CustomerDetail }) {
             ))}
           </div>
         ) : (
-          <p className="text-sm text-ink-subtle">ยังไม่มีเส้นทาง Fiber ในสัญญา</p>
+          <p className="text-sm text-ink-subtle">ยังไม่ระบุ</p>
         )}
       </div>
     </div>

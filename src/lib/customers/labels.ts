@@ -1,5 +1,6 @@
 /** ป้ายภาษาไทยของ enum ฝั่งลูกค้า (ใช้ได้ทั้ง server และ client) */
-import type { ContactRole, CustomerGroup, CustomerStatus } from "@/generated/prisma/enums";
+import type { ContactRole, CustomerGroup } from "@/generated/prisma/enums";
+import type { DerivedStatus } from "./compute";
 
 export const CUSTOMER_GROUPS: { value: CustomerGroup; label: string }[] = [
   { value: "ELECTRICITY_USER", label: "ผู้ใช้ไฟฟ้า" },
@@ -10,9 +11,11 @@ export const CUSTOMER_GROUPS: { value: CustomerGroup; label: string }[] = [
   { value: "VSPP", label: "VSPP" },
 ];
 
-export const CUSTOMER_STATUSES: { value: CustomerStatus; label: string }[] = [
+/** สถานะลูกค้า — คำนวณจากสัญญา (deriveStatus) */
+export const CUSTOMER_STATUSES: { value: DerivedStatus; label: string }[] = [
   { value: "ACTIVE", label: "ใช้งาน" },
   { value: "INACTIVE", label: "ยกเลิกสัญญา" },
+  { value: "NONE", label: "ยังไม่มีสัญญา" },
 ];
 
 /** ลำดับตาม REQUIREMENTS §3 — ผู้ลงนาม/พยานเป็น role แยก */

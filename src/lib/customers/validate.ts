@@ -2,8 +2,8 @@
  * ตรวจและแปลงข้อมูลจากฟอร์มลูกค้า/ผู้ประสานงาน (pure — มี unit test)
  * ค่าว่างแปลงเป็น null เพื่อเก็บลงฟิลด์ optional
  */
-import type { ContactRole, CustomerGroup, CustomerStatus } from "@/generated/prisma/enums";
-import { CONTACT_ROLES, CUSTOMER_GROUPS, CUSTOMER_STATUSES } from "./labels";
+import type { ContactRole, CustomerGroup } from "@/generated/prisma/enums";
+import { CONTACT_ROLES, CUSTOMER_GROUPS } from "./labels";
 
 export type FieldErrors = Partial<Record<string, string>>;
 export type Parsed<T> = { ok: true; data: T } | { ok: false; errors: FieldErrors };
@@ -13,7 +13,9 @@ export type CustomerInput = {
   taxId: string | null;
   customerGroup: CustomerGroup | null;
   address: string | null;
-  status: CustomerStatus;
+  /** เขต/จังหวัดของลูกค้า (ไม่บังคับ) — action ตรวจว่ามีอยู่จริงในฐานข้อมูล; สถานะไม่อยู่ในฟอร์ม เพราะคำนวณจากสัญญา */
+  regionId: string | null;
+  provinceId: string | null;
 };
 
 export type ContactInput = {
@@ -67,11 +69,11 @@ export function parseCustomer(src: Source): Parsed<CustomerInput> {
   const address = orNull(textBlock(src, "address"));
   if (address && address.length > 1000) errors.address = "ที่อยู่ยาวเกิน 1,000 ตัวอักษร";
 
-  const status = oneOf(CUSTOMER_STATUSES, text(src, "status") || "ACTIVE");
-  if (!status) errors.status = "สถานะไม่ถูกต้อง";
+  const regionId = orNull(text(src, "regionId"));
+  const provinceId = orNull(text(src, "provinceId"));
 
   if (Object.keys(errors).length) return { ok: false, errors };
-  return { ok: true, data: { companyName, taxId, customerGroup, address, status: status! } };
+  return { ok: true, data: { companyName, taxId, customerGroup, address, regionId, provinceId } };
 }
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

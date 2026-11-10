@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { currentMonthly, filterCustomers, type CustomerListItem } from "./compute";
+import { currentMonthly, deriveStatus, filterCustomers, type CustomerListItem } from "./compute";
 
 const d = (s: string) => new Date(`${s}T00:00:00Z`);
 // บ.23/2567 ครั้งที่ 2: 2 ระยะ
@@ -51,5 +51,17 @@ describe("filterCustomers", () => {
     expect(ids({ group: "OPERATOR" })).toEqual(["b"]);
     expect(ids({ region: "กฟฉ.3" })).toEqual(["a"]);
     expect(ids({ status: "INACTIVE" })).toEqual(["c"]);
+  });
+});
+
+describe("deriveStatus", () => {
+  it("มีสัญญาใช้งาน → ACTIVE", () => {
+    expect(deriveStatus(["EXPIRED", "ACTIVE"])).toBe("ACTIVE");
+  });
+  it("มีสัญญาแต่ไม่มีฉบับใช้งาน → INACTIVE (ยกเลิกสัญญา)", () => {
+    expect(deriveStatus(["CANCELLED", "EXPIRED"])).toBe("INACTIVE");
+  });
+  it("ยังไม่มีสัญญา → NONE", () => {
+    expect(deriveStatus([])).toBe("NONE");
   });
 });

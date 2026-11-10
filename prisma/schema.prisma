@@ -133,6 +133,7 @@ model Region {
   fiberSegments     FiberSegment[]
   conduitRoutes     ConduitRoute[]
   contracts         Contract[]
+  customers         Customer[]
 }
 
 /// จังหวัด → เขตปริยาย; ถ้าบางอำเภออยู่คนละเขต (ราชบุรี) ใช้ DistrictRegionOverride
@@ -143,6 +144,7 @@ model Province {
   defaultRegion   Region @relation(fields: [defaultRegionId], references: [id])
 
   districtOverrides DistrictRegionOverride[]
+  customers         Customer[]
 }
 
 /// เช่น ราชบุรี/บ้านโป่ง → กฟก.3 (อำเภออื่นของราชบุรี → กฟต.1 ตาม defaultRegion)
@@ -182,6 +184,11 @@ model Customer {
   taxId         String?        @unique
   customerGroup CustomerGroup?
   address       String?
+  /// เขต/จังหวัดของลูกค้า (กรอกเอง) — ถ้าว่าง หน้าลูกค้าใช้ค่าที่หาจากช่วงสาย Fiber ในสัญญา
+  regionId      String?
+  region        Region?        @relation(fields: [regionId], references: [id])
+  provinceId    String?
+  province      Province?      @relation(fields: [provinceId], references: [id])
   status        CustomerStatus @default(ACTIVE)
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt

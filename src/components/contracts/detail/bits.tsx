@@ -56,3 +56,6 @@ export function termLabel(start: string | null, end: string | null, empty = "—
 }
 
 export const pill = "inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium whitespace-nowrap";
+
+/** 0 → "ต้นฉบับ", n → "ครั้งที่ n" */
+export const revisionLabel = (n: number) => (n === 0 ? "ต้นฉบับ" : `ครั้งที่ ${n}`);

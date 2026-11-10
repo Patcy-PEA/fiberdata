@@ -1,6 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
-import { fromDbDate, Money, monthsBetween, sum, type YearMonth } from "@/lib/billing";
+import { formatBaht, fromDbDate, Money, monthsBetween, sum, type YearMonth } from "@/lib/billing";
 import { formatDateTimeBE, formatDmyBE, formatFullDateTh, formatRelativeTh } from "@/lib/format";
 import {
   aggregateRevenue,
@@ -284,7 +284,7 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
     rows: newThisYear.map((c) => ({
       label: c.contractNo,
       label2: c.customerName,
-      value: `${fmtBaht(currentMonthly(c))}/เดือน`,
+      value: `${formatBaht(currentMonthly(c))} บาท/เดือน`,
       sub: `${c.regionCodes.join(", ") || "ไม่ระบุเขต"} · ลงนาม ${formatDmyBE(c.signedDate)}`,
     })),
     emptyRowsText: "ยังไม่มีสัญญาใหม่ในขอบเขตนี้",
@@ -299,7 +299,7 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
   const contractRow = (c: ContractIn): DetailRow => ({
     label: c.contractNo,
     label2: c.customerName,
-    value: currentMonthly(c).isZero() ? "—" : `${fmtBaht(currentMonthly(c))}/เดือน`,
+    value: currentMonthly(c).isZero() ? "—" : `${formatBaht(currentMonthly(c))} บาท/เดือน`,
     sub: [c.status === "ACTIVE" ? (isNearExpiry(c.endDate, todayIso) ? "ใกล้ครบกำหนด" : "ใช้งาน") : c.status === "CANCELLED" ? "ยกเลิก" : "หมดอายุ", ...servicesOf(c)].join(" · "),
   });
   // ตามเขต: แสดงครบ 12 เขต + สัญญาที่ยังระบุเขตไม่ได้
@@ -483,7 +483,7 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
     .sort((a, b) => endMonthly(b).comparedTo(endMonthly(a)) || a.contractNo.localeCompare(b.contractNo, "th"))
     .map((c) => ({
       ...contractRow(c),
-      value: endMonthly(c).isZero() ? "—" : `${fmtBaht(endMonthly(c))}/เดือน`,
+      value: endMonthly(c).isZero() ? "—" : `${formatBaht(endMonthly(c))} บาท/เดือน`,
     }));
   let provinces = "รวมทุกเขต กฟภ. (กฟก. · กฟฉ. · กฟต. · กฟน.)";
   if (cardReg) {

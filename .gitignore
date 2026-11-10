@@ -48,3 +48,7 @@ next-env.d.ts
 # เอกสารสัญญาจริง (PDF ขนาดใหญ่) — ไม่เก็บใน git; ข้อมูลที่ถอดแล้วอยู่ใน data/contracts/
 /exampledata/
 
+
+# ไฟล์แนบที่อัปโหลด + งานของ superpowers
+/storage/
+/.superpowers/

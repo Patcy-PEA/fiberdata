@@ -74,7 +74,7 @@ export function Contacts({
 
       {contacts.length === 0 ? (
         <p className="px-5 py-8 text-center text-sm text-ink-muted">
-          ยังไม่ได้บันทึกผู้ประสานงาน ผู้ลงนาม หรือพยาน
+          ยังไม่ได้บันทึกผู้ประสานงาน
           {canEdit && " — กด “เพิ่มผู้ประสานงาน”"}
         </p>
       ) : (

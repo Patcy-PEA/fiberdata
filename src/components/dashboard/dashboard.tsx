@@ -233,7 +233,7 @@ export function Dashboard({ view }: { view: DashboardView }) {
         </div>
       </div>
 
-      <DetailPanel panel={panel} onClose={() => setPanelKey(null)} />
+      <DetailPanel panel={panel} onClose={() => setPanelKey(null)} onNavigate={setPanelKey} />
     </>
   );
 }

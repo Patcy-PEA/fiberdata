@@ -24,7 +24,7 @@ export type DetailPanel = {
   title: string;
   subtitle: string;
   big?: { label: string; value: string; exact?: string };
-  chart?: { title: string; aria: string; tone: Tone; bars: { label: string; display: string; pct: number; active: boolean }[] };
+  chart?: { title: string; aria: string; tone: Tone; bars: { label: string; display: string; pct: number; active: boolean; /** กดแท่งแล้วเปิด panel นี้ */ panelKey?: string }[] };
   diff?: { before: string; after: string };
   rowsTitle?: string;
   rows?: DetailRow[];

@@ -84,7 +84,16 @@ function RowList({ rows }: { rows: DetailRow[] }) {
 }
 
 /** แผงรายละเอียดเลื่อนจากขวา 440px (DESIGN.md: Dashboard ข้อ 3) */
-export function DetailPanel({ panel, onClose }: { panel: Panel | null; onClose: () => void }) {
+export function DetailPanel({
+  panel,
+  onClose,
+  onNavigate,
+}: {
+  panel: Panel | null;
+  onClose: () => void;
+  /** เปลี่ยนไป panel อื่นโดยไม่ปิดแผง (เช่น กดแท่งเดือนในกราฟ) */
+  onNavigate?: (key: string) => void;
+}) {
   return (
     <Sheet open={!!panel} onOpenChange={(o) => !o && onClose()}>
       <SheetContent
@@ -119,20 +128,47 @@ export function DetailPanel({ panel, onClose }: { panel: Panel | null; onClose: 
               {panel.chart && (
                 <div>
                   <h3 className="mb-3 text-sm font-semibold">{panel.chart.title}</h3>
-                  <div role="img" aria-label={panel.chart.aria} className="flex h-[150px] items-end gap-2 border-b border-border pb-1">
-                    {panel.chart.bars.map((b) => (
-                      <div key={b.label} className="flex h-full flex-1 flex-col items-center justify-end gap-1.5">
-                        <span className="text-xs text-ink-muted">{b.display}</span>
-                        <span
-                          className={cn("block w-full max-w-[34px] rounded-t-md rounded-b-[2px]", b.active ? TONE_BG[panel.chart!.tone] : "bg-brand-purple-tint")}
-                          style={{ height: `${b.pct}%` }}
-                        />
-                      </div>
-                    ))}
+                  <div
+                    role={panel.chart.bars.some((b) => b.panelKey) ? "group" : "img"}
+                    aria-label={panel.chart.aria}
+                    className="flex h-[150px] items-end gap-2 border-b border-border pb-1"
+                  >
+                    {panel.chart.bars.map((b) => {
+                      const inner = (
+                        <>
+                          <span className={cn("text-xs", b.active ? "font-semibold text-ink" : "text-ink-muted")}>{b.display}</span>
+                          <span
+                            className={cn(
+                              "block w-full max-w-[34px] rounded-t-md rounded-b-[2px] transition-colors",
+                              b.active ? TONE_BG[panel.chart!.tone] : "bg-brand-purple-tint",
+                              b.panelKey && !b.active && "group-hover:bg-brand-purple/30",
+                            )}
+                            style={{ height: `${b.pct}%` }}
+                          />
+                        </>
+                      );
+                      const cls = "flex h-full flex-1 flex-col items-center justify-end gap-1.5";
+                      return b.panelKey && onNavigate ? (
+                        <button
+                          key={b.label}
+                          type="button"
+                          aria-label={`ดูรายได้เดือน ${b.label} (${b.display})`}
+                          aria-current={b.active ? "true" : undefined}
+                          onClick={() => onNavigate(b.panelKey!)}
+                          className={cn(cls, "group cursor-pointer rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring")}
+                        >
+                          {inner}
+                        </button>
+                      ) : (
+                        <div key={b.label} className={cls}>
+                          {inner}
+                        </div>
+                      );
+                    })}
                   </div>
                   <div className="mt-1.5 flex gap-2" aria-hidden="true">
                     {panel.chart.bars.map((b) => (
-                      <span key={b.label} className="flex-1 text-center text-xs text-ink-muted">
+                      <span key={b.label} className={cn("flex-1 text-center text-xs", b.active ? "font-semibold text-ink" : "text-ink-muted")}>
                         {b.label}
                       </span>
                     ))}

@@ -153,7 +153,6 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
   const ytdMonths = monthsBetween(`${toCE(kYear)}-01`, ym);
   const ytd = sum(ytdMonths.map(revOf));
   const last6 = monthsBetween(from, ym).slice(-6);
-  const groups = groupTotals(revenue.get(ym));
 
   const cardScoped = contracts.filter((c) => !cardReg || c.regionCodes.includes(cardReg.code));
   const cardRevenue = aggregateRevenue(perContract, cardScoped.map((c) => c.id));
@@ -215,7 +214,15 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
 
   // ───── panels ─────
   const panels: Record<string, DetailPanel> = {};
-  const chart = (vals: Money[], labels: string[], tone: Tone, title: string, aria: string): DetailPanel["chart"] => {
+  const chart = (
+    vals: Money[],
+    labels: string[],
+    tone: Tone,
+    title: string,
+    aria: string,
+    opts: { active?: number; keys?: string[] } = {},
+  ): DetailPanel["chart"] => {
+    const activeIdx = opts.active ?? vals.length - 1;
     const max = Math.max(...vals.map((v) => v.toNumber()), 0.0001);
     return {
       title,
@@ -225,15 +232,16 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
         label: labels[i],
         display: fmtShort(v).replace("฿", ""),
         pct: Math.max(3, Math.round((v.toNumber() / max) * 100)),
-        active: i === vals.length - 1,
+        active: i === activeIdx,
+        panelKey: opts.keys?.[i],
       })),
     };
   };
-  const svcRows = (amounts: Record<ServiceGroup, Money>, total: Money): DetailRow[] =>
+  const svcRows = (amounts: Record<ServiceGroup, Money>, total: Money, of = "รายได้เดือนนี้"): DetailRow[] =>
     SERVICE_GROUPS.map((g) => ({
       label: g.label,
       value: fmtBaht(amounts[g.key]),
-      sub: `${pct(amounts[g.key].toNumber(), total.toNumber())}% ของรายได้เดือนนี้`,
+      sub: `${pct(amounts[g.key].toNumber(), total.toNumber())}% ของ${of}`,
       barPct: pct(amounts[g.key].toNumber(), total.toNumber()),
       tone: GROUP_TONE[g.key],
     }));
@@ -241,16 +249,37 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
     "ยอดเรียกเก็บตามตารางค่าบริการในสัญญา (ไม่รวม VAT)" +
     (warnings.length ? ` · มี ${warnings.length} ระยะที่ยังไม่มีวันที่จึงไม่นับรวม` : "");
 
-  panels.rev = {
-    eyebrow: "รายได้",
-    title: `รายได้เดือน ${monthLabel(ym)}`,
-    subtitle: regionLabel,
-    big: { label: "ยอดเรียกเก็บ (ไม่รวม VAT)", value: fmtBaht(cur) },
-    chart: chart(last6.map(revOf), last6.map((m) => MONTHS_TH[Number(m.slice(5)) - 1]), "navy", "แนวโน้ม 6 เดือน (ล้านบาท / พันบาท)", `รายได้ 6 เดือนล่าสุด: ${last6.map((m) => `${monthLabel(m)} ${fmtShort(revOf(m))}`).join(", ")}`),
-    rowsTitle: "แยกตามประเภทบริการ",
-    rows: svcRows(groups, cur),
-    note: dataNote,
+  // รายได้รายเดือน: กดแท่งในกราฟเพื่อดูเดือนอื่น (panel "rev" = เดือนปัจจุบัน, "rev:YYYY-MM" = เดือนอื่น)
+  const revKey = (m: YearMonth) => (m === ym ? "rev" : `rev:${m}`);
+  const shortMonth = (m: YearMonth) => MONTHS_TH[Number(m.slice(5)) - 1];
+  const revPanel = (m: YearMonth): DetailPanel => {
+    const total = revOf(m);
+    const idx = last6.indexOf(m);
+    const prevM = monthsBetween(from, m).at(-2);
+    const change = prevM ? pctChange(total, revOf(prevM)) : null;
+    return {
+      eyebrow: "รายได้",
+      title: `รายได้เดือน ${monthLabel(m)}`,
+      subtitle: regionLabel,
+      big: { label: "ยอดเรียกเก็บ (ไม่รวม VAT)", value: fmtBaht(total) },
+      chart: chart(
+        last6.map(revOf),
+        last6.map(shortMonth),
+        "navy",
+        "แนวโน้ม 6 เดือน — กดแท่งเพื่อดูเดือนนั้น",
+        `รายได้ 6 เดือนล่าสุด: ${last6.map((x) => `${monthLabel(x)} ${fmtShortTh(revOf(x))}`).join(", ")}`,
+        { active: idx, keys: last6.map(revKey) },
+      ),
+      rowsTitle: "แยกตามประเภทบริการ",
+      rows: svcRows(groupTotals(revenue.get(m)), total, m === ym ? "รายได้เดือนนี้" : `รายได้เดือน ${shortMonth(m)}`),
+      kv:
+        change === null
+          ? undefined
+          : [{ k: "เทียบเดือนก่อน", v: `${change >= 0 ? "+" : ""}${change.toFixed(1)}%` }],
+      note: dataNote,
+    };
   };
+  for (const m of new Set([...last6, ...ytdMonths])) panels[revKey(m)] = revPanel(m);
 
   const ytdVals = ytdMonths.map(revOf);
   const ytdGroups = ytdMonths.reduce(
@@ -267,7 +296,7 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
     title: `รายได้สะสมปี ${kYear}`,
     subtitle: `ม.ค. – ${MONTHS_TH[kMonth - 1]} · ${regionLabel}`,
     big: { label: "รวมสะสม", value: fmtBaht(ytd) },
-    chart: chart(ytdVals, ytdMonths.map((m) => MONTHS_TH[Number(m.slice(5)) - 1]), "gold", "รายได้รายเดือน", `รายได้รายเดือนปี ${kYear}`),
+    chart: chart(ytdVals, ytdMonths.map(shortMonth), "gold", "รายได้รายเดือน — กดแท่งเพื่อดูเดือนนั้น", `รายได้รายเดือนปี ${kYear}`, { keys: ytdMonths.map(revKey) }),
     kv: [
       { k: "เฉลี่ยต่อเดือน", v: fmtShort(ytd.dividedBy(ytdMonths.length)) },
       { k: "เดือนสูงสุด", v: MONTHS_TH[Number(ytdMonths[maxIdx].slice(5)) - 1] },

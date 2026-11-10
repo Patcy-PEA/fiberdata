@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { ContractStatusBadge, CustomerStatusBadge, RegionBadge } from "@/components/customers/badges";
+import { ContractStatusBadge, RegionBadge } from "@/components/customers/badges";
 import { DeleteCustomer } from "@/components/customers/delete-customer";
 import { Contacts } from "@/components/customers/contacts";
 import { DetailSkeleton } from "@/components/customers/skeleton";
@@ -52,14 +52,11 @@ function CompanyInfo({ c }: { c: CustomerDetail }) {
       <h2 id="info-title" className="mb-4 text-[17px] font-semibold">
         ข้อมูลบริษัท
       </h2>
-      <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-4">
+      <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
         <Info label="เลขประจำตัวผู้เสียภาษี">{c.taxId ? <span className="tabular-nums">{formatTaxId(c.taxId)}</span> : <Empty />}</Info>
         <Info label="กลุ่มลูกค้า">{c.customerGroup ? GROUP_LABEL[c.customerGroup] : <Empty />}</Info>
-        <Info label="สถานะ">
-          <CustomerStatusBadge status={c.status} />
-        </Info>
         <Info label="จังหวัด">{c.provinces.length ? c.provinces.join(", ") : <Empty>—</Empty>}</Info>
-        <Info label="ที่อยู่" className="sm:col-span-2 lg:col-span-4">
+        <Info label="ที่อยู่" className="sm:col-span-2 lg:col-span-3">
           {c.address ? <span className="whitespace-pre-line">{c.address}</span> : <Empty />}
         </Info>
       </dl>

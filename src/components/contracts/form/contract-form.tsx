@@ -39,6 +39,7 @@ type Props = {
   | { mode: "revise"; nextRevisionNo: number; previous: RevisionInput[]; initialPhases: PhaseDraft[] }
 );
 
+/** ระยะเวลาชำระไม่แสดงในฟอร์ม — ใช้ค่าตั้งต้น 45 วันเสมอ (REQUIREMENTS §5) */
 const EMPTY_HEADER: ContractHeaderDraft = { contractNo: "", customerId: "", guaranteeType: "E_LG", regionId: "", autoRenewYears: "3", paymentDays: "45", note: "" };
 
 export function ContractForm(props: Props) {
@@ -120,9 +121,6 @@ export function ContractForm(props: Props) {
                 </Field>
                 <Field id="autoRenewYears" label="ต่ออายุอัตโนมัติ (ปี)" error={errors.autoRenewYears}>
                   <input {...fp("autoRenewYears", errors)} value={header.autoRenewYears} onChange={(e) => setHeader({ ...header, autoRenewYears: e.target.value })} inputMode="numeric" className={cn(field, "tabular-nums")} />
-                </Field>
-                <Field id="paymentDays" label="ระยะเวลาชำระ (วัน)" hint="นับจากรับใบแจ้งหนี้" error={errors.paymentDays}>
-                  <input {...fp("paymentDays", errors)} value={header.paymentDays} onChange={(e) => setHeader({ ...header, paymentDays: e.target.value })} inputMode="numeric" className={cn(field, "tabular-nums")} />
                 </Field>
                 <Field id="documentRefs" label="เอกสารอ้างอิง" hint="คั่นด้วย , หรือขึ้นบรรทัดใหม่" error={errors.documentRefs} className="sm:col-span-2">
                   <input {...fp("documentRefs", errors)} value={rev.documentRefs} onChange={(e) => setRev({ ...rev, documentRefs: e.target.value })} maxLength={500} className={field} />

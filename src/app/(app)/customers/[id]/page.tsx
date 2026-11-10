@@ -205,7 +205,7 @@ async function CustomerContent({ params }: { params: PageProps<"/customers/[id]"
   const canEdit = user.role === "KBT";
 
   const actions = canEdit && (
-    <Link href={`/customers/${c.id}/edit`} className={buttonVariants({ variant: "outline", size: "lg" })}>
+    <Link href={`/customers/${c.id}/edit`} className={buttonVariants({ size: "lg" })}>
       <Pencil aria-hidden="true" /> แก้ไข
     </Link>
   );

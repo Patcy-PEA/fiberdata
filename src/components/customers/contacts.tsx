@@ -30,6 +30,16 @@ export type Contact = {
 
 const SIGNING: ContactRole[] = ["SIGNATORY", "WITNESS"];
 
+/** สีประจำบทบาท — ใช้สีเขตใน token (ตัวอักษรเข้มบนพื้นจาง อ่านง่าย ≥ 4.5:1); เขียนเต็มเพื่อให้ Tailwind สแกนเจอ */
+const ROLE_TONE: Record<ContactRole, string> = {
+  COORDINATOR: "bg-region-3/8 text-region-3",
+  OPERATIONS: "bg-region-2/8 text-region-2",
+  FINANCE: "bg-region-9/8 text-region-9",
+  CONTRACT: "bg-region-6/8 text-region-6",
+  SIGNATORY: "bg-divider text-ink-muted",
+  WITNESS: "bg-divider text-ink-muted",
+};
+
 const iconBtn =
   "flex size-10 items-center justify-center rounded-control text-ink-muted outline-none hover:bg-brand-purple-soft hover:text-primary focus-visible:ring-2 focus-visible:ring-ring";
 
@@ -85,7 +95,7 @@ export function Contacts({
               className="flex items-start gap-3 rounded-xl px-3 py-2.5 hover:bg-brand-purple-soft/60"
             >
               <div
-                className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-purple-tint text-sm font-semibold text-primary"
+                className={cn("flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold", ROLE_TONE[c.role])}
                 aria-hidden="true"
               >
                 {c.name
@@ -95,7 +105,7 @@ export function Contacts({
               <div className="min-w-0 flex-1">
                 <p className="font-medium break-words">{c.name}</p>
                 <p className="mt-0.5">
-                  <span className="inline-flex h-6 items-center rounded-full bg-brand-gold/15 px-2.5 text-xs font-medium text-primary">
+                  <span className={cn("inline-flex h-6 items-center rounded-full px-2.5 text-xs font-medium", ROLE_TONE[c.role])}>
                     {CONTACT_ROLE_LABEL[c.role]}
                   </span>
                 </p>

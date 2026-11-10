@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, Search, X } from "lucide-react";
+import { ChevronDown, Search } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { selectTrigger } from "@/components/dashboard/filters";
@@ -46,7 +46,7 @@ export function ContractFilters({ regions }: { regions: RegionRef[] }) {
   const status = CONTRACT_STATUS_FILTERS.find((s) => s.value === params.get("s"));
   const region = regions.find((r) => r.code === params.get("r"));
   const service = SERVICE_TYPES.find((s) => s.value === params.get("t"));
-  const any = !!(params.get("q") || status || region || service);
+  // ไม่มีปุ่ม "ล้างตัวกรอง" — ล้างทีละช่องด้วยตัวเลือก "ทุก…" ใน dropdown และปุ่ม × ของช่องค้นหา
 
   return (
     <div className={cn("flex flex-wrap items-center gap-2", pending && "opacity-70")} aria-busy={pending}>
@@ -114,24 +114,6 @@ export function ContractFilters({ regions }: { regions: RegionRef[] }) {
           ))}
         </DropdownMenuContent>
       </DropdownMenu>
-
-      {/* แสดงเฉพาะเมื่อมีตัวกรอง — ไม่จองที่ไว้ แถวตัวกรองจึงกว้างเต็มเท่าตาราง (ช่องค้นหาหดลงเมื่อปุ่มนี้ปรากฏ) */}
-      <button
-        type="button"
-        disabled={!any}
-        aria-hidden={!any}
-        tabIndex={any ? 0 : -1}
-        onClick={() => {
-          setQ("");
-          set({ q: null, s: null, r: null, t: null });
-        }}
-        className={cn(
-          "flex min-h-10 items-center gap-1.5 rounded-control px-3 text-sm font-medium text-primary outline-none hover:bg-brand-purple-soft focus-visible:ring-2 focus-visible:ring-ring",
-          !any && "hidden",
-        )}
-      >
-        <X className="size-3.5" aria-hidden="true" /> ล้างตัวกรอง
-      </button>
     </div>
   );
 }

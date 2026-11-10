@@ -3,14 +3,14 @@ import Link from "next/link";
 import { NavIcon } from "@/components/shell/nav-icon";
 import type { CustomerListItem } from "@/lib/customers/compute";
 import { GROUP_LABEL } from "@/lib/customers/labels";
-import { fmtBaht } from "@/lib/dashboard/format";
+import { formatBaht } from "@/lib/billing";
 import { CustomerStatusBadge, GroupChip, RegionBadge } from "./badges";
 import { TruncatedName } from "./truncated-name";
 
 const USERS_ICON =
   "M9 4.8a3.2 3.2 0 1 0 0 6.4a3.2 3.2 0 1 0 0-6.4M3.5 20c0-3.3 2.5-5.5 5.5-5.5s5.5 2.2 5.5 5.5M17 6.4a2.6 2.6 0 1 0 0 5.2M15.5 14.2c2.6.3 4.5 2.2 4.5 5.3";
 
-const COLS = "xl:grid xl:grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,.9fr)_72px_176px_100px_20px] xl:items-center xl:gap-4";
+const COLS = "xl:grid xl:grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,.9fr)_72px_200px_100px_20px] xl:items-center xl:gap-4";
 
 export function CustomerList({ items, total, filtered }: { items: CustomerListItem[]; total: number; filtered: boolean }) {
   if (!items.length) {
@@ -66,8 +66,8 @@ export function CustomerList({ items, total, filtered }: { items: CustomerListIt
               </p>
               <p className="text-sm whitespace-nowrap tabular-nums xl:text-center">
                 <span className="text-ink-muted xl:hidden">ค่าบริการ </span>
-                <span className="font-semibold whitespace-nowrap text-primary">{fmtBaht(c.monthlyTotal)}</span>
-                <span className="text-ink-muted">/เดือน</span>
+                <span className="font-semibold whitespace-nowrap text-primary">{formatBaht(c.monthlyTotal)}</span>
+                <span className="text-ink-muted"> บาท/เดือน</span>
               </p>
               <span className="hidden xl:block xl:text-center">
                 <CustomerStatusBadge status={c.status} />

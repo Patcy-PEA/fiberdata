@@ -10,12 +10,11 @@ import { Contacts } from "@/components/customers/contacts";
 import { DetailSkeleton } from "@/components/customers/skeleton";
 import { PageHeader } from "@/components/shell/page-header";
 import { buttonVariants } from "@/components/ui/button";
-import { sum } from "@/lib/billing";
+import { formatBaht, sum } from "@/lib/billing";
 import { getCurrentUser } from "@/lib/auth";
 import { getCustomer, type ContractRow, type CustomerDetail, type SegmentRow } from "@/lib/customers/load";
 import { GROUP_LABEL } from "@/lib/customers/labels";
 import { formatTaxId } from "@/lib/customers/validate";
-import { fmtBaht } from "@/lib/dashboard/format";
 import { formatDateTimeBE, formatDmyBE } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { deleteCustomer } from "../actions";
@@ -76,7 +75,7 @@ function Stats({ c }: { c: CustomerDetail }) {
   const monthly = sum(active.map((k) => k.monthlyTotal ?? "0"));
   const stats = [
     { label: "สัญญาที่ใช้งาน", value: `${active.length}`, unit: c.contracts.length > active.length ? `จาก ${c.contracts.length} ฉบับ` : "ฉบับ" },
-    { label: "ค่าบริการรวม", value: fmtBaht(monthly), unit: "/เดือน" },
+    { label: "ค่าบริการรวม", value: formatBaht(monthly), unit: "บาท/เดือน" },
   ];
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -135,8 +134,8 @@ function Contracts({ rows, companyName }: { rows: ContractRow[]; companyName: st
                 <p className="text-sm">
                   {k.monthlyTotal ? (
                     <>
-                      <span className="font-semibold text-primary">{fmtBaht(k.monthlyTotal)}</span>
-                      <span className="text-ink-muted">/เดือน</span>
+                      <span className="font-semibold text-primary">{formatBaht(k.monthlyTotal)}</span>
+                      <span className="text-ink-muted"> บาท/เดือน</span>
                     </>
                   ) : (
                     <Empty>ยังไม่มีรายการบริการ</Empty>

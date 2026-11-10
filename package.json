@@ -16,7 +16,8 @@
     "db:reset": "prisma migrate reset --force",
     "db:studio": "prisma studio",
     "notify:run": "tsx scripts/notifications.ts",
-    "contracts:check": "tsx scripts/validate-contracts.ts"
+    "contracts:check": "tsx scripts/validate-contracts.ts",
+    "files:cleanup": "tsx scripts/cleanup-uploads.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

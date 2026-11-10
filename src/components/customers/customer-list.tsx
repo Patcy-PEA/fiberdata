@@ -6,6 +6,7 @@ import { GROUP_LABEL } from "@/lib/customers/labels";
 import { formatTaxId } from "@/lib/customers/validate";
 import { fmtBaht } from "@/lib/dashboard/format";
 import { CustomerStatusBadge, GroupChip, RegionBadge } from "./badges";
+import { TruncatedName } from "./truncated-name";
 
 const USERS_ICON =
   "M9 4.8a3.2 3.2 0 1 0 0 6.4a3.2 3.2 0 1 0 0-6.4M3.5 20c0-3.3 2.5-5.5 5.5-5.5s5.5 2.2 5.5 5.5M17 6.4a2.6 2.6 0 1 0 0 5.2M15.5 14.2c2.6.3 4.5 2.2 4.5 5.3";
@@ -44,7 +45,9 @@ export function CustomerList({ items, total, filtered }: { items: CustomerListIt
               className={`group relative flex flex-col gap-2.5 px-5 py-4 outline-none transition-colors hover:bg-brand-purple-soft focus-visible:bg-brand-purple-soft focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset ${COLS}`}
             >
               <div className="min-w-0 pr-8 xl:pr-0">
-                <p className="truncate font-semibold text-primary">{c.companyName}</p>
+                <p className="font-semibold text-primary">
+                  <TruncatedName name={c.companyName} />
+                </p>
                 <p className="mt-0.5 text-[13px] text-ink-muted">
                   {c.taxId ? `เลขผู้เสียภาษี ${formatTaxId(c.taxId)}` : "ยังไม่ระบุเลขผู้เสียภาษี"}
                   <span className="text-ink-subtle"> · ผู้ประสานงาน {c.contactCount} คน</span>

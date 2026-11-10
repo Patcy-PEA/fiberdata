@@ -11,7 +11,7 @@ const UNIT: Record<ServiceType, string> = {
   SUBMARINE: "เส้นทาง",
   OPGW: "เส้นทาง",
   WAVELENGTH: "เส้นทาง",
-  BANDWIDTH: "เส้นทาง",
+  BANDWIDTH: "วงจร",
   SITE: "รายการ",
   CONDUIT: "เส้นทาง",
 };

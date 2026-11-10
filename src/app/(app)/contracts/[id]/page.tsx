@@ -15,7 +15,7 @@ import { ContractDetailSkeleton } from "@/components/contracts/skeleton";
 import { PageHeader } from "@/components/shell/page-header";
 import { getCurrentUser } from "@/lib/auth";
 import { getContract } from "@/lib/contracts/load-detail";
-import { changeSummary, groupServices, pickView, previousPhase } from "@/lib/contracts/view";
+import { changeSummary, currentMonthlyTotal, groupServices, pickView, previousPhase } from "@/lib/contracts/view";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "สัญญา · Fiber Data" };
@@ -42,7 +42,8 @@ async function ContractContent({ params, searchParams }: PageProps<"/contracts/[
   const canEdit = user.role === "KBT";
   const today = todayIso();
 
-  const { revision, phase, effective } = pickView(c.revisions, today, { rev: one(sp.rev), phase: one(sp.phase) });
+  const cancelled = c.status === "CANCELLED";
+  const { revision, phase, effective } = pickView(c.revisions, today, { rev: one(sp.rev), phase: one(sp.phase) }, { cancelled });
   const prev = revision && phase ? previousPhase(c.revisions, revision.revisionNo, phase.phaseNo) : null;
   const summary = phase && revision && revision.revisionNo > 0 ? changeSummary(phase, prev) : null;
   const services = phase ? groupServices(phase, revision && revision.revisionNo > 0 ? prev : null, c.id) : null;
@@ -63,7 +64,7 @@ async function ContractContent({ params, searchParams }: PageProps<"/contracts/[
       <BackLink />
       <PageHeader title={c.contractNo} />
       <div className="flex flex-col gap-5">
-        <ContractHeader c={c} />
+        <ContractHeader c={{ ...c, monthlyTotal: currentMonthlyTotal(c.revisions, today, { cancelled }) ?? c.monthlyTotal }} />
 
         {revision && effective && (
           <VersionPicker
@@ -72,7 +73,7 @@ async function ContractContent({ params, searchParams }: PageProps<"/contracts/[
               revisionNo: r.revisionNo,
               revisionType: r.revisionType,
               signedDate: r.signedDate,
-              monthly: pickView(c.revisions, today, { rev: String(r.revisionNo) }).phase?.monthlyTotal ?? "0",
+              monthly: pickView(c.revisions, today, { rev: String(r.revisionNo) }, { cancelled }).phase?.monthlyTotal ?? "0",
             }))}
             selected={revision.revisionNo}
             effective={effective}

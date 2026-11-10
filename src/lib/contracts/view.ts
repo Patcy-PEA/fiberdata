@@ -9,9 +9,11 @@ export type EffectiveVersion = { revisionNo: number; state: VersionState; starts
 
 const byRevDesc = (a: RevisionRow, b: RevisionRow) => b.revisionNo - a.revisionNo;
 
-export function effectiveVersion(revisions: RevisionRow[], today: string): EffectiveVersion {
+export function effectiveVersion(revisions: RevisionRow[], today: string, opts?: { cancelled?: boolean }): EffectiveVersion {
   if (!revisions.length) return null;
   const highest = [...revisions].sort(byRevDesc)[0];
+  // สัญญาที่ยกเลิกแล้วไม่มีฉบับที่มีผลอยู่
+  if (opts?.cancelled) return { revisionNo: highest.revisionNo, state: "ENDED", startsOn: null };
   let segments;
   try {
     segments = buildTimeline(revisions).segments;
@@ -20,8 +22,9 @@ export function effectiveVersion(revisions: RevisionRow[], today: string): Effec
   }
   const hit = segments.find((s) => s.start <= today && today <= s.end);
   if (hit) return { revisionNo: hit.revisionNo ?? highest.revisionNo, state: "EFFECTIVE", startsOn: null };
-  const starts = segments.filter((s) => s.revisionNo === highest.revisionNo).map((s) => s.start).sort();
-  if (starts.length && starts[0] > today) return { revisionNo: highest.revisionNo, state: "NOT_STARTED", startsOn: starts[0] };
+  // ยังไม่มีผล = ฉบับสูงสุดมีช่วงที่เริ่มหลังวันนี้ (รวมกรณีมีช่องว่างระหว่างระยะ)
+  const upcoming = segments.filter((s) => s.revisionNo === highest.revisionNo && s.start > today).map((s) => s.start).sort();
+  if (upcoming.length) return { revisionNo: highest.revisionNo, state: "NOT_STARTED", startsOn: upcoming[0] };
   return { revisionNo: highest.revisionNo, state: "ENDED", startsOn: null };
 }
 
@@ -34,13 +37,18 @@ function defaultPhase(phases: PhaseRow[], today: string): PhaseRow | null {
   return upcoming ?? sorted[sorted.length - 1];
 }
 
-export function pickView(revisions: RevisionRow[], today: string, q: { rev?: string; phase?: string }) {
-  const effective = effectiveVersion(revisions, today);
+export function pickView(revisions: RevisionRow[], today: string, q: { rev?: string; phase?: string }, opts?: { cancelled?: boolean }) {
+  const effective = effectiveVersion(revisions, today, opts);
   const wanted = q.rev != null && q.rev !== "" ? revisions.find((r) => String(r.revisionNo) === q.rev) : undefined;
   const revision = wanted ?? (effective ? (revisions.find((r) => r.revisionNo === effective.revisionNo) ?? null) : null);
   const wantedPhase = q.phase != null && q.phase !== "" ? revision?.phases.find((p) => String(p.phaseNo) === q.phase) : undefined;
   const phase = revision ? (wantedPhase ?? defaultPhase(revision.phases, today)) : null;
-  return { revision, phase, isEffective: !!revision && !!effective && revision.revisionNo === effective.revisionNo, effective };
+  return { revision, phase, isEffective: !!revision && effective?.state === "EFFECTIVE" && revision.revisionNo === effective.revisionNo, effective };
+}
+
+/** ค่าบริการ/เดือน "ปัจจุบัน" ของหัวสัญญา: ระยะของฉบับที่มีผลอยู่จริง; ไม่มีฉบับที่มีผล → ระยะที่ pickView เลือกจากฉบับสูงสุด */
+export function currentMonthlyTotal(revisions: RevisionRow[], today: string, opts?: { cancelled?: boolean }): string | null {
+  return pickView(revisions, today, {}, opts).phase?.monthlyTotal ?? null;
 }
 
 export type ServiceGroupKind = "ROUTE" | "WAVELENGTH" | "BANDWIDTH" | "SITE" | "CONDUIT";
@@ -76,9 +84,28 @@ const RATE_UNIT: Record<ServiceGroupKind, string> = {
 
 const bahtLabel = (v: string) => formatBaht(v).replace(/\.00$/, "");
 
+/**
+ * กุญแจเทียบรายการระหว่างครั้ง = ประเภท + ต้นทาง + ปลายทาง (ไม่ใส่ fiberSegmentId โดยตั้งใจ:
+ * การผูกช่วงสายภายหลังไม่ควรทำให้รายการเดิมถูกมองเป็น "ใหม่")
+ */
 export function lineKey(l: LineItemRow): string {
   const norm = (s: string | null) => (s ?? "").trim().toLowerCase();
-  return `${l.serviceType}|${norm(l.fiberSegmentId ?? l.origin)}|${norm(l.destination)}`;
+  return `${l.serviceType}|${norm(l.origin)}|${norm(l.destination)}`;
+}
+
+/** รายการใน `lines` ที่ไม่มีคู่ใน `others` — เทียบแบบ multiset (กุญแจเดียวกัน 2 แถว vs 3 แถว → เหลือ 1) */
+function unmatched(lines: LineItemRow[], others: LineItemRow[]): LineItemRow[] {
+  const left = new Map<string, number>();
+  for (const o of others) left.set(lineKey(o), (left.get(lineKey(o)) ?? 0) + 1);
+  return lines.filter((l) => {
+    const k = lineKey(l);
+    const n = left.get(k) ?? 0;
+    if (n > 0) {
+      left.set(k, n - 1);
+      return false;
+    }
+    return true;
+  });
 }
 
 export function serviceHref(l: LineItemRow, contractId: string): string {
@@ -103,7 +130,7 @@ function rateLabelOf(kind: ServiceGroupKind, lines: LineItemRow[]): string | nul
 }
 
 export function groupServices(phase: PhaseRow, previous: PhaseRow | null, contractId: string): { groups: ServiceGroup[]; total: string } {
-  const prevKeys = previous ? new Set(previous.lineItems.map(lineKey)) : null;
+  const newIds = previous ? new Set(unmatched(phase.lineItems, previous.lineItems).map((l) => l.id)) : null;
   const types = [...new Set(phase.lineItems.map((l) => l.serviceType))].sort((a, b) => SERVICE_ORDER[a] - SERVICE_ORDER[b]);
   const all = sum(phase.lineItems.map((l) => l.monthlyAmount));
   const gap = D(phase.monthlyTotal).minus(all);
@@ -117,7 +144,7 @@ export function groupServices(phase: PhaseRow, previous: PhaseRow | null, contra
       kind,
       label: SERVICE_TYPE_LABEL[serviceType],
       rateLabel: rateLabelOf(kind, lines),
-      rows: lines.map((line) => ({ line, isNew: prevKeys ? !prevKeys.has(lineKey(line)) : false, href: serviceHref(line, contractId) })),
+      rows: lines.map((line) => ({ line, isNew: newIds ? newIds.has(line.id) : false, href: serviceHref(line, contractId) })),
       maintenance,
       subtotal: sum([...lines.map((l) => l.monthlyAmount), maintenance ?? 0]).toFixed(2),
     };
@@ -144,11 +171,9 @@ function countByType(lines: LineItemRow[]): TypeCount[] {
 
 export function changeSummary(cur: PhaseRow, prev: PhaseRow | null) {
   if (!prev) return null;
-  const prevKeys = new Set(prev.lineItems.map(lineKey));
-  const curKeys = new Set(cur.lineItems.map(lineKey));
   return {
-    added: countByType(cur.lineItems.filter((l) => !prevKeys.has(lineKey(l)))),
-    removed: countByType(prev.lineItems.filter((l) => !curKeys.has(lineKey(l)))),
+    added: countByType(unmatched(cur.lineItems, prev.lineItems)),
+    removed: countByType(unmatched(prev.lineItems, cur.lineItems)),
     monthly: D(cur.monthlyTotal).eq(D(prev.monthlyTotal)) ? null : { from: prev.monthlyTotal, to: cur.monthlyTotal },
   };
 }

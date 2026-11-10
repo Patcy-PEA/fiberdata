@@ -83,5 +83,5 @@ export async function reviseContract(contractId: string, _prev: ContractFormStat
   if (!out) return FAILED;
   if ("errors" in out) return { errors: out.errors };
   if ("message" in out) return { message: out.message };
-  redirect(`/contracts/${contractId}?tab=revisions`);
+  redirect(`/contracts/${contractId}${out.revisionNo != null ? `?rev=${out.revisionNo}` : ""}`);
 }

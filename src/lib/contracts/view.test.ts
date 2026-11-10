@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ServiceType } from "@/generated/prisma/enums";
 import type { LineItemRow, PhaseRow, RevisionRow } from "./load-detail";
-import { changeSummary, effectiveVersion, groupServices, lineKey, pickView, previousPhase, serviceHref } from "./view";
+import { changeSummary, currentMonthlyTotal, effectiveVersion, groupServices, lineKey, pickView, previousPhase, serviceHref } from "./view";
 
 let seq = 0;
 function ln(type: ServiceType, origin: string, dest: string | null, qty: number | null, km: number | null, rate: number | null, amount: string, extra: Partial<LineItemRow> = {}): LineItemRow {
@@ -58,9 +58,29 @@ describe("effectiveVersion", () => {
     const r = [rev(1, "AMENDMENT", [phase(1, "2027-01-01", "2028-12-31", "2.00")]), rev(0, "ORIGINAL", [phase(1, "2025-10-01", "2028-12-31", "1.00")])];
     expect(effectiveVersion(r, TODAY)).toMatchObject({ revisionNo: 0, state: "EFFECTIVE" });
   });
+  it("gap between phases with a later phase starting → NOT_STARTED with that date", () => {
+    const r = [rev(0, "ORIGINAL", [phase(1, "2025-01-01", "2026-10-31", "1.00"), phase(2, "2027-02-01", "2028-12-31", "2.00")])];
+    expect(effectiveVersion(r, TODAY)).toEqual({ revisionNo: 0, state: "NOT_STARTED", startsOn: "2027-02-01" });
+  });
+  it("cancelled contract is never EFFECTIVE", () => {
+    const r = [rev(0, "ORIGINAL", [phase(1, "2025-01-01", "2028-12-31", "1.00")])];
+    expect(effectiveVersion(r, TODAY, { cancelled: true })).toEqual({ revisionNo: 0, state: "ENDED", startsOn: null });
+    expect(pickView(r, TODAY, {}, { cancelled: true }).isEffective).toBe(false);
+  });
   it("falls back to highest revision ENDED when timeline throws", () => {
     const r = [rev(1, "AMENDMENT", [phase(1, "2026-01-01", "2028-12-31", "2.00")]), rev(0, "ORIGINAL", [phase(1, "2025-01-01", "2025-06-30", "1.00"), phase(2, "2025-06-01", "2026-12-31", "1.00")])];
     expect(effectiveVersion(r, TODAY)).toEqual({ revisionNo: 1, state: "ENDED", startsOn: null });
+  });
+});
+
+describe("currentMonthlyTotal", () => {
+  it("uses the effective revision, not a newer one starting next year", () => {
+    const r = [rev(1, "AMENDMENT", [phase(1, "2027-01-01", "2028-12-31", "999.00")]), rev(0, "ORIGINAL", [phase(1, "2025-01-01", "2028-12-31", "111.00")])];
+    expect(currentMonthlyTotal(r, TODAY)).toBe("111.00");
+  });
+  it("falls back to highest revision when nothing is in force; null when no revisions", () => {
+    expect(currentMonthlyTotal([rev(0, "ORIGINAL", [phase(1, "2024-01-01", "2025-12-31", "5.00")])], TODAY)).toBe("5.00");
+    expect(currentMonthlyTotal([], TODAY)).toBeNull();
   });
 });
 
@@ -142,6 +162,22 @@ describe("changeSummary", () => {
     expect(s.monthly).toEqual({ from: "1197499.80", to: "1602449.80" });
     expect(changeSummary(cur, null)).toBeNull();
   });
+  it("counts as multiset: 2 identical circuits → 3 is one new row", () => {
+    const mk = () => ln("BANDWIDTH", "A", "B", 1, null, 1, "1.00");
+    const prev = phase(1, null, null, "2", [mk(), mk()]);
+    const cur = phase(2, null, null, "3", [mk(), mk(), mk()]);
+    expect(changeSummary(cur, prev)!.added).toEqual([{ serviceType: "BANDWIDTH", count: 1 }]);
+    expect(changeSummary(cur, prev)!.removed).toEqual([]);
+    const rows = groupServices(cur, prev, "c1").groups[0].rows;
+    expect(rows.filter((r) => r.isNew)).toHaveLength(1);
+  });
+  it("binding a fiber segment later is not a change", () => {
+    const prev = phase(1, null, null, "1", [ln("DARK_FIBER", "a", "b", 1, 1, 1, "1.00")]);
+    const cur = phase(2, null, null, "1", [ln("DARK_FIBER", "a", "b", 1, 1, 1, "1.00", { fiberSegmentId: "SEG1" })]);
+    const s = changeSummary(cur, prev)!;
+    expect(s.added).toEqual([]);
+    expect(s.removed).toEqual([]);
+  });
 });
 
 describe("previousPhase", () => {
@@ -152,9 +188,9 @@ describe("previousPhase", () => {
 });
 
 describe("lineKey / serviceHref", () => {
-  it("normalises and prefers segment id", () => {
+  it("normalises; segment id is not part of the key", () => {
     expect(lineKey(ln("SITE", " AbC ", " X ", 1, null, 1, "1"))).toBe("SITE|abc|x");
-    expect(lineKey(ln("DARK_FIBER", "a", "b", 1, 1, 1, "1", { fiberSegmentId: "SEG1" }))).toBe("DARK_FIBER|seg1|b");
+    expect(lineKey(ln("DARK_FIBER", "a", "b", 1, 1, 1, "1", { fiberSegmentId: "SEG1" }))).toBe("DARK_FIBER|a|b");
   });
   it("hrefs", () => {
     expect(serviceHref(ln("DARK_FIBER", "a", "b", 1, 1, 1, "1", { fiberSegmentId: "s1" }), "c1")).toBe("/fiber/s1");

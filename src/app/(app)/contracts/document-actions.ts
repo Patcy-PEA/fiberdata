@@ -42,7 +42,7 @@ export async function attachDocument(contractId: string, _prev: DocFormState, fd
   const annexNo = kind === "ANNEX" ? Number(fd.get("annexNo")) : null;
   if (kind === "ANNEX" && !(Number.isInteger(annexNo) && annexNo! >= 1 && annexNo! <= 8)) return { message: "กรุณาระบุเลขที่ภาคผนวก 1–8" };
   const revisionId = String(fd.get("revisionId") ?? "") || null;
-  const title = String(fd.get("title") ?? "").trim() || null;
+  const title = String(fd.get("title") ?? "").trim().slice(0, 200) || null;
 
   const stored = await storeFile(fd);
   if ("message" in stored) return { message: stored.message };
@@ -64,7 +64,8 @@ export async function deleteDocument(documentId: string): Promise<DocFormState> 
   if (!actor) return NO_PERMISSION;
   const removed = await auditedTransaction(actor, (tx) => deleteDocumentTx(tx, documentId));
   if (!removed) return { message: "ไม่พบเอกสาร" };
-  await getStorage().delete(removed.fileKey);
+  // แถวถูกลบไปแล้ว — ลบไฟล์ไม่สำเร็จไม่ควรทำให้ action ล้ม (ไฟล์ค้างเก็บกวาดภายหลังได้)
+  await getStorage().delete(removed.fileKey).catch((e: unknown) => console.error("deleteDocument: ลบไฟล์ไม่สำเร็จ", removed.fileKey, e));
   refresh();
   return { ok: true };
 }

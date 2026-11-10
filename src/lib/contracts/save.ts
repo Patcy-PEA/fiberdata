@@ -11,7 +11,7 @@ import { contractValueWith, type FieldErrors, type ParsedHeader, type ParsedRevi
  * ทุกแถวสร้างด้วย create แยกทีละแถว (ไม่ใช้ nested create) เพื่อให้ audit log บันทึกครบทุกแถว
  */
 
-type Out = { id: string } | { errors: FieldErrors } | { message: string };
+type Out = { id: string; revisionNo?: number } | { errors: FieldErrors } | { message: string };
 
 export const ATTACHMENT_MISSING = "ไม่พบไฟล์ที่อัปโหลด กรุณาอัปโหลดใหม่";
 
@@ -183,5 +183,5 @@ export async function reviseContractTx(tx: TX, contractId: string, rev: ParsedRe
   });
   await applyCores(tx, contractId, needs);
   if (file) await attachToRevision(tx, file, contractId, revisionId);
-  return { id: contractId };
+  return { id: contractId, revisionNo };
 }

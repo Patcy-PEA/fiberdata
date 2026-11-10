@@ -74,6 +74,7 @@ describe.skipIf(!reachable)("สร้าง/แก้ไขสัญญา (DB)
     const df2 = (2 * Number(seg.distanceKm) * 1100).toFixed(2);
     expect(seen.dup).toEqual({ errors: { contractNo: "เลขที่สัญญานี้มีในระบบแล้ว" } });
     expect(seen.revised).toHaveProperty("id");
+    expect(seen.revised).toHaveProperty("revisionNo", 1);
     // ครั้งที่ 0 ยังอยู่ (ไม่เขียนทับ) + ครั้งที่ 1 ใหม่
     expect((seen.revisions as unknown[][]).map((r) => r.slice(0, 2))).toEqual([
       [0, "ORIGINAL"],

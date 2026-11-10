@@ -121,7 +121,19 @@ export function DetailPanel({
               {panel.big && (
                 <div className="rounded-xl bg-brand-purple-soft px-[18px] py-4">
                   <p className="mb-0.5 text-sm text-ink-muted">{panel.big.label}</p>
-                  <p className="text-[32px] font-semibold text-primary">{panel.big.value}</p>
+                  <p className="text-[32px] font-semibold text-primary tabular-nums">
+                    {(() => {
+                      // "24,142,179.01 บาท" → ตัวเลขใหญ่ + หน่วยเล็ก
+                      const m = /^(.*?)\s+((?:ล้าน)?บาท)$/.exec(panel.big.value);
+                      return m ? (
+                        <>
+                          {m[1]} <span className="text-base font-medium text-ink-muted">{m[2]}</span>
+                        </>
+                      ) : (
+                        panel.big.value
+                      );
+                    })()}
+                  </p>
                 </div>
               )}
 

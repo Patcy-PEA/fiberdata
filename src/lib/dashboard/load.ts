@@ -22,7 +22,6 @@ import {
   CUSTOMER_GROUP_LABEL,
   ENTITY_LABEL,
   FIELD_LABEL,
-  fmtBaht,
   fmtBahtTh,
   fmtShortTh,
   fmtInt,
@@ -245,7 +244,7 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
   const svcRows = (amounts: Record<ServiceGroup, Money>, total: Money, of = "รายได้เดือนนี้"): DetailRow[] =>
     SERVICE_GROUPS.map((g) => ({
       label: g.label,
-      value: fmtBaht(amounts[g.key]),
+      value: fmtBahtTh(amounts[g.key]),
       sub: `${pct(amounts[g.key].toNumber(), total.toNumber())}% ของ${of}`,
       barPct: pct(amounts[g.key].toNumber(), total.toNumber()),
       tone: GROUP_TONE[g.key],
@@ -266,7 +265,7 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
       eyebrow: "รายได้",
       title: `รายได้เดือน ${monthLabel(m)}`,
       subtitle: regionLabel,
-      big: { label: "ยอดเรียกเก็บ (ไม่รวม VAT)", value: fmtBaht(total) },
+      big: { label: "ยอดเรียกเก็บ (ไม่รวม VAT)", value: fmtBahtTh(total) },
       chart: chart(
         last6.map(revOf),
         last6.map(shortMonth),
@@ -311,7 +310,7 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
       eyebrow: "รายได้",
       title: current ? `รายได้สะสมปี ${y}` : `รายได้ปี ${y}`,
       subtitle: `ม.ค. – ${MONTHS_TH[current ? kMonth - 1 : 11]} · ${regionLabel}`,
-      big: { label: current ? "รวมสะสม" : "รวมทั้งปี", value: fmtBaht(total) },
+      big: { label: current ? "รวมสะสม" : "รวมทั้งปี", value: fmtBahtTh(total) },
       chart: chart(
         chartYears.map(yearTotal),
         chartYears.map(yearBarLabel),
@@ -421,7 +420,7 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
       subtitle: `${periodLabel} · ${cardRegionLabel}`,
       big: {
         label: `${pct(periodGroups[g.key].toNumber(), periodTotal.toNumber())}% ของรายได้${period === "month" ? "เดือนนี้" : "ในช่วงที่เลือก"}`,
-        value: fmtBaht(periodGroups[g.key]),
+        value: fmtBahtTh(periodGroups[g.key]),
       },
       chart: chart(
         chartMonths.map((m) => groupTotals(cardRevenue.get(m))[g.key]),
@@ -431,7 +430,7 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
         `แนวโน้มรายได้ ${g.label}`,
       ),
       rowsTitle: `สัญญาที่มีรายได้สูงสุด (${period === "month" ? "ต่อเดือน" : "รวมในช่วง"})`,
-      rows: top.slice(0, 5).map((x) => ({ label: x.c.contractNo, label2: x.c.customerName, value: fmtBaht(x.v), sub: x.types.join(" · ") })),
+      rows: top.slice(0, 5).map((x) => ({ label: x.c.contractNo, label2: x.c.customerName, value: fmtBahtTh(x.v), sub: x.types.join(" · ") })),
       emptyRowsText: "ไม่มีรายได้จากบริการนี้ในขอบเขตที่เลือก",
       note: dataNote,
     };
@@ -597,12 +596,12 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
       label: g.label,
       tone: GROUP_TONE[g.key],
       value: fmtShort(periodGroups[g.key]),
-      exact: fmtBaht(periodGroups[g.key]),
+      exact: fmtBahtTh(periodGroups[g.key]),
       full: fmtBahtTh(periodGroups[g.key]),
       pct: pct(periodGroups[g.key].toNumber(), totalPeriod),
     })),
     revTotal: fmtShort(periodTotal),
-    revTotalExact: fmtBaht(periodTotal),
+    revTotalExact: fmtBahtTh(periodTotal),
     revTotalFull: fmtBahtTh(periodTotal),
     core: {
       pct: coreAll.total ? `${pct(coreAll.inUse, coreAll.total)}%` : "—",

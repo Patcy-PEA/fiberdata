@@ -1,13 +1,13 @@
 "use client";
 
-import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useEffect, useRef } from "react";
 import type { FormState } from "@/app/(app)/customers/actions";
 import { buttonVariants } from "@/components/ui/button";
 import type { CustomerGroup, CustomerStatus } from "@/generated/prisma/enums";
 import { CUSTOMER_GROUPS, CUSTOMER_STATUSES } from "@/lib/customers/labels";
 import { formatTaxId } from "@/lib/customers/validate";
 import { cn } from "@/lib/utils";
+import { CancelButton, serializeForm } from "./cancel-button";
 import { Field, fieldProps, FormMessage, inputCls } from "./form-bits";
 
 export type CustomerFormValues = {
@@ -37,10 +37,18 @@ export function CustomerForm({
   const v = state.values;
   const val = (k: keyof CustomerFormValues, init: string) => v?.[k] ?? init;
   const formKey = v ? JSON.stringify(v) : "initial";
+  // ค่าตอนเปิดฟอร์มครั้งแรก — ใช้ตัดสินว่ากด "ยกเลิก" แล้วต้องถามยืนยันหรือไม่
+  const formRef = useRef<HTMLFormElement>(null);
+  const snapshot = useRef<string | null>(null);
+  useEffect(() => {
+    if (formRef.current && snapshot.current === null) snapshot.current = serializeForm(formRef.current);
+  }, []);
+  const isDirty = () => !!formRef.current && snapshot.current !== null && serializeForm(formRef.current) !== snapshot.current;
 
   return (
     <form
       key={formKey}
+      ref={formRef}
       action={formAction}
       noValidate
       className="flex max-w-[760px] flex-col gap-5 rounded-card border border-border bg-card px-5 py-6 shadow-card sm:px-7"
@@ -115,9 +123,7 @@ export function CustomerForm({
       </fieldset>
 
       <div className="flex flex-wrap justify-end gap-2 border-t border-divider pt-5">
-        <Link href={cancelHref} className={buttonVariants({ variant: "outline", size: "lg" })}>
-          ยกเลิก
-        </Link>
+        <CancelButton href={cancelHref} isDirty={isDirty} />
         <button type="submit" disabled={pending} className={buttonVariants({ size: "lg" })}>
           {pending ? "กำลังบันทึก…" : submitLabel}
         </button>

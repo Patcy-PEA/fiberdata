@@ -123,7 +123,9 @@ function ServiceCard({ g }: { g: ServiceGroup }) {
                     <div className="mt-1 flex flex-wrap items-center gap-2">
                       {r.line.cores.numbered.length > 0 && <span className="text-xs text-ink-muted tabular-nums">core {r.line.cores.numbered.join(", ")}</span>}
                       {r.line.cores.pending > 0 && (
-                        <span className={cn(pill, "h-5 bg-brand-gold/15 px-2 text-primary ring-1 ring-brand-gold ring-inset")}>รอระบุ core {r.line.cores.pending}</span>
+                        <span className={cn(pill, "h-5 bg-brand-gold/15 px-2 text-primary ring-1 ring-brand-gold ring-inset")}>
+                          รอระบุ จำนวน {r.line.cores.pending} {r.line.cores.pending === 1 ? "core" : "cores"}
+                        </span>
                       )}
                     </div>
                   )}

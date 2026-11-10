@@ -3,7 +3,6 @@ import Link from "next/link";
 import { NavIcon } from "@/components/shell/nav-icon";
 import type { CustomerListItem } from "@/lib/customers/compute";
 import { GROUP_LABEL } from "@/lib/customers/labels";
-import { formatTaxId } from "@/lib/customers/validate";
 import { fmtBaht } from "@/lib/dashboard/format";
 import { CustomerStatusBadge, GroupChip, RegionBadge } from "./badges";
 import { TruncatedName } from "./truncated-name";
@@ -48,10 +47,6 @@ export function CustomerList({ items, total, filtered }: { items: CustomerListIt
               <div className="min-w-0 pr-8 xl:pr-0">
                 <p className="font-semibold text-primary">
                   <TruncatedName name={c.companyName} />
-                </p>
-                <p className="mt-0.5 text-[13px] text-ink-muted">
-                  {c.taxId ? `เลขผู้เสียภาษี ${formatTaxId(c.taxId)}` : "ยังไม่ระบุเลขผู้เสียภาษี"}
-                  <span className="text-ink-subtle"> · ผู้ประสานงาน {c.contactCount} คน</span>
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-1.5 xl:block xl:text-center">

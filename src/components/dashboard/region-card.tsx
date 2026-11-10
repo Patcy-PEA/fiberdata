@@ -90,7 +90,7 @@ export function RegionCard({
           <h3 className="mb-1 text-base font-semibold" id="rev-title">
             รายได้ตามประเภทบริการ{" "}
             <span className="font-normal text-ink-muted">
-              (ผลรวมค่าบริการตามสัญญาที่เรียกเก็บ {view.periodLabel} ไม่รวม VAT)
+              ({view.periodLabel})
             </span>
           </h3>
           <p className="mb-2 text-sm text-ink-muted">

@@ -19,7 +19,7 @@ export function CustomerList({ items, total, filtered }: { items: CustomerListIt
         <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-2xl bg-brand-purple-tint text-primary">
           <NavIcon d={USERS_ICON} size={22} />
         </div>
-        <p className="mb-1 text-[17px] font-semibold">{filtered ? "ไม่พบลูกค้าตามตัวกรอง" : "ยังไม่มีข้อมูลลูกค้า"}</p>
+        <p className="mb-1 text-lg font-semibold">{filtered ? "ไม่พบลูกค้าตามตัวกรอง" : "ยังไม่มีข้อมูลลูกค้า"}</p>
         <p className="text-sm text-ink-muted">{filtered ? "ลองเปลี่ยนคำค้นหรือล้างตัวกรอง" : "เพิ่มลูกค้ารายแรกด้วยปุ่ม “เพิ่มลูกค้า”"}</p>
       </div>
     );
@@ -27,7 +27,7 @@ export function CustomerList({ items, total, filtered }: { items: CustomerListIt
 
   return (
     <section aria-label="รายการลูกค้า" className="overflow-hidden rounded-card border border-border bg-card shadow-card">
-      <div className={`hidden border-b border-divider bg-brand-purple-soft px-5 py-3 text-[13px] font-medium text-ink-muted ${COLS}`}>
+      <div className={`hidden border-b border-divider bg-brand-purple-soft px-5 py-3 text-sm font-medium text-ink-muted ${COLS}`}>
         <span>บริษัท</span>
         {/* หัวคอลัมน์กึ่งกลาง ข้อมูลในแถวกึ่งกลางตาม — ยกเว้นบริษัทชิดซ้าย (ชื่อยาว + บรรทัดรอง) */}
         <span className="text-center">กลุ่มลูกค้า</span>
@@ -62,7 +62,7 @@ export function CustomerList({ items, total, filtered }: { items: CustomerListIt
               </p>
               <p className="text-sm whitespace-nowrap tabular-nums xl:text-center">
                 <span className="text-ink-muted xl:hidden">ค่าบริการ </span>
-                <span className="font-semibold whitespace-nowrap text-primary">{formatBaht(c.monthlyTotal)}</span>
+                <span className="font-semibold whitespace-nowrap text-primary tabular-nums">{formatBaht(c.monthlyTotal)}</span>
                 <span className="text-ink-muted"> บาท/เดือน</span>
               </p>
               <ChevronRight
@@ -73,7 +73,7 @@ export function CustomerList({ items, total, filtered }: { items: CustomerListIt
           </li>
         ))}
       </ul>
-      <p className="border-t border-divider px-5 py-3 text-[13px] text-ink-muted">
+      <p className="border-t border-divider px-5 py-3 text-sm text-ink-muted">
         แสดง {items.length} จาก {total} ราย · ค่าบริการ = ยอดต่อเดือน ณ วันนี้ของสัญญาที่ใช้งาน (ไม่รวม VAT)
       </p>
     </section>

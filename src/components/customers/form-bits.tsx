@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 export const inputCls =
-  "w-full rounded-control border border-input bg-surface px-3.5 text-[15px] text-ink outline-none placeholder:text-ink-subtle hover:border-brand-purple/40 focus-visible:border-brand-purple focus-visible:ring-2 focus-visible:ring-ring/40 aria-invalid:border-danger aria-invalid:ring-2 aria-invalid:ring-danger/15";
+  "w-full rounded-control border border-input bg-surface px-3.5 text-base text-ink outline-none placeholder:text-ink-subtle hover:border-brand-purple/40 focus-visible:border-brand-purple focus-visible:ring-2 focus-visible:ring-ring/40 aria-invalid:border-danger aria-invalid:ring-2 aria-invalid:ring-danger/15";
 
 /** ช่องกรอก + ป้าย + ข้อความผิดพลาด (ผูก aria-describedby) */
 export function Field({
@@ -35,12 +35,12 @@ export function Field({
       </label>
       {children}
       {error ? (
-        <p id={`${id}-error`} className="text-[13px] text-danger">
+        <p id={`${id}-error`} className="text-sm text-danger">
           {error}
         </p>
       ) : (
         hint && (
-          <p id={`${id}-hint`} className="text-[13px] text-ink-muted">
+          <p id={`${id}-hint`} className="text-sm text-ink-muted">
             {hint}
           </p>
         )

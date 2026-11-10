@@ -38,8 +38,8 @@ function BackLink() {
 function Info({ label, children, className }: { label: string; children: React.ReactNode; className?: string }) {
   return (
     <div className={cn("min-w-0", className)}>
-      <dt className="mb-1 text-[13px] text-ink-muted">{label}</dt>
-      <dd className="text-[15px] break-words">{children}</dd>
+      <dt className="mb-1 text-sm text-ink-muted">{label}</dt>
+      <dd className="text-base break-words">{children}</dd>
     </div>
   );
 }
@@ -49,7 +49,7 @@ const Empty = ({ children = "ยังไม่ระบุ" }: { children?: Rea
 function CompanyInfo({ c }: { c: CustomerDetail }) {
   return (
     <section aria-labelledby="info-title" className={cn(card, "px-5 py-5 sm:px-6")}>
-      <h2 id="info-title" className="mb-4 text-[17px] font-semibold">
+      <h2 id="info-title" className="mb-4 text-lg font-semibold">
         ข้อมูลบริษัท
       </h2>
       <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -60,7 +60,7 @@ function CompanyInfo({ c }: { c: CustomerDetail }) {
           {c.address ? <span className="whitespace-pre-line">{c.address}</span> : <Empty />}
         </Info>
       </dl>
-      <p className="mt-5 border-t border-divider pt-3 text-[13px] text-ink-subtle">
+      <p className="mt-5 border-t border-divider pt-3 text-sm text-ink-subtle">
         สร้างเมื่อ {formatDateTimeBE(c.createdAt)} · แก้ไขล่าสุด {formatDateTimeBE(c.updatedAt)}
       </p>
     </section>
@@ -78,15 +78,15 @@ function Stats({ c }: { c: CustomerDetail }) {
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
       {stats.map((s) => (
         <div key={s.label} className={cn(card, "px-5 py-4")}>
-          <p className="mb-1 text-[13px] text-ink-muted">{s.label}</p>
-          <p className="text-[22px] leading-tight font-semibold text-primary">
+          <p className="mb-1 text-sm text-ink-muted">{s.label}</p>
+          <p className="text-2xl leading-tight font-semibold text-primary tabular-nums">
             {s.value} <span className="text-sm font-normal whitespace-nowrap text-ink-muted">{s.unit}</span>
           </p>
         </div>
       ))}
       {/* เขต/จังหวัด: จากช่วงสาย Fiber ในสัญญาของลูกค้า (ข้อมูลลูกค้าไม่มีเขตโดยตรง และที่อยู่มักเป็นสำนักงานใหญ่) */}
       <div className={cn(card, "px-5 py-4")}>
-        <p className="mb-1.5 text-[13px] text-ink-muted">เขตที่ใช้บริการ</p>
+        <p className="mb-1.5 text-sm text-ink-muted">เขตที่ใช้บริการ</p>
         {c.regions.length ? (
           <div className="flex flex-wrap gap-1.5">
             {c.regions.map((r) => (
@@ -105,10 +105,10 @@ function Contracts({ rows, companyName }: { rows: ContractRow[]; companyName: st
   return (
     <section aria-labelledby="contracts-title" className={card}>
       <div className="border-b border-divider px-5 py-4">
-        <h2 id="contracts-title" className="text-[17px] font-semibold">
+        <h2 id="contracts-title" className="text-lg font-semibold">
           สัญญา
         </h2>
-        <p className="text-[13px] text-ink-muted">{rows.length ? `${rows.length} ฉบับ · ค่าบริการ ณ วันนี้ ไม่รวม VAT` : "ยังไม่มีสัญญา"}</p>
+        <p className="text-sm text-ink-muted">{rows.length ? `${rows.length} ฉบับ · ค่าบริการ ณ วันนี้ ไม่รวม VAT` : "ยังไม่มีสัญญา"}</p>
       </div>
       {rows.length === 0 ? (
         <p className="px-5 py-8 text-center text-sm text-ink-muted">ลูกค้ารายนี้ยังไม่มีสัญญาในระบบ</p>
@@ -119,10 +119,10 @@ function Contracts({ rows, companyName }: { rows: ContractRow[]; companyName: st
               <div className="min-w-0 flex-1 basis-56">
                 <p className="font-semibold text-primary">
                   {k.contractNo}
-                  {k.revisionNo > 0 && <span className="ml-2 text-[13px] font-normal text-ink-muted">แก้ไขครั้งที่ {k.revisionNo}</span>}
+                  {k.revisionNo > 0 && <span className="ml-2 text-sm font-normal text-ink-muted">แก้ไขครั้งที่ {k.revisionNo}</span>}
                 </p>
-                <p className="truncate text-[13px] text-ink-muted">{companyName}</p>
-                <p className="mt-1 text-[13px] text-ink-muted tabular-nums">
+                <p className="truncate text-sm text-ink-muted">{companyName}</p>
+                <p className="mt-1 text-sm text-ink-muted tabular-nums">
                   {k.startDate ? `${formatDmyBE(k.startDate)} – ${formatDmyBE(k.endDate)}` : k.endDate ? `สิ้นสุด ${formatDmyBE(k.endDate)}` : "ยังไม่ระบุระยะเวลาสัญญา"}
                 </p>
               </div>
@@ -131,7 +131,7 @@ function Contracts({ rows, companyName }: { rows: ContractRow[]; companyName: st
                 <p className="text-sm">
                   {k.monthlyTotal ? (
                     <>
-                      <span className="font-semibold text-primary">{formatBaht(k.monthlyTotal)}</span>
+                      <span className="font-semibold text-primary tabular-nums">{formatBaht(k.monthlyTotal)}</span>
                       <span className="text-ink-muted"> บาท/เดือน</span>
                     </>
                   ) : (
@@ -151,10 +151,10 @@ function Routes({ rows }: { rows: SegmentRow[] }) {
   return (
     <section aria-labelledby="routes-title" className={card}>
       <div className="border-b border-divider px-5 py-4">
-        <h2 id="routes-title" className="text-[17px] font-semibold">
+        <h2 id="routes-title" className="text-lg font-semibold">
           เส้นทาง Fiber ที่ใช้
         </h2>
-        <p className="text-[13px] text-ink-muted">ช่วงสายตามรายการบริการของสัญญา (ฉบับแก้ไขล่าสุด)</p>
+        <p className="text-sm text-ink-muted">ช่วงสายตามรายการบริการของสัญญา (ฉบับแก้ไขล่าสุด)</p>
       </div>
       {rows.length === 0 ? (
         <p className="px-5 py-8 text-center text-sm text-ink-muted">ยังไม่มีเส้นทาง Fiber ที่ผูกกับสัญญาของลูกค้ารายนี้</p>
@@ -166,7 +166,7 @@ function Routes({ rows }: { rows: SegmentRow[] }) {
                 <p className="font-medium break-words">
                   {s.nodeA} <span className="text-ink-subtle">→</span> {s.nodeB}
                 </p>
-                <p className="mt-1 text-[13px] text-ink-muted">
+                <p className="mt-1 text-sm text-ink-muted">
                   {[s.cableType && CABLE_LABEL[s.cableType], `${Number(s.distanceKm).toLocaleString("en-US", { maximumFractionDigits: 3 })} km`, s.contractNos.join(", ")]
                     .filter(Boolean)
                     .join(" · ")}

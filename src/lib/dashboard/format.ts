@@ -13,16 +13,6 @@ export function monthLabel(ym: string): string {
   return `${MONTHS_TH[m - 1]} ${toBE(y)}`;
 }
 
-/** ย่อเงิน: ฿1.94M / ฿94K / ฿0 */
-export function fmtShort(v: MoneyInput): string {
-  const n = D(v).toNumber();
-  if (n === 0) return "฿0";
-  if (Math.abs(n) >= 1_000_000) return `฿${(n / 1_000_000).toFixed(2)}M`;
-  if (Math.abs(n) >= 1_000) return `฿${Math.round(n / 1_000).toLocaleString("en-US")}K`;
-  return `฿${n.toFixed(0)}`;
-}
-
-export const fmtBaht = (v: MoneyInput) => `฿${formatBaht(v)}`;
 /** เต็มจำนวนทศนิยม 2 ตำแหน่ง หน่วยภาษาไทย เช่น "2,000,000.50 บาท" */
 export const fmtBahtTh = (v: MoneyInput) => `${formatBaht(v)} บาท`;
 /** ย่อแบบไทย: ≥ 1 ล้าน → "2.53 ล้านบาท"; น้อยกว่านั้นแสดงเต็ม "240,000.00 บาท" */

@@ -23,7 +23,7 @@ export type DetailPanel = {
   eyebrow: string;
   title: string;
   subtitle: string;
-  big?: { label: string; value: string; exact?: string };
+  big?: { label: string; value: string };
   chart?: { title: string; aria: string; tone: Tone; bars: { label: string; display: string; pct: number; active: boolean; /** กดแท่งแล้วเปิด panel นี้ */ panelKey?: string }[] };
   diff?: { before: string; after: string };
   rowsTitle?: string;
@@ -80,9 +80,7 @@ export type DashboardView = {
   };
   kpis: Kpi[];
   /** full = เต็มทศนิยม 2 ตำแหน่ง + "บาท" */
-  services: { key: string; label: string; tone: Tone; value: string; exact: string; full: string; pct: number }[];
-  revTotal: string;
-  revTotalExact: string;
+  services: { key: string; label: string; tone: Tone; full: string; pct: number }[];
   revTotalFull: string;
   core: {
     pct: string;

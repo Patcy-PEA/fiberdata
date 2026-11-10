@@ -15,7 +15,7 @@ function RowBody({ r }: { r: DetailRow }) {
           {r.regionIndex && <span aria-hidden="true" className={cn("size-2.5 shrink-0 translate-y-px rounded-full", regionBg(r.regionIndex))} />}
           {r.label}
         </span>
-        <span className="text-sm font-semibold whitespace-nowrap">{r.value}</span>
+        <span className="text-sm font-semibold whitespace-nowrap tabular-nums">{r.value}</span>
       </div>
       {r.label2 && <p className="mt-0.5 text-sm">{r.label2}</p>}
       {r.sub && <p className="mt-0.5 text-sm text-ink-muted">{r.sub}</p>}

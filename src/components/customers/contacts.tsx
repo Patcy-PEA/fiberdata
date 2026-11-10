@@ -64,10 +64,10 @@ export function Contacts({
     >
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-divider px-5 py-4">
         <div>
-          <h2 id="contacts-title" className="text-[17px] font-semibold">
+          <h2 id="contacts-title" className="text-lg font-semibold">
             ผู้ประสานงาน
           </h2>
-          <p className="text-[13px] text-ink-muted">
+          <p className="text-sm text-ink-muted">
             {contacts.length ? `${contacts.length} คน` : "ยังไม่มีข้อมูล"}
           </p>
         </div>
@@ -109,7 +109,7 @@ export function Contacts({
                     {CONTACT_ROLE_LABEL[c.role]}
                   </span>
                 </p>
-                <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-ink-muted">
+                <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-muted">
                   {c.phone && (
                     <a
                       href={`tel:${c.phone.replace(/[^0-9+]/g, "")}`}
@@ -218,10 +218,10 @@ function ContactForm({
     >
       <div className="flex items-start gap-3 border-b border-divider px-6 pt-6 pb-[18px]">
         <div className="min-w-0 flex-1">
-          <p className="mb-1 text-[13px] font-medium text-primary">
+          <p className="mb-1 text-sm font-medium text-primary">
             {customerName}
           </p>
-          <SheetTitle className="text-[21px] leading-tight font-semibold">
+          <SheetTitle className="text-2xl leading-tight font-semibold">
             {contact ? "แก้ไขผู้ประสานงาน" : "เพิ่มผู้ประสานงาน"}
           </SheetTitle>
         </div>
@@ -278,7 +278,7 @@ function ContactForm({
             ))}
           </div>
           {e.role && (
-            <p id="role-error" className="text-[13px] text-danger">
+            <p id="role-error" className="text-sm text-danger">
               {e.role}
             </p>
           )}

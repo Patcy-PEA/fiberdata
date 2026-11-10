@@ -34,13 +34,13 @@ export function DeleteCustomer({
             <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-full bg-danger/10 text-danger" aria-hidden="true">
               <Trash2 className="size-5" />
             </div>
-            <Dialog.Title className="mb-2 text-center text-[18px] font-semibold">ยืนยันลบลูกค้านี้?</Dialog.Title>
+            <Dialog.Title className="mb-2 text-center text-lg font-semibold">ยืนยันลบลูกค้านี้?</Dialog.Title>
             <Dialog.Description className="text-center text-sm leading-relaxed text-ink-muted">
               <span className="font-medium text-ink">{companyName}</span>
               {contractCount > 0 ? ` และสัญญา ${contractCount} ฉบับที่ผูกอยู่` : ""} จะถูกลบออกจากระบบ — ประวัติการลบจะถูกบันทึกไว้
             </Dialog.Description>
             {state.message && (
-              <p role="alert" className="mt-4 rounded-lg bg-danger/5 px-3 py-2 text-[13px] text-danger">
+              <p role="alert" className="mt-4 rounded-lg bg-danger/5 px-3 py-2 text-sm text-danger">
                 {state.message}
               </p>
             )}

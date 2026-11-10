@@ -32,7 +32,7 @@ export function CancelButton({ href, isDirty }: { href: string; isDirty: () => b
     >
       <PopoverTrigger className={buttonVariants({ variant: "outline", size: "lg" })}>ยกเลิก</PopoverTrigger>
       <PopoverContent align="end" className="w-[min(320px,calc(100vw-32px))] gap-3 rounded-xl p-4 shadow-menu ring-border">
-        <PopoverTitle className="text-[15px] font-semibold">ทิ้งข้อมูลที่แก้ไข?</PopoverTitle>
+        <PopoverTitle className="text-base font-semibold">ทิ้งข้อมูลที่แก้ไข?</PopoverTitle>
         <PopoverDescription className="text-sm leading-relaxed text-ink-muted">ข้อมูลที่กรอกหรือแก้ไขในฟอร์มนี้ยังไม่ได้บันทึก ถ้าออกตอนนี้ข้อมูลจะหายไป</PopoverDescription>
         <div className="flex justify-end gap-2">
           <button type="button" onClick={() => setOpen(false)} className={buttonVariants({ variant: "outline" })}>

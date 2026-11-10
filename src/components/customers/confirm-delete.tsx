@@ -35,10 +35,10 @@ export function ConfirmDelete({
         {trigger}
       </PopoverTrigger>
       <PopoverContent align="end" className="w-[min(320px,calc(100vw-32px))] gap-3 rounded-xl p-4 shadow-menu ring-border">
-        <PopoverTitle className="text-[15px] font-semibold">{title}</PopoverTitle>
+        <PopoverTitle className="text-base font-semibold">{title}</PopoverTitle>
         <PopoverDescription className="text-sm leading-relaxed text-ink-muted">{description}</PopoverDescription>
         {state.message && (
-          <p role="alert" className="rounded-lg bg-danger/5 px-3 py-2 text-[13px] text-danger">
+          <p role="alert" className="rounded-lg bg-danger/5 px-3 py-2 text-sm text-danger">
             {state.message}
           </p>
         )}

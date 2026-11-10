@@ -160,7 +160,7 @@ export function RegionCard({
                     <span className="min-w-0 text-sm font-medium">
                       {c.label}
                     </span>
-                    <span className="text-sm font-semibold whitespace-nowrap">
+                    <span className="text-sm font-semibold whitespace-nowrap tabular-nums">
                       {c.value}
                     </span>
                   </div>

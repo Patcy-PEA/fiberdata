@@ -33,7 +33,7 @@ export function TruncatedName({ name, className }: { name: string; className?: s
   return (
     <Tooltip open={open} onOpenChange={(o) => !o && setOpen(false)}>
       <TooltipTrigger render={<span ref={ref} className={cn("block truncate", className)} />}>{name}</TooltipTrigger>
-      <TooltipContent side="top" align="start" className="max-w-[min(480px,calc(100vw-32px))] text-[13px] leading-snug whitespace-normal">
+      <TooltipContent side="top" align="start" className="max-w-[min(480px,calc(100vw-32px))] text-sm leading-snug whitespace-normal">
         {name}
       </TooltipContent>
     </Tooltip>

@@ -197,6 +197,42 @@ function Routes({ rows }: { rows: SegmentRow[] }) {
   );
 }
 
+/** ส่วนลบลูกค้า — แยกไว้ล่างสุด ห่างจากปุ่มแก้ไข เพื่อลดการกดผิด */
+function DeleteSection({ c }: { c: CustomerDetail }) {
+  const dangerBtn = cn(buttonVariants({ size: "lg" }), "bg-danger text-white hover:bg-danger/85 aria-expanded:bg-danger/85");
+  return (
+    <section aria-labelledby="delete-title" className={cn(card, "flex flex-wrap items-center gap-4 border-danger/25 px-5 py-5 sm:px-6")}>
+      <div className="min-w-0 flex-1 basis-72">
+        <h2 id="delete-title" className="mb-1 text-[17px] font-semibold text-danger">
+          ลบลูกค้า
+        </h2>
+        <p className="text-sm leading-relaxed text-ink-muted">
+          {c.deletable
+            ? "ลบข้อมูลบริษัทและผู้ประสานงานทั้งหมดออกจากระบบ — ลบได้เฉพาะลูกค้าที่ไม่มีสัญญา การจองท่อ หรือเอกสาร และประวัติการลบจะถูกบันทึกไว้"
+            : "ลูกค้ารายนี้มีสัญญา การจองท่อ หรือเอกสารผูกอยู่ จึงลบไม่ได้ — ถ้าเลิกใช้บริการแล้วให้แก้ไขสถานะเป็น “ยกเลิกสัญญา”"}
+        </p>
+      </div>
+      {c.deletable ? (
+        <ConfirmDelete
+          action={deleteCustomer.bind(null, c.id)}
+          title="ลบลูกค้ารายนี้?"
+          description={`ลบ ${c.companyName} และผู้ประสานงานทั้งหมด — ประวัติการลบจะถูกบันทึกไว้`}
+          triggerClassName={dangerBtn}
+          trigger={
+            <>
+              <Trash2 aria-hidden="true" /> ลบลูกค้า
+            </>
+          }
+        />
+      ) : (
+        <button type="button" disabled className={dangerBtn}>
+          <Trash2 aria-hidden="true" /> ลบลูกค้า
+        </button>
+      )}
+    </section>
+  );
+}
+
 async function CustomerContent({ params }: { params: PageProps<"/customers/[id]">["params"] }) {
   await connection();
   const { id } = await params;
@@ -205,24 +241,9 @@ async function CustomerContent({ params }: { params: PageProps<"/customers/[id]"
   const canEdit = user.role === "KBT";
 
   const actions = canEdit && (
-    <div className="flex gap-2">
-      <Link href={`/customers/${c.id}/edit`} className={buttonVariants({ variant: "outline", size: "lg" })}>
-        <Pencil aria-hidden="true" /> แก้ไข
-      </Link>
-      <ConfirmDelete
-        action={deleteCustomer.bind(null, c.id)}
-        blocked={!c.deletable}
-        title={c.deletable ? "ลบลูกค้ารายนี้?" : "ลบลูกค้ารายนี้ไม่ได้"}
-        description={
-          c.deletable
-            ? `ลบ ${c.companyName} และผู้ประสานงานทั้งหมด — ประวัติการลบจะถูกบันทึกไว้`
-            : "ลูกค้ารายนี้มีสัญญา การจองท่อ หรือเอกสารผูกอยู่ จึงลบไม่ได้ — ถ้าเลิกใช้บริการแล้วให้แก้ไขสถานะเป็น “ยกเลิกสัญญา”"
-        }
-        triggerLabel="ลบลูกค้า"
-        triggerClassName={cn(buttonVariants({ variant: "outline", size: "icon-lg" }), "text-danger hover:bg-danger/5 hover:text-danger")}
-        trigger={<Trash2 aria-hidden="true" />}
-      />
-    </div>
+    <Link href={`/customers/${c.id}/edit`} className={buttonVariants({ variant: "outline", size: "lg" })}>
+      <Pencil aria-hidden="true" /> แก้ไข
+    </Link>
   );
 
   return (
@@ -239,6 +260,7 @@ async function CustomerContent({ params }: { params: PageProps<"/customers/[id]"
           </div>
           <Contacts customerId={c.id} customerName={c.companyName} contacts={c.contacts} canEdit={canEdit} />
         </div>
+        {canEdit && <DeleteSection c={c} />}
       </div>
     </>
   );

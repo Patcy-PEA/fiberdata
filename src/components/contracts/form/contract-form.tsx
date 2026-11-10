@@ -182,38 +182,43 @@ export function ContractForm(props: Props) {
           {errors.phases && <p className="text-sm text-danger">{errors.phases}</p>}
           {rev.phases.map((p, pi) => (
             <section key={pi} aria-labelledby={`phase-${pi}-title`} className={card}>
-              <div className="flex flex-wrap items-end gap-3 border-b border-divider px-5 py-4 sm:px-6">
-                <h2 id={`phase-${pi}-title`} className="mr-auto self-center text-lg font-semibold">
-                  {rev.phases.length > 1 ? `ระยะที่ ${pi + 1}` : "ระยะเวลาและรายการบริการ"}
-                </h2>
-                <Field id={`phases.${pi}.effectiveStart`} label="มีผลตั้งแต่" required error={errors[`phases.${pi}.effectiveStart`]} className="w-[170px]">
-                  <input
-                    {...fp(`phases.${pi}.effectiveStart`, errors)}
-                    value={p.effectiveStart}
-                    onChange={(e) => setPhase(pi, { ...p, effectiveStart: e.target.value })}
-                    placeholder="วว/ดด/ปปปป"
-                    className={cn(smallInput, "tabular-nums")}
-                  />
-                </Field>
-                <Field id={`phases.${pi}.effectiveEnd`} label="ถึง" required error={errors[`phases.${pi}.effectiveEnd`]} className="w-[170px]">
-                  <input
-                    {...fp(`phases.${pi}.effectiveEnd`, errors)}
-                    value={p.effectiveEnd}
-                    onChange={(e) => setPhase(pi, { ...p, effectiveEnd: e.target.value })}
-                    placeholder="วว/ดด/ปปปป"
-                    className={cn(smallInput, "tabular-nums")}
-                  />
-                </Field>
-                {rev.phases.length > 1 && (
-                  <button
-                    type="button"
-                    onClick={() => setRev({ ...rev, phases: rev.phases.filter((_, j) => j !== pi) })}
-                    aria-label={`ลบระยะที่ ${pi + 1}`}
-                    className="flex size-10 items-center justify-center rounded-control text-ink-muted outline-none hover:bg-danger/5 hover:text-danger focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <Trash2 className="size-4" aria-hidden="true" />
-                  </button>
-                )}
+              <div className="flex flex-col gap-3 border-b border-divider px-5 py-4 sm:px-6">
+                <div className="flex items-center gap-3">
+                  <h2 id={`phase-${pi}-title`} className="mr-auto text-lg font-semibold">
+                    {rev.phases.length > 1 ? `ระยะที่ ${pi + 1}` : "ระยะเวลาสัญญา"}
+                  </h2>
+                  {rev.phases.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => setRev({ ...rev, phases: rev.phases.filter((_, j) => j !== pi) })}
+                      aria-label={`ลบระยะที่ ${pi + 1}`}
+                      className="flex size-10 items-center justify-center rounded-control text-ink-muted outline-none hover:bg-danger/5 hover:text-danger focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <Trash2 className="size-4" aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+                {/* ช่องวันที่อยู่ใต้หัวข้อ แบ่งครึ่งกัน */}
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Field id={`phases.${pi}.effectiveStart`} label="มีผลตั้งแต่" required error={errors[`phases.${pi}.effectiveStart`]}>
+                    <input
+                      {...fp(`phases.${pi}.effectiveStart`, errors)}
+                      value={p.effectiveStart}
+                      onChange={(e) => setPhase(pi, { ...p, effectiveStart: e.target.value })}
+                      placeholder="วว/ดด/ปปปป"
+                      className={cn(smallInput, "tabular-nums")}
+                    />
+                  </Field>
+                  <Field id={`phases.${pi}.effectiveEnd`} label="ถึง" required error={errors[`phases.${pi}.effectiveEnd`]}>
+                    <input
+                      {...fp(`phases.${pi}.effectiveEnd`, errors)}
+                      value={p.effectiveEnd}
+                      onChange={(e) => setPhase(pi, { ...p, effectiveEnd: e.target.value })}
+                      placeholder="วว/ดด/ปปปป"
+                      className={cn(smallInput, "tabular-nums")}
+                    />
+                  </Field>
+                </div>
               </div>
               <div className="flex flex-col gap-3 px-5 py-4 sm:px-6">
                 {errors[`phases.${pi}.lines`] && <p className="text-sm text-danger">{errors[`phases.${pi}.lines`]}</p>}

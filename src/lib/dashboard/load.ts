@@ -134,7 +134,8 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
   const prevYm = monthsBetween(`${toCE(kYear) - 1}-01`, ym).at(-2)!;
 
   // ───── รายได้ ─────
-  const from: YearMonth = `${Math.min(toCE(year), toCE(kYear)) - 1}-01`;
+  // ตั้งแต่ปีแรกที่มีสัญญา (กราฟรายได้รายปี) หรือปีก่อนปีที่เลือก แล้วแต่อันไหนก่อน
+  const from: YearMonth = `${Math.min(toCE(firstYear), toCE(year) - 1, toCE(kYear) - 1)}-01`;
   const warnings: string[] = [];
   const perContract = new Map<string, Map<YearMonth, ServiceAmounts>>();
   for (const c of contracts) {
@@ -285,29 +286,49 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
   };
   for (const m of new Set([...last6, ...ytdMonths])) panels[revKey(m)] = revPanel(m);
 
-  const ytdVals = ytdMonths.map(revOf);
-  const ytdGroups = ytdMonths.reduce(
-    (acc, m) => {
-      const g = groupTotals(revenue.get(m));
-      for (const k of Object.keys(acc) as ServiceGroup[]) acc[k] = acc[k].plus(g[k]);
-      return acc;
-    },
-    { fiber: new Money(0), bw: new Money(0), site: new Money(0), duct: new Money(0) },
-  );
-  const maxIdx = ytdVals.reduce((bi, v, i, a) => (v.gt(a[bi]) ? i : bi), 0);
-  panels.ytd = {
-    eyebrow: "รายได้",
-    title: `รายได้สะสมปี ${kYear}`,
-    subtitle: `ม.ค. – ${MONTHS_TH[kMonth - 1]} · ${regionLabel}`,
-    big: { label: "รวมสะสม", value: fmtBaht(ytd) },
-    chart: chart(ytdVals, ytdMonths.map(shortMonth), "gold", "รายได้รายเดือน", `รายได้รายเดือนปี ${kYear}`, { keys: ytdMonths.map(revKey) }),
-    kv: [
-      { k: "เฉลี่ยต่อเดือน", v: fmtShort(ytd.dividedBy(ytdMonths.length)) },
-      { k: "เดือนสูงสุด", v: MONTHS_TH[Number(ytdMonths[maxIdx].slice(5)) - 1] },
-      ...SERVICE_GROUPS.filter((g) => !ytdGroups[g.key].isZero()).map((g) => ({ k: `${g.label} สะสม`, v: fmtShort(ytdGroups[g.key]) })),
-    ],
-    note: dataNote,
+  // รายได้รายปี: กราฟแท่งทุกปี (ปีล่าสุดถึงเดือนปัจจุบัน) กดแท่งเพื่อดูปีนั้น
+  // panel "ytd" = ปีปัจจุบัน, "ytd:2568" = ปีอื่น
+  const ytdKey = (y: number) => (y === kYear ? "ytd" : `ytd:${y}`);
+  const chartYears = years.slice(0, 6).reverse(); // 6 ปีล่าสุด — มากกว่านี้แท่งแคบเกินอ่าน
+  const monthsOfYear = (y: number) => monthsBetween(`${toCE(y)}-01`, y === kYear ? ym : `${toCE(y)}-12`);
+  const yearTotal = (y: number) => sum(monthsOfYear(y).map(revOf));
+  const yearBarLabel = (y: number) => (y === kYear ? `${y}\n(ถึง ${MONTHS_TH[kMonth - 1]})` : String(y));
+  const yearPanel = (y: number): DetailPanel => {
+    const months = monthsOfYear(y);
+    const vals = months.map(revOf);
+    const total = sum(vals);
+    const g = months.reduce(
+      (acc, m) => {
+        const t = groupTotals(revenue.get(m));
+        for (const k of Object.keys(acc) as ServiceGroup[]) acc[k] = acc[k].plus(t[k]);
+        return acc;
+      },
+      { fiber: new Money(0), bw: new Money(0), site: new Money(0), duct: new Money(0) },
+    );
+    const maxIdx = vals.reduce((bi, v, i, a) => (v.gt(a[bi]) ? i : bi), 0);
+    const current = y === kYear;
+    return {
+      eyebrow: "รายได้",
+      title: current ? `รายได้สะสมปี ${y}` : `รายได้ปี ${y}`,
+      subtitle: `ม.ค. – ${MONTHS_TH[current ? kMonth - 1 : 11]} · ${regionLabel}`,
+      big: { label: current ? "รวมสะสม" : "รวมทั้งปี", value: fmtBaht(total) },
+      chart: chart(
+        chartYears.map(yearTotal),
+        chartYears.map(yearBarLabel),
+        "gold",
+        "รายได้ 6 ปีล่าสุด",
+        `รายได้รายปี: ${chartYears.map((x) => `${yearBarLabel(x).replace("\n", " ")} ${fmtShortTh(yearTotal(x))}`).join(", ")}`,
+        { active: chartYears.indexOf(y), keys: chartYears.map(ytdKey) },
+      ),
+      kv: [
+        { k: "เฉลี่ยต่อเดือน", v: fmtShortTh(total.dividedBy(months.length)) },
+        { k: "เดือนสูงสุด", v: MONTHS_TH[Number(months[maxIdx].slice(5)) - 1] },
+        ...SERVICE_GROUPS.filter((x) => !g[x.key].isZero()).map((x) => ({ k: `${x.label} ${current ? "สะสม" : "ทั้งปี"}`, v: fmtShortTh(g[x.key]) })),
+      ],
+      note: dataNote,
+    };
   };
+  for (const y of chartYears) panels[ytdKey(y)] = yearPanel(y);
 
   panels.new = {
     eyebrow: "สัญญา",

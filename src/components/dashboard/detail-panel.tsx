@@ -129,7 +129,7 @@ export function DetailPanel({
                 <div>
                   <h3 className={cn("text-sm font-semibold", panel.chart.bars.some((b) => b.panelKey) ? "mb-0.5" : "mb-3")}>{panel.chart.title}</h3>
                   {panel.chart.bars.some((b) => b.panelKey) && onNavigate && (
-                    <p className="mb-3 text-xs text-ink-muted">กดแท่งเพื่อดูรายละเอียดเดือนนั้น</p>
+                    <p className="mb-3 text-xs text-ink-muted">กดแท่งเพื่อดูรายละเอียด</p>
                   )}
                   <div
                     role={panel.chart.bars.some((b) => b.panelKey) ? "group" : "img"}
@@ -150,12 +150,12 @@ export function DetailPanel({
                           />
                         </>
                       );
-                      const cls = "flex h-full flex-1 flex-col items-center justify-end gap-1.5";
+                      const cls = "flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1.5";
                       return b.panelKey && onNavigate ? (
                         <button
                           key={b.label}
                           type="button"
-                          aria-label={`ดูรายได้เดือน ${b.label} (${b.display})`}
+                          aria-label={`ดูรายละเอียด ${b.label.replace("\n", " ")} (${b.display})`}
                           aria-current={b.active ? "true" : undefined}
                           onClick={() => onNavigate(b.panelKey!)}
                           className={cn(cls, "group cursor-pointer rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring")}
@@ -171,7 +171,7 @@ export function DetailPanel({
                   </div>
                   <div className="mt-1.5 flex gap-2" aria-hidden="true">
                     {panel.chart.bars.map((b) => (
-                      <span key={b.label} className={cn("flex-1 text-center text-xs", b.active ? "font-semibold text-ink" : "text-ink-muted")}>
+                      <span key={b.label} className={cn("min-w-0 flex-1 text-center text-xs whitespace-pre-line", b.active ? "font-semibold text-ink" : "text-ink-muted")}>
                         {b.label}
                       </span>
                     ))}

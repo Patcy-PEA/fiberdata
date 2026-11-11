@@ -79,6 +79,21 @@ describe("คำนวณยอด", () => {
     ];
     expect(computePhase(rows, 2).total.toFixed(2)).toBe("44205.70");
   });
+  it("ส่วนเพิ่ม ADSS ภายใต้การใช้ร่วม", () => {
+    const df = (q: string, km: string, o: Partial<LineDraft> = {}) => line({ serviceType: "DARK_FIBER", quantity: q, distanceKm: km, ...o });
+    // (a) ใช้ร่วมทุกแถว Σ<30: ส่วนเพิ่ม 11,000 ÷ 2
+    const a = computePhase([df("2", "10", { shared: true })], 2);
+    expect(a.adssAdjustment.toFixed(2)).toBe("5500.00");
+    expect(a.total.toFixed(2)).toBe("16500.00");
+    // (b) ปนกัน: ส่วนเพิ่มไม่หาร
+    const b = computePhase([df("1", "10", { shared: true }), df("1", "10")], 2);
+    expect(b.adssAdjustment.toFixed(2)).toBe("11000.00");
+    expect(b.total.toFixed(2)).toBe("27500.00");
+    // (c) กรอกยอดเอง (ครึ่งราคา) Σ>=30: ไม่มีส่วนเพิ่ม
+    const c = computePhase([df("4", "13.717", { shared: true, monthlyAmount: "30177.40" }), df("6", "4.145", { shared: true, monthlyAmount: "13678.50" })], 2);
+    expect(c.adssAdjustment.toFixed(2)).toBe("0.00");
+    expect(c.total.toFixed(2)).toBe("43855.90");
+  });
   it("ยอดกำหนดเองคือยอดสุดท้าย ไม่หารซ้ำ", () => {
     expect(computePhase([line({ serviceType: "SITE", origin: "A", quantity: "1", shared: true, monthlyAmount: "12,345.00" })], 2).total.toFixed(2)).toBe("12345.00");
   });

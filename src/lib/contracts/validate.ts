@@ -192,7 +192,14 @@ export function computePhase(lines: LineDraft[], shareN = 1): { total: Money; ad
       })),
     );
     // ส่วนเพิ่มคิดบนยอดเต็ม (ก่อนหาร) เทียบกับยอดเต็มของรายการ DF (ยอดกำหนดเองถือเป็นยอดสุดท้าย)
-    const dfFull = sum(df.map(({ l }) => lineAmount(l, 1) ?? new Money(0)));
+    // ทุกแถวอยู่ใน "ราคาเต็ม": ยอดกำหนดเองของแถวใช้ร่วมคือยอดหลังหารแล้ว → คูณ shareN กลับ
+    const dfFull = sum(
+      df.map(({ l }) => {
+        const own = parseNum(l.monthlyAmount);
+        if (own) return l.shared && shareN > 1 ? own.times(shareN) : own;
+        return computeLine(l, 1) ?? new Money(0);
+      }),
+    );
     adssAdjustment = Money.max(r.total.minus(dfFull), 0);
     // ทุกแถว Dark Fiber ใช้ร่วม → ส่วนเพิ่มหารกลุ่มด้วย
     if (shareN > 1 && df.every(({ l }) => l.shared)) adssAdjustment = round2(adssAdjustment.dividedBy(shareN));

@@ -5,7 +5,7 @@ import { Check, X } from "lucide-react";
 import { useState } from "react";
 import { inputCls } from "@/components/customers/form-bits";
 import { cn } from "@/lib/utils";
-import { CREATE_ID, createLabel, withCreateItem, type Customer } from "./customer-combobox";
+import { CREATE_ID, createLabel, withCreateItem, type Customer } from "./create-item";
 
 /**
  * เลือกบริษัทในกลุ่มที่ใช้ร่วมกัน (หารค่าบริการ) — เลือกได้หลายบริษัท แสดงเป็นชิป
@@ -46,6 +46,7 @@ export function PartnerPicker({
         inputValue={typed}
         onInputValueChange={setTyped}
         onValueChange={(next: Customer[]) => {
+          setTyped("");
           const created = next.find((c) => c.id === CREATE_ID);
           if (created) {
             onCreate?.(created.companyName);

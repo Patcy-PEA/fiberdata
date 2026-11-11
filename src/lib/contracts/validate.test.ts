@@ -5,6 +5,7 @@ import {
   computePhase,
   contractValueWith,
   emptyLine,
+  orderLinesBySection,
   parseCoreNumbers,
   parseDmyBE,
   parseHeader,
@@ -59,9 +60,27 @@ describe("คำนวณยอด", () => {
     expect(r.total.toFixed(2)).toBe("33000.00");
     expect(r.adssAdjustment.toFixed(2)).toBe("11000.00");
   });
-  it("กรอกยอดเองแทนสูตร และสัดส่วนใช้ร่วมเป็น %", () => {
+  it("กรอกยอดเองแทนสูตร", () => {
     expect(computePhase([line({ serviceType: "SITE", origin: "A", quantity: "1", monthlyAmount: "12,345.60" })]).total.toFixed(2)).toBe("12345.60");
-    expect(computeLine(line({ serviceType: "DARK_FIBER", quantity: "2", distanceKm: "1.097", shareRatio: "50" }))!.toFixed(2)).toBe("1206.70");
+  });
+  it("ใช้ร่วม: หารยอดเต็มด้วยจำนวนบริษัทจริง", () => {
+    const df = line({ serviceType: "DARK_FIBER", quantity: "4", distanceKm: "13.717", shared: true });
+    expect(computeLine(df, 2)!.toFixed(2)).toBe("30177.40");
+    expect(computeLine(df, 3)!.toFixed(2)).toBe("20118.27");
+    expect(computeLine({ ...df, shared: false }, 3)!.toFixed(2)).toBe("60354.80");
+    expect(computeLine(df)!.toFixed(2)).toBe("60354.80");
+    expect(computeLine(line({ serviceType: "BANDWIDTH", quantity: "12", shared: true }), 2)!.toFixed(2)).toBe("12345.00");
+  });
+  it("บ.7/2569 แถว Dark Fiber ใช้ร่วม 2 ราย รวม 44,205.70", () => {
+    const rows = [
+      line({ serviceType: "DARK_FIBER", quantity: "4", distanceKm: "13.717", shared: true }),
+      line({ serviceType: "DARK_FIBER", quantity: "6", distanceKm: "4.145", shared: true }),
+      line({ serviceType: "DARK_FIBER", quantity: "2", distanceKm: "0.318", shared: true }),
+    ];
+    expect(computePhase(rows, 2).total.toFixed(2)).toBe("44205.70");
+  });
+  it("ยอดกำหนดเองคือยอดสุดท้าย ไม่หารซ้ำ", () => {
+    expect(computePhase([line({ serviceType: "SITE", origin: "A", quantity: "1", shared: true, monthlyAmount: "12,345.00" })], 2).total.toFixed(2)).toBe("12345.00");
   });
   it("มูลค่าทั้งสัญญา + หลักประกัน 10% ปัดขึ้น", () => {
     const total = contractValueWith([], { revisionNo: 0, phases: [{ phaseNo: 1, effectiveStart: "2025-10-01", effectiveEnd: "2028-12-31", monthlyTotal: "94219.80" }] });
@@ -76,6 +95,7 @@ const draft = (o: Partial<RevisionDraft> = {}): RevisionDraft => ({
   documentRefs: "สัญญาเลขที่ บ.2/2569",
   note: "",
   guaranteeAmount: "",
+  sharedWith: [],
   phases: [{ effectiveStart: "01/10/2568", effectiveEnd: "31/12/2571", lines: b2_2569 }],
   ...o,
 });
@@ -108,6 +128,35 @@ describe("parseRevision", () => {
       "phases.1.effectiveStart": "ต้องเริ่มหลังระยะที่ 1 สิ้นสุด",
       "phases.1.lines.0.serviceType": "เลือกประเภทบริการ",
     });
+  });
+  it("ใช้ร่วม: ต้องเลือกกลุ่ม, Dark Fiber ต้องมีปลายทาง, Bandwidth ไม่ต้อง", () => {
+    const ph = (lines: LineDraft[]) => [{ effectiveStart: "01/10/2568", effectiveEnd: "31/12/2571", lines }];
+    const shared = line({ serviceType: "DARK_FIBER", origin: "A", destination: "B", quantity: "2", distanceKm: "10", shared: true });
+    const r1 = parseRevision(draft({ phases: ph([shared]) }));
+    expect(r1).toMatchObject({ ok: false, errors: { "phases.0.lines.0.shared": "เลือกบริษัทที่ใช้ร่วมก่อน" } });
+    const r2 = parseRevision(draft({ phases: ph([line({ serviceType: "DARK_FIBER", origin: "A", quantity: "2", distanceKm: "10" })]) }));
+    expect(r2).toMatchObject({ ok: false, errors: { "phases.0.lines.0.destination": "ระบุปลายทาง" } });
+    expect(parseRevision(draft({ phases: ph([line({ serviceType: "BANDWIDTH", origin: "A", quantity: "4" })]) })).ok).toBe(true);
+    const r3 = parseRevision(draft({ sharedWith: ["c2", "c2"], phases: ph([shared]) }));
+    expect(r3.ok).toBe(true);
+    if (!r3.ok) return;
+    expect(r3.data.sharedWith).toEqual(["c2"]);
+    expect(r3.data.phases[0].lines[0]).toMatchObject({ shareRatio: "0.5", monthlyAmount: "11000.00" });
+    const typed = line({ serviceType: "SITE", origin: "A", quantity: "1", shared: true, monthlyAmount: "12,345.00" });
+    const r4 = parseRevision(draft({ sharedWith: ["c2"], phases: ph([typed]) }));
+    expect(r4.ok && r4.data.phases[0].lines[0].monthlyAmount).toBe("12345.00");
+  });
+  it("ลำดับรายการตามหมวดที่เพิ่มก่อน", () => {
+    const [bw1, df1, bw2, site1, df2] = [
+      line({ serviceType: "BANDWIDTH", origin: "1" }),
+      line({ serviceType: "DARK_FIBER", origin: "2" }),
+      line({ serviceType: "BANDWIDTH", origin: "3" }),
+      line({ serviceType: "SITE", origin: "4" }),
+      line({ serviceType: "DARK_FIBER", origin: "5" }),
+    ];
+    expect(orderLinesBySection([bw1, df1, bw2, site1, df2])).toEqual([bw1, bw2, df1, df2, site1]);
+    const none = line({});
+    expect(orderLinesBySection([none, df1, bw1])).toEqual([df1, bw1, none]);
   });
   it("หัวสัญญา: รูปแบบเลขที่ และค่าตั้งต้น", () => {
     const ok = parseHeader({ contractNo: "บ. 2/2569", customerId: "c", guaranteeType: "E_LG", regionId: "", autoRenewYears: "", paymentDays: "", note: "" });

@@ -55,6 +55,7 @@ export function ContractForm(props: Props) {
     documentRefs: "",
     note: "",
     guaranteeAmount: "",
+    sharedWith: [],
     // รายการเรียงตามประเภทบริการเสมอ — ลำดับที่แสดง = ลำดับที่บันทึก = index ของ error จาก server
     phases: (props.mode === "revise" && props.initialPhases.length ? props.initialPhases : [emptyPhase()]).map((p) => ({ ...p, lines: sortLines(p.lines) })),
   }));
@@ -65,7 +66,7 @@ export function ContractForm(props: Props) {
   const setPhase = (i: number, next: PhaseDraft) => setRev((r) => ({ ...r, phases: r.phases.map((p, j) => (j === i ? next : p)) }));
 
   // ───── สรุปสด ─────
-  const phaseTotals = rev.phases.map((p) => computePhase(p.lines));
+  const phaseTotals = rev.phases.map((p) => computePhase(p.lines, 1 + rev.sharedWith.length));
   const previous = props.mode === "revise" ? props.previous : [];
   const revNo = props.mode === "revise" ? props.nextRevisionNo : 0;
   const dated = rev.phases.map((p, i) => ({ s: parseDmyBE(p.effectiveStart), e: parseDmyBE(p.effectiveEnd), t: phaseTotals[i].total }));

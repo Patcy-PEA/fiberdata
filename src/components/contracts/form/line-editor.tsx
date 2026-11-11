@@ -4,9 +4,9 @@ import { Trash2 } from "lucide-react";
 import { Field, inputCls } from "@/components/customers/form-bits";
 import type { ServiceType } from "@/generated/prisma/enums";
 import { DEFAULT_RATES, formatBaht } from "@/lib/billing";
-import { CABLE_LABEL, QUANTITY_UNIT_LABEL, SERVICE_ORDER, SERVICE_TYPE_LABEL, SERVICE_TYPES } from "@/lib/contracts/labels";
+import { CABLE_LABEL, QUANTITY_UNIT_LABEL, SERVICE_TYPE_LABEL, SERVICE_TYPES } from "@/lib/contracts/labels";
 import type { SegmentOption } from "@/lib/contracts/load-form";
-import { computeLine, emptyLine, FIBER_TYPES, NEEDS_KM, parseNum, UNIT_OF, type LineDraft } from "@/lib/contracts/validate";
+import { computeLine, emptyLine, FIBER_TYPES, NEEDS_KM, orderLinesBySection, parseNum, UNIT_OF, type LineDraft } from "@/lib/contracts/validate";
 import { cn } from "@/lib/utils";
 import { SERVICE_DOT } from "../badges";
 
@@ -209,11 +209,8 @@ export function LineEditor({
 
 // ───────── รายการบริการจัดกลุ่มตามประเภท (หน้าตาเหมือนตารางในหน้ารายละเอียด) ─────────
 
-/** ลำดับกลุ่ม: ตาม SERVICE_ORDER, รายการที่ยังไม่เลือกประเภทอยู่ท้าย */
-const orderOf = (t: ServiceType | "") => (t ? SERVICE_ORDER[t] : Number.MAX_SAFE_INTEGER);
-
-/** เรียงรายการตามประเภท (stable) — ลำดับนี้คือลำดับที่บันทึก (lineNo) และลำดับ index ของ error */
-export const sortLines = (lines: LineDraft[]) => [...lines].sort((a, b) => orderOf(a.serviceType) - orderOf(b.serviceType));
+/** จัดกลุ่มรายการตามประเภท (ตามลำดับที่เพิ่มก่อน) — ลำดับนี้คือลำดับที่บันทึก (lineNo) และลำดับ index ของ error */
+export const sortLines = orderLinesBySection;
 
 const DOT = SERVICE_DOT;
 

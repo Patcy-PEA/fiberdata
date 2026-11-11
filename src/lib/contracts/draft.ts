@@ -22,6 +22,7 @@ export function phasesToDraft(r: RevisionRow): PhaseDraft[] {
           distanceKm: l.distanceKm ? D(l.distanceKm).toString() : "",
           rate: l.rate ? D(l.rate).toString() : "",
           monthlyAmount: "",
+          shared: l.shareRatio != null,
           shareRatio: l.shareRatio ? D(l.shareRatio).times(100).toDecimalPlaces(4).toString() : "",
           fiberSegmentId: s(l.fiberSegmentId),
           note: s(l.note),

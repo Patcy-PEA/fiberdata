@@ -38,6 +38,7 @@ describe.skipIf(!reachable)("สร้าง/แก้ไขสัญญา (DB)
       documentRefs: "",
       note: "",
       guaranteeAmount: "",
+      sharedWith: [],
       phases: [{ effectiveStart: "01/10/2569", effectiveEnd: "30/09/2572", lines: [df("2", String(freeNo)), line({ serviceType: "SITE", origin: "สฟฟ.ทดสอบ", quantity: "1" })] }],
     };
     const h = parseHeader({ contractNo: "บ.9999/2569", customerId: customer.id, guaranteeType: "E_LG", regionId: "", autoRenewYears: "", paymentDays: "", note: "ตัวอย่างสำหรับทดสอบ" });
@@ -104,6 +105,7 @@ describe.skipIf(!reachable)("สร้าง/แก้ไขสัญญา (DB)
       documentRefs: "",
       note: "",
       guaranteeAmount: "",
+      sharedWith: [],
       phases: [{ effectiveStart: "01/10/2569", effectiveEnd: "30/09/2572", lines: [line({ serviceType: "SITE", origin: "สฟฟ.ทดสอบ", quantity: "1" })] }],
     };
     const h = parseHeader({ contractNo: "บ.9998/2569", customerId: customer.id, guaranteeType: "E_LG", regionId: "", autoRenewYears: "", paymentDays: "", note: "ตัวอย่างสำหรับทดสอบ" });

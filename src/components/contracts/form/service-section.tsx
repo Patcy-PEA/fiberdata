@@ -132,7 +132,7 @@ export function ServiceSection({
     requestAnimationFrame(() => document.getElementById(`${pathPrefix}.${startIndex + lines.length}.origin`)?.focus());
   };
   const removeRow = (k: number) => {
-    if (lines.length === 1) return onRemove();
+    if (lines.length === 1) return hasData(lines[0]) ? setConfirmOpen(true) : onRemove();
     onChange(lines.filter((_, j) => j !== k));
     setExtra((e) => Object.fromEntries(Object.entries(e).filter(([i]) => Number(i) !== k).map(([i, v]) => [Number(i) > k ? Number(i) - 1 : Number(i), v])));
   };
@@ -202,23 +202,23 @@ export function ServiceSection({
           </Popover>
         </div>
         {rateError && (
-          <p id={`${path(0)}.rate-error`} role="alert" className="basis-full text-right text-xs text-danger">
+          <p id={`${path(0)}.rate-error`} role="alert" className="basis-full text-right text-xs break-words whitespace-normal text-danger">
             อัตรา: {rateError}
           </p>
         )}
       </div>
 
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[640px] table-fixed text-sm" onKeyDown={onKeyDown}>
+        <table className="w-full min-w-[520px] table-fixed text-sm" onKeyDown={onKeyDown}>
           <colgroup>
             <col className="w-8" />
             <col />
             {qcols.map((c) => (
-              <col key={c.field} className={c.field === "distanceKm" ? "w-20" : "w-16"} />
+              <col key={c.field} className={c.field === "distanceKm" ? "w-[72px]" : "w-16"} />
             ))}
-            <col className="w-14" />
+            <col className="w-12" />
             <col className="w-28" />
-            <col className="w-10" />
+            <col className="w-9" />
           </colgroup>
           <thead className="bg-brand-purple-soft">
             <tr>
@@ -389,7 +389,7 @@ export function ServiceSection({
                   {(showCore || showNote) && (
                     <tr>
                       <td />
-                      <td colSpan={qcols.length + 4} className="px-2 pb-2">
+                      <td colSpan={qcols.length + 4} className="px-2 pb-2 whitespace-normal">
                         <div className="flex flex-wrap gap-2">
                           {showCore && (
                             <input
@@ -411,9 +411,9 @@ export function ServiceSection({
                   {rowErrors.length > 0 && (
                     <tr>
                       <td />
-                      <td colSpan={qcols.length + 4} className="px-2 pb-2">
+                      <td colSpan={qcols.length + 4} className="px-2 pb-2 whitespace-normal">
                         {rowErrors.map((f) => (
-                          <p key={f} id={`${p}.${f}-error`} role="alert" className="text-xs text-danger">
+                          <p key={f} id={`${p}.${f}-error`} role="alert" className="text-xs break-words whitespace-normal text-danger">
                             {err(f)}
                           </p>
                         ))}

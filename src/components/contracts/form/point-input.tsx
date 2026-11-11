@@ -36,7 +36,8 @@ export function PointInput({
         aria-describedby={describedBy}
         placeholder={placeholder}
         maxLength={300}
-        className={cn(smallInput, "min-w-0")}
+        title={value}
+        className={cn(smallInput, "min-w-0 truncate px-2")}
       />
       <Combobox.Portal>
         <Combobox.Positioner sideOffset={4} className="z-50">

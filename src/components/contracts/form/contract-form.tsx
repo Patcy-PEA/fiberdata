@@ -23,6 +23,7 @@ import {
   type RevisionDraft,
 } from "@/lib/contracts/validate";
 import { cn } from "@/lib/utils";
+import { CustomerCombobox } from "./customer-combobox";
 import { fp, ServiceLineGroups, smallInput, sortLines } from "./line-editor";
 import { PdfPane } from "./pdf-pane";
 
@@ -97,14 +98,14 @@ export function ContractForm(props: Props) {
                   <input {...fp("contractNo", errors)} value={header.contractNo} onChange={(e) => setHeader({ ...header, contractNo: e.target.value })} maxLength={30} className={field} />
                 </Field>
                 <Field id="customerId" label="คู่สัญญา" required error={errors.customerId}>
-                  <select {...fp("customerId", errors)} value={header.customerId} onChange={(e) => setHeader({ ...header, customerId: e.target.value })} className={cn(field, "pr-8")}>
-                    <option value="">— เลือกบริษัท —</option>
-                    {options.customers.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.companyName}
-                      </option>
-                    ))}
-                  </select>
+                  <CustomerCombobox
+                    id="customerId"
+                    customers={options.customers}
+                    value={header.customerId}
+                    onChange={(customerId) => setHeader({ ...header, customerId })}
+                    invalid={!!errors.customerId}
+                    describedBy={errors.customerId ? "customerId-error" : undefined}
+                  />
                 </Field>
                 <Field id="signedDate" label="วันที่ลงนาม" hint="วว/ดด/ปปปป (พ.ศ.)" error={errors.signedDate}>
                   <input {...fp("signedDate", errors)} value={rev.signedDate} onChange={(e) => setRev({ ...rev, signedDate: e.target.value })} placeholder="11/02/2569" className={cn(field, "tabular-nums")} />

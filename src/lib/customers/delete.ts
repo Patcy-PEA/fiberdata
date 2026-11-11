@@ -11,13 +11,13 @@ export type DeleteSummary = {
 };
 
 /**
- * ลบลูกค้าพร้อมข้อมูลที่ผูกทั้งหมด (ใช้กับกรณีกรอกผิด) — ต้องเรียกใน auditedTransaction ด้วย tx เท่านั้น
+ * ลบคู่สัญญาพร้อมข้อมูลที่ผูกทั้งหมด (ใช้กับกรณีกรอกผิด) — ต้องเรียกใน auditedTransaction ด้วย tx เท่านั้น
  * ทุกแถวที่ลบ/แก้ถูกบันทึก AuditLog (ค่าเดิมทั้งแถว) โดย audit extension
  *
  * - core ที่มีเลขของรายการบริการ → ปล่อยกลับเป็น "ว่าง" (ช่วงสายไม่ถูกลบ)
  * - core "รอระบุ" (แถวไม่มีเลขที่สร้างตามสัญญา) → ลบ
  * - ท่อย่อยที่ไม่เหลือการจอง → กลับเป็น "ว่าง"
- * คืน null ถ้าไม่พบลูกค้า
+ * คืน null ถ้าไม่พบคู่สัญญา
  */
 export async function deleteCustomerCascade(tx: TX, customerId: string): Promise<DeleteSummary | null> {
   const customer = await tx.customer.findUnique({ where: { id: customerId }, select: { id: true } });

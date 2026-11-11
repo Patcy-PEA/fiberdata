@@ -48,7 +48,7 @@ export function CustomerFilters({ regions }: { regions: RegionRef[] }) {
   return (
     <div className={cn("flex flex-wrap items-center gap-2", pending && "opacity-70")} aria-busy={pending}>
       <label className="relative flex min-w-0 flex-1 basis-60 items-center">
-        <span className="sr-only">ค้นหาลูกค้า</span>
+        <span className="sr-only">ค้นหาคู่สัญญา</span>
         <Search className="pointer-events-none absolute left-3.5 size-4 text-ink-muted" aria-hidden="true" />
         <input
           type="search"
@@ -60,7 +60,7 @@ export function CustomerFilters({ regions }: { regions: RegionRef[] }) {
       </label>
 
       <DropdownMenu modal={false}>
-        <DropdownMenuTrigger aria-label={`กลุ่มลูกค้า: ${group?.label ?? "ทุกกลุ่ม"}`} className={cn(selectTrigger, FILTER_W)}>
+        <DropdownMenuTrigger aria-label={`กลุ่มคู่สัญญา: ${group?.label ?? "ทุกกลุ่ม"}`} className={cn(selectTrigger, FILTER_W)}>
           <span className="truncate">{group?.label ?? "ทุกกลุ่ม"}</span> <ChevronDown className="ml-auto size-3.5 shrink-0" aria-hidden="true" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="max-h-[min(340px,var(--available-height))] w-[220px] rounded-xl p-1.5 shadow-menu ring-border">

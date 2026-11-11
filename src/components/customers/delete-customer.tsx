@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 
 const dangerBtn = "bg-danger text-white hover:bg-danger/85 aria-expanded:bg-danger/85";
 
-/** การ์ดลบลูกค้า (เฉพาะ กบท.) — กดแล้วเด้ง modal ยืนยันอีกครั้ง */
+/** การ์ดลบคู่สัญญา (เฉพาะ กบท.) — กดแล้วเด้ง modal ยืนยันอีกครั้ง */
 export function DeleteCustomer({
   action,
   companyName,
@@ -23,10 +23,10 @@ export function DeleteCustomer({
   const [state, formAction, pending] = useActionState(action, {});
 
   return (
-    <section aria-label="ลบลูกค้า" className="rounded-card border border-danger/25 bg-card px-5 py-4 shadow-card">
+    <section aria-label="ลบคู่สัญญา" className="rounded-card border border-danger/25 bg-card px-5 py-4 shadow-card">
       <Dialog.Root open={open} onOpenChange={setOpen}>
         <Dialog.Trigger className={cn(buttonVariants({ size: "lg" }), dangerBtn, "w-full")}>
-          <Trash2 aria-hidden="true" /> ลบลูกค้า
+          <Trash2 aria-hidden="true" /> ลบคู่สัญญา
         </Dialog.Trigger>
         <Dialog.Portal>
           <Dialog.Backdrop className="fixed inset-0 z-50 bg-black/30 transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0" />
@@ -34,7 +34,7 @@ export function DeleteCustomer({
             <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-full bg-danger/10 text-danger" aria-hidden="true">
               <Trash2 className="size-5" />
             </div>
-            <Dialog.Title className="mb-2 text-center text-lg font-semibold">ยืนยันลบลูกค้านี้?</Dialog.Title>
+            <Dialog.Title className="mb-2 text-center text-lg font-semibold">ยืนยันลบคู่สัญญานี้?</Dialog.Title>
             <Dialog.Description className="text-center text-sm leading-relaxed text-ink-muted">
               <span className="font-medium text-ink">{companyName}</span>
               {contractCount > 0 ? ` และสัญญา ${contractCount} ฉบับที่ผูกอยู่` : ""} จะถูกลบออกจากระบบ — ประวัติการลบจะถูกบันทึกไว้

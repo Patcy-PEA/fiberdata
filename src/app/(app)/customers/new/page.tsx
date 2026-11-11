@@ -8,19 +8,19 @@ import { loadLocationOptions } from "@/lib/customers/load";
 import { createCustomer } from "../actions";
 import { ReadOnlyNotice } from "@/components/customers/read-only";
 
-export const metadata: Metadata = { title: "เพิ่มลูกค้า · Fiber Data" };
+export const metadata: Metadata = { title: "เพิ่มคู่สัญญา · Fiber Data" };
 
 async function NewCustomerForm() {
   await connection();
   const user = await getCurrentUser();
   if (user.role !== "KBT") return <ReadOnlyNotice />;
-  return <CustomerForm action={createCustomer} cancelHref="/customers" submitLabel="บันทึกลูกค้า" locations={await loadLocationOptions()} />;
+  return <CustomerForm action={createCustomer} cancelHref="/customers" submitLabel="บันทึกคู่สัญญา" locations={await loadLocationOptions()} />;
 }
 
 export default function NewCustomerPage() {
   return (
     <>
-      <PageHeader title="เพิ่มลูกค้า" description="บันทึกข้อมูลบริษัท แล้วเพิ่มผู้ประสานงานได้ในหน้ารายละเอียด" />
+      <PageHeader title="เพิ่มคู่สัญญา" description="บันทึกข้อมูลบริษัท แล้วเพิ่มผู้ประสานงานได้ในหน้ารายละเอียด" />
       <Suspense>
         <NewCustomerForm />
       </Suspense>

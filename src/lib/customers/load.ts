@@ -23,7 +23,7 @@ export type SegmentRow = {
   cableType: string | null;
   distanceKm: string;
   totalCores: number;
-  /** จำนวน core ที่สัญญาของลูกค้านี้ใช้ในช่วงสายนี้ (ตามรายการบริการ revision ล่าสุด) */
+  /** จำนวน core ที่สัญญาของคู่สัญญานี้ใช้ในช่วงสายนี้ (ตามรายการบริการ revision ล่าสุด) */
   cores: number;
   region: RegionRef | null;
   contractNos: string[];
@@ -41,14 +41,14 @@ export type CustomerDetail = {
   contacts: { id: string; name: string; role: ContactRole; phone: string | null; email: string | null }[];
   contracts: ContractRow[];
   segments: SegmentRow[];
-  /** เขต/จังหวัดที่กรอกเองในข้อมูลลูกค้า ถ้าไม่ได้กรอก = ที่หาจากช่วงสาย Fiber ในสัญญา */
+  /** เขต/จังหวัดที่กรอกเองในข้อมูลคู่สัญญา ถ้าไม่ได้กรอก = ที่หาจากช่วงสาย Fiber ในสัญญา */
   regions: RegionRef[];
   provinces: string[];
 };
 
 const todayIso = (now: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(now);
 
-/** ผู้ลงนาม/พยานไม่แสดงในหน้าลูกค้า (เก็บไว้ในฐานข้อมูลสำหรับงานสัญญา) */
+/** ผู้ลงนาม/พยานไม่แสดงในหน้าคู่สัญญา (เก็บไว้ในฐานข้อมูลสำหรับงานสัญญา) */
 const COORDINATOR_ROLES = { role: { notIn: ["SIGNATORY", "WITNESS"] as ContactRole[] } };
 
 const regionRef = (r: { code: string; office: string; sortOrder: number }): RegionRef => ({ code: r.code, office: r.office, index: r.sortOrder });
@@ -206,7 +206,7 @@ export type LocationOptions = {
   provinces: { id: string; name: string; defaultRegionId: string; regionIds: string[] }[];
 };
 
-/** ตัวเลือกเขต/จังหวัดสำหรับฟอร์มลูกค้า */
+/** ตัวเลือกเขต/จังหวัดสำหรับฟอร์มคู่สัญญา */
 export async function loadLocationOptions(): Promise<LocationOptions> {
   const [regions, provinces] = await Promise.all([
     db.region.findMany({ orderBy: { sortOrder: "asc" } }),

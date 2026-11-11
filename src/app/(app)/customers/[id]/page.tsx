@@ -19,7 +19,7 @@ import { formatDateTimeBE, formatDmyBE } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { deleteCustomer } from "../actions";
 
-export const metadata: Metadata = { title: "ลูกค้า · Fiber Data" };
+export const metadata: Metadata = { title: "คู่สัญญา · Fiber Data" };
 
 const CABLE_LABEL: Record<string, string> = { ADSS: "ADSS", FIG8: "Fig-8", OPGW: "OPGW", SUBMARINE: "Submarine" };
 const card = "rounded-card border border-border bg-card shadow-card";
@@ -30,7 +30,7 @@ function BackLink() {
       href="/customers"
       className="mb-2 inline-flex min-h-10 items-center gap-1 rounded-control px-1.5 text-sm font-medium text-ink-muted outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <ChevronLeft className="size-4" aria-hidden="true" /> ลูกค้าทั้งหมด
+      <ChevronLeft className="size-4" aria-hidden="true" /> คู่สัญญาทั้งหมด
     </Link>
   );
 }
@@ -54,7 +54,7 @@ function CompanyInfo({ c }: { c: CustomerDetail }) {
       </h2>
       <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
         <Info label="เลขประจำตัวผู้เสียภาษี">{c.taxId ? <span className="tabular-nums">{formatTaxId(c.taxId)}</span> : <Empty />}</Info>
-        <Info label="กลุ่มลูกค้า">{c.customerGroup ? GROUP_LABEL[c.customerGroup] : <Empty />}</Info>
+        <Info label="กลุ่มคู่สัญญา">{c.customerGroup ? GROUP_LABEL[c.customerGroup] : <Empty />}</Info>
         <Info label="จังหวัด">{c.provinces.length ? c.provinces.join(", ") : <Empty>—</Empty>}</Info>
         <Info label="ที่อยู่" className="sm:col-span-2 lg:col-span-3">
           {c.address ? <span className="whitespace-pre-line">{c.address}</span> : <Empty />}
@@ -84,7 +84,7 @@ function Stats({ c }: { c: CustomerDetail }) {
           </p>
         </div>
       ))}
-      {/* เขต/จังหวัด: จากช่วงสาย Fiber ในสัญญาของลูกค้า (ข้อมูลลูกค้าไม่มีเขตโดยตรง และที่อยู่มักเป็นสำนักงานใหญ่) */}
+      {/* เขต/จังหวัด: จากช่วงสาย Fiber ในสัญญาของคู่สัญญา (ข้อมูลคู่สัญญาไม่มีเขตโดยตรง และที่อยู่มักเป็นสำนักงานใหญ่) */}
       <div className={cn(card, "px-5 py-4")}>
         <p className="mb-1.5 text-sm text-ink-muted">เขตที่ใช้บริการ</p>
         {c.regions.length ? (
@@ -111,7 +111,7 @@ function Contracts({ rows, companyName }: { rows: ContractRow[]; companyName: st
         <p className="text-sm text-ink-muted">{rows.length ? `${rows.length} ฉบับ · ค่าบริการ ณ วันนี้ ไม่รวม VAT` : "ยังไม่มีสัญญา"}</p>
       </div>
       {rows.length === 0 ? (
-        <p className="px-5 py-8 text-center text-sm text-ink-muted">ลูกค้ารายนี้ยังไม่มีสัญญาในระบบ</p>
+        <p className="px-5 py-8 text-center text-sm text-ink-muted">ยังไม่มีสัญญาในระบบ</p>
       ) : (
         <ul className="divide-y divide-divider">
           {rows.map((k) => (
@@ -157,7 +157,7 @@ function Routes({ rows }: { rows: SegmentRow[] }) {
         <p className="text-sm text-ink-muted">ช่วงสายตามรายการบริการของสัญญา (ฉบับแก้ไขล่าสุด)</p>
       </div>
       {rows.length === 0 ? (
-        <p className="px-5 py-8 text-center text-sm text-ink-muted">ยังไม่มีเส้นทาง Fiber ที่ผูกกับสัญญาของลูกค้ารายนี้</p>
+        <p className="px-5 py-8 text-center text-sm text-ink-muted">ยังไม่มีเส้นทาง Fiber ที่ผูกกับสัญญา</p>
       ) : (
         <ul className="divide-y divide-divider">
           {rows.map((s) => (
@@ -209,7 +209,7 @@ async function CustomerContent({ params }: { params: PageProps<"/customers/[id]"
   return (
     <>
       <BackLink />
-      <PageHeader title={c.companyName} description={c.customerGroup ? `ลูกค้ากลุ่ม ${GROUP_LABEL[c.customerGroup]}` : "ข้อมูลบริษัท ผู้ประสานงาน สัญญา และเส้นทางที่ใช้"} actions={actions} />
+      <PageHeader title={c.companyName} description={c.customerGroup ? `คู่สัญญากลุ่ม ${GROUP_LABEL[c.customerGroup]}` : "ข้อมูลบริษัท ผู้ประสานงาน สัญญา และเส้นทางที่ใช้"} actions={actions} />
       <div className="flex flex-col gap-5">
         <Stats c={c} />
         <CompanyInfo c={c} />
@@ -234,7 +234,7 @@ export default function CustomerPage({ params }: PageProps<"/customers/[id]">) {
       fallback={
         <>
           <BackLink />
-          <PageHeader title="ลูกค้า" />
+          <PageHeader title="คู่สัญญา" />
           <DetailSkeleton />
         </>
       }

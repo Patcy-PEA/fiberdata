@@ -84,7 +84,7 @@ export function CustomerForm({
           />
         </Field>
 
-        <Field id="customerGroup" label="กลุ่มลูกค้า" error={e.customerGroup}>
+        <Field id="customerGroup" label="กลุ่มคู่สัญญา" error={e.customerGroup}>
           <select
             {...fieldProps("customerGroup", e.customerGroup)}
             defaultValue={val("customerGroup", initial.customerGroup ?? "")}

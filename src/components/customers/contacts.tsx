@@ -258,7 +258,7 @@ function ContactForm({
             </span>
           </legend>
           <div className="grid grid-cols-1 gap-2 min-[400px]:grid-cols-2">
-            {/* ผู้ลงนาม/พยานไม่แสดงและไม่ให้เลือกในหน้าลูกค้า */}
+            {/* ผู้ลงนาม/พยานไม่แสดงและไม่ให้เลือกในหน้าคู่สัญญา */}
             {CONTACT_ROLES.filter((r) => !SIGNING.includes(r.value)).map((r) => (
               <label
                 key={r.value}

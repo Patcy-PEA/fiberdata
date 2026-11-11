@@ -11,9 +11,9 @@ import { parseContact, parseCustomer, type FieldErrors } from "@/lib/customers/v
 /** ผลของ action ที่ใช้กับ useActionState */
 export type FormState = { ok?: boolean; errors?: FieldErrors; message?: string; values?: Record<string, string> };
 
-const NO_PERMISSION: FormState = { message: "สิทธิ์ของคุณดูข้อมูลได้อย่างเดียว — การแก้ไขข้อมูลลูกค้าทำได้เฉพาะ กบท." };
+const NO_PERMISSION: FormState = { message: "สิทธิ์ของคุณดูข้อมูลได้อย่างเดียว — การแก้ไขข้อมูลคู่สัญญาทำได้เฉพาะ กบท." };
 
-/** REQUIREMENTS §2: จัดการข้อมูลลูกค้า (CRUD, ผู้ประสานงาน, ที่อยู่) เฉพาะ กบท. */
+/** REQUIREMENTS §2: จัดการข้อมูลคู่สัญญา (CRUD, ผู้ประสานงาน, ที่อยู่) เฉพาะ กบท. */
 async function kbtActor() {
   const user = await getCurrentUser();
   if (user.role !== "KBT") return null;
@@ -70,22 +70,22 @@ export async function updateCustomer(id: string, _prev: FormState, fd: FormData)
     await tx.customer.update({ where: { id }, data: parsed.data });
     return "ok" as const;
   });
-  if (result === "missing") return { message: "ไม่พบลูกค้ารายนี้ อาจถูกลบไปแล้ว" };
+  if (result === "missing") return { message: "ไม่พบคู่สัญญารายนี้ อาจถูกลบไปแล้ว" };
   if (result !== "ok") return { errors: result, values: valuesOf(fd) };
   redirect(`/customers/${id}`);
 }
 
-/** ลบลูกค้าพร้อมสัญญาและข้อมูลที่ผูกทั้งหมด (กรณีกรอกผิด) — เฉพาะ กบท.; ทุกแถวที่ลบบันทึก audit log ใน transaction เดียวกัน */
+/** ลบคู่สัญญาพร้อมสัญญาและข้อมูลที่ผูกทั้งหมด (กรณีกรอกผิด) — เฉพาะ กบท.; ทุกแถวที่ลบบันทึก audit log ใน transaction เดียวกัน */
 export async function deleteCustomer(id: string): Promise<FormState> {
   const actor = await kbtActor();
   if (!actor) return NO_PERMISSION;
 
-  const summary = await auditedTransaction({ ...actor, reason: "ลบลูกค้าพร้อมข้อมูลที่ผูก" }, (tx) => deleteCustomerCascade(tx, id)).catch((e: unknown) => {
+  const summary = await auditedTransaction({ ...actor, reason: "ลบคู่สัญญาพร้อมข้อมูลที่ผูก" }, (tx) => deleteCustomerCascade(tx, id)).catch((e: unknown) => {
     console.error("deleteCustomer failed", id, e);
     return undefined;
   });
   if (summary === undefined) return { message: "ลบไม่สำเร็จ ข้อมูลยังไม่ถูกเปลี่ยน — ลองใหม่อีกครั้ง" };
-  if (summary === null) return { message: "ไม่พบลูกค้ารายนี้ อาจถูกลบไปแล้ว" };
+  if (summary === null) return { message: "ไม่พบคู่สัญญารายนี้ อาจถูกลบไปแล้ว" };
   redirect("/customers");
 }
 

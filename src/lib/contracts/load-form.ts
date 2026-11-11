@@ -19,17 +19,33 @@ export type ContractFormOptions = {
   customers: { id: string; companyName: string }[];
   regions: (RegionRef & { id: string })[];
   segments: SegmentOption[];
+  /** ชื่อจุดที่เคยใช้ (ต้นทาง/ปลายทางของช่วงสายและรายการบริการ) — ใช้เป็นคำแนะนำตอนพิมพ์ */
+  points: string[];
 };
 
 export async function loadContractFormOptions(): Promise<ContractFormOptions> {
-  const [customers, regions, segments] = await Promise.all([
+  const [customers, regions, segments, lineEnds] = await Promise.all([
     db.customer.findMany({ orderBy: { companyName: "asc" }, select: { id: true, companyName: true } }),
     db.region.findMany({ orderBy: { sortOrder: "asc" } }),
     db.fiberSegment.findMany({
       orderBy: [{ nodeA: "asc" }, { nodeB: "asc" }],
       include: { region: { select: { code: true } }, _count: { select: { coreAssignments: { where: { status: "FREE" } } } } },
     }),
+    db.serviceLineItem.findMany({ select: { origin: true, destination: true } }),
   ]);
+  const points = new Set<string>();
+  const add = (v: string | null) => {
+    const t = v?.trim();
+    if (t) points.add(t);
+  };
+  for (const s of segments) {
+    add(s.nodeA);
+    add(s.nodeB);
+  }
+  for (const l of lineEnds) {
+    add(l.origin);
+    add(l.destination);
+  }
   return {
     customers,
     regions: regions.map((r) => ({ id: r.id, code: r.code, office: r.office, index: r.sortOrder })),
@@ -43,6 +59,7 @@ export async function loadContractFormOptions(): Promise<ContractFormOptions> {
       regionCode: s.region?.code ?? null,
       freeCores: s._count.coreAssignments,
     })),
+    points: [...points].sort((a, b) => a.localeCompare(b, "th")),
   };
 }
 

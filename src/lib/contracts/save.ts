@@ -4,7 +4,8 @@ import type { TX } from "@/lib/db";
 import { createDocumentTx, type DocumentInputBase } from "@/lib/documents/save";
 import { assertSafeKey, getStorage } from "@/lib/files/storage";
 import { effectivePhaseIndex, planCores, type CoreNeed } from "./cores";
-import { contractValueWith, type FieldErrors, type ParsedHeader, type ParsedRevision } from "./validate";
+import { findSegment, newSegmentCable, type SegmentLite } from "./routes";
+import { contractValueWith, FIBER_TYPES, type FieldErrors, type ParsedHeader, type ParsedRevision } from "./validate";
 
 /**
  * เขียนสัญญา/การแก้ไขสัญญาใน transaction เดียว (เรียกภายใน auditedTransaction)
@@ -78,6 +79,68 @@ async function segmentErrors(tx: TX, rev: ParsedRevision): Promise<FieldErrors> 
   return errors;
 }
 
+export const SHARED_WITH_UNKNOWN = "ไม่พบบริษัทที่ใช้ร่วม";
+export const SHARED_WITH_OWN = "คู่สัญญาของฉบับนี้ไม่ต้องเลือกในกลุ่มใช้ร่วม";
+
+/** กลุ่มใช้ร่วมต้องเป็นบริษัทที่มีจริง และไม่รวมคู่สัญญาของฉบับนี้ */
+async function partnerErrors(tx: TX, ownCustomerId: string, sharedWith: string[]): Promise<FieldErrors> {
+  if (!sharedWith.length) return {};
+  if (sharedWith.includes(ownCustomerId)) return { sharedWith: SHARED_WITH_OWN };
+  const found = await tx.customer.count({ where: { id: { in: sharedWith } } });
+  return found === sharedWith.length ? {} : { sharedWith: SHARED_WITH_UNKNOWN };
+}
+
+const NEW_SEGMENT_CORES = 24;
+
+/**
+ * รายการ Fiber ที่ระบุต้นทาง→ปลายทางแต่ยังไม่ผูกช่วงสาย → จับคู่กับเส้นทางเดิม (ไม่สนทิศทาง/ช่องว่าง/ตัวพิมพ์)
+ * ถ้าไม่มี → สร้างเส้นทางใหม่ 1 ช่วง (24 core ว่าง) ต่อเส้นทาง+ชนิดสาย แล้วใช้ร่วมกันทุกแถวที่พิมพ์เหมือนกัน
+ * ต้องเรียกหลังตรวจข้อมูลผ่านแล้วเท่านั้น (ไม่สร้างช่วงสายถ้าจะ return error)
+ */
+export async function resolveSegmentsTx(tx: TX, rev: ParsedRevision, ctx: { regionId: string | null; contractNo: string }): Promise<ParsedRevision> {
+  const needs = rev.phases.some((p) => p.lines.some((l) => FIBER_TYPES.includes(l.serviceType) && !l.fiberSegmentId && l.destination));
+  if (!needs) return rev;
+  const segments: SegmentLite[] = (await tx.fiberSegment.findMany({ select: { id: true, nodeA: true, nodeB: true, cableType: true, distanceKm: true } })).map((s) => ({
+    id: s.id,
+    nodeA: s.nodeA,
+    nodeB: s.nodeB,
+    cableType: s.cableType,
+    distanceKm: s.distanceKm.toString(),
+  }));
+  const phases = [];
+  for (const p of rev.phases) {
+    const lines = [];
+    for (const l of p.lines) {
+      if (!FIBER_TYPES.includes(l.serviceType) || l.fiberSegmentId || !l.origin || !l.destination) {
+        lines.push(l);
+        continue;
+      }
+      let hit = findSegment(segments, l.serviceType, l.cableType, l.origin, l.destination);
+      if (!hit) {
+        const cableType = newSegmentCable(l.serviceType, l.cableType);
+        const created = await tx.fiberSegment.create({
+          data: {
+            nodeA: l.origin,
+            nodeB: l.destination,
+            cableType,
+            totalCores: NEW_SEGMENT_CORES,
+            distanceKm: l.distanceKm ?? "0",
+            regionId: ctx.regionId,
+            note: `สร้างจากสัญญา ${ctx.contractNo} — รอข้อมูลจริงจากฝ่ายเทคนิค`,
+          },
+          select: { id: true },
+        });
+        for (let n = 1; n <= NEW_SEGMENT_CORES; n++) await tx.coreAssignment.create({ data: { segmentId: created.id, coreNumber: n, status: "FREE" } });
+        hit = { id: created.id, nodeA: l.origin, nodeB: l.destination, cableType, distanceKm: l.distanceKm ?? "0" };
+        segments.push(hit);
+      }
+      lines.push({ ...l, fiberSegmentId: hit.id });
+    }
+    phases.push({ ...p, lines });
+  }
+  return { ...rev, phases };
+}
+
 /** สร้าง revision + ระยะ + รายการ คืน id ของรายการในระยะที่มีผล (สำหรับผูก core) */
 async function writeRevision(tx: TX, contractId: string, revisionNo: number, rev: ParsedRevision, totalValue: string | null, guarantee: string | null, today: string) {
   const r = await tx.contractRevision.create({
@@ -93,6 +156,7 @@ async function writeRevision(tx: TX, contractId: string, revisionNo: number, rev
     },
     select: { id: true },
   });
+  for (const customerId of rev.sharedWith) await tx.revisionSharePartner.create({ data: { revisionId: r.id, customerId } });
   const eff = effectivePhaseIndex(rev.phases, today);
   const needs: CoreNeed[] = [];
   for (const [pi, p] of rev.phases.entries()) {
@@ -140,8 +204,9 @@ export async function createContractTx(tx: TX, h: ParsedHeader, rev: ParsedRevis
   if (await tx.contract.findUnique({ where: { contractNo: h.contractNo }, select: { id: true } })) errors.contractNo = "เลขที่สัญญานี้มีในระบบแล้ว";
   if (!(await tx.customer.findUnique({ where: { id: h.customerId }, select: { id: true } }))) errors.customerId = "ไม่พบคู่สัญญา";
   if (h.regionId && !(await tx.region.findUnique({ where: { id: h.regionId }, select: { id: true } }))) errors.regionId = "เขตไม่ถูกต้อง";
-  Object.assign(errors, await segmentErrors(tx, rev));
+  Object.assign(errors, await segmentErrors(tx, rev), await partnerErrors(tx, h.customerId, rev.sharedWith));
   if (Object.keys(errors).length) return { errors };
+  rev = await resolveSegmentsTx(tx, rev, { regionId: h.regionId, contractNo: h.contractNo });
 
   const total = contractValueWith([], asInput(0, rev));
   const guarantee = rev.guaranteeAmount ?? (total ? guaranteeAmount(total).toFixed(2) : null);
@@ -167,6 +232,9 @@ export async function reviseContractTx(tx: TX, contractId: string, rev: ParsedRe
     where: { id: contractId },
     select: {
       status: true,
+      contractNo: true,
+      customerId: true,
+      regionId: true,
       startDate: true,
       revisions: { select: { revisionNo: true, phases: { select: { phaseNo: true, effectiveStart: true, effectiveEnd: true, monthlyTotal: true } } } },
     },
@@ -174,8 +242,9 @@ export async function reviseContractTx(tx: TX, contractId: string, rev: ParsedRe
   if (!k) return { message: "ไม่พบสัญญานี้ อาจถูกลบไปแล้ว" };
   if (k.status === "CANCELLED") return { message: "สัญญานี้ถูกยกเลิกแล้ว แก้ไขไม่ได้" };
   const stored = await storedAttachments(attachments);
-  const errors = { ...(await segmentErrors(tx, rev)), ...stored.errors };
+  const errors = { ...(await segmentErrors(tx, rev)), ...(await partnerErrors(tx, k.customerId, rev.sharedWith)), ...stored.errors };
   if (Object.keys(errors).length) return { errors };
+  rev = await resolveSegmentsTx(tx, rev, { regionId: k.regionId, contractNo: k.contractNo });
 
   const revisionNo = Math.max(-1, ...k.revisions.map((r) => r.revisionNo)) + 1;
   const previous: RevisionInput[] = k.revisions.map((r) => ({

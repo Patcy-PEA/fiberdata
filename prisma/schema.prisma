@@ -193,10 +193,11 @@ model Customer {
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
 
-  contacts     CustomerContact[]
-  contracts    Contract[]
-  ductBookings DuctBooking[]
-  documents    Document[]
+  contacts      CustomerContact[]
+  contracts     Contract[]
+  ductBookings  DuctBooking[]
+  documents     Document[]
+  sharePartners RevisionSharePartner[]
 }
 
 model CustomerContact {
@@ -261,10 +262,23 @@ model ContractRevision {
   note               String?
   createdAt          DateTime     @default(now())
 
-  phases    RevisionPhase[]
-  documents Document[]
+  phases        RevisionPhase[]
+  documents     Document[]
+  sharePartners RevisionSharePartner[]
 
   @@unique([contractId, revisionNo])
+}
+
+/// บริษัทที่ใช้ร่วมกับคู่สัญญาของฉบับนี้ (ค่าบริการรายการที่ติ๊ก "ใช้ร่วม" = ยอดเต็ม ÷ (1 + จำนวนบริษัทในกลุ่ม))
+model RevisionSharePartner {
+  id         String           @id @default(cuid())
+  revisionId String
+  revision   ContractRevision @relation(fields: [revisionId], references: [id])
+  customerId String
+  customer   Customer         @relation(fields: [customerId], references: [id])
+
+  @@unique([revisionId, customerId])
+  @@index([customerId])
 }
 
 /// การแก้ไข 1 ครั้งมีได้หลายระยะ (เช่น บ.23/2567 ครั้งที่ 2 มี 2 ระยะ)

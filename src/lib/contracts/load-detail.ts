@@ -37,6 +37,8 @@ export type RevisionRow = {
   totalContractValue: string | null;
   guaranteeAmount: string | null;
   note: string | null;
+  /** บริษัทที่ใช้ร่วมกับคู่สัญญาของฉบับนี้ */
+  sharedWith: { id: string; companyName: string }[];
   phases: PhaseRow[];
 };
 
@@ -125,6 +127,7 @@ export async function getContract(id: string, now: Date = new Date()): Promise<C
       revisions: {
         orderBy: { revisionNo: "desc" },
         include: {
+          sharePartners: { select: { customer: { select: { id: true, companyName: true } } }, orderBy: { customer: { companyName: "asc" } } },
           phases: {
             orderBy: { phaseNo: "asc" },
             include: {
@@ -244,6 +247,7 @@ export async function getContract(id: string, now: Date = new Date()): Promise<C
       totalContractValue: str(r.totalContractValue),
       guaranteeAmount: str(r.guaranteeAmount),
       note: r.note,
+      sharedWith: r.sharePartners.map((x) => x.customer),
       phases: r.phases.map((p) => ({
         id: p.id,
         phaseNo: p.phaseNo,

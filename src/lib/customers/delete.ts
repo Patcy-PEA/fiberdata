@@ -67,6 +67,7 @@ export async function deleteCustomerCascade(tx: TX, customerId: string): Promise
     if (freed.length) await tx.subDuct.updateMany({ where: { id: { in: freed } }, data: { status: "FREE" } });
   }
 
+  await tx.revisionSharePartner.deleteMany({ where: { OR: [{ revisionId: { in: revisionIds } }, { customerId }] } });
   await tx.serviceLineItem.deleteMany({ where: { id: { in: lineItemIds } } });
   await tx.revisionPhase.deleteMany({ where: { id: { in: phaseIds } } });
   await tx.contractRevision.deleteMany({ where: { id: { in: revisionIds } } });

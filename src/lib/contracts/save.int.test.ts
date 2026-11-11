@@ -96,6 +96,121 @@ describe.skipIf(!reachable)("สร้าง/แก้ไขสัญญา (DB)
     expect(await db.coreAssignment.count()).toBe(before.cores);
   });
 
+  const draftOf = (lines: LineDraft[], sharedWith: string[] = []): RevisionDraft => ({
+    revisionType: "ORIGINAL",
+    signedDate: "01/10/2569",
+    documentRefs: "",
+    note: "",
+    guaranteeAmount: "",
+    sharedWith,
+    phases: [{ effectiveStart: "01/10/2569", effectiveEnd: "30/09/2572", lines }],
+  });
+  const hdr = (no: string, customerId: string) => {
+    const h = parseHeader({ contractNo: no, customerId, guaranteeType: "E_LG", regionId: "", autoRenewYears: "", paymentDays: "", note: "ตัวอย่างสำหรับทดสอบ" });
+    if (!h.ok) throw new Error("parse header failed");
+    return h.data;
+  };
+  const rev = (d: RevisionDraft) => {
+    const r = parseRevision(d);
+    if (!r.ok) throw new Error(JSON.stringify(r.errors));
+    return r.data;
+  };
+  const dfRow = (origin: string, destination: string, o: Partial<LineDraft> = {}) =>
+    line({ serviceType: "DARK_FIBER", origin, destination, distanceKm: "10", quantity: "2", ...o });
+
+  it("one segment for repeated new route: เส้นทางใหม่ที่พิมพ์ซ้ำ (A→B และ B→A) สร้างช่วงสายเดียว 24 core", async () => {
+    const customer = await db.customer.findFirstOrThrow({ select: { id: true } });
+    const before = { segs: await db.fiberSegment.count(), cores: await db.coreAssignment.count(), audit: await db.auditLog.count() };
+    const no = "บ.9997/2569";
+    let seen: Record<string, unknown> = {};
+    await expect(
+      auditedTransaction(kbt, async (tx) => {
+        const segsBefore = await tx.fiberSegment.count();
+        const created = await createContractTx(tx, hdr(no, customer.id), rev(draftOf([dfRow("จุดทดสอบ ก", "จุดทดสอบ ข"), dfRow("จุดทดสอบ ข", "จุดทดสอบ ก")])), TODAY);
+        if (!("id" in created)) throw new Error(JSON.stringify(created));
+        const lines = await tx.serviceLineItem.findMany({ where: { phase: { revision: { contractId: created.id } } }, select: { fiberSegmentId: true } });
+        const segId = lines[0].fiberSegmentId;
+        const seg = segId ? await tx.fiberSegment.findUnique({ where: { id: segId }, select: { totalCores: true, note: true, cableType: true, coreAssignments: { select: { coreNumber: true } } } }) : null;
+        seen = {
+          newSegs: (await tx.fiberSegment.count()) - segsBefore,
+          ids: lines.map((l) => l.fiberSegmentId),
+          totalCores: seg?.totalCores,
+          note: seg?.note,
+          cable: seg?.cableType,
+          coreNos: seg?.coreAssignments.flatMap((c) => (c.coreNumber == null ? [] : [c.coreNumber])).sort((a, b) => a - b),
+        };
+        throw new Rollback();
+      }),
+    ).rejects.toBeInstanceOf(Rollback);
+    expect(seen.newSegs).toBe(1);
+    const ids = seen.ids as (string | null)[];
+    expect(ids[0]).toBeTruthy();
+    expect(ids[1]).toBe(ids[0]);
+    expect(seen.totalCores).toBe(24);
+    expect(seen.note).toContain(no);
+    expect(seen.cable).toBe("ADSS");
+    expect(seen.coreNos).toEqual(Array.from({ length: 24 }, (_, i) => i + 1));
+    expect(await db.fiberSegment.count()).toBe(before.segs);
+    expect(await db.coreAssignment.count()).toBe(before.cores);
+    expect(await db.auditLog.count()).toBe(before.audit);
+  });
+
+  it("เส้นทางที่ตรงกับของเดิม (ต่างช่องว่าง/ตัวพิมพ์) → ใช้ช่วงสายเดิม ไม่สร้างใหม่", async () => {
+    const customer = await db.customer.findFirstOrThrow({ select: { id: true } });
+    const seg = await db.fiberSegment.findFirstOrThrow({ where: { OR: [{ cableType: "ADSS" }, { cableType: null }] }, select: { id: true, nodeA: true, nodeB: true } });
+    // กลับทิศ + ช่องว่างซ้อน + ตัวพิมพ์ใหญ่
+    const messy = (s: string) => `  ${s.replace(/ /g, "  ").toUpperCase()} `;
+    let seen: Record<string, unknown> = {};
+    await expect(
+      auditedTransaction(kbt, async (tx) => {
+        const segsBefore = await tx.fiberSegment.count();
+        const created = await createContractTx(tx, hdr("บ.9996/2569", customer.id), rev(draftOf([dfRow(messy(seg.nodeB), messy(seg.nodeA))])), TODAY);
+        if (!("id" in created)) throw new Error(JSON.stringify(created));
+        const l = await tx.serviceLineItem.findFirstOrThrow({ where: { phase: { revision: { contractId: created.id } } }, select: { fiberSegmentId: true } });
+        seen = { newSegs: (await tx.fiberSegment.count()) - segsBefore, id: l.fiberSegmentId };
+        throw new Rollback();
+      }),
+    ).rejects.toBeInstanceOf(Rollback);
+    expect(seen.newSegs).toBe(0);
+    // อาจมีเส้นทางเดียวกันหลายแถว — ต้องเป็นช่วงสายที่ nodes ตรงกัน
+    const hit = await db.fiberSegment.findUniqueOrThrow({ where: { id: seen.id as string }, select: { nodeA: true, nodeB: true } });
+    expect([hit.nodeA, hit.nodeB].sort()).toEqual([seg.nodeA, seg.nodeB].sort());
+  });
+
+  it("กลุ่มใช้ร่วม: บันทึกคู่ร่วม 1 แถว, แถวใช้ร่วม shareRatio 0.5; ใส่คู่สัญญาของตัวเอง/ไม่รู้จัก → error ไม่เขียนอะไร", async () => {
+    const [own, other] = await db.customer.findMany({ take: 2, orderBy: { id: "asc" }, select: { id: true } });
+    const before = { contracts: await db.contract.count(), partners: await db.revisionSharePartner.count(), audit: await db.auditLog.count() };
+    let seen: Record<string, unknown> = {};
+    await expect(
+      auditedTransaction(kbt, async (tx) => {
+        const row = () => dfRow("จุดทดสอบ ค", "จุดทดสอบ ง", { shared: true });
+        const ok = await createContractTx(tx, hdr("บ.9995/2569", own.id), rev(draftOf([row()], [other.id])), TODAY);
+        if (!("id" in ok)) throw new Error(JSON.stringify(ok));
+        const partners = await tx.revisionSharePartner.findMany({ where: { revision: { contractId: ok.id } }, select: { customerId: true } });
+        const li = await tx.serviceLineItem.findFirstOrThrow({ where: { phase: { revision: { contractId: ok.id } } }, select: { shareRatio: true } });
+        const contractsAfterOk = await tx.contract.count();
+        seen = {
+          partners,
+          ratio: li.shareRatio?.toString(),
+          own: await createContractTx(tx, hdr("บ.9994/2569", own.id), rev(draftOf([row()], [own.id])), TODAY),
+          unknown: await createContractTx(tx, hdr("บ.9993/2569", own.id), rev(draftOf([row()], ["ไม่มีจริง"])), TODAY),
+          reviseOwn: await reviseContractTx(tx, ok.id, rev({ ...draftOf([row()], [own.id]), revisionType: "AMENDMENT" }), TODAY),
+          written: (await tx.contract.count()) - contractsAfterOk,
+        };
+        throw new Rollback();
+      }),
+    ).rejects.toBeInstanceOf(Rollback);
+    expect(seen.partners).toEqual([{ customerId: other.id }]);
+    expect(Number(seen.ratio)).toBe(0.5);
+    expect(seen.own).toEqual({ errors: { sharedWith: "คู่สัญญาของฉบับนี้ไม่ต้องเลือกในกลุ่มใช้ร่วม" } });
+    expect(seen.unknown).toEqual({ errors: { sharedWith: "ไม่พบบริษัทที่ใช้ร่วม" } });
+    expect(seen.reviseOwn).toEqual({ errors: { sharedWith: "คู่สัญญาของฉบับนี้ไม่ต้องเลือกในกลุ่มใช้ร่วม" } });
+    expect(seen.written).toBe(0);
+    expect(await db.contract.count()).toBe(before.contracts);
+    expect(await db.revisionSharePartner.count()).toBe(before.partners);
+    expect(await db.auditLog.count()).toBe(before.audit);
+  });
+
   it("แนบไฟล์ที่อัปโหลดไว้ → สร้าง Document ผูกกับฉบับต้นฉบับใน transaction เดียวกัน; key ไม่มีไฟล์ → error แล้ว rollback", async () => {
     const customer = await db.customer.findFirstOrThrow({ select: { id: true } });
     const before = { contracts: await db.contract.count(), audit: await db.auditLog.count(), docs: await db.document.count() };

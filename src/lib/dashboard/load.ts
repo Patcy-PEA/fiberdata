@@ -393,11 +393,11 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
     groupCounts.set(label, (groupCounts.get(label) ?? 0) + 1);
   }
   panels.party = {
-    eyebrow: "ลูกค้า",
-    title: "คู่สัญญาตามกลุ่มลูกค้า",
+    eyebrow: "คู่สัญญา",
+    title: "คู่สัญญาตามกลุ่ม",
     subtitle: regionLabel,
     big: { label: "จำนวนคู่สัญญา", value: fmtInt(parties.size) },
-    rowsTitle: "กลุ่มลูกค้า",
+    rowsTitle: "กลุ่มคู่สัญญา",
     rows: [...groupCounts.entries()]
       .sort((a, b) => b[1] - a[1])
       .map(([label, n]) => ({ label, value: `${n} ราย`, barPct: pct(n, parties.size), tone: "navy" as Tone })),

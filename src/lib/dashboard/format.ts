@@ -36,7 +36,7 @@ export const CUSTOMER_GROUP_LABEL: Record<string, string> = {
 };
 
 export const ENTITY_LABEL: Record<string, string> = {
-  Customer: "ลูกค้า",
+  Customer: "คู่สัญญา",
   CustomerContact: "ผู้ประสานงาน",
   Contract: "สัญญา",
   ContractRevision: "การแก้ไขสัญญา",

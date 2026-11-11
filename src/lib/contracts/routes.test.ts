@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cableAccepts, findSegment, newSegmentCable, normNode, routeKey, similarCompanyName, type SegmentLite } from "./routes";
+import { cableAccepts, findSegment, newSegmentCable, normNode, routeCoreOverflow, routeKey, similarCompanyName, type SegmentLite } from "./routes";
 
 const seg = (o: Partial<SegmentLite> = {}): SegmentLite => ({ id: "s1", nodeA: "สถานีไฟฟ้าจุน", nodeB: "ODF Outdoor", cableType: "ADSS", distanceKm: "13.717", ...o });
 
@@ -52,5 +52,45 @@ describe("similarCompanyName", () => {
   it("ตัดคำนำหน้า/ท้ายชื่อแล้วเทียบ", () => {
     expect(similarCompanyName("บริษัท สุริยาพัฒน์ จำกัด", "สุริยาพัฒน์")).toBe(true);
     expect(similarCompanyName("บริษัท ก จำกัด (มหาชน)", "บริษัท ข จำกัด")).toBe(false);
+  });
+});
+
+describe("routeCoreOverflow", () => {
+  const row = (origin: string, destination: string, quantity: string, o: Record<string, unknown> = {}) => ({
+    serviceType: "DARK_FIBER" as const,
+    cableType: "ADSS" as const,
+    origin,
+    destination,
+    quantity,
+    fiberSegmentId: null as string | null,
+    ...o,
+  });
+  const big = { ...seg({ id: "big" }), totalCores: 48 };
+
+  it("เส้นทางใหม่ A→B 12 + B→A 12 = 24 → ไม่มี error", () => {
+    expect(routeCoreOverflow([row("ก", "ข", "12"), row("ข", "ก", "12")], []).size).toBe(0);
+  });
+  it("เส้นทางใหม่ 20 + 10 → ทั้งสองแถวได้ข้อความ", () => {
+    const m = routeCoreOverflow([row(" ก ", "ข", "20"), row("ข", "ก", "10")], []);
+    const msg = "เส้นทาง ก – ข ใช้รวม 30 core เกินจำนวน core ของเส้นทาง (24 core) อยู่ 6 core";
+    expect([...m.entries()]).toEqual([
+      [0, msg],
+      [1, msg],
+    ]);
+  });
+  it("ช่วงสายเดิม 48 core: 30 + 10 → ok; 30 + 20 → เกิน 2", () => {
+    const a = [row("สถานีไฟฟ้าจุน", "ODF Outdoor", "30"), row("odf outdoor", "สถานีไฟฟ้าจุน", "10")];
+    expect(routeCoreOverflow(a, [big]).size).toBe(0);
+    const m = routeCoreOverflow([a[0], row("odf outdoor", "สถานีไฟฟ้าจุน", "20")], [big]);
+    expect(m.get(1)).toContain("อยู่ 2 core");
+  });
+  it("fiberSegmentId ชนะการจับคู่ชื่อ และแถวที่ไม่ใช่เส้นทาง/ไม่มีปลายทางถูกข้าม", () => {
+    const small = { ...seg({ id: "small", nodeA: "x", nodeB: "y" }), totalCores: 10 };
+    const m = routeCoreOverflow([row("ก", "ข", "8", { fiberSegmentId: "small" }), row("x", "y", "8"), row("ก", "", "99"), row("ก", "ข", "99", { serviceType: "BANDWIDTH" })], [small]);
+    expect([...m.keys()]).toEqual([0, 1]);
+  });
+  it("ระยะ (phase) ต่างกันไม่รวมกัน — เรียกแยกต่อ phase", () => {
+    expect(routeCoreOverflow([row("ก", "ข", "20")], []).size).toBe(0);
+    expect(routeCoreOverflow([row("ก", "ข", "10")], []).size).toBe(0);
   });
 });

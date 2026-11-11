@@ -199,6 +199,26 @@ describe.skipIf(!reachable)("สร้าง/แก้ไขสัญญา (DB)
     expect(await db.auditLog.count()).toBe(before.audit);
   });
 
+  it("เส้นทางใหม่เดียวกัน 20 + 10 core ในสัญญาเดียว → error ที่จำนวนทั้งสองแถว ไม่สร้างช่วงสาย", async () => {
+    const customer = await db.customer.findFirstOrThrow({ select: { id: true } });
+    const before = { segs: await db.fiberSegment.count(), contracts: await db.contract.count() };
+    let seen: Record<string, unknown> = {};
+    await expect(
+      auditedTransaction(kbt, async (tx) => {
+        seen = {
+          out: await createContractTx(tx, hdr("บ.9990/2569", customer.id), rev(draftOf([dfRow("จุดทดสอบ ช", "จุดทดสอบ ซ", { quantity: "20" }), dfRow("จุดทดสอบ ซ", "จุดทดสอบ ช", { quantity: "10" })])), TODAY),
+          segs: (await tx.fiberSegment.count()) - before.segs,
+        };
+        throw new Rollback();
+      }),
+    ).rejects.toBeInstanceOf(Rollback);
+    const msg = "เส้นทาง จุดทดสอบ ช – จุดทดสอบ ซ ใช้รวม 30 core เกินจำนวน core ของเส้นทาง (24 core) อยู่ 6 core";
+    expect(seen.out).toEqual({ errors: { "phases.0.lines.0.quantity": msg, "phases.0.lines.1.quantity": msg } });
+    expect(seen.segs).toBe(0);
+    expect(await db.fiberSegment.count()).toBe(before.segs);
+    expect(await db.contract.count()).toBe(before.contracts);
+  });
+
   it("แถวที่จับคู่กับช่วงสายเดิมแต่เลข core เกินจำนวน core ของช่วงสาย → error ที่เลข core", async () => {
     const customer = await db.customer.findFirstOrThrow({ select: { id: true } });
     const seg = await db.fiberSegment.findFirstOrThrow({ where: { OR: [{ cableType: "ADSS" }, { cableType: null }] }, select: { nodeA: true, nodeB: true, totalCores: true } });

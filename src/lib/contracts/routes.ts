@@ -2,6 +2,7 @@
  * จับคู่ "ต้นทาง → ปลายทาง" ที่พิมพ์ในฟอร์มกับเส้นทาง (FiberSegment) ที่มีในระบบ — pure ใช้ได้ทั้ง client และ server
  */
 import type { CableType, ServiceType } from "@/generated/prisma/enums";
+import { ROUTE_TYPES } from "./validate";
 
 export type SegmentLite = { id: string; nodeA: string; nodeB: string; cableType: CableType | null; distanceKm: string };
 
@@ -63,3 +64,62 @@ export const similarCompanyName = (a: string, b: string): boolean => {
   const x = stripCompany(a);
   return x !== "" && x === stripCompany(b);
 };
+
+/** จำนวน core ของเส้นทางใหม่ที่ระบบสร้างให้ */
+export const NEW_SEGMENT_CORES = 24;
+
+export type CoreOverflowLine = {
+  serviceType: ServiceType;
+  cableType: CableType | null;
+  origin: string;
+  destination: string | null;
+  quantity: string;
+  fiberSegmentId: string | null;
+  /** ถ้าระบุและไม่ใช่ CORE แถวนี้ไม่นับ core (เช่น ท่อร้อยสายนับเป็นช่อง) */
+  quantityUnit?: string;
+};
+
+/**
+ * แถวของสัญญาเดียว (ระยะเดียวกัน) ที่ใช้เส้นทางเดียวกัน รวม core ต้องไม่เกินจำนวน core ของเส้นทาง
+ * คืน index ของแถว → ข้อความเตือน (ทุกแถวในกลุ่มที่เกิน) — pure ใช้ได้ทั้ง client และ server
+ * core ของแถว = Math.round(Number(quantity)) เหมือนที่ writeRevision ผูกจริง
+ */
+export function routeCoreOverflow(lines: CoreOverflowLine[], segments: (SegmentLite & { totalCores: number })[]): Map<number, string> {
+  const groups = new Map<string, { total: number; sum: number; idx: number[]; origin: string; destination: string }>();
+  lines.forEach((l, i) => {
+    if (!ROUTE_TYPES.includes(l.serviceType)) return;
+    if (l.quantityUnit && l.quantityUnit !== "CORE") return;
+    const dest = (l.destination ?? "").trim();
+    let key: string;
+    let total: number;
+    if (l.fiberSegmentId) {
+      const s = segments.find((x) => x.id === l.fiberSegmentId);
+      if (!s) return;
+      key = `id:${s.id}`;
+      total = s.totalCores;
+    } else {
+      if (!l.origin.trim() || !dest) return;
+      const hit = findSegment(segments, l.serviceType, l.cableType, l.origin, dest);
+      const s = hit && segments.find((x) => x.id === hit.id);
+      if (s) {
+        key = `id:${s.id}`;
+        total = s.totalCores;
+      } else {
+        key = `new:${routeKey(l.origin, dest)}|${newSegmentCable(l.serviceType, l.cableType) ?? ""}`;
+        total = NEW_SEGMENT_CORES;
+      }
+    }
+    const cores = Math.round(Number(l.quantity));
+    const g = groups.get(key) ?? { total, sum: 0, idx: [], origin: l.origin.trim(), destination: dest };
+    g.sum += Number.isFinite(cores) ? cores : 0;
+    g.idx.push(i);
+    groups.set(key, g);
+  });
+  const out = new Map<number, string>();
+  for (const g of groups.values()) {
+    if (g.sum <= g.total) continue;
+    const msg = `เส้นทาง ${g.origin} – ${g.destination} ใช้รวม ${g.sum} core เกินจำนวน core ของเส้นทาง (${g.total} core) อยู่ ${g.sum - g.total} core`;
+    for (const i of g.idx) out.set(i, msg);
+  }
+  return out;
+}

@@ -4,8 +4,8 @@ import type { TX } from "@/lib/db";
 import { createDocumentTx, type DocumentInputBase } from "@/lib/documents/save";
 import { assertSafeKey, getStorage } from "@/lib/files/storage";
 import { effectivePhaseIndex, planCores, type CoreNeed } from "./cores";
-import { findSegment, newSegmentCable, type SegmentLite } from "./routes";
-import { contractValueWith, FIBER_TYPES, type FieldErrors, type ParsedHeader, type ParsedLine, type ParsedRevision } from "./validate";
+import { findSegment, NEW_SEGMENT_CORES, newSegmentCable, routeCoreOverflow, type SegmentLite } from "./routes";
+import { contractValueWith, FIBER_TYPES, ROUTE_TYPES, type FieldErrors, type ParsedHeader, type ParsedLine, type ParsedRevision } from "./validate";
 
 /**
  * เขียนสัญญา/การแก้ไขสัญญาใน transaction เดียว (เรียกภายใน auditedTransaction)
@@ -87,7 +87,7 @@ async function loadSegmentLites(tx: TX): Promise<(SegmentLite & { totalCores: nu
 async function segmentErrors(tx: TX, rev: ParsedRevision): Promise<FieldErrors> {
   const ids = [...new Set(rev.phases.flatMap((p) => p.lines.map((l) => l.fiberSegmentId).filter((x): x is string => !!x)))];
   const segs = new Map((await tx.fiberSegment.findMany({ where: { id: { in: ids } }, select: { id: true, totalCores: true } })).map((s) => [s.id, s.totalCores]));
-  const all = rev.phases.some((p) => p.lines.some(isRouteLine)) ? await loadSegmentLites(tx) : [];
+  const all = rev.phases.some((p) => p.lines.some((l) => ROUTE_TYPES.includes(l.serviceType))) ? await loadSegmentLites(tx) : [];
   const errors: FieldErrors = {};
   rev.phases.forEach((p, pi) =>
     p.lines.forEach((l, li) => {
@@ -102,10 +102,12 @@ async function segmentErrors(tx: TX, rev: ParsedRevision): Promise<FieldErrors> 
       }
     }),
   );
+  // แถวของระยะเดียวกันที่ใช้เส้นทางเดียวกัน รวม core ต้องไม่เกินจำนวน core ของเส้นทาง (error ราย-แถวที่มีอยู่แล้วมาก่อน)
+  rev.phases.forEach((p, pi) => {
+    for (const [li, msg] of routeCoreOverflow(p.lines, all)) errors[`phases.${pi}.lines.${li}.quantity`] ??= msg;
+  });
   return errors;
 }
-
-const NEW_SEGMENT_CORES = 24;
 
 export const SHARED_WITH_UNKNOWN = "ไม่พบบริษัทที่ใช้ร่วม";
 export const SHARED_WITH_OWN = "คู่สัญญาของฉบับนี้ไม่ต้องเลือกในกลุ่มใช้ร่วม";

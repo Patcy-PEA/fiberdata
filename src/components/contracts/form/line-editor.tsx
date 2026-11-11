@@ -194,7 +194,7 @@ export function LineEditor({
               value={line.monthlyAmount}
               onChange={(ev) => set({ monthlyAmount: ev.target.value })}
               inputMode="decimal"
-              placeholder={calc ? `${formatBaht(calc)} (ตามสูตร)` : "ตามสูตร"}
+              placeholder={calc ? `${formatBaht(calc)} (ตามสูตร)` : "0.00"}
               className={cn(smallInput, "tabular-nums")}
             />
           </Field>

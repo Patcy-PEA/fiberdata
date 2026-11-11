@@ -278,8 +278,8 @@ export function ServiceSection({
                         <PointInput id={`${p}.origin`} label={`สถานที่ แถว ${k + 1}`} value={l.origin} onChange={(v) => setRow(k, { origin: v })} points={points} placeholder="สถานที่ติดตั้ง" invalid={!!err("origin")} describedBy={err("origin") ? `${p}.origin-error` : undefined} />
                       ) : (
                         <div className="@container">
-                        <div className="grid grid-cols-[14px_minmax(0,1fr)] items-center gap-1 @[340px]:grid-cols-[minmax(0,1fr)_14px_minmax(0,1fr)]">
-                          <div className="col-span-2 min-w-0 @[340px]:col-span-1">
+                        <div className="grid grid-cols-[minmax(0,1fr)_14px_minmax(0,1fr)] items-center gap-1">
+                          <div className="min-w-0">
                             <PointInput id={`${p}.origin`} label={`ต้นทาง แถว ${k + 1}`} value={l.origin} onChange={(v) => setRow(k, { origin: v })} points={points} placeholder="ต้นทาง" invalid={!!err("origin")} describedBy={err("origin") ? `${p}.origin-error` : undefined} />
                           </div>
                           <span aria-hidden="true" className="text-center text-ink-subtle">

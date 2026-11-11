@@ -1,6 +1,6 @@
 "use client";
 
-import { MoreHorizontal } from "lucide-react";
+import { MoreHorizontal, Trash2 } from "lucide-react";
 import { Fragment, useState, type KeyboardEvent } from "react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -63,6 +63,7 @@ const th = "px-2 py-2 text-xs font-medium whitespace-nowrap text-ink-muted";
 const td = "px-2 py-2 align-top";
 const num = cn(smallInput, "min-w-0 px-2 text-right tabular-nums");
 const linkBtn = "inline-flex min-h-10 items-center rounded-control px-2 text-sm font-medium text-primary outline-none hover:bg-brand-purple-soft focus-visible:ring-2 focus-visible:ring-ring";
+const trashBtn = "inline-flex size-10 shrink-0 items-center justify-center rounded-control text-danger outline-none hover:bg-danger/10 focus-visible:ring-2 focus-visible:ring-ring";
 
 const hasData = (l: LineDraft) => [l.origin, l.destination, l.quantity, l.distanceKm, l.circuitCount, l.monthlyAmount, l.coreNumbers, l.note].some((v) => v.trim()) || l.shared;
 
@@ -180,10 +181,10 @@ export function ServiceSection({
           <span className="text-ink-muted">{RATE_UNIT[type]}</span>
           <Popover open={confirmOpen} onOpenChange={setConfirmOpen}>
             {lines.some(hasData) ? (
-              <PopoverTrigger render={<button type="button" className={cn(linkBtn, "text-ink-muted hover:text-danger")} />}>ลบหมวด</PopoverTrigger>
+              <PopoverTrigger render={<button type="button" aria-label={`ลบหมวด ${label}`} title="ลบหมวด" className={trashBtn} />}><Trash2 aria-hidden="true" className="size-4" /></PopoverTrigger>
             ) : (
-              <button type="button" onClick={onRemove} className={cn(linkBtn, "text-ink-muted hover:text-danger")}>
-                ลบหมวด
+              <button type="button" onClick={onRemove} aria-label={`ลบหมวด ${label}`} title="ลบหมวด" className={trashBtn}>
+                <Trash2 aria-hidden="true" className="size-4" />
               </button>
             )}
             <PopoverContent align="end" className="w-64">

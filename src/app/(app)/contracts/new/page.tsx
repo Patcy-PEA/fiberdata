@@ -27,7 +27,7 @@ async function NewContract({ searchParams }: PageProps<"/contracts/new">) {
 export default function NewContractPage(props: PageProps<"/contracts/new">) {
   return (
     <>
-      <PageHeader title="เพิ่มสัญญา" description="บันทึกสัญญาต้นฉบับ (ครั้งที่ 0) พร้อมระยะและรายการบริการ" />
+      <PageHeader title="เพิ่มสัญญา" description="บันทึกรายละเอียดการใช้บริการตามสัญญา" />
       <Suspense>
         <NewContract {...props} />
       </Suspense>

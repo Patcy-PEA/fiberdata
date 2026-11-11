@@ -27,6 +27,7 @@ import {
   type RevisionDraft,
 } from "@/lib/contracts/validate";
 import { cn } from "@/lib/utils";
+import { SERVICE_TINT } from "../badges";
 import { CustomerCombobox } from "./customer-combobox";
 import { PartnerPicker } from "./partner-picker";
 import { QuickCustomerSheet } from "./quick-customer-sheet";
@@ -324,9 +325,10 @@ export function ContractForm(props: Props) {
                         setPhase(pi, { ...p, lines: [...p.lines, line] });
                         requestAnimationFrame(() => document.getElementById(`phases.${pi}.lines.${p.lines.length}.origin`)?.focus());
                       }}
-                      className="inline-flex min-h-10 items-center rounded-control border border-dashed border-input bg-surface px-3 text-sm font-medium text-primary outline-none hover:border-brand-purple/40 hover:bg-brand-purple-soft focus-visible:ring-2 focus-visible:ring-ring"
+                      aria-label={`เพิ่มหมวด ${t.label}`}
+                      className={cn("inline-flex min-h-10 items-center rounded-control border px-3 text-sm font-medium text-ink outline-none focus-visible:ring-2 focus-visible:ring-ring", SERVICE_TINT[t.value])}
                     >
-                      + {t.label}
+                      {t.label}
                     </button>
                   ))}
                 </div>

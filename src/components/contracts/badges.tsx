@@ -39,3 +39,14 @@ export function ServiceChip({ type }: { type: ServiceType }) {
     </span>
   );
 }
+
+/** สีอ่อนประจำประเภทบริการ (พื้น + ขอบ) สำหรับปุ่มเลือกหมวด */
+export const SERVICE_TINT: Record<ServiceType, string> = {
+  DARK_FIBER: "border-svc-df/25 bg-svc-df/10 hover:bg-svc-df/20",
+  SUBMARINE: "border-svc-sub/25 bg-svc-sub/10 hover:bg-svc-sub/20",
+  OPGW: "border-svc-opgw/25 bg-svc-opgw/10 hover:bg-svc-opgw/20",
+  WAVELENGTH: "border-svc-wl/25 bg-svc-wl/10 hover:bg-svc-wl/20",
+  BANDWIDTH: "border-svc-bw/40 bg-svc-bw/15 hover:bg-svc-bw/25",
+  SITE: "border-svc-site/30 bg-svc-site/15 hover:bg-svc-site/25",
+  CONDUIT: "border-svc-duct/60 bg-svc-duct/25 hover:bg-svc-duct/40",
+};

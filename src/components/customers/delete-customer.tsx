@@ -1,10 +1,11 @@
 "use client";
 
 import { Dialog } from "@base-ui/react/dialog";
-import { Trash2 } from "lucide-react";
+import { Trash2, TriangleAlert } from "lucide-react";
 import { useActionState, useState } from "react";
 import type { FormState } from "@/app/(app)/customers/actions";
 import { buttonVariants } from "@/components/ui/button";
+import type { SharedContract } from "@/lib/customers/delete";
 import { cn } from "@/lib/utils";
 
 const dangerBtn = "bg-danger text-white hover:bg-danger/85 aria-expanded:bg-danger/85";
@@ -14,10 +15,13 @@ export function DeleteCustomer({
   action,
   companyName,
   contractCount,
+  sharedIn = [],
 }: {
   action: () => Promise<FormState>;
   companyName: string;
   contractCount: number;
+  /** สัญญาของรายอื่นที่มีคู่สัญญานี้ในกลุ่มใช้ร่วม — เตือนเท่านั้น ไม่บล็อกการลบ */
+  sharedIn?: SharedContract[];
 }) {
   const [open, setOpen] = useState(false);
   const [state, formAction, pending] = useActionState(action, {});
@@ -39,6 +43,21 @@ export function DeleteCustomer({
               <span className="font-medium text-ink">{companyName}</span>
               {contractCount > 0 ? ` และสัญญา ${contractCount} ฉบับที่ผูกอยู่` : ""} จะถูกลบออกจากระบบ — ประวัติการลบจะถูกบันทึกไว้
             </Dialog.Description>
+            {sharedIn.length > 0 && (
+              <div role="note" className="mt-4 flex gap-2.5 rounded-lg border border-brand-gold/40 bg-brand-gold/10 px-3 py-2.5 text-left text-sm leading-relaxed text-ink">
+                <TriangleAlert className="mt-0.5 size-4 shrink-0 text-brand-gold" aria-hidden="true" />
+                <p>
+                  คู่สัญญานี้อยู่ในกลุ่มใช้ร่วมของสัญญา{" "}
+                  {sharedIn.map((x, i) => (
+                    <span key={x.contractNo}>
+                      {i > 0 && ", "}
+                      <span className="font-medium">{x.contractNo}</span> ({x.companyName})
+                    </span>
+                  ))}{" "}
+                  — เมื่อลบ ชื่อจะหายจากกลุ่มใช้ร่วมของสัญญาดังกล่าว ยอดค่าบริการที่บันทึกไว้ไม่เปลี่ยน
+                </p>
+              </div>
+            )}
             {state.message && (
               <p role="alert" className="mt-4 rounded-lg bg-danger/5 px-3 py-2 text-sm text-danger">
                 {state.message}

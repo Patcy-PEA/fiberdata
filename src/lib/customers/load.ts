@@ -3,6 +3,7 @@ import type { ContactRole, ContractStatus, CustomerGroup } from "@/generated/pri
 import { fromDbDate, sum } from "@/lib/billing";
 import { db } from "@/lib/db";
 import { currentMonthly, deriveStatus, filterCustomers, type CustomerListItem, type CustomerQuery, type DerivedStatus, type RegionRef } from "./compute";
+import { findSharedContracts, type SharedContract } from "./delete";
 
 export type { CustomerListItem, CustomerQuery, RegionRef };
 
@@ -44,6 +45,8 @@ export type CustomerDetail = {
   /** เขต/จังหวัดที่กรอกเองในข้อมูลคู่สัญญา ถ้าไม่ได้กรอก = ที่หาจากช่วงสาย Fiber ในสัญญา */
   regions: RegionRef[];
   provinces: string[];
+  /** สัญญาของรายอื่นที่มีคู่สัญญานี้ในกลุ่มใช้ร่วม (เตือนก่อนลบ) */
+  sharedIn: SharedContract[];
 };
 
 const todayIso = (now: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(now);
@@ -197,6 +200,7 @@ export async function getCustomer(id: string, now: Date = new Date()): Promise<C
     segments: [...segments.values()].sort((a, b) => (a.region?.index ?? 99) - (b.region?.index ?? 99) || a.nodeA.localeCompare(b.nodeA, "th")),
     regions: c.region ? [regionRef(c.region)] : [...regions.values()].sort((a, b) => a.index - b.index),
     provinces: c.province ? [c.province.name] : [...provinces].sort((a, b) => a.localeCompare(b, "th")),
+    sharedIn: await findSharedContracts(db, c.id),
   };
 }
 

@@ -220,7 +220,7 @@ async function CustomerContent({ params }: { params: PageProps<"/customers/[id]"
           </div>
           <div className="flex min-w-0 flex-col gap-5">
             <Contacts customerId={c.id} customerName={c.companyName} contacts={c.contacts} canEdit={canEdit} />
-            {canEdit && <DeleteCustomer action={deleteCustomer.bind(null, c.id)} companyName={c.companyName} contractCount={c.contracts.length} />}
+            {canEdit && <DeleteCustomer action={deleteCustomer.bind(null, c.id)} companyName={c.companyName} contractCount={c.contracts.length} sharedIn={c.sharedIn} />}
           </div>
         </div>
       </div>

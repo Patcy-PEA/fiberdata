@@ -5,7 +5,7 @@ import "dotenv/config";
 import { afterAll, describe, expect, it } from "vitest";
 import { auditedTransaction } from "@/lib/audit";
 import { db } from "@/lib/db";
-import { deleteCustomerCascade } from "./delete";
+import { deleteCustomerCascade, findSharedContracts } from "./delete";
 
 class Rollback extends Error {}
 const kbt = { actor: "test-kbt", role: "KBT" as const, reason: "integration test" };
@@ -65,5 +65,31 @@ describe.skipIf(!reachable)("deleteCustomerCascade (DB)", () => {
         throw new Rollback();
       }),
     ).rejects.toBeInstanceOf(Rollback);
+  });
+  it("findSharedContracts: สัญญาของรายอื่นที่มีคู่สัญญานี้ในกลุ่มใช้ร่วม — ไม่ซ้ำสัญญา ไม่นับสัญญาของตัวเอง", async () => {
+    const owners = await db.customer.findMany({
+      where: { contracts: { some: { revisions: { some: {} } } } },
+      select: { id: true, companyName: true, contracts: { select: { contractNo: true, revisions: { select: { id: true } } } } },
+      take: 2,
+    });
+    expect(owners.length).toBe(2);
+    const [a, b] = owners;
+    const bContract = b.contracts[0];
+    let seen: Awaited<ReturnType<typeof findSharedContracts>> = [];
+    let before: Awaited<ReturnType<typeof findSharedContracts>> = [];
+    await expect(
+      auditedTransaction(kbt, async (tx) => {
+        before = await findSharedContracts(tx, a.id);
+        // a อยู่ในกลุ่มใช้ร่วมของสัญญา b (ทุก revision) + ของสัญญาตัวเอง (ต้องไม่นับ)
+        for (const r of bContract.revisions) await tx.revisionSharePartner.create({ data: { revisionId: r.id, customerId: a.id } });
+        await tx.revisionSharePartner.create({ data: { revisionId: a.contracts[0].revisions[0].id, customerId: a.id } });
+        seen = await findSharedContracts(tx, a.id);
+        throw new Rollback();
+      }),
+    ).rejects.toBeInstanceOf(Rollback);
+    const added = seen.filter((x) => !before.some((y) => y.contractNo === x.contractNo));
+    expect(added).toEqual([{ contractNo: bContract.contractNo, companyName: b.companyName }]);
+    expect(seen.some((x) => a.contracts.some((k) => k.contractNo === x.contractNo))).toBe(false);
+    expect(await findSharedContracts(db, a.id)).toEqual(before);
   });
 });

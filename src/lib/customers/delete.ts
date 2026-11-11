@@ -85,3 +85,23 @@ export async function deleteCustomerCascade(tx: TX, customerId: string): Promise
     contacts: contacts.count,
   };
 }
+
+export type SharedContract = { contractNo: string; companyName: string };
+
+/**
+ * สัญญาของคู่สัญญารายอื่นที่มีคู่สัญญานี้อยู่ในกลุ่ม "ใช้ร่วม" (RevisionSharePartner)
+ * ใช้แสดงคำเตือนก่อนลบ — เมื่อลบ ชื่อจะหายจากกลุ่มใช้ร่วมของสัญญาเหล่านั้น (ไม่บล็อกการลบ)
+ * ไม่ซ้ำสัญญา เรียงตามเลขสัญญา; ไม่นับสัญญาของตัวเอง
+ */
+export async function findSharedContracts(client: Pick<TX, "revisionSharePartner">, customerId: string): Promise<SharedContract[]> {
+  const rows = await client.revisionSharePartner.findMany({
+    where: { customerId, revision: { contract: { customerId: { not: customerId } } } },
+    select: { revision: { select: { contract: { select: { contractNo: true, customer: { select: { companyName: true } } } } } } },
+  });
+  const byNo = new Map<string, SharedContract>();
+  for (const r of rows) {
+    const k = r.revision.contract;
+    byNo.set(k.contractNo, { contractNo: k.contractNo, companyName: k.customer.companyName });
+  }
+  return [...byNo.values()].sort((a, b) => a.contractNo.localeCompare(b.contractNo, "th", { numeric: true }));
+}

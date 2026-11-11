@@ -1,11 +1,12 @@
 "use client";
 
-import { FileText, Maximize2, Upload, X } from "lucide-react";
+import { FileText, Loader2, Maximize2, Plus, Upload, X } from "lucide-react";
 import { useId, useRef, useState, useTransition } from "react";
 import { uploadPending } from "@/app/(app)/contracts/document-actions";
 import { inputCls } from "@/components/customers/form-bits";
 import { buttonVariants } from "@/components/ui/button";
 import type { DocumentKind } from "@/generated/prisma/enums";
+import { guessKind } from "@/lib/contracts/attachments";
 import { DOCUMENT_KIND_LABEL } from "@/lib/contracts/labels";
 import type { AttachmentDraft } from "@/lib/contracts/validate";
 import { ACCEPTED_TYPES, MAX_UPLOAD_BYTES } from "@/lib/documents/upload";
@@ -15,7 +16,7 @@ const card = "rounded-card border border-border bg-card shadow-card";
 const field = cn(inputCls, "h-10 text-sm");
 const label = "mb-1 block text-sm text-ink-muted";
 const KINDS = Object.entries(DOCUMENT_KIND_LABEL) as [DocumentKind, string][];
-const frameH = "h-[480px] xl:h-[calc(100dvh-220px)] xl:min-h-[480px]";
+const frameH = "h-[480px] xl:h-[calc(100dvh-300px)] xl:min-h-[440px]";
 const UPLOAD_FAILED = "อัปโหลดไม่สำเร็จ — ไฟล์อาจใหญ่เกินไป หรือการเชื่อมต่อขัดข้อง";
 
 /** ตรวจฝั่ง client ก่อนส่ง (server ตรวจซ้ำ) */
@@ -26,187 +27,268 @@ function checkFile(f: File): string | null {
   return null;
 }
 
+const kindLabel = (a: AttachmentDraft) => DOCUMENT_KIND_LABEL[a.kind] + (a.kind === "ANNEX" && a.annexNo ? ` ${a.annexNo}` : "");
+
 /**
- * แผงไฟล์ข้างฟอร์มสัญญา — อัปโหลดไฟล์ไว้ก่อน (ยังไม่สร้าง Document) แล้วเปิดดูค้างไว้ขณะกรอก
- * ตอนบันทึก ฟอร์มส่ง key ไปสร้าง Document ผูกกับฉบับใน transaction เดียวกัน
- * ไม่ผูกกับฟิลด์ของสัญญา เพื่อให้ตัวดึงข้อมูลอัตโนมัติใช้ร่วมได้ภายหลัง
- * ช่อง input ในแผงนี้ไม่มี name — ไม่ถูกส่งไปพร้อมฟอร์มสัญญา
+ * แผงไฟล์ข้างฟอร์มสัญญา — แนบได้หลายไฟล์ (สัญญา ผนวก e-LG จดหมาย …) อัปโหลดไว้ก่อน (ยังไม่สร้าง Document)
+ * แล้วเปิดดูไฟล์ที่เลือกค้างไว้ขณะกรอก; ตอนบันทึก ฟอร์มส่ง key ทุกไฟล์ไปสร้าง Document ผูกกับฉบับใน transaction เดียวกัน
+ * ไม่ผูกกับฟิลด์ของสัญญา เพื่อให้ตัวดึงข้อมูลอัตโนมัติใช้ร่วมได้ภายหลัง · ช่อง input ในแผงไม่มี name — ไม่ถูกส่งไปพร้อมฟอร์ม
  */
 export function PdfPane({
   value,
   onChange,
   defaultKind = "CONTRACT",
-  error,
+  errors = {},
 }: {
-  value: AttachmentDraft | null;
-  onChange: (next: AttachmentDraft | null) => void;
+  value: AttachmentDraft[];
+  onChange: (next: AttachmentDraft[]) => void;
   defaultKind?: DocumentKind;
-  error?: string;
+  /** error จาก server: "attachments" (ทั้งชุด) และ "attachments.i" (รายไฟล์) */
+  errors?: Record<string, string>;
 }) {
   const id = useId();
   const inputRef = useRef<HTMLInputElement>(null);
-  const [message, setMessage] = useState<string | null>(null);
+  const [active, setActive] = useState(0);
+  const [messages, setMessages] = useState<string[]>([]);
+  const [uploading, setUploading] = useState(0);
   const [over, setOver] = useState(false);
-  const [pending, startTransition] = useTransition();
+  const [, startTransition] = useTransition();
 
-  const upload = (file: File | undefined) => {
-    if (!file) return;
-    const bad = checkFile(file);
-    setMessage(bad);
-    if (bad) return;
-    const fd = new FormData();
-    fd.append("file", file);
+  const current = value[Math.min(active, value.length - 1)] ?? null;
+  const currentIndex = current ? value.indexOf(current) : -1;
+
+  /** อัปโหลดทีละไฟล์ตามลำดับ แล้วเปิดดูไฟล์แรกที่เพิ่งเพิ่ม */
+  const upload = (files: FileList | File[] | null | undefined) => {
+    const list = Array.from(files ?? []);
+    if (!list.length) return;
+    const bad: string[] = [];
+    const good = list.filter((f) => {
+      const m = checkFile(f);
+      if (m) bad.push(`${f.name}: ${m}`);
+      return !m;
+    });
+    setMessages(bad);
+    if (!good.length) return;
+    setUploading(good.length);
     startTransition(async () => {
-      let r: Awaited<ReturnType<typeof uploadPending>>;
-      try {
-        r = await uploadPending({}, fd);
-      } catch {
-        setMessage(UPLOAD_FAILED);
-        return;
+      let next = [...value];
+      const firstNew = next.length;
+      for (const f of good) {
+        const fd = new FormData();
+        fd.append("file", f);
+        try {
+          const r = await uploadPending({}, fd);
+          if (r.upload) {
+            const g = guessKind(f.name, next.length === 0, defaultKind);
+            next = [...next, { ...r.upload, kind: g.kind, annexNo: g.annexNo, title: "" }];
+            onChange(next);
+          } else bad.push(`${f.name}: ${r.message ?? UPLOAD_FAILED}`);
+        } catch {
+          bad.push(`${f.name}: ${UPLOAD_FAILED}`);
+        }
+        setUploading((n) => n - 1);
       }
-      if (!r.upload) {
-        setMessage(r.message ?? UPLOAD_FAILED);
-        return;
-      }
-      // เปลี่ยนไฟล์ → คงประเภท/ชื่อเรื่องที่เลือกไว้
-      onChange({ ...r.upload, kind: value?.kind ?? defaultKind, annexNo: value?.annexNo || "1", title: value?.title ?? "" });
+      setMessages([...bad]);
+      if (next.length > firstNew) setActive(firstNew);
     });
   };
 
-  const set = (patch: Partial<AttachmentDraft>) => value && onChange({ ...value, ...patch });
-  const url = value ? `/api/uploads/${value.key}` : null;
-  const shownError = message ?? error;
+  const setCurrent = (patch: Partial<AttachmentDraft>) => {
+    if (currentIndex < 0) return;
+    onChange(value.map((a, i) => (i === currentIndex ? { ...a, ...patch } : a)));
+  };
 
-  const picker = (
-    <input
-      ref={inputRef}
-      id={`${id}-file`}
-      type="file"
-      accept={Object.keys(ACCEPTED_TYPES).join(",")}
-      className="sr-only"
-      tabIndex={-1}
-      onChange={(e) => {
-        upload(e.target.files?.[0]);
-        e.target.value = "";
-      }}
-    />
-  );
+  const remove = (i: number) => {
+    onChange(value.filter((_, j) => j !== i));
+    if (active >= i && active > 0) setActive(active - 1);
+  };
+
+  const dropProps = {
+    onDragOver: (e: React.DragEvent) => {
+      e.preventDefault();
+      setOver(true);
+    },
+    onDragLeave: () => setOver(false),
+    onDrop: (e: React.DragEvent) => {
+      e.preventDefault();
+      setOver(false);
+      upload(e.dataTransfer.files);
+    },
+  };
+
+  const listErrors = [errors.attachments, ...messages].filter(Boolean) as string[];
+  const url = current ? `/api/uploads/${current.key}` : null;
 
   return (
-    <section aria-label="ไฟล์สัญญา" className={cn(card, "min-w-0 xl:sticky xl:top-6")}>
-      {picker}
-      {!value ? (
+    <section aria-label="ไฟล์สัญญาและเอกสาร" className={cn(card, "min-w-0 xl:sticky xl:top-6", over && value.length > 0 && "ring-2 ring-brand-purple")} {...(value.length ? dropProps : {})}>
+      <input
+        ref={inputRef}
+        id={`${id}-file`}
+        type="file"
+        multiple
+        accept={Object.keys(ACCEPTED_TYPES).join(",")}
+        className="sr-only"
+        tabIndex={-1}
+        onChange={(e) => {
+          upload(e.target.files);
+          e.target.value = "";
+        }}
+      />
+
+      {value.length === 0 ? (
         <div className="p-3">
           <button
             type="button"
-            disabled={pending}
+            disabled={uploading > 0}
             onClick={() => inputRef.current?.click()}
-            onDragOver={(e) => {
-              e.preventDefault();
-              setOver(true);
-            }}
-            onDragLeave={() => setOver(false)}
-            onDrop={(e) => {
-              e.preventDefault();
-              setOver(false);
-              upload(e.dataTransfer.files?.[0]);
-            }}
-            aria-describedby={shownError ? `${id}-error` : undefined}
+            {...dropProps}
+            aria-describedby={listErrors.length ? `${id}-error` : undefined}
             className={cn(
               frameH,
               "flex w-full flex-col items-center justify-center gap-3 rounded-control border-2 border-dashed px-6 text-center outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-progress",
               over ? "border-brand-purple bg-brand-purple-soft" : "border-input bg-surface hover:border-brand-purple/40 hover:bg-brand-purple-soft",
             )}
           >
-            <Upload className="size-8 text-ink-subtle" aria-hidden="true" />
+            {uploading > 0 ? <Loader2 className="size-8 animate-spin text-ink-subtle" aria-hidden="true" /> : <Upload className="size-8 text-ink-subtle" aria-hidden="true" />}
             <span className="text-base font-medium text-primary">
-              {pending ? "กำลังอัปโหลด…" : "อัปโหลดไฟล์สัญญา (PDF) เพื่อเปิดดูขณะกรอก — ไม่บังคับ"}
+              {uploading > 0 ? `กำลังอัปโหลด ${uploading} ไฟล์…` : "อัปโหลดไฟล์สัญญาและเอกสารที่เกี่ยวข้อง — ไม่บังคับ"}
             </span>
-            <span className="text-sm text-ink-muted">ลากไฟล์มาวาง หรือคลิกเพื่อเลือก · PDF, JPG, PNG ไม่เกิน 25 MB</span>
+            <span className="text-sm text-ink-muted">ลากไฟล์มาวาง หรือคลิกเพื่อเลือก · เลือกได้หลายไฟล์ · PDF, JPG, PNG ไฟล์ละไม่เกิน 25 MB</span>
           </button>
-          {shownError && (
-            <p id={`${id}-error`} role="alert" className="mt-2 text-sm text-danger">
-              {shownError}
-            </p>
+          {listErrors.length > 0 && (
+            <ul id={`${id}-error`} role="alert" className="mt-2 space-y-0.5 text-sm text-danger">
+              {listErrors.map((m) => (
+                <li key={m}>{m}</li>
+              ))}
+            </ul>
           )}
         </div>
       ) : (
         <div className="flex flex-col gap-3 p-3">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <p className="flex min-w-0 flex-1 basis-full items-center gap-1.5 text-sm text-ink-muted sm:basis-0">
-              <FileText className="size-4 shrink-0" aria-hidden="true" />
-              <span className="truncate" title={value.fileName}>
-                {value.fileName}
-              </span>
-            </p>
-            <a href={url!} target="_blank" rel="noopener" className={buttonVariants({ variant: "ghost", size: "sm" })}>
-              <Maximize2 aria-hidden="true" /> เปิดเต็มจอ
-            </a>
-            <button type="button" disabled={pending} onClick={() => inputRef.current?.click()} className={buttonVariants({ variant: "outline", size: "sm" })}>
-              {pending ? "กำลังอัปโหลด…" : "เปลี่ยนไฟล์"}
-            </button>
-            <button
-              type="button"
-              disabled={pending}
-              onClick={() => {
-                setMessage(null);
-                onChange(null);
-              }}
-              aria-label="ไม่แนบไฟล์นี้"
-              title="ไม่แนบไฟล์นี้"
-              className={buttonVariants({ variant: "ghost", size: "icon" })}
-            >
-              <X aria-hidden="true" />
+          {/* รายการไฟล์ — กดชื่อเพื่อเปิดดู, × เพื่อเอาออก */}
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-medium text-ink-muted">
+              ไฟล์แนบ <span className="tabular-nums">({value.length})</span>
+            </h2>
+            <button type="button" disabled={uploading > 0} onClick={() => inputRef.current?.click()} className={buttonVariants({ variant: "outline", size: "sm" })}>
+              {uploading > 0 ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Plus aria-hidden="true" />}
+              {uploading > 0 ? `กำลังอัปโหลด ${uploading} ไฟล์…` : "เพิ่มไฟล์"}
             </button>
           </div>
-
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)]">
-            <div className={value.kind === "ANNEX" ? "" : "col-span-2 sm:col-span-2"}>
-              <label htmlFor={`${id}-kind`} className={label}>
-                ประเภท
-              </label>
-              <select id={`${id}-kind`} value={value.kind} onChange={(e) => set({ kind: e.target.value as DocumentKind })} className={cn(field, "pr-8")}>
-                {KINDS.map(([v, l]) => (
-                  <option key={v} value={v}>
-                    {l}
-                  </option>
-                ))}
-              </select>
-            </div>
-            {value.kind === "ANNEX" && (
-              <div>
-                <label htmlFor={`${id}-annex`} className={label}>
-                  เลขผนวก
-                </label>
-                <select id={`${id}-annex`} value={value.annexNo || "1"} onChange={(e) => set({ annexNo: e.target.value })} className={cn(field, "pr-8")}>
-                  {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
-                    <option key={n} value={String(n)}>
-                      {n}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-            <div className="col-span-2 sm:col-span-1">
-              <label htmlFor={`${id}-title`} className={label}>
-                ชื่อเรื่อง <span className="text-ink-subtle">(ไม่บังคับ)</span>
-              </label>
-              <input id={`${id}-title`} value={value.title} onChange={(e) => set({ title: e.target.value })} maxLength={200} className={field} />
-            </div>
-          </div>
-          {shownError && (
-            <p role="alert" className="text-sm text-danger">
-              {shownError}
-            </p>
+          <ul className="flex flex-wrap gap-1.5" aria-label="ไฟล์ที่แนบ">
+            {value.map((a, i) => {
+              const on = i === currentIndex;
+              const err = errors[`attachments.${i}`];
+              return (
+                <li
+                  key={a.key}
+                  className={cn(
+                    "flex max-w-full items-center rounded-full border text-sm",
+                    on ? "border-primary bg-primary text-white" : "border-input bg-surface text-ink",
+                    err && "border-danger ring-1 ring-danger",
+                  )}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setActive(i)}
+                    aria-pressed={on}
+                    title={a.fileName}
+                    className="flex min-h-9 min-w-0 items-center gap-1.5 rounded-l-full py-1 pr-1 pl-3 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <FileText className="size-3.5 shrink-0" aria-hidden="true" />
+                    <span className="font-medium whitespace-nowrap">{kindLabel(a)}</span>
+                    <span className={cn("max-w-[140px] truncate", on ? "text-white/80" : "text-ink-muted")}>{a.fileName}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => remove(i)}
+                    aria-label={`นำไฟล์ ${a.fileName} ออก`}
+                    className={cn(
+                      "mr-1 flex size-7 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      on ? "hover:bg-white/15" : "text-ink-muted hover:bg-danger/10 hover:text-danger",
+                    )}
+                  >
+                    <X className="size-3.5" aria-hidden="true" />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          {listErrors.length > 0 && (
+            <ul role="alert" className="space-y-0.5 text-sm text-danger">
+              {listErrors.map((m) => (
+                <li key={m}>{m}</li>
+              ))}
+            </ul>
           )}
 
-          {value.mimeType.startsWith("image/") ? (
-            <div className={cn(frameH, "overflow-auto rounded-control border border-input bg-surface")}>
-              {/* eslint-disable-next-line @next/next/no-img-element -- ไฟล์ผ่าน route ที่ตรวจสิทธิ์ ไม่ใช้ next/image optimizer */}
-              <img src={url!} alt={value.fileName} className="mx-auto max-w-full" />
-            </div>
-          ) : (
-            <iframe key={value.key} src={`${url}#view=FitH`} title={value.fileName} className={cn(frameH, "w-full rounded-control border border-input bg-surface")} />
+          {current && (
+            <>
+              <div className="grid grid-cols-2 gap-3 border-t border-divider pt-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)]">
+                <div className={current.kind === "ANNEX" ? "" : "col-span-2 sm:col-span-2"}>
+                  <label htmlFor={`${id}-kind`} className={label}>
+                    ประเภท
+                  </label>
+                  <select
+                    id={`${id}-kind`}
+                    value={current.kind}
+                    onChange={(e) => {
+                      const kind = e.target.value as DocumentKind;
+                      setCurrent({ kind, annexNo: kind === "ANNEX" ? current.annexNo || "1" : "" });
+                    }}
+                    className={cn(field, "pr-8")}
+                  >
+                    {KINDS.map(([v, l]) => (
+                      <option key={v} value={v}>
+                        {l}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                {current.kind === "ANNEX" && (
+                  <div>
+                    <label htmlFor={`${id}-annex`} className={label}>
+                      เลขผนวก
+                    </label>
+                    <select id={`${id}-annex`} value={current.annexNo || "1"} onChange={(e) => setCurrent({ annexNo: e.target.value })} className={cn(field, "pr-8")}>
+                      {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
+                        <option key={n} value={String(n)}>
+                          {n}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+                <div className="col-span-2 sm:col-span-1">
+                  <label htmlFor={`${id}-title`} className={label}>
+                    ชื่อเรื่อง <span className="text-ink-subtle">(ไม่บังคับ)</span>
+                  </label>
+                  <input id={`${id}-title`} value={current.title} onChange={(e) => setCurrent({ title: e.target.value })} maxLength={200} className={field} />
+                </div>
+              </div>
+              {errors[`attachments.${currentIndex}`] && (
+                <p role="alert" className="text-sm text-danger">
+                  {errors[`attachments.${currentIndex}`]}
+                </p>
+              )}
+
+              <div className="flex items-center gap-2 text-sm text-ink-muted">
+                <span className="min-w-0 flex-1 truncate" title={current.fileName}>
+                  {current.fileName}
+                </span>
+                <a href={url!} target="_blank" rel="noopener" className={buttonVariants({ variant: "ghost", size: "sm" })}>
+                  <Maximize2 aria-hidden="true" /> เปิดเต็มจอ
+                </a>
+              </div>
+              {current.mimeType.startsWith("image/") ? (
+                <div className={cn(frameH, "overflow-auto rounded-control border border-input bg-surface")}>
+                  {/* eslint-disable-next-line @next/next/no-img-element -- ไฟล์ผ่าน route ที่ตรวจสิทธิ์ ไม่ใช้ next/image optimizer */}
+                  <img src={url!} alt={current.fileName} className="mx-auto max-w-full" />
+                </div>
+              ) : (
+                <iframe key={current.key} src={`${url}#view=FitH`} title={current.fileName} className={cn(frameH, "w-full rounded-control border border-input bg-surface")} />
+              )}
+            </>
           )}
         </div>
       )}

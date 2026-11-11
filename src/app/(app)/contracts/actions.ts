@@ -33,7 +33,7 @@ function payload<T>(fd: FormData): T | null {
 
 /**
  * ไฟล์แนบจากฟอร์ม → ข้อมูลเอกสาร (ยังไม่ตรวจว่าไฟล์มีจริง — save.ts ตรวจใน transaction)
- * ไม่มีไฟล์ → null; ข้อมูลผิดรูป → ข้อความ error ของช่อง attachment
+ * ไม่มีไฟล์ → null; ข้อมูลผิดรูป → ข้อความ error ของไฟล์นั้น
  */
 function parseAttachment(a: AttachmentDraft | null | undefined): { ok: true; data: DocumentInputBase | null } | { ok: false; error: string } {
   if (!a) return { ok: true, data: null };
@@ -46,15 +46,31 @@ function parseAttachment(a: AttachmentDraft | null | undefined): { ok: true; dat
   return { ok: true, data: { key: a.key, fileName, mimeType: String(a.mimeType ?? ""), sizeBytes: Number(a.sizeBytes) || 0, kind: a.kind, annexNo, title } };
 }
 
+const MAX_ATTACHMENTS = 20;
+
+/** ไฟล์แนบหลายไฟล์ — error ราย path "attachments.i" (ฟอร์มแสดงที่ไฟล์นั้น) */
+function parseAttachments(list: unknown): { data: DocumentInputBase[]; errors: FieldErrors } {
+  const items = Array.isArray(list) ? (list as AttachmentDraft[]) : [];
+  if (items.length > MAX_ATTACHMENTS) return { data: [], errors: { attachments: `แนบได้ไม่เกิน ${MAX_ATTACHMENTS} ไฟล์ต่อครั้ง` } };
+  const data: DocumentInputBase[] = [];
+  const errors: FieldErrors = {};
+  items.forEach((a, i) => {
+    const r = parseAttachment(a);
+    if (!r.ok) errors[`attachments.${i}`] = r.error;
+    else if (r.data) data.push(r.data);
+  });
+  return { data, errors };
+}
+
 export async function createContract(_prev: ContractFormState, fd: FormData): Promise<ContractFormState> {
   const actor = await kbtActor("สร้างสัญญาใหม่");
   if (!actor) return NO_PERMISSION;
-  const p = payload<{ header: ContractHeaderDraft; revision: RevisionDraft; attachment?: AttachmentDraft | null }>(fd);
+  const p = payload<{ header: ContractHeaderDraft; revision: RevisionDraft; attachments?: AttachmentDraft[] }>(fd);
   if (!p) return FAILED;
   const h = parseHeader(p.header);
   const r = parseRevision({ ...p.revision, revisionType: "ORIGINAL" });
-  const a = parseAttachment(p.attachment);
-  if (!h.ok || !r.ok || !a.ok) return { errors: { ...(h.ok ? {} : h.errors), ...(r.ok ? {} : r.errors), ...(a.ok ? {} : { attachment: a.error }) } };
+  const a = parseAttachments(p.attachments);
+  if (!h.ok || !r.ok || Object.keys(a.errors).length) return { errors: { ...(h.ok ? {} : h.errors), ...(r.ok ? {} : r.errors), ...a.errors } };
 
   const out = await auditedTransaction(actor, (tx) => createContractTx(tx, h.data, r.data, todayIso(), a.data)).catch((e: unknown) => {
     console.error("createContract failed", e);
@@ -67,14 +83,14 @@ export async function createContract(_prev: ContractFormState, fd: FormData): Pr
 }
 
 export async function reviseContract(contractId: string, _prev: ContractFormState, fd: FormData): Promise<ContractFormState> {
-  const p = payload<{ revision: RevisionDraft; attachment?: AttachmentDraft | null }>(fd);
+  const p = payload<{ revision: RevisionDraft; attachments?: AttachmentDraft[] }>(fd);
   if (!p) return FAILED;
   if (p.revision.revisionType === "ORIGINAL") return { errors: { revisionType: "เลือกประเภทการแก้ไข" } };
   const actor = await kbtActor(p.revision.note.trim() || "แก้ไขสัญญา");
   if (!actor) return NO_PERMISSION;
   const r = parseRevision(p.revision);
-  const a = parseAttachment(p.attachment);
-  if (!r.ok || !a.ok) return { errors: { ...(r.ok ? {} : r.errors), ...(a.ok ? {} : { attachment: a.error }) } };
+  const a = parseAttachments(p.attachments);
+  if (!r.ok || Object.keys(a.errors).length) return { errors: { ...(r.ok ? {} : r.errors), ...a.errors } };
 
   const out = await auditedTransaction(actor, (tx) => reviseContractTx(tx, contractId, r.data, todayIso(), a.data)).catch((e: unknown) => {
     console.error("reviseContract failed", contractId, e);

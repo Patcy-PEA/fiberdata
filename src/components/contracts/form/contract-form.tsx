@@ -57,9 +57,9 @@ export function ContractForm(props: Props) {
     // รายการเรียงตามประเภทบริการเสมอ — ลำดับที่แสดง = ลำดับที่บันทึก = index ของ error จาก server
     phases: (props.mode === "revise" && props.initialPhases.length ? props.initialPhases : [emptyPhase()]).map((p) => ({ ...p, lines: sortLines(p.lines) })),
   }));
-  const [attachment, setAttachment] = useState<AttachmentDraft | null>(null);
-  const initial = useRef(JSON.stringify({ header, rev, attachment }));
-  const isDirty = () => JSON.stringify({ header, rev, attachment }) !== initial.current;
+  const [attachments, setAttachments] = useState<AttachmentDraft[]>([]);
+  const initial = useRef(JSON.stringify({ header, rev, attachments }));
+  const isDirty = () => JSON.stringify({ header, rev, attachments }) !== initial.current;
 
   const setPhase = (i: number, next: PhaseDraft) => setRev((r) => ({ ...r, phases: r.phases.map((p, j) => (j === i ? next : p)) }));
 
@@ -80,12 +80,12 @@ export function ContractForm(props: Props) {
 
   return (
     <form action={formAction} noValidate className="flex flex-col gap-5">
-      <input type="hidden" name="payload" value={JSON.stringify(props.mode === "create" ? { header, revision: rev, attachment } : { revision: rev, attachment })} />
+      <input type="hidden" name="payload" value={JSON.stringify(props.mode === "create" ? { header, revision: rev, attachments } : { revision: rev, attachments })} />
       <FormMessage message={state.message ?? (errorCount ? `ข้อมูลยังไม่ครบหรือไม่ถูกต้อง ${errorCount} จุด — ตรวจช่องที่มีข้อความสีแดง` : undefined)} />
 
       {/* ซ้าย: ไฟล์สัญญาเปิดค้างไว้ขณะกรอก · ขวา: ฟอร์ม — จอแคบ ไฟล์อยู่บน ฟอร์มอยู่ล่าง */}
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
-        <PdfPane value={attachment} onChange={setAttachment} defaultKind={rev.revisionType === "ATTACHMENT_CHANGE" ? "LETTER" : "CONTRACT"} error={errors.attachment} />
+        <PdfPane value={attachments} onChange={setAttachments} defaultKind={rev.revisionType === "ATTACHMENT_CHANGE" ? "LETTER" : "CONTRACT"} errors={errors} />
         <div className="flex min-w-0 flex-col gap-5">
           {props.mode === "create" ? (
             <section aria-labelledby="h-title" className={cn(card, "px-5 py-5 sm:px-6")}>
@@ -150,9 +150,9 @@ export function ContractForm(props: Props) {
                       )}
                     >
                       <input type="radio" name="revisionType" value={t} checked={rev.revisionType === t} onChange={() => {
-                          // ประเภทเอกสารแนบตามประเภทการแก้ไข — เปลี่ยนให้เฉพาะเมื่อผู้ใช้ยังไม่ได้เลือกเอง (ยังเป็นค่าตั้งต้นเดิม)
                           const kindFor = (x: RevisionType) => (x === "ATTACHMENT_CHANGE" ? "LETTER" : "CONTRACT");
-                          if (attachment && attachment.kind === kindFor(rev.revisionType)) setAttachment({ ...attachment, kind: kindFor(t) });
+                          // ไฟล์แรกยังเป็นค่าตั้งต้นเดิม (ผู้ใช้ยังไม่เลือกเอง) → เปลี่ยนตามประเภทการแก้ไขใหม่
+                          if (attachments[0]?.kind === kindFor(rev.revisionType)) setAttachments([{ ...attachments[0], kind: kindFor(t) }, ...attachments.slice(1)]);
                           setRev({ ...rev, revisionType: t });
                         }}
                         className="accent-primary"

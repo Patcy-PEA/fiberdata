@@ -29,6 +29,26 @@ async function storedAttachment(a: DocumentInputBase): Promise<DocumentInputBase
   return f ? { ...a, mimeType: f.mimeType, sizeBytes: f.size } : null;
 }
 
+export const ATTACHMENT_DUPLICATE = "ไฟล์นี้แนบซ้ำแล้ว";
+
+/** ตรวจไฟล์แนบทุกไฟล์ — error ราย path "attachments.i" (ฟอร์มแสดงที่ไฟล์นั้น) */
+async function storedAttachments(list: DocumentInputBase[]): Promise<{ files: DocumentInputBase[]; errors: FieldErrors }> {
+  const files: DocumentInputBase[] = [];
+  const errors: FieldErrors = {};
+  const seen = new Set<string>();
+  for (const [i, a] of list.entries()) {
+    if (seen.has(a.key)) {
+      errors[`attachments.${i}`] = ATTACHMENT_DUPLICATE;
+      continue;
+    }
+    seen.add(a.key);
+    const f = await storedAttachment(a);
+    if (f) files.push(f);
+    else errors[`attachments.${i}`] = ATTACHMENT_MISSING;
+  }
+  return { files, errors };
+}
+
 /** สร้างแถว Document ของไฟล์แนบ ผูกกับฉบับที่เพิ่งบันทึก — ผู้อัปโหลด = ผู้ทำรายการของ auditedTransaction */
 async function attachToRevision(tx: TX, a: DocumentInputBase, contractId: string, revisionId: string) {
   const uploadedBy = currentAudit()?.actor;
@@ -115,10 +135,8 @@ const asInput = (no: number, rev: ParsedRevision) => ({
   phases: rev.phases.map((p) => ({ phaseNo: p.phaseNo, effectiveStart: p.effectiveStart, effectiveEnd: p.effectiveEnd, monthlyTotal: p.monthlyTotal })),
 });
 
-export async function createContractTx(tx: TX, h: ParsedHeader, rev: ParsedRevision, today: string, attachment?: DocumentInputBase | null): Promise<Out> {
-  const errors: FieldErrors = {};
-  const file = attachment ? await storedAttachment(attachment) : null;
-  if (attachment && !file) errors.attachment = ATTACHMENT_MISSING;
+export async function createContractTx(tx: TX, h: ParsedHeader, rev: ParsedRevision, today: string, attachments: DocumentInputBase[] = []): Promise<Out> {
+  const { files, errors } = await storedAttachments(attachments);
   if (await tx.contract.findUnique({ where: { contractNo: h.contractNo }, select: { id: true } })) errors.contractNo = "เลขที่สัญญานี้มีในระบบแล้ว";
   if (!(await tx.customer.findUnique({ where: { id: h.customerId }, select: { id: true } }))) errors.customerId = "ไม่พบคู่สัญญา";
   if (h.regionId && !(await tx.region.findUnique({ where: { id: h.regionId }, select: { id: true } }))) errors.regionId = "เขตไม่ถูกต้อง";
@@ -139,12 +157,12 @@ export async function createContractTx(tx: TX, h: ParsedHeader, rev: ParsedRevis
   });
   const { revisionId, needs } = await writeRevision(tx, c.id, 0, { ...rev, revisionType: "ORIGINAL" }, total?.toFixed(2) ?? null, guarantee, today);
   await applyCores(tx, c.id, needs);
-  if (file) await attachToRevision(tx, file, c.id, revisionId);
+  for (const f of files) await attachToRevision(tx, f, c.id, revisionId);
   return { id: c.id };
 }
 
 /** การแก้ไขสัญญา = revision ใหม่เสมอ (ไม่แก้ revision เดิม); หัวสัญญาอัปเดตเฉพาะค่าที่สะท้อน revision ล่าสุด */
-export async function reviseContractTx(tx: TX, contractId: string, rev: ParsedRevision, today: string, attachment?: DocumentInputBase | null): Promise<Out> {
+export async function reviseContractTx(tx: TX, contractId: string, rev: ParsedRevision, today: string, attachments: DocumentInputBase[] = []): Promise<Out> {
   const k = await tx.contract.findUnique({
     where: { id: contractId },
     select: {
@@ -155,9 +173,8 @@ export async function reviseContractTx(tx: TX, contractId: string, rev: ParsedRe
   });
   if (!k) return { message: "ไม่พบสัญญานี้ อาจถูกลบไปแล้ว" };
   if (k.status === "CANCELLED") return { message: "สัญญานี้ถูกยกเลิกแล้ว แก้ไขไม่ได้" };
-  const errors = await segmentErrors(tx, rev);
-  const file = attachment ? await storedAttachment(attachment) : null;
-  if (attachment && !file) errors.attachment = ATTACHMENT_MISSING;
+  const stored = await storedAttachments(attachments);
+  const errors = { ...(await segmentErrors(tx, rev)), ...stored.errors };
   if (Object.keys(errors).length) return { errors };
 
   const revisionNo = Math.max(-1, ...k.revisions.map((r) => r.revisionNo)) + 1;
@@ -182,6 +199,6 @@ export async function reviseContractTx(tx: TX, contractId: string, rev: ParsedRe
     },
   });
   await applyCores(tx, contractId, needs);
-  if (file) await attachToRevision(tx, file, contractId, revisionId);
+  for (const f of stored.files) await attachToRevision(tx, f, contractId, revisionId);
   return { id: contractId, revisionNo };
 }

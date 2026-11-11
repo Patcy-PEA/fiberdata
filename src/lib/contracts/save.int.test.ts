@@ -113,22 +113,33 @@ describe.skipIf(!reachable)("สร้าง/แก้ไขสัญญา (DB)
 
     const bytes = new TextEncoder().encode("%PDF-1.4\n% ตัวอย่างสำหรับทดสอบ\n");
     const key = newFileKey("pdf");
+    const key2 = newFileKey("pdf");
     await getStorage().put(key, bytes, "application/pdf");
+    await getStorage().put(key2, bytes, "application/pdf");
     const att = { key, fileName: "สัญญาตัวอย่าง.pdf", mimeType: "application/pdf", sizeBytes: bytes.byteLength, kind: "CONTRACT" as const, annexNo: null, title: null };
-    const ATT_ERR = { errors: { attachment: "ไม่พบไฟล์ที่อัปโหลด กรุณาอัปโหลดใหม่" } };
+    const att2 = { ...att, key: key2, fileName: "ผนวก 1 ตัวอย่าง.pdf", kind: "ANNEX" as const, annexNo: 1 };
+    const MISSING = "ไม่พบไฟล์ที่อัปโหลด กรุณาอัปโหลดใหม่";
 
     let seen: Record<string, unknown> = {};
     try {
       await expect(
         auditedTransaction(kbt, async (tx) => {
-          const created = await createContractTx(tx, h.data, r0.data, TODAY, att);
+          // แนบหลายไฟล์พร้อมกัน → ทุกไฟล์ผูกกับฉบับต้นฉบับ
+          const created = await createContractTx(tx, h.data, r0.data, TODAY, [att, att2]);
           if (!("id" in created)) throw new Error(JSON.stringify(created));
           const rev = await tx.contractRevision.findFirstOrThrow({ where: { contractId: created.id, revisionNo: 0 }, select: { id: true } });
           seen = {
-            docs: await tx.document.findMany({ where: { contractId: created.id }, select: { kind: true, revisionId: true, fileKey: true, fileName: true, sizeBytes: true, uploadedBy: true } }),
+            docs: await tx.document.findMany({
+              where: { contractId: created.id },
+              orderBy: { fileName: "asc" },
+              select: { kind: true, annexNo: true, revisionId: true, fileKey: true, fileName: true, sizeBytes: true, uploadedBy: true },
+            }),
             rev0Id: rev.id,
-            missing: await reviseContractTx(tx, created.id, r1.data, TODAY, { ...att, key: newFileKey("pdf") }),
-            unsafe: await reviseContractTx(tx, created.id, r1.data, TODAY, { ...att, key: "../../etc/passwd" }),
+            // ไฟล์ที่ 2 หายจาก storage → error ที่ไฟล์นั้น
+            missing: await reviseContractTx(tx, created.id, r1.data, TODAY, [att, { ...att, key: newFileKey("pdf") }]),
+            unsafe: await reviseContractTx(tx, created.id, r1.data, TODAY, [{ ...att, key: "../../etc/passwd" }]),
+            // แนบไฟล์เดียวกันซ้ำ
+            duplicate: await reviseContractTx(tx, created.id, r1.data, TODAY, [att, att]),
             revisions: await tx.contractRevision.count({ where: { contractId: created.id } }),
           };
           throw new Rollback();
@@ -136,11 +147,17 @@ describe.skipIf(!reachable)("สร้าง/แก้ไขสัญญา (DB)
       ).rejects.toBeInstanceOf(Rollback);
     } finally {
       await getStorage().delete(key);
+      await getStorage().delete(key2);
     }
 
-    expect(seen.docs).toEqual([{ kind: "CONTRACT", revisionId: seen.rev0Id, fileKey: key, fileName: "สัญญาตัวอย่าง.pdf", sizeBytes: bytes.byteLength, uploadedBy: kbt.actor }]);
-    expect(seen.missing).toEqual(ATT_ERR);
-    expect(seen.unsafe).toEqual(ATT_ERR);
+    const doc = { revisionId: seen.rev0Id, sizeBytes: bytes.byteLength, uploadedBy: kbt.actor };
+    expect(seen.docs).toEqual([
+      { ...doc, kind: "ANNEX", annexNo: 1, fileKey: key2, fileName: "ผนวก 1 ตัวอย่าง.pdf" },
+      { ...doc, kind: "CONTRACT", annexNo: null, fileKey: key, fileName: "สัญญาตัวอย่าง.pdf" },
+    ]);
+    expect(seen.missing).toEqual({ errors: { "attachments.1": MISSING } });
+    expect(seen.unsafe).toEqual({ errors: { "attachments.0": MISSING } });
+    expect(seen.duplicate).toEqual({ errors: { "attachments.1": "ไฟล์นี้แนบซ้ำแล้ว" } });
     // revise ที่ error ไม่เขียน revision ใหม่
     expect(seen.revisions).toBe(1);
 
@@ -149,5 +166,6 @@ describe.skipIf(!reachable)("สร้าง/แก้ไขสัญญา (DB)
     expect(await db.auditLog.count()).toBe(before.audit);
     expect(await db.document.count()).toBe(before.docs);
     expect(await getStorage().get(key)).toBeNull();
+    expect(await getStorage().get(key2)).toBeNull();
   });
 });

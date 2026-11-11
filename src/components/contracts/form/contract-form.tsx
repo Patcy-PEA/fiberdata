@@ -29,7 +29,6 @@ import {
 import { cn } from "@/lib/utils";
 import { SERVICE_TINT } from "../badges";
 import { CustomerCombobox } from "./customer-combobox";
-import { PartnerPicker } from "./partner-picker";
 import { QuickCustomerSheet } from "./quick-customer-sheet";
 import { fp, smallInput } from "./bits";
 import { PdfPane } from "./pdf-pane";
@@ -45,7 +44,7 @@ type Props = {
   action: (prev: ContractFormState, fd: FormData) => Promise<ContractFormState>;
 } & (
   | { mode: "create"; initialHeader?: Partial<ContractHeaderDraft> }
-  | { mode: "revise"; nextRevisionNo: number; previous: RevisionInput[]; initialPhases: PhaseDraft[]; initialSharedWith: string[]; customerId: string }
+  | { mode: "revise"; nextRevisionNo: number; previous: RevisionInput[]; initialPhases: PhaseDraft[]; customerId: string }
 );
 
 /** ระยะเวลาชำระไม่แสดงในฟอร์ม — ใช้ค่าตั้งต้น 45 วันเสมอ (REQUIREMENTS §5) */
@@ -75,44 +74,48 @@ export function ContractForm(props: Props) {
     documentRefs: "",
     note: "",
     guaranteeAmount: "",
-    sharedWith: props.mode === "revise" ? props.initialSharedWith : [],
     // รายการเรียงเป็นหมวดตามประเภทบริการเสมอ — ลำดับที่แสดง = ลำดับที่บันทึก = index ของ error จาก server
     // ระยะใหม่เริ่มไม่มีรายการ (ผู้ใช้เลือกหมวดเอง) — รายการที่ยังไม่มีประเภทไม่มีที่แสดงในหน้านี้จึงไม่ตั้งต้นไว้
     phases: (props.mode === "revise" && props.initialPhases.length ? props.initialPhases : [emptyPhase()]).map((p) => ({ ...p, lines: orderLinesBySection(p.lines.filter((l) => l.serviceType)) })),
   }));
   // รายชื่อคู่สัญญาอยู่ใน state เพื่อให้บริษัทที่เพิ่งเพิ่มจากฟอร์มนี้ขึ้นในทั้งสองช่องเลือกทันที (ไม่ reload ฟอร์ม)
   const [customers, setCustomers] = useState(options.customers);
-  const [quick, setQuick] = useState<{ target: "customer" | "partner"; name: string } | null>(null);
+  const [quick, setQuick] = useState<{ target: "customer" } | { target: "partner"; pi: number; li: number } | null>(null);
+  const [quickName, setQuickName] = useState("");
+  const openQuick = (q: NonNullable<typeof quick>, name: string) => {
+    setQuickName(name);
+    setQuick(q);
+  };
   const [attachments, setAttachments] = useState<AttachmentDraft[]>([]);
   const initial = useRef(JSON.stringify({ header, rev, attachments }));
   const isDirty = () => JSON.stringify({ header, rev, attachments }) !== initial.current;
 
-  // คู่สัญญาหลักของสัญญา — ไม่ให้อยู่ในกลุ่มใช้ร่วมซ้ำ
+  // คู่สัญญาหลักของสัญญา — ไม่ให้เป็นคู่ใช้ร่วมของแถวใด
   const mainCustomerId = props.mode === "create" ? header.customerId : props.customerId;
-  /** กลุ่มใช้ร่วมว่าง → ปลดติ๊ก "ใช้ร่วม" ของทุกแถว (ไม่มีใครหาร) */
-  const withShared = (r: RevisionDraft, sharedWith: string[]): RevisionDraft => ({
+  /** เอาบริษัทออกจากคู่ใช้ร่วมของทุกแถว (เมื่อถูกเลือกเป็นคู่สัญญาหลัก) */
+  const dropPartner = (r: RevisionDraft, id: string): RevisionDraft => ({
     ...r,
-    sharedWith,
-    phases: sharedWith.length ? r.phases : r.phases.map((p) => ({ ...p, lines: p.lines.map((l) => (l.shared ? { ...l, shared: false } : l)) })),
+    phases: r.phases.map((p) => ({ ...p, lines: p.lines.map((l) => (l.sharedWith.includes(id) ? { ...l, sharedWith: l.sharedWith.filter((x) => x !== id) } : l)) })),
   });
-  const setSharedWith = (sharedWith: string[]) => setRev((r) => withShared(r, sharedWith));
   const onQuickCreated = (c: { id: string; companyName: string }) => {
     setCustomers((cs) => [...cs.filter((x) => x.id !== c.id), c].sort((a, b) => a.companyName.localeCompare(b.companyName, "th")));
     if (quick?.target === "customer") {
       setHeader((h) => ({ ...h, customerId: c.id }));
-      setRev((r) => withShared(r, r.sharedWith.filter((x) => x !== c.id)));
-    } else setRev((r) => withShared(r, [...r.sharedWith.filter((x) => x !== c.id), c.id]));
+      setRev((r) => dropPartner(r, c.id));
+    } else if (quick) {
+      const { pi, li } = quick;
+      setRev((r) => ({
+        ...r,
+        phases: r.phases.map((p, i) => (i !== pi ? p : { ...p, lines: p.lines.map((l, j) => (j !== li ? l : { ...l, sharedWith: [...l.sharedWith.filter((x) => x !== c.id), c.id] })) })),
+      }));
+    }
     setQuick(null);
   };
-  const partnerPicker = (
-    <PartnerPicker customers={customers} value={rev.sharedWith} exclude={mainCustomerId} onChange={setSharedWith} onCreate={(name) => setQuick({ target: "partner", name })} error={errors.sharedWith} />
-  );
 
   const setPhase = (i: number, next: PhaseDraft) => setRev((r) => ({ ...r, phases: r.phases.map((p, j) => (j === i ? next : p)) }));
 
   // ───── สรุปสด ─────
-  const shareN = 1 + rev.sharedWith.length;
-  const phaseTotals = rev.phases.map((p) => computePhase(p.lines, shareN));
+  const phaseTotals = rev.phases.map((p) => computePhase(p.lines));
   // core รวมต่อเส้นทางในระยะเดียวกันเกินจำนวน core ของเส้นทาง — index ตรงกับรายการที่บันทึก (แถวที่ยังไม่มีประเภทใส่ค่าที่ถูกข้าม)
   const overflows = rev.phases.map((p) =>
     routeCoreOverflow(
@@ -176,16 +179,14 @@ export function ContractForm(props: Props) {
                     value={header.customerId}
                     onChange={(customerId) => {
                       setHeader({ ...header, customerId });
-                      // เลือกเป็นคู่สัญญาหลักแล้ว ต้องไม่อยู่ในกลุ่มใช้ร่วมด้วย
-                      if (rev.sharedWith.includes(customerId)) setSharedWith(rev.sharedWith.filter((x) => x !== customerId));
+                      // เลือกเป็นคู่สัญญาหลักแล้ว ต้องไม่เป็นคู่ใช้ร่วมของแถวใดด้วย
+                      setRev((r) => dropPartner(r, customerId));
                     }}
-                    onCreate={(name) => setQuick({ target: "customer", name })}
-                    exclude={rev.sharedWith}
+                    onCreate={(name) => openQuick({ target: "customer" }, name)}
                     invalid={!!errors.customerId}
                     describedBy={errors.customerId ? "customerId-error" : undefined}
                   />
                 </Field>
-                <div className="sm:col-span-2">{partnerPicker}</div>
                 <Field id="signedDate" label="วันที่ลงนาม" hint="วว/ดด/ปปปป (พ.ศ.)" error={errors.signedDate}>
                   <input {...fp("signedDate", errors)} value={rev.signedDate} onChange={(e) => setRev({ ...rev, signedDate: e.target.value })} placeholder="11/02/2569" className={cn(field, "tabular-nums")} />
                 </Field>
@@ -247,7 +248,6 @@ export function ContractForm(props: Props) {
                 <Field id="documentRefs" label="เอกสารอ้างอิง" hint="เช่น เลขที่หนังสือขอ/ยืนยัน" error={errors.documentRefs}>
                   <input {...fp("documentRefs", errors)} value={rev.documentRefs} onChange={(e) => setRev({ ...rev, documentRefs: e.target.value })} maxLength={500} className={field} />
                 </Field>
-                <div className="sm:col-span-2">{partnerPicker}</div>
                 <Field id="note" label="เหตุผล / รายละเอียดการแก้ไข" hint="บันทึกในประวัติการแก้ไขด้วย" error={errors.note} className="sm:col-span-2">
                   <textarea {...fp("note", errors)} value={rev.note} onChange={(e) => setRev({ ...rev, note: e.target.value })} rows={2} maxLength={1000} className={cn(inputCls, "min-h-20 py-2.5")} />
                 </Field>
@@ -309,7 +309,9 @@ export function ContractForm(props: Props) {
                     errors={phaseErrors(pi)}
                     segments={options.segments}
                     points={options.points}
-                    shareN={shareN}
+                    customers={customers}
+                    mainCustomerId={mainCustomerId}
+                    onCreatePartner={(k, name) => openQuick({ target: "partner", pi, li: s.start + k }, name)}
                     onChange={(next) => setPhase(pi, { ...p, lines: orderLinesBySection([...p.lines.slice(0, s.start), ...next, ...p.lines.slice(s.start + s.lines.length)]) })}
                     onRemove={() => setPhase(pi, { ...p, lines: p.lines.filter((l) => l.serviceType !== s.type) })}
                   />
@@ -419,7 +421,7 @@ export function ContractForm(props: Props) {
           </aside>
         </div>
       </div>
-      <QuickCustomerSheet open={!!quick} initialName={quick?.name ?? ""} customers={customers} onClose={() => setQuick(null)} onCreated={onQuickCreated} />
+      <QuickCustomerSheet open={!!quick} initialName={quickName} customers={customers} onClose={() => setQuick(null)} onCreated={onQuickCreated} />
     </form>
   );
 }

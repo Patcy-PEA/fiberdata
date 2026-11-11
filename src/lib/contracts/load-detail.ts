@@ -20,6 +20,8 @@ export type LineItemRow = {
   rate: string | null;
   monthlyAmount: string;
   shareRatio: string | null;
+  /** บริษัทที่ใช้ร่วมของแถวนี้ (เรียงตามชื่อ) */
+  sharedWith: { id: string; companyName: string }[];
   fiberSegmentId: string | null;
   note: string | null;
   /** core ที่ผูกกับรายการนี้: เลขที่ระบุแล้ว (เรียง) + จำนวนที่ยังรอระบุ */
@@ -37,7 +39,7 @@ export type RevisionRow = {
   totalContractValue: string | null;
   guaranteeAmount: string | null;
   note: string | null;
-  /** บริษัทที่ใช้ร่วมกับคู่สัญญาของฉบับนี้ */
+  /** รวมบริษัทที่ใช้ร่วมของทุกแถวในฉบับนี้ (RevisionSharePartner) */
   sharedWith: { id: string; companyName: string }[];
   phases: PhaseRow[];
 };
@@ -135,6 +137,7 @@ export async function getContract(id: string, now: Date = new Date()): Promise<C
                 orderBy: { lineNo: "asc" },
                 include: {
                   fiberSegment: { include: { region: true } },
+                  sharePartners: { select: { customer: { select: { id: true, companyName: true } } } },
                   coreAssignments: { select: { coreNumber: true, status: true }, orderBy: { coreNumber: "asc" } },
                 },
               },
@@ -269,6 +272,7 @@ export async function getContract(id: string, now: Date = new Date()): Promise<C
           rate: str(l.rate),
           monthlyAmount: l.monthlyAmount.toString(),
           shareRatio: str(l.shareRatio),
+          sharedWith: l.sharePartners.map((x) => x.customer).sort((a, b) => a.companyName.localeCompare(b.companyName, "th")),
           fiberSegmentId: l.fiberSegmentId,
           note: l.note,
           cores: {

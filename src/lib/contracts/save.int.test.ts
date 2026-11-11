@@ -38,7 +38,6 @@ describe.skipIf(!reachable)("สร้าง/แก้ไขสัญญา (DB)
       documentRefs: "",
       note: "",
       guaranteeAmount: "",
-      sharedWith: [],
       phases: [{ effectiveStart: "01/10/2569", effectiveEnd: "30/09/2572", lines: [df("2", String(freeNo)), line({ serviceType: "SITE", origin: "สฟฟ.ทดสอบ", quantity: "1" })] }],
     };
     const h = parseHeader({ contractNo: "บ.9999/2569", customerId: customer.id, guaranteeType: "E_LG", regionId: "", autoRenewYears: "", paymentDays: "", note: "ตัวอย่างสำหรับทดสอบ" });
@@ -96,13 +95,12 @@ describe.skipIf(!reachable)("สร้าง/แก้ไขสัญญา (DB)
     expect(await db.coreAssignment.count()).toBe(before.cores);
   });
 
-  const draftOf = (lines: LineDraft[], sharedWith: string[] = []): RevisionDraft => ({
+  const draftOf = (lines: LineDraft[]): RevisionDraft => ({
     revisionType: "ORIGINAL",
     signedDate: "01/10/2569",
     documentRefs: "",
     note: "",
     guaranteeAmount: "",
-    sharedWith,
     phases: [{ effectiveStart: "01/10/2569", effectiveEnd: "30/09/2572", lines }],
   });
   const hdr = (no: string, customerId: string) => {
@@ -264,37 +262,44 @@ describe.skipIf(!reachable)("สร้าง/แก้ไขสัญญา (DB)
     expect(await db.contract.count()).toBe(before.contracts);
   });
 
-  it("กลุ่มใช้ร่วม: บันทึกคู่ร่วม 1 แถว, แถวใช้ร่วม shareRatio 0.5; ใส่คู่สัญญาของตัวเอง/ไม่รู้จัก → error ไม่เขียนอะไร", async () => {
-    const [own, other] = await db.customer.findMany({ take: 2, orderBy: { id: "asc" }, select: { id: true } });
-    const before = { contracts: await db.contract.count(), partners: await db.revisionSharePartner.count(), audit: await db.auditLog.count() };
+  it("ใช้ร่วมรายแถว: บันทึกคู่ร่วมต่อแถว + รวมที่ฉบับ; ใส่คู่สัญญาของตัวเอง/ไม่รู้จัก → error ราย path ไม่เขียนอะไร", async () => {
+    const [own, other, third] = await db.customer.findMany({ take: 3, orderBy: { id: "asc" }, select: { id: true } });
+    const before = { contracts: await db.contract.count(), partners: await db.revisionSharePartner.count(), lineShares: await db.lineSharePartner.count(), audit: await db.auditLog.count() };
     let seen: Record<string, unknown> = {};
     await expect(
       auditedTransaction(kbt, async (tx) => {
-        const row = () => dfRow("จุดทดสอบ ค", "จุดทดสอบ ง", { shared: true });
-        const ok = await createContractTx(tx, hdr("บ.9995/2569", own.id), rev(draftOf([row()], [other.id])), TODAY);
+        const row = (sharedWith: string[]) => dfRow("จุดทดสอบ ค", "จุดทดสอบ ง", { sharedWith });
+        const ok = await createContractTx(tx, hdr("บ.9995/2569", own.id), rev(draftOf([row([other.id]), row([other.id, third.id]), row([])])), TODAY);
         if (!("id" in ok)) throw new Error(JSON.stringify(ok));
-        const partners = await tx.revisionSharePartner.findMany({ where: { revision: { contractId: ok.id } }, select: { customerId: true } });
-        const li = await tx.serviceLineItem.findFirstOrThrow({ where: { phase: { revision: { contractId: ok.id } } }, select: { shareRatio: true } });
+        const partners = await tx.revisionSharePartner.findMany({ where: { revision: { contractId: ok.id } }, select: { customerId: true }, orderBy: { customerId: "asc" } });
+        const items = await tx.serviceLineItem.findMany({
+          where: { phase: { revision: { contractId: ok.id } } },
+          orderBy: { lineNo: "asc" },
+          select: { shareRatio: true, sharePartners: { select: { customerId: true }, orderBy: { customerId: "asc" } } },
+        });
         const contractsAfterOk = await tx.contract.count();
         seen = {
           partners,
-          ratio: li.shareRatio?.toString(),
-          own: await createContractTx(tx, hdr("บ.9994/2569", own.id), rev(draftOf([row()], [own.id])), TODAY),
-          unknown: await createContractTx(tx, hdr("บ.9993/2569", own.id), rev(draftOf([row()], ["ไม่มีจริง"])), TODAY),
-          reviseOwn: await reviseContractTx(tx, ok.id, rev({ ...draftOf([row()], [own.id]), revisionType: "AMENDMENT" }), TODAY),
+          items,
+          own: await createContractTx(tx, hdr("บ.9994/2569", own.id), rev(draftOf([row([own.id])])), TODAY),
+          unknown: await createContractTx(tx, hdr("บ.9993/2569", own.id), rev(draftOf([row([]), row(["ไม่มีจริง"])])), TODAY),
+          reviseOwn: await reviseContractTx(tx, ok.id, rev({ ...draftOf([row([own.id])]), revisionType: "AMENDMENT" }), TODAY),
           written: (await tx.contract.count()) - contractsAfterOk,
         };
         throw new Rollback();
       }),
     ).rejects.toBeInstanceOf(Rollback);
-    expect(seen.partners).toEqual([{ customerId: other.id }]);
-    expect(Number(seen.ratio)).toBe(0.5);
-    expect(seen.own).toEqual({ errors: { sharedWith: "คู่สัญญาของฉบับนี้ไม่ต้องเลือกในกลุ่มใช้ร่วม" } });
-    expect(seen.unknown).toEqual({ errors: { sharedWith: "ไม่พบบริษัทที่ใช้ร่วม" } });
-    expect(seen.reviseOwn).toEqual({ errors: { sharedWith: "คู่สัญญาของฉบับนี้ไม่ต้องเลือกในกลุ่มใช้ร่วม" } });
+    expect(seen.partners).toEqual([other.id, third.id].sort().map((customerId) => ({ customerId })));
+    const items = seen.items as { shareRatio: unknown; sharePartners: { customerId: string }[] }[];
+    expect(items.map((i) => i.sharePartners.map((p) => p.customerId))).toEqual([[other.id], [other.id, third.id].sort(), []]);
+    expect(items.map((i) => (i.shareRatio == null ? null : Number(i.shareRatio)))).toEqual([0.5, 0.333333, null]);
+    expect(seen.own).toEqual({ errors: { "phases.0.lines.0.sharedWith": "คู่สัญญาของฉบับนี้ไม่ต้องเลือกในกลุ่มใช้ร่วม" } });
+    expect(seen.unknown).toEqual({ errors: { "phases.0.lines.1.sharedWith": "ไม่พบบริษัทที่ใช้ร่วม" } });
+    expect(seen.reviseOwn).toEqual({ errors: { "phases.0.lines.0.sharedWith": "คู่สัญญาของฉบับนี้ไม่ต้องเลือกในกลุ่มใช้ร่วม" } });
     expect(seen.written).toBe(0);
     expect(await db.contract.count()).toBe(before.contracts);
     expect(await db.revisionSharePartner.count()).toBe(before.partners);
+    expect(await db.lineSharePartner.count()).toBe(before.lineShares);
     expect(await db.auditLog.count()).toBe(before.audit);
   });
 
@@ -307,7 +312,6 @@ describe.skipIf(!reachable)("สร้าง/แก้ไขสัญญา (DB)
       documentRefs: "",
       note: "",
       guaranteeAmount: "",
-      sharedWith: [],
       phases: [{ effectiveStart: "01/10/2569", effectiveEnd: "30/09/2572", lines: [line({ serviceType: "SITE", origin: "สฟฟ.ทดสอบ", quantity: "1" })] }],
     };
     const h = parseHeader({ contractNo: "บ.9998/2569", customerId: customer.id, guaranteeType: "E_LG", regionId: "", autoRenewYears: "", paymentDays: "", note: "ตัวอย่างสำหรับทดสอบ" });

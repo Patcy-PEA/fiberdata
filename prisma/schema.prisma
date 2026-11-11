@@ -193,11 +193,12 @@ model Customer {
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
 
-  contacts      CustomerContact[]
-  contracts     Contract[]
-  ductBookings  DuctBooking[]
-  documents     Document[]
-  sharePartners RevisionSharePartner[]
+  contacts          CustomerContact[]
+  contracts         Contract[]
+  ductBookings      DuctBooking[]
+  documents         Document[]
+  sharePartners     RevisionSharePartner[]
+  lineSharePartners LineSharePartner[]
 }
 
 model CustomerContact {
@@ -324,10 +325,23 @@ model ServiceLineItem {
   coreAssignments CoreAssignment[]
   costShares      RouteCostShare[]
   siteEquipment   SiteEquipment[]
+  sharePartners   LineSharePartner[]
 
   @@unique([phaseId, lineNo])
   @@index([serviceType])
   @@index([fiberSegmentId])
+}
+
+/// บริษัทที่ใช้ร่วมของรายการนี้ (ค่าบริการ = ยอดเต็ม ÷ (1 + จำนวนบริษัทของแถว))
+model LineSharePartner {
+  id         String          @id @default(cuid())
+  lineItemId String
+  lineItem   ServiceLineItem @relation(fields: [lineItemId], references: [id])
+  customerId String
+  customer   Customer        @relation(fields: [customerId], references: [id])
+
+  @@unique([lineItemId, customerId])
+  @@index([customerId])
 }
 
 // ───────────────────────── Fiber: FiberSegment → CoreAssignment ─────────────────────────

@@ -1,6 +1,6 @@
 "use client";
 
-import { MoreHorizontal, Trash2 } from "lucide-react";
+import { MoreHorizontal, Trash2, Users } from "lucide-react";
 import { Fragment, useState, type KeyboardEvent } from "react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -13,7 +13,9 @@ import { computeLine, computePhase, emptyLine, FIBER_TYPES, parseNum, UNIT_OF, t
 import { cn } from "@/lib/utils";
 import { SERVICE_DOT } from "../badges";
 import { fp, smallInput } from "./bits";
+import { PartnerPicker } from "./partner-picker";
 import { PointInput } from "./point-input";
+import type { Customer } from "./create-item";
 
 /** หน่วยของอัตราบนหัวหมวด (ตามตารางในสัญญา) */
 const RATE_UNIT: Record<ServiceType, string> = {
@@ -55,7 +57,7 @@ const ADD_LABEL: Record<ServiceType, string> = {
 };
 
 /** ช่องของแถวที่แสดงข้อความ error ใต้แถว (rate แสดงที่หัวหมวด) — ข้อความของ quantity รวมข้อความ core เกินเส้นทางด้วย */
-const ROW_ERROR_FIELDS = ["serviceType", "origin", "destination", "quantity", "distanceKm", "circuitCount", "fiberSegmentId", "cableType", "coreNumbers", "shared", "shareRatio", "monthlyAmount", "note"] as const;
+const ROW_ERROR_FIELDS = ["serviceType", "origin", "destination", "quantity", "distanceKm", "circuitCount", "fiberSegmentId", "cableType", "coreNumbers", "sharedWith", "shareRatio", "monthlyAmount", "note"] as const;
 
 const LIGHT_CIRCLE: ServiceType[] = ["BANDWIDTH", "CONDUIT"];
 
@@ -65,9 +67,74 @@ const num = cn(smallInput, "min-w-0 px-2 text-right tabular-nums");
 const linkBtn = "inline-flex min-h-10 items-center rounded-control px-2 text-sm font-medium text-primary outline-none hover:bg-brand-purple-soft focus-visible:ring-2 focus-visible:ring-ring";
 const trashBtn = "inline-flex size-10 shrink-0 items-center justify-center rounded-control text-danger outline-none hover:bg-danger/10 focus-visible:ring-2 focus-visible:ring-ring";
 
-const hasData = (l: LineDraft) => [l.origin, l.destination, l.quantity, l.distanceKm, l.circuitCount, l.monthlyAmount, l.coreNumbers, l.note].some((v) => v.trim()) || l.shared;
+const hasData = (l: LineDraft) => [l.origin, l.destination, l.quantity, l.distanceKm, l.circuitCount, l.monthlyAmount, l.coreNumbers, l.note].some((v) => v.trim()) || l.sharedWith.length > 0;
 
 const kmText = (v: string) => Number(v).toLocaleString("en-US", { maximumFractionDigits: 3 });
+
+/** ปุ่มเลือกบริษัทที่ใช้ร่วมของแถว → Popover เลือกได้หลายบริษัท; มีบริษัท = แถวใช้ร่วม แสดง ÷ n */
+function SharePopover({
+  id,
+  row,
+  customers,
+  exclude,
+  value,
+  error,
+  onChange,
+  onCreate,
+}: {
+  id: string;
+  row: number;
+  customers: Customer[];
+  exclude: string;
+  value: string[];
+  error?: string;
+  onChange: (ids: string[]) => void;
+  onCreate: (name: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const n = 1 + value.length;
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger
+        render={
+          <button
+            type="button"
+            id={id}
+            aria-label={`เลือกบริษัทที่ใช้ร่วม แถว ${row}`}
+            aria-describedby={error ? `${id}-error` : undefined}
+            title="ใช้ร่วมกับ"
+            className={cn(
+              "inline-flex h-10 min-w-10 items-center justify-center gap-1 rounded-control px-2 text-sm font-medium tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              value.length
+                ? "bg-brand-purple-soft text-primary hover:bg-brand-purple-soft/70"
+                : "border border-input bg-transparent text-ink-muted hover:bg-brand-purple-soft hover:text-primary",
+              error && "border border-danger",
+            )}
+          />
+        }
+      >
+        {value.length ? <>÷ {n}</> : <Users className="size-4" aria-hidden="true" />}
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-80 gap-3 p-3">
+        <p className="text-base font-semibold text-ink">ใช้ร่วมกับ</p>
+        <PartnerPicker
+          id={`${id}-picker`}
+          label={null}
+          hint="เลือกบริษัทที่หารค่าบริการของแถวนี้"
+          customers={customers}
+          value={value}
+          exclude={exclude}
+          onChange={onChange}
+          onCreate={(name) => {
+            setOpen(false);
+            onCreate(name);
+          }}
+          error={error}
+        />
+      </PopoverContent>
+    </Popover>
+  );
+}
 
 /**
  * หมวดบริการ 1 หมวด = 1 การ์ด + ตารางแบบผนวกของสัญญา
@@ -82,7 +149,9 @@ export function ServiceSection({
   errors,
   segments,
   points,
-  shareN,
+  customers,
+  mainCustomerId,
+  onCreatePartner,
   onChange,
   onRemove,
 }: {
@@ -95,7 +164,12 @@ export function ServiceSection({
   errors: Record<string, string>;
   segments: SegmentOption[];
   points: string[];
-  shareN: number;
+  /** รายชื่อบริษัททั้งหมด (ใช้เลือกคู่ใช้ร่วมของแถวและแสดงชื่อ) */
+  customers: Customer[];
+  /** คู่สัญญาหลักของสัญญา — ไม่ให้เลือกเป็นคู่ใช้ร่วม */
+  mainCustomerId: string;
+  /** พิมพ์ชื่อบริษัทใหม่จากช่องเลือกของแถวที่ k → ฟอร์มเปิดแผ่นเพิ่มบริษัทแล้วเติมให้แถวนั้น */
+  onCreatePartner: (k: number, name: string) => void;
   onChange: (next: LineDraft[]) => void;
   onRemove: () => void;
 }) {
@@ -108,7 +182,7 @@ export function ServiceSection({
   const first = lines[0];
   const rate = first?.rate ?? "";
   const cable = first?.cableType || "ADSS";
-  const calc = computePhase(lines, shareN);
+  const calc = computePhase(lines);
   // แถว "รายละเอียดเพิ่ม" ที่ผู้ใช้เปิดเอง (key = index ในหมวด) — แถวที่มีค่าหรือมี error เปิดอยู่เสมอ
   const [extra, setExtra] = useState<Record<number, { core?: boolean; note?: boolean }>>({});
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -217,7 +291,7 @@ export function ServiceSection({
             {qcols.map((c) => (
               <col key={c.field} className={c.field === "distanceKm" ? "w-[72px]" : "w-16"} />
             ))}
-            <col className="w-12" />
+            <col className="w-16" />
             <col className="w-28" />
             <col className="w-11" />
           </colgroup>
@@ -262,8 +336,10 @@ export function ServiceSection({
               const err = (f: string) => errors[`${p}.${f}`];
               const rowErrors = ROW_ERROR_FIELDS.filter((f) => err(f));
               const own = parseNum(l.monthlyAmount);
-              const calcRow = computeLine(l, shareN);
-              const full = l.shared && shareN > 1 && !own ? computeLine(l, 1) : null;
+              const calcRow = computeLine(l);
+              const rowN = 1 + l.sharedWith.length;
+              const full = rowN > 1 && !own ? computeLine({ ...l, sharedWith: [] }) : null;
+              const partnerNames = l.sharedWith.map((id) => customers.find((c) => c.id === id)?.companyName).filter((x): x is string => !!x);
               const seg = isFiber ? (l.fiberSegmentId ? segments.find((s) => s.id === l.fiberSegmentId) : findSegment(segments as SegmentLite[], type, l.cableType || null, l.origin, l.destination)) : null;
               const bothEnds = !!l.origin.trim() && !!l.destination.trim();
               const kmDiffers = !!seg && !!l.distanceKm.trim() && Number(l.distanceKm) !== Number(seg.distanceKm);
@@ -299,6 +375,7 @@ export function ServiceSection({
                         </div>
                         </div>
                       )}
+                      {partnerNames.length > 0 && <p className="mt-1 text-xs break-words whitespace-normal text-ink-muted">ใช้ร่วมกับ: {partnerNames.join(", ")}</p>}
                       {isFiber && bothEnds && (
                         <div className="mt-1 flex flex-wrap items-center gap-1">
                           {seg ? (
@@ -326,17 +403,15 @@ export function ServiceSection({
                       </td>
                     ))}
                     <td className={cn(td, "pt-3 text-center")}>
-                      <input
-                        type="checkbox"
-                        id={`${p}.shared`}
-                        aria-label={`ใช้ร่วม แถว ${k + 1}`}
-                        aria-invalid={err("shared") ? true : undefined}
-                        aria-describedby={err("shared") ? `${p}.shared-error` : undefined}
-                        checked={l.shared}
-                        disabled={shareN === 1}
-                        title={shareN === 1 ? "เลือกบริษัทที่ใช้ร่วมก่อน" : undefined}
-                        onChange={(e) => setRow(k, { shared: e.target.checked })}
-                        className="size-5 accent-primary disabled:cursor-not-allowed disabled:opacity-40"
+                      <SharePopover
+                        id={`${p}.sharedWith`}
+                        row={k + 1}
+                        customers={customers}
+                        exclude={mainCustomerId}
+                        value={l.sharedWith}
+                        error={err("sharedWith")}
+                        onChange={(sharedWith) => setRow(k, { sharedWith })}
+                        onCreate={(name) => onCreatePartner(k, name)}
                       />
                     </td>
                     <td className={td}>
@@ -350,7 +425,7 @@ export function ServiceSection({
                         data-last-input={isLast ? "true" : undefined}
                         className={num}
                       />
-                      {full && calcRow && <p className="mt-0.5 text-right text-xs whitespace-nowrap text-ink-subtle tabular-nums">{`${formatBaht(full)} ÷ ${shareN}`}</p>}
+                      {full && calcRow && <p className="mt-0.5 text-right text-xs whitespace-nowrap text-ink-subtle tabular-nums">{`${formatBaht(full)} ÷ ${rowN}`}</p>}
                     </td>
                     <td className={cn(td, "px-0 text-center")}>
                       <DropdownMenu>

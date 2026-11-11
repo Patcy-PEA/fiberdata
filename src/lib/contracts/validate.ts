@@ -23,8 +23,8 @@ export type LineDraft = {
   rate: string;
   /** ว่าง = ใช้ยอดที่คำนวณ */
   monthlyAmount: string;
-  /** ใช้ร่วมกับกลุ่มของฉบับ — ค่าบริการ = ยอดเต็ม ÷ (1 + จำนวนบริษัทในกลุ่ม) */
-  shared: boolean;
+  /** id บริษัทที่ใช้ร่วมของแถวนี้ (ไม่รวมคู่สัญญา) — มีอย่างน้อย 1 = ใช้ร่วม; ค่าบริการ = ยอดเต็ม ÷ (1 + จำนวนบริษัท) */
+  sharedWith: string[];
   /** เก็บไว้แสดงข้อมูลเก่าเท่านั้น — ไม่ใช้คำนวณแล้ว */
   shareRatio: string;
   fiberSegmentId: string;
@@ -41,8 +41,6 @@ export type RevisionDraft = {
   note: string;
   /** ว่าง = 10% ของมูลค่าทั้งสัญญา ปัดขึ้นเป็นบาท */
   guaranteeAmount: string;
-  /** id คู่สัญญาที่ใช้ร่วม (ไม่รวมคู่สัญญาของฉบับนี้) */
-  sharedWith: string[];
   phases: PhaseDraft[];
 };
 
@@ -70,7 +68,7 @@ export const emptyLine = (serviceType: ServiceType | "" = ""): LineDraft => ({
   distanceKm: "",
   rate: serviceType ? String(DEFAULT_RATES[serviceType]) : "",
   monthlyAmount: "",
-  shared: false,
+  sharedWith: [],
   shareRatio: "",
   fiberSegmentId: "",
   note: "",
@@ -142,8 +140,10 @@ export function parseCoreNumbers(s: string): number[] | null {
 // ───────── คำนวณยอด (ใช้แสดงผลสดในฟอร์มด้วย) ─────────
 
 /** ค่าบริการตามสูตรของ 1 รายการ — ข้อมูลไม่พอ → null */
-/** shareN = 1 + จำนวนบริษัทในกลุ่มใช้ร่วม */
-export function computeLine(l: LineDraft, shareN = 1): Money | null {
+/** จำนวนผู้หารของแถว = 1 + จำนวนบริษัทที่ใช้ร่วมของแถว */
+const rowN = (l: LineDraft) => 1 + l.sharedWith.length;
+
+export function computeLine(l: LineDraft): Money | null {
   if (!l.serviceType) return null;
   const qty = parseNum(l.quantity);
   const rate = parseNum(l.rate);
@@ -159,25 +159,26 @@ export function computeLine(l: LineDraft, shareN = 1): Money | null {
       rate: rate ?? undefined,
       circuitCount: circuits ? circuits.toNumber() : null,
     });
-    return l.shared && shareN > 1 ? round2(full.dividedBy(shareN)) : full;
+    const n = rowN(l);
+    return n > 1 ? round2(full.dividedBy(n)) : full;
   } catch {
     return null;
   }
 }
 
 /** ยอดที่จะบันทึกของรายการ: ยอดที่กรอกเอง หรือยอดตามสูตร */
-export function lineAmount(l: LineDraft, shareN = 1): Money | null {
+export function lineAmount(l: LineDraft): Money | null {
   const own = parseNum(l.monthlyAmount);
   if (own) return own;
-  return computeLine(l, shareN);
+  return computeLine(l);
 }
 
 /**
  * ยอดรายเดือนของระยะ = ผลรวมรายการ + ส่วนเพิ่มขั้นต่ำ ADSS (คิดจาก Σ core×km ของ Dark Fiber ตามสูตร)
  * รายการที่ยังคำนวณไม่ได้นับเป็น 0
  */
-export function computePhase(lines: LineDraft[], shareN = 1): { total: Money; adssAdjustment: Money } {
-  const amounts = lines.map((l) => lineAmount(l, shareN) ?? new Money(0));
+export function computePhase(lines: LineDraft[]): { total: Money; adssAdjustment: Money } {
+  const amounts = lines.map((l) => lineAmount(l) ?? new Money(0));
   const df = lines
     .map((l, i) => ({ l, i }))
     .filter(({ l }) => l.serviceType === "DARK_FIBER" && parseNum(l.quantity) && parseNum(l.distanceKm));
@@ -192,17 +193,18 @@ export function computePhase(lines: LineDraft[], shareN = 1): { total: Money; ad
       })),
     );
     // ส่วนเพิ่มคิดบนยอดเต็ม (ก่อนหาร) เทียบกับยอดเต็มของรายการ DF (ยอดกำหนดเองถือเป็นยอดสุดท้าย)
-    // ทุกแถวอยู่ใน "ราคาเต็ม": ยอดกำหนดเองของแถวใช้ร่วมคือยอดหลังหารแล้ว → คูณ shareN กลับ
+    // ทุกแถวอยู่ใน "ราคาเต็ม": ยอดกำหนดเองของแถวใช้ร่วมคือยอดหลังหารแล้ว → คูณ n ของแถวนั้นกลับ
     const dfFull = sum(
       df.map(({ l }) => {
         const own = parseNum(l.monthlyAmount);
-        if (own) return l.shared && shareN > 1 ? own.times(shareN) : own;
-        return computeLine(l, 1) ?? new Money(0);
+        if (own) return own.times(rowN(l));
+        return computeLine({ ...l, sharedWith: [] }) ?? new Money(0);
       }),
     );
     adssAdjustment = Money.max(r.total.minus(dfFull), 0);
-    // ทุกแถว Dark Fiber ใช้ร่วม → ส่วนเพิ่มหารกลุ่มด้วย
-    if (shareN > 1 && df.every(({ l }) => l.shared)) adssAdjustment = round2(adssAdjustment.dividedBy(shareN));
+    // ทุกแถว Dark Fiber ใช้ร่วมและ n เท่ากัน → ส่วนเพิ่มหารด้วย n นั้น; n ต่างกัน → ไม่หาร
+    const n0 = rowN(df[0].l);
+    if (n0 > 1 && df.every(({ l }) => rowN(l) === n0)) adssAdjustment = round2(adssAdjustment.dividedBy(n0));
   }
   return { total: sum(amounts).plus(adssAdjustment), adssAdjustment };
 }
@@ -222,6 +224,8 @@ export type ParsedLine = {
   distanceKm: string | null;
   rate: string | null;
   monthlyAmount: string;
+  /** id บริษัทที่ใช้ร่วมของแถว (ตัดช่องว่าง/ซ้ำแล้ว) */
+  sharedWith: string[];
   shareRatio: string | null;
   fiberSegmentId: string | null;
   note: string | null;
@@ -236,6 +240,7 @@ export type ParsedRevision = {
   note: string | null;
   /** ที่ผู้ใช้กรอก — null = ให้ระบบคำนวณ 10% */
   guaranteeAmount: string | null;
+  /** รวมบริษัทที่ใช้ร่วมของทุกแถว (ใช้เขียน RevisionSharePartner) */
   sharedWith: string[];
   phases: ParsedPhase[];
 };
@@ -254,7 +259,9 @@ type Result<T> = { ok: true; data: T } | { ok: false; errors: FieldErrors };
 
 const txt = (s: string) => s.trim() || null;
 
-function parseLine(l: LineDraft, i: number, path: string, errors: FieldErrors, shareN: number, hasGroup: boolean): ParsedLine | null {
+const cleanPartners = (ids: string[]) => [...new Set(ids.map((x) => x.trim()).filter(Boolean))];
+
+function parseLine(l: LineDraft, i: number, path: string, errors: FieldErrors): ParsedLine | null {
   const err = (f: string, m: string) => (errors[`${path}.${f}`] = m);
   if (!l.serviceType) {
     err("serviceType", "เลือกประเภทบริการ");
@@ -269,7 +276,6 @@ function parseLine(l: LineDraft, i: number, path: string, errors: FieldErrors, s
   else if (NEEDS_KM.includes(t) && !km) err("distanceKm", "ระบุระยะทาง (km)");
   const rate = parseNum(l.rate);
   if (rate === undefined || (rate && rate.lt(0))) err("rate", "อัตราไม่ถูกต้อง");
-  if (l.shared && !hasGroup) err("shared", "เลือกบริษัทที่ใช้ร่วมก่อน");
   if (ROUTE_TYPES.includes(t) && !l.destination.trim()) err("destination", "ระบุปลายทาง");
   const circuits = parseNum(l.circuitCount);
   if (circuits === undefined || (circuits && (!circuits.isInteger() || circuits.lt(1)))) err("circuitCount", "จำนวนวงจรเป็นจำนวนเต็ม ≥ 1");
@@ -281,7 +287,9 @@ function parseLine(l: LineDraft, i: number, path: string, errors: FieldErrors, s
   const own = parseNum(l.monthlyAmount);
   if (own === undefined || (own && own.lt(0))) err("monthlyAmount", "ยอดไม่ถูกต้อง");
 
-  const amount = lineAmount(l, shareN);
+  const sharedWith = cleanPartners(l.sharedWith);
+  const n = 1 + sharedWith.length;
+  const amount = lineAmount({ ...l, sharedWith });
   if (!amount && !errors[`${path}.monthlyAmount`]) err("monthlyAmount", "คำนวณยอดไม่ได้ — ตรวจจำนวน/ระยะทาง/อัตรา หรือกรอกยอดเอง");
 
   if (Object.keys(errors).some((k) => k.startsWith(`${path}.`))) return null;
@@ -298,7 +306,8 @@ function parseLine(l: LineDraft, i: number, path: string, errors: FieldErrors, s
     distanceKm: km ? km.toString() : null,
     rate: rate ? rate.toFixed(2) : null,
     monthlyAmount: amount!.toFixed(2),
-    shareRatio: l.shared ? D(1).dividedBy(shareN).toDecimalPlaces(6).toString() : null,
+    sharedWith,
+    shareRatio: n > 1 ? D(1).dividedBy(n).toDecimalPlaces(6).toString() : null,
     fiberSegmentId: txt(l.fiberSegmentId),
     note: txt(l.note),
   };
@@ -312,8 +321,6 @@ export function parseRevision(d: RevisionDraft): Result<ParsedRevision> {
   if (g === undefined || (g && g.lt(0))) errors.guaranteeAmount = "จำนวนเงินไม่ถูกต้อง";
   if (!d.phases.length) errors.phases = "ต้องมีอย่างน้อย 1 ระยะ";
 
-  const sharedWith = [...new Set(d.sharedWith)];
-  const shareN = 1 + sharedWith.length;
   const phases: ParsedPhase[] = [];
   d.phases.forEach((p, pi) => {
     const path = `phases.${pi}`;
@@ -325,9 +332,9 @@ export function parseRevision(d: RevisionDraft): Result<ParsedRevision> {
     const prev = phases.at(-1);
     if (start && prev && start <= prev.effectiveEnd) errors[`${path}.effectiveStart`] = `ต้องเริ่มหลังระยะที่ ${pi} สิ้นสุด`;
     if (!p.lines.length) errors[`${path}.lines`] = "ต้องมีอย่างน้อย 1 รายการ";
-    const lines = p.lines.map((l, li) => parseLine(l, li, `${path}.lines.${li}`, errors, shareN, sharedWith.length > 0));
+    const lines = p.lines.map((l, li) => parseLine(l, li, `${path}.lines.${li}`, errors));
     if (start && end && lines.every(Boolean)) {
-      phases.push({ phaseNo: pi + 1, effectiveStart: start, effectiveEnd: end, monthlyTotal: computePhase(p.lines, shareN).total.toFixed(2), lines: lines as ParsedLine[] });
+      phases.push({ phaseNo: pi + 1, effectiveStart: start, effectiveEnd: end, monthlyTotal: computePhase(p.lines.map((l) => ({ ...l, sharedWith: cleanPartners(l.sharedWith) }))).total.toFixed(2), lines: lines as ParsedLine[] });
     } else if (start && end) {
       // ให้ตรวจลำดับวันของระยะถัดไปได้ต่อ
       phases.push({ phaseNo: pi + 1, effectiveStart: start, effectiveEnd: end, monthlyTotal: "0", lines: [] });
@@ -346,7 +353,7 @@ export function parseRevision(d: RevisionDraft): Result<ParsedRevision> {
         .filter(Boolean),
       note: txt(d.note),
       guaranteeAmount: g ? g.toFixed(2) : null,
-      sharedWith,
+      sharedWith: [...new Set(phases.flatMap((p) => p.lines.flatMap((l) => l.sharedWith)))],
       phases,
     },
   };

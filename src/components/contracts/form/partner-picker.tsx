@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import { CREATE_ID, createLabel, withCreateItem, type Customer } from "./create-item";
 
 /**
- * เลือกบริษัทในกลุ่มที่ใช้ร่วมกัน (หารค่าบริการ) — เลือกได้หลายบริษัท แสดงเป็นชิป
+ * เลือกบริษัทที่ใช้ร่วมกัน (หารค่าบริการ) ของแถวหนึ่ง — เลือกได้หลายบริษัท แสดงเป็นชิป
  * ไม่รวมคู่สัญญาหลักของสัญญา (exclude)
  */
 export function PartnerPicker({
@@ -19,6 +19,8 @@ export function PartnerPicker({
   onChange,
   onCreate,
   error,
+  label = "ใช้ร่วมกับ (ถ้ามี)",
+  hint = "สัญญาที่ใช้ร่วม: เลือกบริษัทในกลุ่มที่หารค่าบริการกัน",
 }: {
   id?: string;
   customers: Customer[];
@@ -28,6 +30,9 @@ export function PartnerPicker({
   onChange: (ids: string[]) => void;
   onCreate?: (typed: string) => void;
   error?: string;
+  /** null = ซ่อนป้าย (มีหัวข้ออื่นอยู่แล้ว) แต่ยังอ่านออกเสียงได้ */
+  label?: string | null;
+  hint?: string;
 }) {
   const [typed, setTyped] = useState("");
   const selected = value.map((v) => customers.find((c) => c.id === v)).filter((c): c is Customer => !!c);
@@ -36,8 +41,8 @@ export function PartnerPicker({
 
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-sm font-medium">
-        ใช้ร่วมกับ (ถ้ามี)
+      <label htmlFor={id} className={label === null ? "sr-only" : "text-sm font-medium"}>
+        {label ?? "ใช้ร่วมกับ"}
       </label>
       <Combobox.Root
         multiple
@@ -114,7 +119,7 @@ export function PartnerPicker({
         </p>
       ) : (
         <p id={`${id}-hint`} className="text-sm text-ink-muted">
-          สัญญาที่ใช้ร่วม: เลือกบริษัทในกลุ่มที่หารค่าบริการกัน
+          {hint}
         </p>
       )}
     </div>

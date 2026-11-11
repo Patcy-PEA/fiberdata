@@ -21,6 +21,7 @@ function ln(type: ServiceType, origin: string, dest: string | null, qty: number 
     rate: rate == null ? null : String(rate),
     monthlyAmount: amount,
     shareRatio: null,
+    sharedWith: [],
     fiberSegmentId: null,
     note: null,
     cores: { numbered: [], pending: 0 },

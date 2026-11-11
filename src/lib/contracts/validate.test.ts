@@ -64,38 +64,50 @@ describe("คำนวณยอด", () => {
     expect(computePhase([line({ serviceType: "SITE", origin: "A", quantity: "1", monthlyAmount: "12,345.60" })]).total.toFixed(2)).toBe("12345.60");
   });
   it("ใช้ร่วม: หารยอดเต็มด้วยจำนวนบริษัทจริง", () => {
-    const df = line({ serviceType: "DARK_FIBER", quantity: "4", distanceKm: "13.717", shared: true });
-    expect(computeLine(df, 2)!.toFixed(2)).toBe("30177.40");
-    expect(computeLine(df, 3)!.toFixed(2)).toBe("20118.27");
-    expect(computeLine({ ...df, shared: false }, 3)!.toFixed(2)).toBe("60354.80");
-    expect(computeLine(df)!.toFixed(2)).toBe("60354.80");
-    expect(computeLine(line({ serviceType: "BANDWIDTH", quantity: "12", shared: true }), 2)!.toFixed(2)).toBe("12345.00");
+    const df = line({ serviceType: "DARK_FIBER", quantity: "4", distanceKm: "13.717", sharedWith: ["c2"] });
+    expect(computeLine(df)!.toFixed(2)).toBe("30177.40");
+    expect(computeLine({ ...df, sharedWith: ["c2", "c3"] })!.toFixed(2)).toBe("20118.27");
+    expect(computeLine({ ...df, sharedWith: [] })!.toFixed(2)).toBe("60354.80");
+    expect(computeLine(line({ serviceType: "BANDWIDTH", quantity: "12", sharedWith: ["c2"] }))!.toFixed(2)).toBe("12345.00");
   });
   it("บ.7/2569 แถว Dark Fiber ใช้ร่วม 2 ราย รวม 44,205.70", () => {
     const rows = [
-      line({ serviceType: "DARK_FIBER", quantity: "4", distanceKm: "13.717", shared: true }),
-      line({ serviceType: "DARK_FIBER", quantity: "6", distanceKm: "4.145", shared: true }),
-      line({ serviceType: "DARK_FIBER", quantity: "2", distanceKm: "0.318", shared: true }),
+      line({ serviceType: "DARK_FIBER", quantity: "4", distanceKm: "13.717", sharedWith: ["c2"] }),
+      line({ serviceType: "DARK_FIBER", quantity: "6", distanceKm: "4.145", sharedWith: ["c2"] }),
+      line({ serviceType: "DARK_FIBER", quantity: "2", distanceKm: "0.318", sharedWith: ["c2"] }),
     ];
-    expect(computePhase(rows, 2).total.toFixed(2)).toBe("44205.70");
+    expect(computePhase(rows).total.toFixed(2)).toBe("44205.70");
   });
   it("ส่วนเพิ่ม ADSS ภายใต้การใช้ร่วม", () => {
     const df = (q: string, km: string, o: Partial<LineDraft> = {}) => line({ serviceType: "DARK_FIBER", quantity: q, distanceKm: km, ...o });
     // (a) ใช้ร่วมทุกแถว Σ<30: ส่วนเพิ่ม 11,000 ÷ 2
-    const a = computePhase([df("2", "10", { shared: true })], 2);
+    const a = computePhase([df("2", "10", { sharedWith: ["c2"] })]);
     expect(a.adssAdjustment.toFixed(2)).toBe("5500.00");
     expect(a.total.toFixed(2)).toBe("16500.00");
     // (b) ปนกัน: ส่วนเพิ่มไม่หาร
-    const b = computePhase([df("1", "10", { shared: true }), df("1", "10")], 2);
+    const b = computePhase([df("1", "10", { sharedWith: ["c2"] }), df("1", "10")]);
     expect(b.adssAdjustment.toFixed(2)).toBe("11000.00");
     expect(b.total.toFixed(2)).toBe("27500.00");
     // (c) กรอกยอดเอง (ครึ่งราคา) Σ>=30: ไม่มีส่วนเพิ่ม
-    const c = computePhase([df("4", "13.717", { shared: true, monthlyAmount: "30177.40" }), df("6", "4.145", { shared: true, monthlyAmount: "13678.50" })], 2);
+    const c = computePhase([df("4", "13.717", { sharedWith: ["c2"], monthlyAmount: "30177.40" }), df("6", "4.145", { sharedWith: ["c2"], monthlyAmount: "13678.50" })]);
     expect(c.adssAdjustment.toFixed(2)).toBe("0.00");
     expect(c.total.toFixed(2)).toBe("43855.90");
+    // (d) ใช้ร่วมทุกแถว n เท่ากัน (2 ราย) → หาร; (e) n ต่างกัน → ไม่หาร
+    const d = computePhase([df("1", "10", { sharedWith: ["c2", "c3"] }), df("1", "10", { sharedWith: ["c2", "c3"] })]);
+    expect(d.adssAdjustment.toFixed(2)).toBe("3666.67");
+    const e = computePhase([df("1", "10", { sharedWith: ["c2"] }), df("1", "10", { sharedWith: ["c2", "c3"] })]);
+    expect(e.adssAdjustment.toFixed(2)).toBe("11000.00");
+  });
+  it("แต่ละแถวหารด้วย n ของตัวเอง", () => {
+    const bw = (sharedWith: string[]) => line({ serviceType: "BANDWIDTH", origin: "A", quantity: "12", sharedWith });
+    const rows = [bw(["c2"]), bw(["c2", "c3"]), bw([])];
+    expect(computeLine(rows[0])!.toFixed(2)).toBe("12345.00");
+    expect(computeLine(rows[1])!.toFixed(2)).toBe("8230.00");
+    expect(computeLine(rows[2])!.toFixed(2)).toBe("24690.00");
+    expect(computePhase(rows).total.toFixed(2)).toBe("45265.00");
   });
   it("ยอดกำหนดเองคือยอดสุดท้าย ไม่หารซ้ำ", () => {
-    expect(computePhase([line({ serviceType: "SITE", origin: "A", quantity: "1", shared: true, monthlyAmount: "12,345.00" })], 2).total.toFixed(2)).toBe("12345.00");
+    expect(computePhase([line({ serviceType: "SITE", origin: "A", quantity: "1", sharedWith: ["c2"], monthlyAmount: "12,345.00" })]).total.toFixed(2)).toBe("12345.00");
   });
   it("มูลค่าทั้งสัญญา + หลักประกัน 10% ปัดขึ้น", () => {
     const total = contractValueWith([], { revisionNo: 0, phases: [{ phaseNo: 1, effectiveStart: "2025-10-01", effectiveEnd: "2028-12-31", monthlyTotal: "94219.80" }] });
@@ -110,7 +122,6 @@ const draft = (o: Partial<RevisionDraft> = {}): RevisionDraft => ({
   documentRefs: "สัญญาเลขที่ บ.2/2569",
   note: "",
   guaranteeAmount: "",
-  sharedWith: [],
   phases: [{ effectiveStart: "01/10/2568", effectiveEnd: "31/12/2571", lines: b2_2569 }],
   ...o,
 });
@@ -144,21 +155,23 @@ describe("parseRevision", () => {
       "phases.1.lines.0.serviceType": "เลือกประเภทบริการ",
     });
   });
-  it("ใช้ร่วม: ต้องเลือกกลุ่ม, Dark Fiber ต้องมีปลายทาง, Bandwidth ไม่ต้อง", () => {
+  it("ใช้ร่วมรายแถว: Dark Fiber ต้องมีปลายทาง, Bandwidth ไม่ต้อง", () => {
     const ph = (lines: LineDraft[]) => [{ effectiveStart: "01/10/2568", effectiveEnd: "31/12/2571", lines }];
-    const shared = line({ serviceType: "DARK_FIBER", origin: "A", destination: "B", quantity: "2", distanceKm: "10", shared: true });
-    const r1 = parseRevision(draft({ phases: ph([shared]) }));
-    expect(r1).toMatchObject({ ok: false, errors: { "phases.0.lines.0.shared": "เลือกบริษัทที่ใช้ร่วมก่อน" } });
+    const shared = line({ serviceType: "DARK_FIBER", origin: "A", destination: "B", quantity: "2", distanceKm: "10", sharedWith: ["c2", " c2 ", ""] });
     const r2 = parseRevision(draft({ phases: ph([line({ serviceType: "DARK_FIBER", origin: "A", quantity: "2", distanceKm: "10" })]) }));
     expect(r2).toMatchObject({ ok: false, errors: { "phases.0.lines.0.destination": "ระบุปลายทาง" } });
     expect(parseRevision(draft({ phases: ph([line({ serviceType: "BANDWIDTH", origin: "A", quantity: "4" })]) })).ok).toBe(true);
-    const r3 = parseRevision(draft({ sharedWith: ["c2", "c2"], phases: ph([shared]) }));
+    const r3 = parseRevision(draft({ phases: ph([shared, line({ serviceType: "BANDWIDTH", origin: "A", quantity: "4", sharedWith: ["c3", "c2"] })]) }));
     expect(r3.ok).toBe(true);
     if (!r3.ok) return;
-    expect(r3.data.sharedWith).toEqual(["c2"]);
-    expect(r3.data.phases[0].lines[0]).toMatchObject({ shareRatio: "0.5", monthlyAmount: "11000.00" });
-    const typed = line({ serviceType: "SITE", origin: "A", quantity: "1", shared: true, monthlyAmount: "12,345.00" });
-    const r4 = parseRevision(draft({ sharedWith: ["c2"], phases: ph([typed]) }));
+    expect(r3.data.sharedWith).toEqual(["c2", "c3"]);
+    expect(r3.data.phases[0].lines[0]).toMatchObject({ sharedWith: ["c2"], shareRatio: "0.5", monthlyAmount: "11000.00" });
+    expect(r3.data.phases[0].lines[1]).toMatchObject({ sharedWith: ["c3", "c2"], shareRatio: "0.333333" });
+    const plain = parseRevision(draft({ phases: ph([line({ serviceType: "BANDWIDTH", origin: "A", quantity: "4" })]) }));
+    expect(plain.ok && plain.data.phases[0].lines[0]).toMatchObject({ sharedWith: [], shareRatio: null });
+    expect(plain.ok && plain.data.sharedWith).toEqual([]);
+    const typed = line({ serviceType: "SITE", origin: "A", quantity: "1", sharedWith: ["c2"], monthlyAmount: "12,345.00" });
+    const r4 = parseRevision(draft({ phases: ph([typed]) }));
     expect(r4.ok && r4.data.phases[0].lines[0].monthlyAmount).toBe("12345.00");
   });
   it("ลำดับรายการตามหมวดที่เพิ่มก่อน", () => {

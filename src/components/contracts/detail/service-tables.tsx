@@ -136,6 +136,7 @@ function ServiceCard({ g }: { g: ServiceGroup }) {
                       )}
                     </div>
                   )}
+                  {r.line.sharedWith.length > 0 && <p className="mt-1 text-xs break-words text-ink-muted">ใช้ร่วมกับ: {r.line.sharedWith.map((x) => x.companyName).join(", ")}</p>}
                   {!g.rateLabel && r.line.rate && <p className="mt-1 text-xs text-ink-muted tabular-nums">อัตรา {formatBaht(r.line.rate)} บาท</p>}
                 </td>
                 {spec.cols.map((c) => (

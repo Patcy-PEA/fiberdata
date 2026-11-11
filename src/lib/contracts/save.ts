@@ -112,12 +112,18 @@ async function segmentErrors(tx: TX, rev: ParsedRevision): Promise<FieldErrors> 
 export const SHARED_WITH_UNKNOWN = "ไม่พบบริษัทที่ใช้ร่วม";
 export const SHARED_WITH_OWN = "คู่สัญญาของฉบับนี้ไม่ต้องเลือกในกลุ่มใช้ร่วม";
 
-/** กลุ่มใช้ร่วมต้องเป็นบริษัทที่มีจริง และไม่รวมคู่สัญญาของฉบับนี้ */
-async function partnerErrors(tx: TX, ownCustomerId: string, sharedWith: string[]): Promise<FieldErrors> {
-  if (!sharedWith.length) return {};
-  if (sharedWith.includes(ownCustomerId)) return { sharedWith: SHARED_WITH_OWN };
-  const found = await tx.customer.count({ where: { id: { in: sharedWith } } });
-  return found === sharedWith.length ? {} : { sharedWith: SHARED_WITH_UNKNOWN };
+/** บริษัทที่ใช้ร่วมของแต่ละแถวต้องมีจริง และไม่รวมคู่สัญญาของฉบับนี้ — error ราย path "phases.i.lines.j.sharedWith" */
+async function partnerErrors(tx: TX, ownCustomerId: string, rev: ParsedRevision): Promise<FieldErrors> {
+  const errors: FieldErrors = {};
+  if (!rev.sharedWith.length) return errors;
+  const known = new Set((await tx.customer.findMany({ where: { id: { in: rev.sharedWith } }, select: { id: true } })).map((c) => c.id));
+  rev.phases.forEach((p, pi) =>
+    p.lines.forEach((l, li) => {
+      if (l.sharedWith.includes(ownCustomerId)) errors[`phases.${pi}.lines.${li}.sharedWith`] = SHARED_WITH_OWN;
+      else if (l.sharedWith.some((id) => !known.has(id))) errors[`phases.${pi}.lines.${li}.sharedWith`] = SHARED_WITH_UNKNOWN;
+    }),
+  );
+  return errors;
 }
 
 /**
@@ -182,8 +188,9 @@ async function writeRevision(tx: TX, contractId: string, revisionNo: number, rev
       data: { revisionId: r.id, phaseNo: p.phaseNo, effectiveStart: asDate(p.effectiveStart), effectiveEnd: asDate(p.effectiveEnd), monthlyTotal: p.monthlyTotal },
       select: { id: true },
     });
-    for (const l of p.lines) {
+    for (const { sharedWith, ...l } of p.lines) {
       const li = await tx.serviceLineItem.create({ data: { ...l, phaseId: phase.id }, select: { id: true } });
+      for (const customerId of sharedWith) await tx.lineSharePartner.create({ data: { lineItemId: li.id, customerId } });
       if (pi === eff && l.fiberSegmentId && l.quantityUnit === "CORE") {
         needs.push({ key: li.id, segmentId: l.fiberSegmentId, cores: Math.round(Number(l.quantity)), coreNumbers: l.coreNumbers });
       }
@@ -222,7 +229,7 @@ export async function createContractTx(tx: TX, h: ParsedHeader, rev: ParsedRevis
   if (await tx.contract.findUnique({ where: { contractNo: h.contractNo }, select: { id: true } })) errors.contractNo = "เลขที่สัญญานี้มีในระบบแล้ว";
   if (!(await tx.customer.findUnique({ where: { id: h.customerId }, select: { id: true } }))) errors.customerId = "ไม่พบคู่สัญญา";
   if (h.regionId && !(await tx.region.findUnique({ where: { id: h.regionId }, select: { id: true } }))) errors.regionId = "เขตไม่ถูกต้อง";
-  Object.assign(errors, await segmentErrors(tx, rev), await partnerErrors(tx, h.customerId, rev.sharedWith));
+  Object.assign(errors, await segmentErrors(tx, rev), await partnerErrors(tx, h.customerId, rev));
   if (Object.keys(errors).length) return { errors };
   rev = await resolveSegmentsTx(tx, rev, { regionId: h.regionId, contractNo: h.contractNo });
 
@@ -260,7 +267,7 @@ export async function reviseContractTx(tx: TX, contractId: string, rev: ParsedRe
   if (!k) return { message: "ไม่พบสัญญานี้ อาจถูกลบไปแล้ว" };
   if (k.status === "CANCELLED") return { message: "สัญญานี้ถูกยกเลิกแล้ว แก้ไขไม่ได้" };
   const stored = await storedAttachments(attachments);
-  const errors = { ...(await segmentErrors(tx, rev)), ...(await partnerErrors(tx, k.customerId, rev.sharedWith)), ...stored.errors };
+  const errors = { ...(await segmentErrors(tx, rev)), ...(await partnerErrors(tx, k.customerId, rev)), ...stored.errors };
   if (Object.keys(errors).length) return { errors };
   rev = await resolveSegmentsTx(tx, rev, { regionId: k.regionId, contractNo: k.contractNo });
 

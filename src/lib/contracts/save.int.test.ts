@@ -155,6 +155,33 @@ describe.skipIf(!reachable)("สร้าง/แก้ไขสัญญา (DB)
     expect(await db.auditLog.count()).toBe(before.audit);
   });
 
+  it("Wavelength อยู่แถวแรกบนเส้นทางใหม่ → DF กับ OPGW ยังได้เส้นทางของตัวเอง ไม่รวมกันบน 24 core เส้นเดียว", async () => {
+    const customer = await db.customer.findFirstOrThrow({ select: { id: true } });
+    const before = { segs: await db.fiberSegment.count(), audit: await db.auditLog.count() };
+    const [a, b] = ["จุดทดสอบ ค", "จุดทดสอบ ง"];
+    let seen: { type: string; seg: string | null }[] = [];
+    await expect(
+      auditedTransaction(kbt, async (tx) => {
+        const lines = [
+          line({ serviceType: "WAVELENGTH", origin: a, destination: b, distanceKm: "10", quantity: "1" }),
+          dfRow(a, b, { quantity: "20" }),
+          line({ serviceType: "OPGW", origin: b, destination: a, distanceKm: "10", quantity: "20" }),
+        ];
+        const created = await createContractTx(tx, hdr("บ.9990/2569", customer.id), rev(draftOf(lines)), TODAY);
+        if (!("id" in created)) throw new Error(JSON.stringify(created));
+        const rows = await tx.serviceLineItem.findMany({ where: { phase: { revision: { contractId: created.id } } }, select: { serviceType: true, fiberSegmentId: true } });
+        seen = rows.map((r) => ({ type: r.serviceType, seg: r.fiberSegmentId }));
+        throw new Rollback();
+      }),
+    ).rejects.toBeInstanceOf(Rollback);
+    const segOf = (t: string) => seen.find((r) => r.type === t)?.seg;
+    expect(segOf("DARK_FIBER")).toBeTruthy();
+    expect(segOf("OPGW")).toBeTruthy();
+    expect(segOf("OPGW")).not.toBe(segOf("DARK_FIBER"));
+    expect(await db.fiberSegment.count()).toBe(before.segs);
+    expect(await db.auditLog.count()).toBe(before.audit);
+  });
+
   it("เส้นทางที่ตรงกับของเดิม (ต่างช่องว่าง/ตัวพิมพ์) → ใช้ช่วงสายเดิม ไม่สร้างใหม่", async () => {
     const customer = await db.customer.findFirstOrThrow({ select: { id: true } });
     const seg = await db.fiberSegment.findFirstOrThrow({ where: { OR: [{ cableType: "ADSS" }, { cableType: null }] }, select: { id: true, nodeA: true, nodeB: true } });

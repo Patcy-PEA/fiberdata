@@ -128,14 +128,12 @@ async function partnerErrors(tx: TX, ownCustomerId: string, sharedWith: string[]
 export async function resolveSegmentsTx(tx: TX, rev: ParsedRevision, ctx: { regionId: string | null; contractNo: string }): Promise<ParsedRevision> {
   if (!rev.phases.some((p) => p.lines.some(isRouteLine))) return rev;
   const segments: SegmentLite[] = await loadSegmentLites(tx);
-  const phases = [];
-  for (const p of rev.phases) {
-    const lines = [];
-    for (const l of p.lines) {
-      if (!isRouteLine(l) || !l.destination) {
-        lines.push(l);
-        continue;
-      }
+  // แถวที่มีชนิดสาย (DF/OPGW/Submarine) จับคู่/สร้างเส้นทางก่อน แถวที่ไม่ระบุชนิดสาย (Wavelength) ทำทีหลัง — ไม่อย่างนั้นเส้นทางใหม่
+  // ที่ไม่ระบุชนิดสายจะรับทุกชนิด แล้ว DF กับ OPGW ไปรวมบนเส้นทาง 24 core เส้นเดียวโดยตัวตรวจ core รวม (routeCoreOverflow) ไม่เห็น
+  const resolved = new Map<ParsedLine, string>();
+  for (const cabled of [true, false]) {
+    for (const l of rev.phases.flatMap((p) => p.lines)) {
+      if (!isRouteLine(l) || !l.destination || (newSegmentCable(l.serviceType, l.cableType) != null) !== cabled) continue;
       let hit = findSegment(segments, l.serviceType, l.cableType, l.origin, l.destination);
       if (!hit) {
         const cableType = newSegmentCable(l.serviceType, l.cableType);
@@ -155,11 +153,10 @@ export async function resolveSegmentsTx(tx: TX, rev: ParsedRevision, ctx: { regi
         hit = { id: created.id, nodeA: l.origin, nodeB: l.destination, cableType, distanceKm: l.distanceKm ?? "0" };
         segments.push(hit);
       }
-      lines.push({ ...l, fiberSegmentId: hit.id });
+      resolved.set(l, hit.id);
     }
-    phases.push({ ...p, lines });
   }
-  return { ...rev, phases };
+  return { ...rev, phases: rev.phases.map((p) => ({ ...p, lines: p.lines.map((l) => (resolved.has(l) ? { ...l, fiberSegmentId: resolved.get(l)! } : l)) })) };
 }
 
 /** สร้าง revision + ระยะ + รายการ คืน id ของรายการในระยะที่มีผล (สำหรับผูก core) */

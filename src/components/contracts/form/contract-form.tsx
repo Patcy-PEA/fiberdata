@@ -110,7 +110,7 @@ export function ContractForm(props: Props) {
                 <Field id="signedDate" label="วันที่ลงนาม" hint="วว/ดด/ปปปป (พ.ศ.)" error={errors.signedDate}>
                   <input {...fp("signedDate", errors)} value={rev.signedDate} onChange={(e) => setRev({ ...rev, signedDate: e.target.value })} placeholder="11/02/2569" className={cn(field, "tabular-nums")} />
                 </Field>
-                <Field id="regionId" label="เขตหลัก" hint="ใช้เมื่อสัญญาไม่มีช่วงสาย เช่น Bandwidth อย่างเดียว" error={errors.regionId}>
+                <Field id="regionId" label="เขต (กฟภ.)" hint="ใช้เมื่อสัญญาไม่มีช่วงสาย เช่น Bandwidth อย่างเดียว" error={errors.regionId}>
                   <select {...fp("regionId", errors)} value={header.regionId} onChange={(e) => setHeader({ ...header, regionId: e.target.value })} className={cn(field, "pr-8")}>
                     <option value="">— ตามช่วงสาย —</option>
                     {options.regions.map((r) => (

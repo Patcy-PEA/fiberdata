@@ -56,6 +56,13 @@ const COLS: Record<ServiceGroupKind, { name: string; cols: Col[] }> = {
   },
 };
 
+/** shareRatio = 1/n → n; ไม่มี/เท่ากับ 1 → null */
+function shareDivisor(shareRatio: string | null): number | null {
+  const r = Number(shareRatio);
+  if (!shareRatio || !(r > 0 && r < 1)) return null;
+  return Math.round(1 / r);
+}
+
 const th = "px-3 py-2 text-xs font-medium whitespace-nowrap text-ink-muted";
 const td = "px-3 py-2.5 align-top";
 
@@ -136,7 +143,10 @@ function ServiceCard({ g }: { g: ServiceGroup }) {
                     {c.cell(r.line)}
                   </td>
                 ))}
-                <td className={cn(td, "pr-4 text-right whitespace-nowrap tabular-nums")}>{formatBaht(r.line.monthlyAmount)}</td>
+                <td className={cn(td, "pr-4 text-right whitespace-nowrap tabular-nums")}>
+                  {formatBaht(r.line.monthlyAmount)}
+                  {shareDivisor(r.line.shareRatio) && <p className="text-xs font-normal text-ink-muted">÷ {shareDivisor(r.line.shareRatio)}</p>}
+                </td>
               </tr>
             ))}
             {g.maintenance && (

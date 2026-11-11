@@ -15,7 +15,7 @@ function splitShort(v: string) {
 }
 
 /** หัวสัญญา: เลขสัญญา บริษัท สถานะ เขต ระยะสัญญา + ค่าบริการปัจจุบันและหลักประกัน */
-export function ContractHeader({ c }: { c: ContractDetail }) {
+export function ContractHeader({ c, sharedWith = [] }: { c: ContractDetail; sharedWith?: { id: string; companyName: string }[] }) {
   const monthly = c.monthlyTotal ? splitShort(c.monthlyTotal) : null;
   const guarantee = c.guaranteeAmount
     ? ` · หลักประกัน${c.guaranteeType ? ` ${GUARANTEE_TYPE_LABEL[c.guaranteeType]}` : ""} ${formatBaht(c.guaranteeAmount)} บาท`
@@ -31,6 +31,7 @@ export function ContractHeader({ c }: { c: ContractDetail }) {
         >
           {c.customer.companyName}
         </Link>
+        {sharedWith.length > 0 && <p className="mt-1 text-sm break-words text-ink-muted">ใช้ร่วมกับ: {sharedWith.map((s) => s.companyName).join(", ")}</p>}
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <DisplayStatusBadge status={c.displayStatus} />
           {c.regions.map((r) => (

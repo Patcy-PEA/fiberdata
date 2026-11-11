@@ -64,7 +64,7 @@ async function ContractContent({ params, searchParams }: PageProps<"/contracts/[
       <BackLink />
       <PageHeader title={c.contractNo} />
       <div className="flex flex-col gap-5">
-        <ContractHeader c={{ ...c, monthlyTotal: currentMonthlyTotal(c.revisions, today, { cancelled }) ?? c.monthlyTotal }} />
+        <ContractHeader c={{ ...c, monthlyTotal: currentMonthlyTotal(c.revisions, today, { cancelled }) ?? c.monthlyTotal }} sharedWith={revision?.sharedWith ?? []} />
 
         {revision && effective && (
           <VersionPicker

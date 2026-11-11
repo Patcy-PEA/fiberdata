@@ -6,16 +6,20 @@ import type { ContractFormState } from "@/app/(app)/contracts/actions";
 import { CancelButton } from "@/components/customers/cancel-button";
 import { Field, FormMessage, inputCls } from "@/components/customers/form-bits";
 import { buttonVariants } from "@/components/ui/button";
-import type { RevisionType } from "@/generated/prisma/enums";
+import type { RevisionType, ServiceType } from "@/generated/prisma/enums";
 import { formatBaht, type RevisionInput } from "@/lib/billing";
-import { GUARANTEE_TYPE_LABEL, REVISION_TYPE_LABEL } from "@/lib/contracts/labels";
+import { GUARANTEE_TYPE_LABEL, REVISION_TYPE_LABEL, SERVICE_TYPES } from "@/lib/contracts/labels";
 import type { ContractFormOptions } from "@/lib/contracts/load-form";
+import { routeCoreOverflow, type SegmentLite } from "@/lib/contracts/routes";
 import {
   computePhase,
   contractValueWith,
   emptyLine,
   emptyPhase,
+  orderLinesBySection,
   parseDmyBE,
+  UNIT_OF,
+  type LineDraft,
   suggestedGuarantee,
   type AttachmentDraft,
   type ContractHeaderDraft,
@@ -26,8 +30,9 @@ import { cn } from "@/lib/utils";
 import { CustomerCombobox } from "./customer-combobox";
 import { PartnerPicker } from "./partner-picker";
 import { QuickCustomerSheet } from "./quick-customer-sheet";
-import { fp, ServiceLineGroups, smallInput, sortLines } from "./line-editor";
+import { fp, smallInput } from "./bits";
 import { PdfPane } from "./pdf-pane";
+import { ServiceSection } from "./service-section";
 
 const card = "rounded-card border border-border bg-card shadow-card";
 const field = cn(inputCls, "h-11");
@@ -45,6 +50,18 @@ type Props = {
 /** ระยะเวลาชำระไม่แสดงในฟอร์ม — ใช้ค่าตั้งต้น 45 วันเสมอ (REQUIREMENTS §5) */
 const EMPTY_HEADER: ContractHeaderDraft = { contractNo: "", customerId: "", guaranteeType: "E_LG", regionId: "", autoRenewYears: "3", paymentDays: "45", note: "" };
 
+/** แบ่งรายการของระยะ (เรียงเป็นหมวดแล้ว) เป็นหมวด พร้อม index เริ่มต้นของหมวดในรายการทั้งระยะ */
+function sectionsOf(lines: LineDraft[]) {
+  const out: { type: ServiceType; start: number; lines: LineDraft[] }[] = [];
+  lines.forEach((l, i) => {
+    if (!l.serviceType) return;
+    const last = out.at(-1);
+    if (last && last.type === l.serviceType) last.lines.push(l);
+    else out.push({ type: l.serviceType, start: i, lines: [l] });
+  });
+  return out;
+}
+
 export function ContractForm(props: Props) {
   const { options, cancelHref, submitLabel } = props;
   const [state, formAction, pending] = useActionState(props.action, {});
@@ -58,8 +75,9 @@ export function ContractForm(props: Props) {
     note: "",
     guaranteeAmount: "",
     sharedWith: props.mode === "revise" ? props.initialSharedWith : [],
-    // รายการเรียงตามประเภทบริการเสมอ — ลำดับที่แสดง = ลำดับที่บันทึก = index ของ error จาก server
-    phases: (props.mode === "revise" && props.initialPhases.length ? props.initialPhases : [emptyPhase()]).map((p) => ({ ...p, lines: sortLines(p.lines) })),
+    // รายการเรียงเป็นหมวดตามประเภทบริการเสมอ — ลำดับที่แสดง = ลำดับที่บันทึก = index ของ error จาก server
+    // ระยะใหม่เริ่มไม่มีรายการ (ผู้ใช้เลือกหมวดเอง) — รายการที่ยังไม่มีประเภทไม่มีที่แสดงในหน้านี้จึงไม่ตั้งต้นไว้
+    phases: (props.mode === "revise" && props.initialPhases.length ? props.initialPhases : [emptyPhase()]).map((p) => ({ ...p, lines: orderLinesBySection(p.lines.filter((l) => l.serviceType)) })),
   }));
   // รายชื่อคู่สัญญาอยู่ใน state เพื่อให้บริษัทที่เพิ่งเพิ่มจากฟอร์มนี้ขึ้นในทั้งสองช่องเลือกทันที (ไม่ reload ฟอร์ม)
   const [customers, setCustomers] = useState(options.customers);
@@ -70,13 +88,19 @@ export function ContractForm(props: Props) {
 
   // คู่สัญญาหลักของสัญญา — ไม่ให้อยู่ในกลุ่มใช้ร่วมซ้ำ
   const mainCustomerId = props.mode === "create" ? header.customerId : props.customerId;
-  const setSharedWith = (sharedWith: string[]) => setRev((r) => ({ ...r, sharedWith }));
+  /** กลุ่มใช้ร่วมว่าง → ปลดติ๊ก "ใช้ร่วม" ของทุกแถว (ไม่มีใครหาร) */
+  const withShared = (r: RevisionDraft, sharedWith: string[]): RevisionDraft => ({
+    ...r,
+    sharedWith,
+    phases: sharedWith.length ? r.phases : r.phases.map((p) => ({ ...p, lines: p.lines.map((l) => (l.shared ? { ...l, shared: false } : l)) })),
+  });
+  const setSharedWith = (sharedWith: string[]) => setRev((r) => withShared(r, sharedWith));
   const onQuickCreated = (c: { id: string; companyName: string }) => {
     setCustomers((cs) => [...cs.filter((x) => x.id !== c.id), c].sort((a, b) => a.companyName.localeCompare(b.companyName, "th")));
     if (quick?.target === "customer") {
       setHeader((h) => ({ ...h, customerId: c.id }));
-      setRev((r) => ({ ...r, sharedWith: r.sharedWith.filter((x) => x !== c.id) }));
-    } else setRev((r) => ({ ...r, sharedWith: [...r.sharedWith.filter((x) => x !== c.id), c.id] }));
+      setRev((r) => withShared(r, r.sharedWith.filter((x) => x !== c.id)));
+    } else setRev((r) => withShared(r, [...r.sharedWith.filter((x) => x !== c.id), c.id]));
     setQuick(null);
   };
   const partnerPicker = (
@@ -86,7 +110,33 @@ export function ContractForm(props: Props) {
   const setPhase = (i: number, next: PhaseDraft) => setRev((r) => ({ ...r, phases: r.phases.map((p, j) => (j === i ? next : p)) }));
 
   // ───── สรุปสด ─────
-  const phaseTotals = rev.phases.map((p) => computePhase(p.lines, 1 + rev.sharedWith.length));
+  const shareN = 1 + rev.sharedWith.length;
+  const phaseTotals = rev.phases.map((p) => computePhase(p.lines, shareN));
+  // core รวมต่อเส้นทางในระยะเดียวกันเกินจำนวน core ของเส้นทาง — index ตรงกับรายการที่บันทึก (แถวที่ยังไม่มีประเภทใส่ค่าที่ถูกข้าม)
+  const overflows = rev.phases.map((p) =>
+    routeCoreOverflow(
+      p.lines.map((l) =>
+        l.serviceType
+          ? {
+              serviceType: l.serviceType,
+              cableType: l.cableType || null,
+              origin: l.origin,
+              destination: l.destination.trim() || null,
+              quantity: l.quantity,
+              fiberSegmentId: l.fiberSegmentId || null,
+              quantityUnit: UNIT_OF[l.serviceType],
+            }
+          : { serviceType: "SITE" as const, cableType: null, origin: "", destination: null, quantity: "", fiberSegmentId: null, quantityUnit: "CABINET" },
+      ),
+      options.segments as (SegmentLite & { totalCores: number })[],
+    ),
+  );
+  const hasOverflow = overflows.some((o) => o.size > 0);
+  const phaseErrors = (pi: number): Record<string, string> => {
+    const o = overflows[pi];
+    if (!o.size) return errors;
+    return { ...errors, ...Object.fromEntries([...o].map(([i, m]) => [`phases.${pi}.lines.${i}.quantity`, m])) };
+  };
   const previous = props.mode === "revise" ? props.previous : [];
   const revNo = props.mode === "revise" ? props.nextRevisionNo : 0;
   const dated = rev.phases.map((p, i) => ({ s: parseDmyBE(p.effectiveStart), e: parseDmyBE(p.effectiveEnd), t: phaseTotals[i].total }));
@@ -247,15 +297,42 @@ export function ContractForm(props: Props) {
               </div>
               <div className="flex flex-col gap-3 px-5 py-4 sm:px-6">
                 {errors[`phases.${pi}.lines`] && <p className="text-sm text-danger">{errors[`phases.${pi}.lines`]}</p>}
-                <ServiceLineGroups lines={p.lines} pathPrefix={`phases.${pi}.lines`} errors={errors} segments={options.segments} onChange={(lines) => setPhase(pi, { ...p, lines })} />
+                {sectionsOf(p.lines).map((s, si) => (
+                  <ServiceSection
+                    key={s.type}
+                    type={s.type}
+                    no={si + 1}
+                    lines={s.lines}
+                    startIndex={s.start}
+                    pathPrefix={`phases.${pi}.lines`}
+                    errors={phaseErrors(pi)}
+                    segments={options.segments}
+                    points={options.points}
+                    shareN={shareN}
+                    onChange={(next) => setPhase(pi, { ...p, lines: orderLinesBySection([...p.lines.slice(0, s.start), ...next, ...p.lines.slice(s.start + s.lines.length)]) })}
+                    onRemove={() => setPhase(pi, { ...p, lines: p.lines.filter((l) => l.serviceType !== s.type) })}
+                  />
+                ))}
+                {p.lines.length === 0 && <p className="text-sm text-ink-muted">เลือกหมวดบริการด้านล่างเพื่อเริ่มกรอกตามผนวกของสัญญา</p>}
+                <div role="group" aria-label="เพิ่มหมวดบริการ" className="flex flex-wrap items-center gap-2">
+                  {SERVICE_TYPES.filter((t) => !p.lines.some((l) => l.serviceType === t.value)).map((t) => (
+                    <button
+                      key={t.value}
+                      type="button"
+                      onClick={() => {
+                        const line = { ...emptyLine(t.value), cableType: t.value === "DARK_FIBER" ? ("ADSS" as const) : ("" as const) };
+                        setPhase(pi, { ...p, lines: [...p.lines, line] });
+                        requestAnimationFrame(() => document.getElementById(`phases.${pi}.lines.${p.lines.length}.origin`)?.focus());
+                      }}
+                      className="inline-flex min-h-10 items-center rounded-control border border-dashed border-input bg-surface px-3 text-sm font-medium text-primary outline-none hover:border-brand-purple/40 hover:bg-brand-purple-soft focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      + {t.label}
+                    </button>
+                  ))}
+                </div>
               </div>
               <p className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-divider bg-brand-purple-soft px-5 py-3 text-sm sm:px-6">
-                <span className="text-ink-muted">{p.lines.length} รายการ</span>
-                {!phaseTotals[pi].adssAdjustment.isZero() && (
-                  <span className="text-ink-muted">
-                    รวมค่าบำรุงรักษาเพิ่มขั้นต่ำ ADSS <span className="tabular-nums">{formatBaht(phaseTotals[pi].adssAdjustment)}</span> บาท
-                  </span>
-                )}
+                <span className="font-semibold">รวมค่าบริการทั้งสิ้น</span>
                 <span className="ml-auto whitespace-nowrap tabular-nums">
                   <span className="font-semibold text-primary">{formatBaht(phaseTotals[pi].total)}</span>
                   <span className="text-ink-muted"> บาท/เดือน</span>
@@ -273,7 +350,7 @@ export function ContractForm(props: Props) {
               const [y, m, d] = next ? next.split("-") : [];
               setRev({
                 ...rev,
-                phases: [...rev.phases, { effectiveStart: next ? `${d}/${m}/${Number(y) + 543}` : "", effectiveEnd: "", lines: last ? last.lines.map((l) => ({ ...l })) : [emptyLine()] }],
+                phases: [...rev.phases, { effectiveStart: next ? `${d}/${m}/${Number(y) + 543}` : "", effectiveEnd: "", lines: last ? last.lines.map((l) => ({ ...l })) : [] }],
               });
             }}
             className={cn(buttonVariants({ variant: "outline", size: "lg" }), "self-start")}
@@ -328,7 +405,12 @@ export function ContractForm(props: Props) {
             <p className="text-xs text-ink-muted">ยอดไม่รวม VAT · ระบบคำนวณซ้ำตอนบันทึก</p>
             <div className="flex flex-wrap justify-end gap-2 border-t border-divider pt-4">
               <CancelButton href={cancelHref} isDirty={isDirty} />
-              <button type="submit" disabled={pending} className={buttonVariants({ size: "lg" })}>
+              {hasOverflow && (
+                <p id="overflow-hint" className="basis-full text-right text-sm text-danger">
+                  แก้จำนวน core ที่เกินก่อนบันทึก
+                </p>
+              )}
+              <button type="submit" disabled={pending || hasOverflow} aria-describedby={hasOverflow ? "overflow-hint" : undefined} className={buttonVariants({ size: "lg" })}>
                 {pending ? "กำลังบันทึก…" : submitLabel}
               </button>
             </div>

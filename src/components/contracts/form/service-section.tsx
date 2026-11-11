@@ -218,7 +218,7 @@ export function ServiceSection({
             ))}
             <col className="w-12" />
             <col className="w-28" />
-            <col className="w-9" />
+            <col className="w-11" />
           </colgroup>
           <thead className="bg-brand-purple-soft">
             <tr>
@@ -277,8 +277,11 @@ export function ServiceSection({
                       {isSite ? (
                         <PointInput id={`${p}.origin`} label={`สถานที่ แถว ${k + 1}`} value={l.origin} onChange={(v) => setRow(k, { origin: v })} points={points} placeholder="สถานที่ติดตั้ง" invalid={!!err("origin")} describedBy={err("origin") ? `${p}.origin-error` : undefined} />
                       ) : (
-                        <div className="grid grid-cols-[minmax(0,1fr)_14px_minmax(0,1fr)] items-center gap-1">
-                          <PointInput id={`${p}.origin`} label={`ต้นทาง แถว ${k + 1}`} value={l.origin} onChange={(v) => setRow(k, { origin: v })} points={points} placeholder="ต้นทาง" invalid={!!err("origin")} describedBy={err("origin") ? `${p}.origin-error` : undefined} />
+                        <div className="@container">
+                        <div className="grid grid-cols-[14px_minmax(0,1fr)] items-center gap-1 @[340px]:grid-cols-[minmax(0,1fr)_14px_minmax(0,1fr)]">
+                          <div className="col-span-2 min-w-0 @[340px]:col-span-1">
+                            <PointInput id={`${p}.origin`} label={`ต้นทาง แถว ${k + 1}`} value={l.origin} onChange={(v) => setRow(k, { origin: v })} points={points} placeholder="ต้นทาง" invalid={!!err("origin")} describedBy={err("origin") ? `${p}.origin-error` : undefined} />
+                          </div>
                           <span aria-hidden="true" className="text-center text-ink-subtle">
                             →
                           </span>
@@ -292,6 +295,7 @@ export function ServiceSection({
                             invalid={!!err("destination")}
                             describedBy={err("destination") ? `${p}.destination-error` : undefined}
                           />
+                        </div>
                         </div>
                       )}
                       {isFiber && bothEnds && (

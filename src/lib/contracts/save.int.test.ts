@@ -177,6 +177,46 @@ describe.skipIf(!reachable)("สร้าง/แก้ไขสัญญา (DB)
     expect([hit.nodeA, hit.nodeB].sort()).toEqual([seg.nodeA, seg.nodeB].sort());
   });
 
+  it("เส้นทางใหม่ที่ขอ core เกิน 24 → error ที่จำนวน ไม่สร้างช่วงสาย/สัญญา", async () => {
+    const customer = await db.customer.findFirstOrThrow({ select: { id: true } });
+    const before = { segs: await db.fiberSegment.count(), contracts: await db.contract.count(), cores: await db.coreAssignment.count(), audit: await db.auditLog.count() };
+    let seen: Record<string, unknown> = {};
+    await expect(
+      auditedTransaction(kbt, async (tx) => {
+        seen = {
+          out: await createContractTx(tx, hdr("บ.9992/2569", customer.id), rev(draftOf([dfRow("จุดทดสอบ จ", "จุดทดสอบ ฉ", { quantity: "30" })])), TODAY),
+          segs: (await tx.fiberSegment.count()) - before.segs,
+          contracts: (await tx.contract.count()) - before.contracts,
+        };
+        throw new Rollback();
+      }),
+    ).rejects.toBeInstanceOf(Rollback);
+    expect(seen.out).toEqual({ errors: { "phases.0.lines.0.quantity": "ช่วงสายนี้มี 24 core" } });
+    expect(seen.segs).toBe(0);
+    expect(seen.contracts).toBe(0);
+    expect(await db.fiberSegment.count()).toBe(before.segs);
+    expect(await db.coreAssignment.count()).toBe(before.cores);
+    expect(await db.auditLog.count()).toBe(before.audit);
+  });
+
+  it("แถวที่จับคู่กับช่วงสายเดิมแต่เลข core เกินจำนวน core ของช่วงสาย → error ที่เลข core", async () => {
+    const customer = await db.customer.findFirstOrThrow({ select: { id: true } });
+    const seg = await db.fiberSegment.findFirstOrThrow({ where: { OR: [{ cableType: "ADSS" }, { cableType: null }] }, select: { nodeA: true, nodeB: true, totalCores: true } });
+    // เลือกเส้นทางที่ไม่ซ้ำกับช่วงสายอื่น เพื่อให้จับคู่ได้ช่วงสายนี้แน่นอน
+    const bad = String(seg.totalCores + 1);
+    const before = { segs: await db.fiberSegment.count(), contracts: await db.contract.count() };
+    let seen: unknown;
+    await expect(
+      auditedTransaction(kbt, async (tx) => {
+        seen = await createContractTx(tx, hdr("บ.9991/2569", customer.id), rev(draftOf([dfRow(seg.nodeA, seg.nodeB, { quantity: "1", coreNumbers: bad })])), TODAY);
+        throw new Rollback();
+      }),
+    ).rejects.toBeInstanceOf(Rollback);
+    expect(seen).toEqual({ errors: { "phases.0.lines.0.coreNumbers": `ช่วงสายนี้มี ${seg.totalCores} core` } });
+    expect(await db.fiberSegment.count()).toBe(before.segs);
+    expect(await db.contract.count()).toBe(before.contracts);
+  });
+
   it("กลุ่มใช้ร่วม: บันทึกคู่ร่วม 1 แถว, แถวใช้ร่วม shareRatio 0.5; ใส่คู่สัญญาของตัวเอง/ไม่รู้จัก → error ไม่เขียนอะไร", async () => {
     const [own, other] = await db.customer.findMany({ take: 2, orderBy: { id: "asc" }, select: { id: true } });
     const before = { contracts: await db.contract.count(), partners: await db.revisionSharePartner.count(), audit: await db.auditLog.count() };

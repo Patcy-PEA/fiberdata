@@ -5,7 +5,7 @@ import { createDocumentTx, type DocumentInputBase } from "@/lib/documents/save";
 import { assertSafeKey, getStorage } from "@/lib/files/storage";
 import { effectivePhaseIndex, planCores, type CoreNeed } from "./cores";
 import { findSegment, newSegmentCable, type SegmentLite } from "./routes";
-import { contractValueWith, FIBER_TYPES, type FieldErrors, type ParsedHeader, type ParsedRevision } from "./validate";
+import { contractValueWith, FIBER_TYPES, type FieldErrors, type ParsedHeader, type ParsedLine, type ParsedRevision } from "./validate";
 
 /**
  * เขียนสัญญา/การแก้ไขสัญญาใน transaction เดียว (เรียกภายใน auditedTransaction)
@@ -60,24 +60,52 @@ async function attachToRevision(tx: TX, a: DocumentInputBase, contractId: string
 const iso = (d: Date | null) => (d ? fromDbDate(d) : null);
 const asDate = (s: string) => new Date(`${s}T00:00:00Z`);
 
-/** ช่วงสายที่เลือกต้องมีจริง และเลข core ไม่เกินจำนวน core ของช่วงสาย */
+/** เลข core / จำนวน ต้องไม่เกินจำนวน core ของช่วงสาย */
+function rangeError(l: ParsedLine, total: number, path: string): FieldErrors {
+  if (l.coreNumbers.some((n) => n > total)) return { [`${path}.coreNumbers`]: `ช่วงสายนี้มี ${total} core` };
+  if (l.quantityUnit === "CORE" && Number(l.quantity) > total) return { [`${path}.quantity`]: `ช่วงสายนี้มี ${total} core` };
+  return {};
+}
+
+const isRouteLine = (l: ParsedLine) => FIBER_TYPES.includes(l.serviceType) && !l.fiberSegmentId && !!l.origin && !!l.destination;
+
+async function loadSegmentLites(tx: TX): Promise<(SegmentLite & { totalCores: number })[]> {
+  return (await tx.fiberSegment.findMany({ select: { id: true, nodeA: true, nodeB: true, cableType: true, distanceKm: true, totalCores: true } })).map((s) => ({
+    id: s.id,
+    nodeA: s.nodeA,
+    nodeB: s.nodeB,
+    cableType: s.cableType,
+    distanceKm: s.distanceKm.toString(),
+    totalCores: s.totalCores,
+  }));
+}
+
+/**
+ * ช่วงสายที่เลือกต้องมีจริง และเลข core/จำนวนไม่เกินจำนวน core ของช่วงสาย
+ * รวมรายการที่ยังไม่ผูกช่วงสาย: ตรวจกับช่วงสายที่จะจับคู่ได้ หรือ 24 core ของเส้นทางใหม่ — ก่อนเขียนอะไรทั้งสิ้น
+ */
 async function segmentErrors(tx: TX, rev: ParsedRevision): Promise<FieldErrors> {
   const ids = [...new Set(rev.phases.flatMap((p) => p.lines.map((l) => l.fiberSegmentId).filter((x): x is string => !!x)))];
-  if (!ids.length) return {};
   const segs = new Map((await tx.fiberSegment.findMany({ where: { id: { in: ids } }, select: { id: true, totalCores: true } })).map((s) => [s.id, s.totalCores]));
+  const all = rev.phases.some((p) => p.lines.some(isRouteLine)) ? await loadSegmentLites(tx) : [];
   const errors: FieldErrors = {};
   rev.phases.forEach((p, pi) =>
     p.lines.forEach((l, li) => {
-      if (!l.fiberSegmentId) return;
       const path = `phases.${pi}.lines.${li}`;
-      const total = segs.get(l.fiberSegmentId);
-      if (total === undefined) errors[`${path}.fiberSegmentId`] = "ไม่พบช่วงสายนี้";
-      else if (l.coreNumbers.some((n) => n > total)) errors[`${path}.coreNumbers`] = `ช่วงสายนี้มี ${total} core`;
-      else if (l.quantityUnit === "CORE" && Number(l.quantity) > total) errors[`${path}.quantity`] = `ช่วงสายนี้มี ${total} core`;
+      if (l.fiberSegmentId) {
+        const total = segs.get(l.fiberSegmentId);
+        if (total === undefined) errors[`${path}.fiberSegmentId`] = "ไม่พบช่วงสายนี้";
+        else Object.assign(errors, rangeError(l, total, path));
+      } else if (isRouteLine(l)) {
+        const hit = findSegment(all, l.serviceType, l.cableType, l.origin, l.destination!);
+        Object.assign(errors, rangeError(l, hit ? (all.find((x) => x.id === hit.id)?.totalCores ?? NEW_SEGMENT_CORES) : NEW_SEGMENT_CORES, path));
+      }
     }),
   );
   return errors;
 }
+
+const NEW_SEGMENT_CORES = 24;
 
 export const SHARED_WITH_UNKNOWN = "ไม่พบบริษัทที่ใช้ร่วม";
 export const SHARED_WITH_OWN = "คู่สัญญาของฉบับนี้ไม่ต้องเลือกในกลุ่มใช้ร่วม";
@@ -90,28 +118,19 @@ async function partnerErrors(tx: TX, ownCustomerId: string, sharedWith: string[]
   return found === sharedWith.length ? {} : { sharedWith: SHARED_WITH_UNKNOWN };
 }
 
-const NEW_SEGMENT_CORES = 24;
-
 /**
  * รายการ Fiber ที่ระบุต้นทาง→ปลายทางแต่ยังไม่ผูกช่วงสาย → จับคู่กับเส้นทางเดิม (ไม่สนทิศทาง/ช่องว่าง/ตัวพิมพ์)
  * ถ้าไม่มี → สร้างเส้นทางใหม่ 1 ช่วง (24 core ว่าง) ต่อเส้นทาง+ชนิดสาย แล้วใช้ร่วมกันทุกแถวที่พิมพ์เหมือนกัน
  * ต้องเรียกหลังตรวจข้อมูลผ่านแล้วเท่านั้น (ไม่สร้างช่วงสายถ้าจะ return error)
  */
 export async function resolveSegmentsTx(tx: TX, rev: ParsedRevision, ctx: { regionId: string | null; contractNo: string }): Promise<ParsedRevision> {
-  const needs = rev.phases.some((p) => p.lines.some((l) => FIBER_TYPES.includes(l.serviceType) && !l.fiberSegmentId && l.destination));
-  if (!needs) return rev;
-  const segments: SegmentLite[] = (await tx.fiberSegment.findMany({ select: { id: true, nodeA: true, nodeB: true, cableType: true, distanceKm: true } })).map((s) => ({
-    id: s.id,
-    nodeA: s.nodeA,
-    nodeB: s.nodeB,
-    cableType: s.cableType,
-    distanceKm: s.distanceKm.toString(),
-  }));
+  if (!rev.phases.some((p) => p.lines.some(isRouteLine))) return rev;
+  const segments: SegmentLite[] = await loadSegmentLites(tx);
   const phases = [];
   for (const p of rev.phases) {
     const lines = [];
     for (const l of p.lines) {
-      if (!FIBER_TYPES.includes(l.serviceType) || l.fiberSegmentId || !l.origin || !l.destination) {
+      if (!isRouteLine(l) || !l.destination) {
         lines.push(l);
         continue;
       }

@@ -186,7 +186,7 @@ export function PdfPane({
                   key={a.key}
                   className={cn(
                     "flex max-w-full items-center rounded-full border text-sm",
-                    on ? "border-primary bg-primary text-white" : "border-input bg-surface text-ink",
+                    on ? "border-brand-gold bg-brand-gold/10 text-primary" : "border-input bg-surface text-ink",
                     err && "border-danger ring-1 ring-danger",
                   )}
                 >
@@ -199,7 +199,7 @@ export function PdfPane({
                   >
                     <FileText className="size-3.5 shrink-0" aria-hidden="true" />
                     <span className="font-medium whitespace-nowrap">{kindLabel(a)}</span>
-                    <span className={cn("max-w-[140px] truncate", on ? "text-white/80" : "text-ink-muted")}>{a.fileName}</span>
+                    <span className={cn("max-w-[140px] truncate", "text-ink-muted")}>{a.fileName}</span>
                   </button>
                   <button
                     type="button"
@@ -207,7 +207,7 @@ export function PdfPane({
                     aria-label={`นำไฟล์ ${a.fileName} ออก`}
                     className={cn(
                       "mr-1 flex size-7 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                      on ? "hover:bg-white/15" : "text-ink-muted hover:bg-danger/10 hover:text-danger",
+                      "text-ink-muted hover:bg-danger/10 hover:text-danger",
                     )}
                   >
                     <X className="size-3.5" aria-hidden="true" />

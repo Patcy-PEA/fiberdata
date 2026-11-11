@@ -123,9 +123,6 @@ export function ContractForm(props: Props) {
                 <Field id="autoRenewYears" label="ต่ออายุอัตโนมัติ (ปี)" error={errors.autoRenewYears}>
                   <input {...fp("autoRenewYears", errors)} value={header.autoRenewYears} onChange={(e) => setHeader({ ...header, autoRenewYears: e.target.value })} inputMode="numeric" className={cn(field, "tabular-nums")} />
                 </Field>
-                <Field id="documentRefs" label="เอกสารอ้างอิง" hint="คั่นด้วย , หรือขึ้นบรรทัดใหม่" error={errors.documentRefs} className="sm:col-span-2">
-                  <input {...fp("documentRefs", errors)} value={rev.documentRefs} onChange={(e) => setRev({ ...rev, documentRefs: e.target.value })} maxLength={500} className={field} />
-                </Field>
                 <Field id="note" label="หมายเหตุ" error={errors.note} className="sm:col-span-2">
                   <textarea {...fp("note", errors)} value={header.note} onChange={(e) => setHeader({ ...header, note: e.target.value })} rows={2} maxLength={1000} className={cn(inputCls, "min-h-20 py-2.5")} />
                 </Field>

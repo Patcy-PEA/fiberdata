@@ -11,6 +11,7 @@ import { DOCUMENT_KIND_LABEL } from "@/lib/contracts/labels";
 import type { AttachmentDraft } from "@/lib/contracts/validate";
 import { ACCEPTED_TYPES, MAX_UPLOAD_BYTES } from "@/lib/documents/upload";
 import { cn } from "@/lib/utils";
+import { FilePreview } from "../file-preview";
 
 const card = "rounded-card border border-border bg-card shadow-card";
 const field = cn(inputCls, "h-10 text-sm");
@@ -292,14 +293,19 @@ export function PdfPane({
                   <Maximize2 aria-hidden="true" /> เปิดเต็มจอ
                 </a>
               </div>
-              {current.mimeType.startsWith("image/") ? (
-                <div className={cn(frameH, "overflow-auto rounded-control border border-input bg-surface")}>
-                  {/* eslint-disable-next-line @next/next/no-img-element -- ไฟล์ผ่าน route ที่ตรวจสิทธิ์ ไม่ใช้ next/image optimizer */}
-                  <img src={url!} alt={current.fileName} className="mx-auto max-w-full" />
-                </div>
-              ) : (
-                <iframe key={current.key} src={`${url}#view=FitH`} title={current.fileName} className={cn(frameH, "w-full rounded-control border border-input bg-surface")} />
-              )}
+              <FilePreview
+                key={current.key}
+                url={url!}
+                fileName={current.fileName}
+                mimeType={current.mimeType}
+                frameClass={frameH}
+                missing={
+                  <>
+                    <span className="font-medium text-ink">ไม่พบไฟล์นี้แล้ว</span>
+                    <span>กด × ที่ชื่อไฟล์ด้านบนเพื่อนำออก แล้วอัปโหลดใหม่</span>
+                  </>
+                }
+              />
             </>
           )}
         </div>

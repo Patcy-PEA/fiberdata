@@ -1,13 +1,14 @@
 "use client";
 
 import { Download, FileText, Maximize2, Trash2 } from "lucide-react";
-import { useEffect, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { deleteDocument } from "@/app/(app)/contracts/document-actions";
 import { buttonVariants } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverDescription, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
 import { DOCUMENT_KIND_LABEL } from "@/lib/contracts/labels";
 import type { DocumentRow } from "@/lib/contracts/load-detail";
 import { cn } from "@/lib/utils";
+import { FilePreview } from "../file-preview";
 import { card } from "./bits";
 import { UploadDocument } from "./upload-document";
 
@@ -70,37 +71,8 @@ function DeleteButton({ doc }: { doc: DocumentRow }) {
   );
 }
 
-/** ตรวจว่าไฟล์ยังอยู่ใน storage ก่อนแสดง (HEAD) — 404 → ข้อความแทนกรอบเปล่า */
 function Preview({ doc }: { doc: DocumentRow }) {
-  const url = `/api/documents/${doc.id}`;
-  const [check, setCheck] = useState<{ id: string; ok: boolean } | null>(null);
-
-  useEffect(() => {
-    let alive = true;
-    fetch(url, { method: "HEAD" })
-      .then((r) => alive && setCheck({ id: doc.id, ok: r.ok }))
-      .catch(() => alive && setCheck({ id: doc.id, ok: false }));
-    return () => {
-      alive = false;
-    };
-  }, [url, doc.id]);
-
-  const status = check?.id === doc.id ? (check.ok ? "ok" : "missing") : "checking";
-  if (status === "checking") return <div className={cn(frameH, "animate-pulse rounded-control bg-brand-purple-soft")} aria-busy="true" aria-label="กำลังโหลดไฟล์" />;
-  if (status === "missing")
-    return (
-      <div className={cn(frameH, "flex items-center justify-center rounded-control border border-dashed border-input px-6 text-center text-sm text-ink-muted")}>
-        ไม่พบไฟล์ — อาจถูกย้ายหรือลบ
-      </div>
-    );
-  if (doc.mimeType?.startsWith("image/"))
-    return (
-      <div className={cn(frameH, "overflow-auto rounded-control border border-input bg-surface")}>
-        {/* eslint-disable-next-line @next/next/no-img-element -- ไฟล์ผ่าน route ที่ตรวจสิทธิ์ ไม่ใช้ next/image optimizer */}
-        <img src={url} alt={doc.fileName} className="mx-auto max-w-full" />
-      </div>
-    );
-  return <iframe src={`${url}#view=FitH`} title={doc.fileName} className={cn(frameH, "w-full rounded-control border border-input bg-surface")} />;
+  return <FilePreview url={`/api/documents/${doc.id}`} fileName={doc.fileName} mimeType={doc.mimeType} frameClass={frameH} />;
 }
 
 /** ซ้าย: ไฟล์ของฉบับที่เลือก + ไฟล์ระดับสัญญา — เปิดดูในหน้า ดาวน์โหลด เต็มจอ ลบ/อัปโหลด (กบท.) */

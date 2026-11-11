@@ -27,7 +27,9 @@ function checkFile(f: File): string | null {
   return null;
 }
 
-const kindLabel = (a: AttachmentDraft) => DOCUMENT_KIND_LABEL[a.kind] + (a.kind === "ANNEX" && a.annexNo ? ` ${a.annexNo}` : "");
+/** ป้ายบนชิป — "อื่น ๆ" ที่ระบุประเภทเองแสดงชื่อที่พิมพ์ (ตรงกับหน้ารายละเอียดสัญญาที่แสดง title แทนชื่อประเภท) */
+const kindLabel = (a: AttachmentDraft) =>
+  a.kind === "OTHER" && a.title.trim() ? a.title.trim() : DOCUMENT_KIND_LABEL[a.kind] + (a.kind === "ANNEX" && a.annexNo ? ` ${a.annexNo}` : "");
 
 /**
  * แผงไฟล์ข้างฟอร์มสัญญา — แนบได้หลายไฟล์ (สัญญา ผนวก e-LG จดหมาย …) อัปโหลดไว้ก่อน (ยังไม่สร้าง Document)
@@ -224,8 +226,8 @@ export function PdfPane({
 
           {current && (
             <>
-              <div className="grid grid-cols-2 gap-3 border-t border-divider pt-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)]">
-                <div className={current.kind === "ANNEX" ? "" : "col-span-2 sm:col-span-2"}>
+              <div className="grid grid-cols-2 gap-3 border-t border-divider pt-3">
+                <div className={current.kind === "ANNEX" || current.kind === "OTHER" ? "" : "col-span-2"}>
                   <label htmlFor={`${id}-kind`} className={label}>
                     ประเภท
                   </label>
@@ -234,13 +236,14 @@ export function PdfPane({
                     value={current.kind}
                     onChange={(e) => {
                       const kind = e.target.value as DocumentKind;
-                      setCurrent({ kind, annexNo: kind === "ANNEX" ? current.annexNo || "1" : "" });
+                      // ชื่อประเภทที่พิมพ์เองใช้กับ "อื่น ๆ" เท่านั้น
+                      setCurrent({ kind, annexNo: kind === "ANNEX" ? current.annexNo || "1" : "", title: kind === "OTHER" ? current.title : "" });
                     }}
                     className={cn(field, "pr-8")}
                   >
                     {KINDS.map(([v, l]) => (
                       <option key={v} value={v}>
-                        {l}
+                        {v === "OTHER" ? "อื่น ๆ (ระบุเอง)" : l}
                       </option>
                     ))}
                   </select>
@@ -259,12 +262,21 @@ export function PdfPane({
                     </select>
                   </div>
                 )}
-                <div className="col-span-2 sm:col-span-1">
-                  <label htmlFor={`${id}-title`} className={label}>
-                    ชื่อเรื่อง <span className="text-ink-subtle">(ไม่บังคับ)</span>
-                  </label>
-                  <input id={`${id}-title`} value={current.title} onChange={(e) => setCurrent({ title: e.target.value })} maxLength={200} className={field} />
-                </div>
+                {current.kind === "OTHER" && (
+                  <div>
+                    <label htmlFor={`${id}-title`} className={label}>
+                      ระบุประเภท
+                    </label>
+                    <input
+                      id={`${id}-title`}
+                      value={current.title}
+                      onChange={(e) => setCurrent({ title: e.target.value })}
+                      maxLength={200}
+                      placeholder="เช่น หนังสือยืนยันการใช้บริการ"
+                      className={field}
+                    />
+                  </div>
+                )}
               </div>
               {errors[`attachments.${currentIndex}`] && (
                 <p role="alert" className="text-sm text-danger">

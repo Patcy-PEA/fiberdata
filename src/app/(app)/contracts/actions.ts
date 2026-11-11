@@ -41,7 +41,8 @@ function parseAttachment(a: AttachmentDraft | null | undefined): { ok: true; dat
   if (!(Object.values(DocumentKind) as string[]).includes(a.kind)) return { ok: false, error: "ประเภทเอกสารไม่ถูกต้อง" };
   const annexNo = a.kind === "ANNEX" ? Number(a.annexNo) : null;
   if (a.kind === "ANNEX" && !(Number.isInteger(annexNo) && annexNo! >= 1 && annexNo! <= 8)) return { ok: false, error: "กรุณาระบุเลขที่ภาคผนวก 1–8" };
-  const title = String(a.title ?? "").trim().slice(0, 200) || null;
+  // title = ชื่อประเภทที่ระบุเอง ใช้กับ "อื่น ๆ" เท่านั้น
+  const title = a.kind === "OTHER" ? String(a.title ?? "").trim().slice(0, 200) || null : null;
   const fileName = String(a.fileName ?? "").trim().slice(0, 255) || "ไฟล์แนบ";
   return { ok: true, data: { key: a.key, fileName, mimeType: String(a.mimeType ?? ""), sizeBytes: Number(a.sizeBytes) || 0, kind: a.kind, annexNo, title } };
 }

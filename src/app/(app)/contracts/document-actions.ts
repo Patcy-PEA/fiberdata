@@ -42,7 +42,8 @@ export async function attachDocument(contractId: string, _prev: DocFormState, fd
   const annexNo = kind === "ANNEX" ? Number(fd.get("annexNo")) : null;
   if (kind === "ANNEX" && !(Number.isInteger(annexNo) && annexNo! >= 1 && annexNo! <= 8)) return { message: "กรุณาระบุเลขที่ภาคผนวก 1–8" };
   const revisionId = String(fd.get("revisionId") ?? "") || null;
-  const title = String(fd.get("title") ?? "").trim().slice(0, 200) || null;
+  // title = ชื่อประเภทที่ระบุเอง ใช้กับ "อื่น ๆ" เท่านั้น
+  const title = kind === "OTHER" ? String(fd.get("title") ?? "").trim().slice(0, 200) || null : null;
 
   const stored = await storeFile(fd);
   if ("message" in stored) return { message: stored.message };

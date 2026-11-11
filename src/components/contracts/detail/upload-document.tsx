@@ -77,18 +77,27 @@ export function UploadDocument({
             {tooBig && <p className="mt-1 text-sm text-danger">ไฟล์ใหญ่เกิน 25 MB</p>}
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <div className={kind === "ANNEX" ? "" : "col-span-2"}>
+            <div className={kind === "ANNEX" || kind === "OTHER" ? "" : "col-span-2"}>
               <label htmlFor="doc-kind" className={label}>
                 ประเภท
               </label>
               <select id="doc-kind" name="kind" value={kind} onChange={(e) => setKind(e.target.value as DocumentKind)} className={cn(field, "pr-8")}>
                 {KINDS.map(([v, l]) => (
                   <option key={v} value={v}>
-                    {l}
+                    {v === "OTHER" ? "อื่น ๆ (ระบุเอง)" : l}
                   </option>
                 ))}
               </select>
             </div>
+            {/* ชื่อประเภทที่ระบุเอง — เก็บใน title แสดงเป็นชื่อไฟล์ในหน้าสัญญา */}
+            {kind === "OTHER" && (
+              <div>
+                <label htmlFor="doc-title" className={label}>
+                  ระบุประเภท
+                </label>
+                <input id="doc-title" name="title" maxLength={200} placeholder="เช่น หนังสือยืนยันการใช้บริการ" className={field} />
+              </div>
+            )}
             {kind === "ANNEX" && (
               <div>
                 <label htmlFor="doc-annex" className={label}>
@@ -118,12 +127,6 @@ export function UploadDocument({
                   </option>
                 ))}
             </select>
-          </div>
-          <div>
-            <label htmlFor="doc-title" className={label}>
-              ชื่อเรื่อง <span className="text-ink-subtle">(ไม่บังคับ)</span>
-            </label>
-            <input id="doc-title" name="title" maxLength={200} className={field} />
           </div>
           {state.message && !state.ok && (
             <p role="alert" className="text-sm text-danger">

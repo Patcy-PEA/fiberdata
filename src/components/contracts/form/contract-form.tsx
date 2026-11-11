@@ -24,6 +24,8 @@ import {
 } from "@/lib/contracts/validate";
 import { cn } from "@/lib/utils";
 import { CustomerCombobox } from "./customer-combobox";
+import { PartnerPicker } from "./partner-picker";
+import { QuickCustomerSheet } from "./quick-customer-sheet";
 import { fp, ServiceLineGroups, smallInput, sortLines } from "./line-editor";
 import { PdfPane } from "./pdf-pane";
 
@@ -37,7 +39,7 @@ type Props = {
   action: (prev: ContractFormState, fd: FormData) => Promise<ContractFormState>;
 } & (
   | { mode: "create"; initialHeader?: Partial<ContractHeaderDraft> }
-  | { mode: "revise"; nextRevisionNo: number; previous: RevisionInput[]; initialPhases: PhaseDraft[] }
+  | { mode: "revise"; nextRevisionNo: number; previous: RevisionInput[]; initialPhases: PhaseDraft[]; initialSharedWith: string[]; customerId: string }
 );
 
 /** ระยะเวลาชำระไม่แสดงในฟอร์ม — ใช้ค่าตั้งต้น 45 วันเสมอ (REQUIREMENTS §5) */
@@ -55,13 +57,31 @@ export function ContractForm(props: Props) {
     documentRefs: "",
     note: "",
     guaranteeAmount: "",
-    sharedWith: [],
+    sharedWith: props.mode === "revise" ? props.initialSharedWith : [],
     // รายการเรียงตามประเภทบริการเสมอ — ลำดับที่แสดง = ลำดับที่บันทึก = index ของ error จาก server
     phases: (props.mode === "revise" && props.initialPhases.length ? props.initialPhases : [emptyPhase()]).map((p) => ({ ...p, lines: sortLines(p.lines) })),
   }));
+  // รายชื่อคู่สัญญาอยู่ใน state เพื่อให้บริษัทที่เพิ่งเพิ่มจากฟอร์มนี้ขึ้นในทั้งสองช่องเลือกทันที (ไม่ reload ฟอร์ม)
+  const [customers, setCustomers] = useState(options.customers);
+  const [quick, setQuick] = useState<{ target: "customer" | "partner"; name: string } | null>(null);
   const [attachments, setAttachments] = useState<AttachmentDraft[]>([]);
   const initial = useRef(JSON.stringify({ header, rev, attachments }));
   const isDirty = () => JSON.stringify({ header, rev, attachments }) !== initial.current;
+
+  // คู่สัญญาหลักของสัญญา — ไม่ให้อยู่ในกลุ่มใช้ร่วมซ้ำ
+  const mainCustomerId = props.mode === "create" ? header.customerId : props.customerId;
+  const setSharedWith = (sharedWith: string[]) => setRev((r) => ({ ...r, sharedWith }));
+  const onQuickCreated = (c: { id: string; companyName: string }) => {
+    setCustomers((cs) => [...cs.filter((x) => x.id !== c.id), c].sort((a, b) => a.companyName.localeCompare(b.companyName, "th")));
+    if (quick?.target === "customer") {
+      setHeader((h) => ({ ...h, customerId: c.id }));
+      setRev((r) => ({ ...r, sharedWith: r.sharedWith.filter((x) => x !== c.id) }));
+    } else setRev((r) => ({ ...r, sharedWith: [...r.sharedWith.filter((x) => x !== c.id), c.id] }));
+    setQuick(null);
+  };
+  const partnerPicker = (
+    <PartnerPicker customers={customers} value={rev.sharedWith} exclude={mainCustomerId} onChange={setSharedWith} onCreate={(name) => setQuick({ target: "partner", name })} error={errors.sharedWith} />
+  );
 
   const setPhase = (i: number, next: PhaseDraft) => setRev((r) => ({ ...r, phases: r.phases.map((p, j) => (j === i ? next : p)) }));
 
@@ -101,13 +121,20 @@ export function ContractForm(props: Props) {
                 <Field id="customerId" label="คู่สัญญา" required error={errors.customerId}>
                   <CustomerCombobox
                     id="customerId"
-                    customers={options.customers}
+                    customers={customers}
                     value={header.customerId}
-                    onChange={(customerId) => setHeader({ ...header, customerId })}
+                    onChange={(customerId) => {
+                      setHeader({ ...header, customerId });
+                      // เลือกเป็นคู่สัญญาหลักแล้ว ต้องไม่อยู่ในกลุ่มใช้ร่วมด้วย
+                      if (rev.sharedWith.includes(customerId)) setSharedWith(rev.sharedWith.filter((x) => x !== customerId));
+                    }}
+                    onCreate={(name) => setQuick({ target: "customer", name })}
+                    exclude={rev.sharedWith}
                     invalid={!!errors.customerId}
                     describedBy={errors.customerId ? "customerId-error" : undefined}
                   />
                 </Field>
+                <div className="sm:col-span-2">{partnerPicker}</div>
                 <Field id="signedDate" label="วันที่ลงนาม" hint="วว/ดด/ปปปป (พ.ศ.)" error={errors.signedDate}>
                   <input {...fp("signedDate", errors)} value={rev.signedDate} onChange={(e) => setRev({ ...rev, signedDate: e.target.value })} placeholder="11/02/2569" className={cn(field, "tabular-nums")} />
                 </Field>
@@ -169,6 +196,7 @@ export function ContractForm(props: Props) {
                 <Field id="documentRefs" label="เอกสารอ้างอิง" hint="เช่น เลขที่หนังสือขอ/ยืนยัน" error={errors.documentRefs}>
                   <input {...fp("documentRefs", errors)} value={rev.documentRefs} onChange={(e) => setRev({ ...rev, documentRefs: e.target.value })} maxLength={500} className={field} />
                 </Field>
+                <div className="sm:col-span-2">{partnerPicker}</div>
                 <Field id="note" label="เหตุผล / รายละเอียดการแก้ไข" hint="บันทึกในประวัติการแก้ไขด้วย" error={errors.note} className="sm:col-span-2">
                   <textarea {...fp("note", errors)} value={rev.note} onChange={(e) => setRev({ ...rev, note: e.target.value })} rows={2} maxLength={1000} className={cn(inputCls, "min-h-20 py-2.5")} />
                 </Field>
@@ -307,6 +335,7 @@ export function ContractForm(props: Props) {
           </aside>
         </div>
       </div>
+      <QuickCustomerSheet open={!!quick} initialName={quick?.name ?? ""} customers={customers} onClose={() => setQuick(null)} onCreated={onQuickCreated} />
     </form>
   );
 }

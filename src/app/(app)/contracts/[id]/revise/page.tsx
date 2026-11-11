@@ -8,7 +8,7 @@ import { ContractForm } from "@/components/contracts/form/contract-form";
 import { ReadOnly } from "@/components/contracts/form/read-only";
 import { PageHeader } from "@/components/shell/page-header";
 import { getCurrentUser } from "@/lib/auth";
-import { phasesToDraft } from "@/lib/contracts/draft";
+import { phasesToDraft, sharedWithDraft } from "@/lib/contracts/draft";
 import { getContract } from "@/lib/contracts/load-detail";
 import { loadContractFormOptions, loadRevisionInputs } from "@/lib/contracts/load-form";
 import { reviseContract } from "../../actions";
@@ -50,6 +50,8 @@ async function Revise({ params }: PageProps<"/contracts/[id]/revise">) {
         nextRevisionNo={(latest?.revisionNo ?? -1) + 1}
         previous={previous}
         initialPhases={latest ? phasesToDraft(latest) : []}
+        initialSharedWith={latest ? sharedWithDraft(latest) : []}
+        customerId={c.customer.id}
       />
     </>
   );

@@ -423,7 +423,7 @@ export function ServiceSection({
                         inputMode="decimal"
                         placeholder={calcRow ? formatBaht(calcRow) : "0.00"}
                         data-last-input={isLast ? "true" : undefined}
-                        className={num}
+                        className={cn(num, calcRow && "placeholder:text-ink")}
                       />
                       {full && calcRow && <p className="mt-0.5 text-right text-xs whitespace-nowrap text-ink-subtle tabular-nums">{`${formatBaht(full)} ÷ ${rowN}`}</p>}
                     </td>

@@ -18,7 +18,7 @@ function splitShort(v: string) {
 export function ContractHeader({ c, sharedWith = [] }: { c: ContractDetail; sharedWith?: { id: string; companyName: string }[] }) {
   const monthly = c.monthlyTotal ? splitShort(c.monthlyTotal) : null;
   const guarantee = c.guaranteeAmount
-    ? ` · หลักประกัน${c.guaranteeType ? ` ${GUARANTEE_TYPE_LABEL[c.guaranteeType]}` : ""} ${formatBaht(c.guaranteeAmount)} บาท`
+    ? `หลักประกัน${c.guaranteeType ? ` ${GUARANTEE_TYPE_LABEL[c.guaranteeType]}` : ""} ${formatBaht(c.guaranteeAmount)} บาท`
     : "";
 
   return (
@@ -31,6 +31,7 @@ export function ContractHeader({ c, sharedWith = [] }: { c: ContractDetail; shar
         >
           {c.customer.companyName}
         </Link>
+        {guarantee && <p className="mt-1 text-sm break-words text-ink-muted tabular-nums">{guarantee}</p>}
         {sharedWith.length > 0 && <p className="mt-1 text-sm break-words text-ink-muted">ใช้ร่วมกับ: {sharedWith.map((s) => s.companyName).join(", ")}</p>}
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <DisplayStatusBadge status={c.displayStatus} />
@@ -47,12 +48,14 @@ export function ContractHeader({ c, sharedWith = [] }: { c: ContractDetail; shar
         <p className="text-sm text-ink-muted">ค่าบริการปัจจุบัน</p>
         {monthly ? (
           <p className="text-2xl leading-tight font-bold text-primary tabular-nums">
-            {monthly.value} <span className="text-sm font-normal whitespace-nowrap text-ink-muted">{monthly.unit}/เดือน</span>
+            {monthly.value}{" "}
+            <span className="text-sm font-normal whitespace-nowrap text-ink-muted">
+              {monthly.unit}/เดือน <span className="text-xs text-ink-subtle">ไม่รวม VAT</span>
+            </span>
           </p>
         ) : (
           <p className="text-2xl leading-tight font-bold text-ink-subtle">—</p>
         )}
-        <p className="text-xs text-ink-subtle tabular-nums">ไม่รวม VAT{guarantee}</p>
       </div>
     </section>
   );

@@ -496,7 +496,10 @@ export function ServiceSection({
                       <td />
                       <td colSpan={qcols.length + 4} className="px-2 pb-2">
                         <div role="group" aria-label={`ปลายทางที่มีในระบบ แถว ${k + 1}`} className="overflow-hidden rounded-control border border-input bg-surface">
-                          <p className="border-b border-divider bg-brand-purple-soft/50 px-3 py-1.5 text-xs text-ink-muted">ปลายทางที่เชื่อมกับต้นทางนี้ในระบบ · เลือกเพื่อเติมปลายทางและ km</p>
+                          <p className="flex items-center gap-3 border-b border-divider bg-brand-purple-soft/50 px-3 py-1.5 text-xs font-medium text-ink-muted">
+                            <span className="min-w-0 flex-1">ปลายทาง</span>
+                            <span className="shrink-0">ระยะทาง</span>
+                          </p>
                           <ul className="divide-y divide-divider">
                             {pairs.slice(0, 5).map((x) => (
                               <li key={x.name}>

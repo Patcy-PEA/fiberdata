@@ -378,22 +378,6 @@ export function ServiceSection({
                         </div>
                         </div>
                       )}
-                      {pairs.length > 0 && !l.destination.trim() && (
-                        <div className="mt-1 flex flex-wrap items-center gap-1 text-xs">
-                          <span className="text-ink-muted">ปลายทางที่มีในระบบ:</span>
-                          {pairs.slice(0, 6).map((x) => (
-                            <button
-                              key={x.name}
-                              type="button"
-                              onClick={() => setRow(k, { destination: x.name, distanceKm: x.distanceKm })}
-                              className="inline-flex min-h-8 items-center rounded-full border border-input bg-surface px-2.5 text-primary tabular-nums outline-none hover:border-brand-purple/40 hover:bg-brand-purple-soft focus-visible:ring-2 focus-visible:ring-ring"
-                            >
-                              {x.name} · {kmText(x.distanceKm)} km
-                            </button>
-                          ))}
-                          {pairs.length > 6 && <span className="text-ink-muted">และอีก {pairs.length - 6} เส้นทาง (พิมพ์เพื่อค้นหา)</span>}
-                        </div>
-                      )}
                       {partnerNames.length > 0 && <p className="mt-1 text-xs break-words whitespace-normal text-ink-muted">ใช้ร่วมกับ: {partnerNames.join(", ")}</p>}
                       {isFiber && bothEnds && (
                         <div className="mt-1 flex flex-wrap items-center gap-1">
@@ -503,6 +487,33 @@ export function ServiceSection({
                           {showNote && (
                             <input {...fp(`${p}.note`, errors)} aria-label={`หมายเหตุ แถว ${k + 1}`} value={l.note} onChange={(e) => setRow(k, { note: e.target.value })} maxLength={500} placeholder="หมายเหตุ" className={cn(smallInput, "min-w-48 flex-1")} />
                           )}
+                        </div>
+                      </td>
+                    </tr>
+                  )}
+                  {pairs.length > 0 && !l.destination.trim() && (
+                    <tr>
+                      <td />
+                      <td colSpan={qcols.length + 4} className="px-2 pb-2">
+                        <div role="group" aria-label={`ปลายทางที่มีในระบบ แถว ${k + 1}`} className="overflow-hidden rounded-control border border-input bg-surface">
+                          <p className="border-b border-divider bg-brand-purple-soft/50 px-3 py-1.5 text-xs text-ink-muted">ปลายทางที่เชื่อมกับต้นทางนี้ในระบบ · เลือกเพื่อเติมปลายทางและ km</p>
+                          <ul className="divide-y divide-divider">
+                            {pairs.slice(0, 5).map((x) => (
+                              <li key={x.name}>
+                                <button
+                                  type="button"
+                                  onClick={() => setRow(k, { destination: x.name, distanceKm: x.distanceKm })}
+                                  className="flex min-h-9 w-full items-center gap-3 px-3 text-left text-sm text-ink outline-none hover:bg-brand-purple-soft focus-visible:bg-brand-purple-soft focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                                >
+                                  <span className="min-w-0 flex-1 truncate" title={x.name}>
+                                    {x.name}
+                                  </span>
+                                  <span className="shrink-0 whitespace-nowrap text-ink-muted tabular-nums">{kmText(x.distanceKm)} km</span>
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                          {pairs.length > 5 && <p className="border-t border-divider px-3 py-1.5 text-xs text-ink-muted">และอีก {pairs.length - 5} เส้นทาง · พิมพ์ในช่องปลายทางเพื่อค้นหา</p>}
                         </div>
                       </td>
                     </tr>

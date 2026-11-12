@@ -1,6 +1,6 @@
 "use client";
 
-import { FileText, Loader2, Maximize2, Plus, Upload, X } from "lucide-react";
+import { FileText, Loader2, Plus, Upload, X } from "lucide-react";
 import { useId, useRef, useState, useTransition } from "react";
 import { uploadPending } from "@/app/(app)/contracts/document-actions";
 import { inputCls } from "@/components/customers/form-bits";
@@ -289,9 +289,6 @@ export function PdfPane({
                 <span className="min-w-0 flex-1 truncate" title={current.fileName}>
                   {current.fileName}
                 </span>
-                <a href={url!} target="_blank" rel="noopener" className={buttonVariants({ variant: "ghost", size: "sm" })}>
-                  <Maximize2 aria-hidden="true" /> เปิดเต็มจอ
-                </a>
               </div>
               <FilePreview
                 key={current.key}

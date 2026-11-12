@@ -1,6 +1,6 @@
 "use client";
 
-import { Minus, Plus } from "lucide-react";
+import { Minus, MoveHorizontal, Plus } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
@@ -68,13 +68,8 @@ export function FilePreview({
         <button type="button" onClick={() => step(1)} disabled={zoom === ZOOMS[ZOOMS.length - 1]} aria-label="ซูมเข้า" title="ซูมเข้า" className={zoomBtn}>
           <Plus aria-hidden="true" className="size-4" />
         </button>
-        <button
-          type="button"
-          onClick={() => setZoom(null)}
-          disabled={zoom == null}
-          className="inline-flex min-h-9 items-center rounded-control px-2 font-medium text-primary outline-none hover:bg-brand-purple-soft focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40"
-        >
-          พอดีกว้าง
+        <button type="button" onClick={() => setZoom(null)} disabled={zoom == null} aria-label="พอดีความกว้าง" title="พอดีความกว้าง" className={zoomBtn}>
+          <MoveHorizontal aria-hidden="true" className="size-4" />
         </button>
       </div>
       {isImage ? (

@@ -257,7 +257,7 @@ export function ContractForm(props: Props) {
 
           {errors.phases && <p className="text-sm text-danger">{errors.phases}</p>}
           {rev.phases.map((p, pi) => (
-            <section key={pi} aria-labelledby={`phase-${pi}-title`} className={card}>
+            <section key={pi} aria-labelledby={`phase-${pi}-title`} className={cn(card, "overflow-hidden")}>
               <div className="flex flex-col gap-3 border-b border-divider px-5 py-4 sm:px-6">
                 <div className="flex items-center gap-3">
                   <h2 id={`phase-${pi}-title`} className="mr-auto text-lg font-semibold">
@@ -335,7 +335,7 @@ export function ContractForm(props: Props) {
                   ))}
                 </div>
               </div>
-              <p className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-primary/15 bg-primary/10 px-5 py-3 text-sm text-primary sm:px-6">
+              <p className="flex flex-wrap items-center gap-x-3 gap-y-1 bg-primary/10 px-5 py-3 text-sm text-primary sm:px-6">
                 <span className="font-semibold">รวมค่าบริการทั้งสิ้น</span>
                 <span className="ml-auto whitespace-nowrap tabular-nums">
                   <span className="text-base font-semibold text-primary">{formatBaht(phaseTotals[pi].total)}</span>

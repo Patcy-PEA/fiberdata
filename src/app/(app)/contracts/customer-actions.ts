@@ -11,7 +11,7 @@ export async function quickCreateCustomer(input: QuickCustomerInput): Promise<Qu
   const str = (v: unknown) => (typeof v === "string" ? v : "");
   try {
     return await auditedTransaction({ actor: user.id, role: user.role, unit: user.unit, reason: "เพิ่มคู่สัญญาจากฟอร์มสัญญา" }, (tx) =>
-      quickCreateCustomerTx(tx, { companyName: str(input?.companyName), taxId: str(input?.taxId), customerGroup: str(input?.customerGroup) }),
+      quickCreateCustomerTx(tx, { companyName: str(input?.companyName), taxId: str(input?.taxId), customerGroup: str(input?.customerGroup), address: str(input?.address), regionId: str(input?.regionId), provinceId: str(input?.provinceId) }),
     );
   } catch (e) {
     // เลขภาษีซ้ำจากการบันทึกพร้อมกัน (unique) — transaction ถูกยกเลิกทั้งก้อน ไม่มีอะไรค้างครึ่งทาง

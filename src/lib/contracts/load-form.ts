@@ -1,6 +1,7 @@
 import "server-only";
 import { fromDbDate, type RevisionInput } from "@/lib/billing";
 import type { RegionRef } from "@/lib/customers/compute";
+import { loadLocationOptions, type LocationOptions } from "@/lib/customers/load";
 import { db } from "@/lib/db";
 
 export type SegmentOption = {
@@ -21,10 +22,12 @@ export type ContractFormOptions = {
   segments: SegmentOption[];
   /** ชื่อจุดที่เคยใช้ (ต้นทาง/ปลายทางของช่วงสายและรายการบริการ) — ใช้เป็นคำแนะนำตอนพิมพ์ */
   points: string[];
+  /** เขต/จังหวัดสำหรับแผงเพิ่มคู่สัญญาใหม่ (ชุดเดียวกับหน้าคู่สัญญา) */
+  locations: LocationOptions;
 };
 
 export async function loadContractFormOptions(): Promise<ContractFormOptions> {
-  const [customers, regions, segments, lineEnds] = await Promise.all([
+  const [customers, regions, segments, lineEnds, locations] = await Promise.all([
     db.customer.findMany({ orderBy: { companyName: "asc" }, select: { id: true, companyName: true } }),
     db.region.findMany({ orderBy: { sortOrder: "asc" } }),
     db.fiberSegment.findMany({
@@ -32,6 +35,7 @@ export async function loadContractFormOptions(): Promise<ContractFormOptions> {
       include: { region: { select: { code: true } }, _count: { select: { coreAssignments: { where: { status: "FREE" } } } } },
     }),
     db.serviceLineItem.findMany({ select: { origin: true, destination: true } }),
+    loadLocationOptions(),
   ]);
   const points = new Set<string>();
   const add = (v: string | null) => {
@@ -60,6 +64,7 @@ export async function loadContractFormOptions(): Promise<ContractFormOptions> {
       freeCores: s._count.coreAssignments,
     })),
     points: [...points].sort((a, b) => a.localeCompare(b, "th")),
+    locations,
   };
 }
 

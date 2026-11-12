@@ -421,7 +421,7 @@ export function ContractForm(props: Props) {
           </aside>
         </div>
       </div>
-      <QuickCustomerSheet open={!!quick} initialName={quickName} customers={customers} onClose={() => setQuick(null)} onCreated={onQuickCreated} />
+      <QuickCustomerSheet open={!!quick} initialName={quickName} customers={customers} locations={options.locations} onClose={() => setQuick(null)} onCreated={onQuickCreated} />
     </form>
   );
 }

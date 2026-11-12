@@ -7,10 +7,13 @@ import { buttonVariants } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { similarCompanyName } from "@/lib/contracts/routes";
 import { CUSTOMER_GROUPS } from "@/lib/customers/labels";
+import type { LocationOptions } from "@/lib/customers/load";
 import { cn } from "@/lib/utils";
 
 type Customer = { id: string; companyName: string };
-type Props = { open: boolean; initialName: string; customers: Customer[]; onClose: () => void; onCreated: (c: Customer) => void };
+type Props = { open: boolean; initialName: string; customers: Customer[]; locations: LocationOptions; onClose: () => void; onCreated: (c: Customer) => void };
+const TAX_HINT = "ตัวเลข 13 หลัก ใส่ขีดหรือไม่ก็ได้";
+const REGION_HINT = "ถ้าไม่ระบุ ระบบใช้เขต/จังหวัดจากเส้นทาง Fiber ในสัญญา";
 const field = cn(inputCls, "h-11");
 
 /** เพิ่มคู่สัญญาที่ยังไม่มีในระบบจากฟอร์มสัญญา — ไม่ออกจากหน้า ข้อมูลที่กรอกค้างอยู่ไม่หาย */
@@ -25,10 +28,15 @@ export function QuickCustomerSheet({ open, ...rest }: Props) {
   );
 }
 
-function SheetBody({ initialName, customers, onClose, onCreated }: Omit<Props, "open">) {
+function SheetBody({ initialName, customers, locations, onClose, onCreated }: Omit<Props, "open">) {
   const [companyName, setCompanyName] = useState(initialName);
   const [taxId, setTaxId] = useState("");
   const [customerGroup, setCustomerGroup] = useState("");
+  const [address, setAddress] = useState("");
+  const [regionId, setRegionId] = useState("");
+  const [provinceId, setProvinceId] = useState("");
+  // เลือกเขต → เหลือเฉพาะจังหวัดในเขตนั้น (พฤติกรรมเดียวกับหน้าเพิ่มคู่สัญญา)
+  const provinces = regionId ? locations.provinces.filter((p) => p.regionIds.includes(regionId) || p.id === provinceId) : locations.provinces;
   const [confirmed, setConfirmed] = useState(false);
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
   const [pending, start] = useTransition();
@@ -41,7 +49,7 @@ function SheetBody({ initialName, customers, onClose, onCreated }: Omit<Props, "
       return;
     }
     start(async () => {
-      const r = await quickCreateCustomer({ companyName, taxId, customerGroup });
+      const r = await quickCreateCustomer({ companyName, taxId, customerGroup, address, regionId, provinceId });
       if ("errors" in r) setErrors(r.errors);
       else onCreated(r.customer);
     });
@@ -51,10 +59,10 @@ function SheetBody({ initialName, customers, onClose, onCreated }: Omit<Props, "
     <>
       <SheetHeader className="px-5 pt-5">
         <SheetTitle className="text-lg font-semibold">เพิ่มคู่สัญญาใหม่</SheetTitle>
-        <SheetDescription className="text-sm text-ink-muted">กรอกเท่าที่จำเป็น ที่อยู่และผู้ประสานงานเติมทีหลังได้ที่หน้าคู่สัญญา</SheetDescription>
+        <SheetDescription className="text-sm text-ink-muted">บันทึกข้อมูลบริษัท แล้วเพิ่มผู้ประสานงานได้ที่หน้าคู่สัญญา</SheetDescription>
       </SheetHeader>
       <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-5">
-        <Field id="qc-companyName" label="ชื่อบริษัท" required error={errors.companyName}>
+        <Field id="qc-companyName" label="ชื่อบริษัท / หน่วยงาน" required error={errors.companyName}>
           <input
             id="qc-companyName"
             value={companyName}
@@ -63,6 +71,8 @@ function SheetBody({ initialName, customers, onClose, onCreated }: Omit<Props, "
               setConfirmed(false);
             }}
             maxLength={200}
+            autoComplete="organization"
+            placeholder="เช่น บริษัท ตัวอย่าง จำกัด"
             aria-invalid={errors.companyName ? true : undefined}
             aria-describedby={errors.companyName ? "qc-companyName-error" : undefined}
             className={field}
@@ -77,12 +87,14 @@ function SheetBody({ initialName, customers, onClose, onCreated }: Omit<Props, "
             </label>
           </div>
         )}
-        <Field id="qc-taxId" label="เลขประจำตัวผู้เสียภาษี" hint="13 หลัก (ไม่ใส่ก็ได้)" error={errors.taxId}>
+        <Field id="qc-taxId" label="เลขประจำตัวผู้เสียภาษี" hint={TAX_HINT} error={errors.taxId}>
           <input
             id="qc-taxId"
             value={taxId}
             onChange={(e) => setTaxId(e.target.value)}
             inputMode="numeric"
+            maxLength={20}
+            placeholder="0-0000-00000-00-0"
             aria-invalid={errors.taxId ? true : undefined}
             aria-describedby={errors.taxId ? "qc-taxId-error" : "qc-taxId-hint"}
             className={cn(field, "tabular-nums")}
@@ -94,6 +106,65 @@ function SheetBody({ initialName, customers, onClose, onCreated }: Omit<Props, "
             {CUSTOMER_GROUPS.map((g) => (
               <option key={g.value} value={g.value}>
                 {g.label}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field id="qc-address" label="ที่อยู่" error={errors.address}>
+          <textarea
+            id="qc-address"
+            value={address}
+            onChange={(e) => setAddress(e.target.value)}
+            rows={3}
+            maxLength={1000}
+            autoComplete="street-address"
+            aria-invalid={errors.address ? true : undefined}
+            aria-describedby={errors.address ? "qc-address-error" : undefined}
+            className={cn(inputCls, "min-h-24 py-2.5 leading-relaxed")}
+          />
+        </Field>
+        <Field id="qc-regionId" label="เขต" hint={REGION_HINT} error={errors.regionId}>
+          <select
+            id="qc-regionId"
+            value={regionId}
+            onChange={(e) => {
+              const next = e.target.value;
+              setRegionId(next);
+              // จังหวัดเดิมไม่อยู่ในเขตใหม่ → ล้าง
+              const p = locations.provinces.find((x) => x.id === provinceId);
+              if (next && p && !p.regionIds.includes(next)) setProvinceId("");
+            }}
+            aria-invalid={errors.regionId ? true : undefined}
+            aria-describedby={errors.regionId ? "qc-regionId-error" : "qc-regionId-hint"}
+            className={cn(field, "pr-8")}
+          >
+            <option value="">— ไม่ระบุ —</option>
+            {locations.regions.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.code} {r.office}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field id="qc-provinceId" label="จังหวัด" error={errors.provinceId}>
+          <select
+            id="qc-provinceId"
+            value={provinceId}
+            onChange={(e) => {
+              const next = e.target.value;
+              setProvinceId(next);
+              // เลือกจังหวัดก่อน → ตั้งเขตปริยายของจังหวัดให้
+              const p = locations.provinces.find((x) => x.id === next);
+              if (p && !regionId) setRegionId(p.defaultRegionId);
+            }}
+            aria-invalid={errors.provinceId ? true : undefined}
+            aria-describedby={errors.provinceId ? "qc-provinceId-error" : undefined}
+            className={cn(field, "pr-8")}
+          >
+            <option value="">— ไม่ระบุ —</option>
+            {provinces.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
               </option>
             ))}
           </select>

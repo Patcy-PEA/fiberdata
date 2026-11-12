@@ -5,7 +5,7 @@ import { Check, ChevronDown } from "lucide-react";
 import { inputCls } from "@/components/customers/form-bits";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
-import { CREATE_ID, createLabel, withCreateItem, type Customer } from "./create-item";
+import { CREATE_ID, CREATE_ITEM_CLASS, createLabel, withCreateItem, type Customer } from "./create-item";
 
 export { CREATE_ID, createLabel, withCreateItem, type Customer };
 
@@ -79,7 +79,7 @@ export function CustomerCombobox({
                 <Combobox.Item
                   key={c.id}
                   value={c}
-                  className="flex cursor-default items-center gap-2 rounded-lg px-3 py-2 text-sm text-ink outline-none select-none data-highlighted:bg-brand-purple-soft data-selected:font-semibold data-selected:text-primary"
+                  className={cn("flex cursor-default items-center gap-2 rounded-lg px-3 py-2 text-sm text-ink outline-none select-none data-highlighted:bg-brand-purple-soft data-selected:font-semibold data-selected:text-primary", c.id === CREATE_ID && CREATE_ITEM_CLASS)}
                 >
                   {c.id === CREATE_ID ? (
                     <span className="min-w-0 flex-1 font-medium text-primary">{createLabel(c.companyName)}</span>

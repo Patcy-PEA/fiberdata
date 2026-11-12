@@ -77,7 +77,7 @@ export type DocumentRow = {
   revisionId: string | null;
 };
 
-export type HistoryRow = { id: string; actor: string; entity: string; field: string | null; oldValue: unknown; newValue: unknown; reason: string | null; at: Date };
+export type HistoryRow = { id: string; actor: string; role: string; entity: string; field: string | null; oldValue: unknown; newValue: unknown; reason: string | null; at: Date };
 
 export type ContactRow = { id: string; name: string; role: string; phone: string | null; email: string | null };
 
@@ -296,6 +296,6 @@ export async function getContract(id: string, now: Date = new Date()): Promise<C
       sizeBytes: d.sizeBytes,
       revisionId: d.revisionId,
     })),
-    history: history.map((h) => ({ id: h.id.toString(), actor: h.actor, entity: h.entity, field: h.field, oldValue: h.oldValue, newValue: h.newValue, reason: h.reason, at: h.at })),
+    history: history.map((h) => ({ id: h.id.toString(), actor: h.actor, role: h.role, entity: h.entity, field: h.field, oldValue: h.oldValue, newValue: h.newValue, reason: h.reason, at: h.at })),
   };
 }

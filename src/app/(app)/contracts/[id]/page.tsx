@@ -86,14 +86,17 @@ async function ContractContent({ params, searchParams }: PageProps<"/contracts/[
         )}
 
         <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
-          <FileViewer
-            key={revision?.id ?? "none"}
-            docs={c.documents}
-            contractId={c.id}
-            selectedRevisionId={revision?.id ?? null}
-            canEdit={canEdit}
-            revisions={revisionRefs}
-          />
+          <div className="flex min-w-0 flex-col gap-5">
+            <FileViewer
+              key={revision?.id ?? "none"}
+              docs={c.documents}
+              contractId={c.id}
+              selectedRevisionId={revision?.id ?? null}
+              canEdit={canEdit}
+              revisions={revisionRefs}
+            />
+            <AuditPanel rows={c.history} />
+          </div>
           {services && services.groups.length > 0 ? (
             <ServiceTables groups={services.groups} total={services.total} title={title} />
           ) : (
@@ -102,8 +105,6 @@ async function ContractContent({ params, searchParams }: PageProps<"/contracts/[
             </div>
           )}
         </div>
-
-        <AuditPanel rows={c.history} />
       </div>
     </>
   );

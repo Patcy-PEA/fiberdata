@@ -1,14 +1,17 @@
 "use client";
 
-import { ArrowRight, History as HistoryIcon, X } from "lucide-react";
+import { ArrowRight, X } from "lucide-react";
 import { useState } from "react";
+import { ICONS, TONE_CHIP } from "@/components/dashboard/tone";
+import { NavIcon } from "@/components/shell/nav-icon";
 import { buttonVariants } from "@/components/ui/button";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import type { HistoryRow } from "@/lib/contracts/load-detail";
-import { auditValue, ENTITY_LABEL, FIELD_LABEL } from "@/lib/dashboard/format";
-import { formatDateTimeBE } from "@/lib/format";
+import { auditValue, ENTITY_LABEL, FIELD_LABEL, ROLE_UNIT } from "@/lib/dashboard/format";
+import type { IconKey, Tone } from "@/lib/dashboard/types";
+import { formatDateTimeBE, formatRelativeTh } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { EmptyState, pill } from "./bits";
+import { card, EmptyState, pill } from "./bits";
 
 /** รายการ audit log ของสัญญา การแก้ไข ระยะ และรายการบริการ */
 export function History({ rows }: { rows: HistoryRow[] }) {
@@ -55,20 +58,73 @@ export function History({ rows }: { rows: HistoryRow[] }) {
   );
 }
 
-/** ลิงก์เล็กท้ายหน้า "ประวัติการแก้ไขข้อมูล (n)" → แผงด้านขวา 440px */
+/** หัวข้อแถวแบบเดียวกับ "ประวัติล่าสุด" ในหน้า Dashboard: เพิ่ม/ลบ/แก้ไข + ชนิดข้อมูล (+ ฟิลด์) */
+function summary(h: HistoryRow): { title: string; icon: IconKey; tone: Tone } {
+  const action = h.oldValue == null ? "เพิ่ม" : h.newValue == null ? "ลบ" : "แก้ไข";
+  const entity = ENTITY_LABEL[h.entity] ?? h.entity;
+  const row = (h.oldValue == null ? h.newValue : h.oldValue) as { fileName?: unknown } | null;
+  const fileName = h.entity === "Document" && typeof row?.fileName === "string" ? row.fileName : null;
+  const title = fileName
+    ? `${action === "เพิ่ม" ? "อัปโหลด" : action} ${fileName}`
+    : `${action}${entity}${h.field ? ` · ${FIELD_LABEL[h.field] ?? h.field}` : ""}`;
+  const icon: IconKey = h.entity === "Document" && action === "เพิ่ม" ? "upload" : action === "เพิ่ม" ? "plus" : action === "ลบ" ? "trash" : "edit";
+  return { title, icon, tone: h.entity === "Document" ? "gold" : "navy" };
+}
+
+const RECENT = 4;
+
+/** การ์ด "ประวัติล่าสุด" (รูปแบบเดียวกับหน้า Dashboard) → "ดูทั้งหมด" เปิดแผงด้านขวา 440px */
 export function AuditPanel({ rows }: { rows: HistoryRow[] }) {
   const [open, setOpen] = useState(false);
+  const now = new Date();
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        className="inline-flex min-h-10 items-center gap-1.5 self-start rounded-control px-1.5 text-sm text-ink-muted outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <HistoryIcon className="size-4" aria-hidden="true" /> ประวัติการแก้ไขข้อมูล ({rows.length})
-      </button>
+      <section className={cn(card, "min-w-0 px-6 py-[22px]")} aria-labelledby="contract-hist-title">
+        <div className="mb-1.5 flex items-center justify-between gap-3">
+          <h2 id="contract-hist-title" className="text-lg font-semibold">
+            ประวัติล่าสุด
+          </h2>
+          {rows.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setOpen(true)}
+              aria-haspopup="dialog"
+              className="rounded-md px-1 py-2 text-sm font-medium text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              ดูทั้งหมด ({rows.length})
+            </button>
+          )}
+        </div>
+        {rows.length === 0 ? (
+          <p className="py-8 text-center text-sm text-ink-muted">ยังไม่มีประวัติการแก้ไข</p>
+        ) : (
+          <ul>
+            {rows.slice(0, RECENT).map((h) => {
+              const s = summary(h);
+              return (
+                <li key={h.id} className="border-b border-divider last:border-b-0">
+                  <button
+                    type="button"
+                    onClick={() => setOpen(true)}
+                    aria-haspopup="dialog"
+                    className="-mx-2 flex w-[calc(100%+16px)] gap-3 px-2 py-3.5 text-left outline-none transition-colors hover:bg-brand-purple-soft focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-control", TONE_CHIP[s.tone])}>
+                      <NavIcon d={ICONS[s.icon]} />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block text-base font-medium break-all">{s.title}</span>
+                      <span className="mt-0.5 block text-sm text-ink-muted" suppressHydrationWarning>
+                        {ROLE_UNIT[h.role] ?? h.role} · {formatRelativeTh(h.at, now)}
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent
           side="right"

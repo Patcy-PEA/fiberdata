@@ -51,6 +51,9 @@ describe.skipIf(!reachable)("fiber save (DB)", () => {
       expect(s.coreAssignments.every((c) => c.status === "FREE")).toBe(true);
       expect(await tx.auditLog.count({ where: { actor: "test-kbt", entity: "FiberSegment", entityId: r.id } })).toBe(1);
       expect(await tx.auditLog.count({ where: { actor: "test-kbt", entity: "CoreAssignment" } })).toBe(12);
+      // แจ้ง กบข./กดส. ครั้งเดียวที่ช่วงสาย ไม่แจ้งราย core
+      const notis = await tx.notification.findMany({ where: { payload: { path: ["segmentId"], equals: r.id } }, select: { type: true, recipientUnit: true } });
+      expect(notis.map((n) => `${n.type}:${n.recipientUnit}`).sort()).toEqual(["ROUTE_CHANGED:KBK", "ROUTE_CHANGED:KDS"]);
 
       expect(await createSegmentTx(tx, { ...sample, nodeA: sample.nodeB.toUpperCase(), nodeB: `  ${sample.nodeA}` })).toMatchObject({ errors: { nodeB: expect.any(String) } });
       expect(await createSegmentTx(tx, { ...sample, regionId: "no-such-region" })).toEqual({ errors: { regionId: "เขตไม่ถูกต้อง" } });

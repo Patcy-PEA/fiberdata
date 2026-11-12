@@ -57,6 +57,16 @@ describe("notificationsForChange", () => {
     expect(notificationsForChange(e, tech, now)).toEqual([]);
   });
 
+  it("สร้าง/ลบ core ว่างที่ไม่ผูกสัญญา (เพิ่ม/ลบช่วงสาย ปรับจำนวน core) → ไม่แจ้งราย core; core ที่ผูกสัญญายังแจ้ง", () => {
+    const free = { segmentId: "s", coreNumber: 25, status: "FREE", serviceLineItemId: null };
+    expect(notificationsForChange(ev({ model: "CoreAssignment", op: "create", after: free }), kbt, now)).toEqual([]);
+    expect(notificationsForChange(ev({ model: "CoreAssignment", op: "delete", before: free }), kbt, now)).toEqual([]);
+    const pending = { segmentId: "s", coreNumber: null, status: "PENDING", serviceLineItemId: "L" };
+    expect(notificationsForChange(ev({ model: "CoreAssignment", op: "create", after: pending }), kbt, now)).toHaveLength(2);
+    // สถานะ core ว่างที่ กบท. ตั้งเป็นอย่างอื่นตอนสร้าง (core ที่ไม่มีแถว) ยังแจ้ง
+    expect(notificationsForChange(ev({ model: "CoreAssignment", op: "create", after: { ...free, status: "FAULTY" } }), kbt, now)).toHaveLength(2);
+  });
+
   it("ยกเลิกสัญญา → กปร. + อีเมล; แก้ไขฟิลด์อื่นไม่แจ้ง", () => {
     const [n] = notificationsForChange(
       ev({ model: "Contract", op: "update", before: { status: "ACTIVE", contractNo: "บ.2/2569" }, after: { status: "CANCELLED", contractNo: "บ.2/2569" } }),

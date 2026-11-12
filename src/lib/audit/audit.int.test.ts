@@ -41,7 +41,11 @@ describe.skipIf(!reachable)("audit extension (DB)", () => {
     const seen = await inRollback(async (tx) => {
       await tx.coreAssignment.update({ where: { id: core.id }, data: { status: "RESERVED" } });
       const logs = await tx.auditLog.findMany({ where: { entityId: core.id } });
-      const notis = await tx.notification.findMany({ where: { type: "CORE_CHANGED" }, orderBy: { recipientUnit: "asc" } });
+      // เฉพาะแจ้งเตือนของ core ที่ทดสอบ — ฐานข้อมูล dev อาจมีแจ้งเตือน CORE_CHANGED จากการใช้งานจริงอยู่แล้ว
+      const notis = await tx.notification.findMany({
+        where: { type: "CORE_CHANGED", payload: { path: ["coreAssignmentId"], equals: core.id } },
+        orderBy: { recipientUnit: "asc" },
+      });
       return { logs, notis };
     });
 

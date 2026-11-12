@@ -111,6 +111,9 @@ export function notificationsForChange(e: ChangeEvent, actor: AuditActor, now: D
     case "CoreAssignment": {
       // กบท. กำหนดสถานะ core → แจ้งฝ่ายเทคนิค (ฝ่ายเทคนิคแก้เองไม่ต้องแจ้งตัวเอง)
       if (actor.role !== "KBT" || !changed(e, new Set(["status", "coreNumber", "serviceLineItemId"]))) return [];
+      // สร้าง/ลบ core ว่างที่ไม่ผูกสัญญา = ส่วนหนึ่งของการเพิ่ม/ลบช่วงสายหรือปรับจำนวน core
+      // ซึ่งแจ้ง ROUTE_CHANGED ที่ FiberSegment ครั้งเดียวแล้ว — ไม่แจ้งซ้ำราย core (24 core = 48 แจ้งเตือน)
+      if (e.op !== "update" && row.status === "FREE" && !row.serviceLineItemId) return [];
       const core = row.coreNumber ? `core ${row.coreNumber}` : "core (รอระบุ)";
       return toTech({
         type: "CORE_CHANGED",

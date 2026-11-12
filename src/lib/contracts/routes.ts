@@ -39,6 +39,23 @@ export function findSegment(
   return segments.find((s) => routeKey(s.nodeA, s.nodeB) === key && cableAccepts(serviceType, lineCable, s.cableType)) ?? null;
 }
 
+/**
+ * ปลายทางที่เชื่อมกับต้นทางนี้อยู่แล้วในระบบ (ไม่สนทิศทาง/ช่องว่าง/ตัวพิมพ์) เฉพาะเส้นทางที่ชนิดสายรองรับบริการนี้
+ * ใช้แนะนำ "คู่เส้นทาง" ตอนกรอก — ไม่ซ้ำชื่อ เรียงตามชื่อ
+ */
+export function pairedEnds(segments: SegmentLite[], serviceType: ServiceType, lineCable: CableType | null, origin: string): { name: string; distanceKm: string }[] {
+  const o = normNode(origin);
+  if (!o) return [];
+  const out = new Map<string, { name: string; distanceKm: string }>();
+  for (const s of segments) {
+    if (!cableAccepts(serviceType, lineCable, s.cableType)) continue;
+    const other = normNode(s.nodeA) === o ? s.nodeB : normNode(s.nodeB) === o ? s.nodeA : null;
+    if (other == null || normNode(other) === o) continue;
+    if (!out.has(normNode(other))) out.set(normNode(other), { name: other.trim(), distanceKm: s.distanceKm });
+  }
+  return [...out.values()].sort((a, b) => a.name.localeCompare(b.name, "th"));
+}
+
 /** ชนิดสายของเส้นทางใหม่ที่ระบบสร้างให้ */
 export function newSegmentCable(serviceType: ServiceType, lineCable: CableType | null): CableType | null {
   switch (serviceType) {

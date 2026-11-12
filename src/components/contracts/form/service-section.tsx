@@ -8,7 +8,7 @@ import type { ServiceType } from "@/generated/prisma/enums";
 import { formatBaht } from "@/lib/billing";
 import { SERVICE_TYPE_LABEL } from "@/lib/contracts/labels";
 import type { SegmentOption } from "@/lib/contracts/load-form";
-import { findSegment, type SegmentLite } from "@/lib/contracts/routes";
+import { findSegment, pairedEnds, type SegmentLite } from "@/lib/contracts/routes";
 import { computeLine, computePhase, emptyLine, FIBER_TYPES, parseNum, UNIT_OF, type LineDraft } from "@/lib/contracts/validate";
 import { cn } from "@/lib/utils";
 import { SERVICE_DOT } from "../badges";
@@ -342,6 +342,8 @@ export function ServiceSection({
               const partnerNames = l.sharedWith.map((id) => customers.find((c) => c.id === id)?.companyName).filter((x): x is string => !!x);
               const seg = isFiber ? (l.fiberSegmentId ? segments.find((s) => s.id === l.fiberSegmentId) : findSegment(segments as SegmentLite[], type, l.cableType || null, l.origin, l.destination)) : null;
               const bothEnds = !!l.origin.trim() && !!l.destination.trim();
+              // ยึดต้นทางก่อน: ปลายทางที่เชื่อมกับต้นทางนี้อยู่แล้วในระบบ → แนะนำเป็นคู่เส้นทาง
+              const pairs = isFiber ? pairedEnds(segments as SegmentLite[], type, l.cableType || null, l.origin) : [];
               const kmDiffers = !!seg && !!l.distanceKm.trim() && Number(l.distanceKm) !== Number(seg.distanceKm);
               const showCore = isCore && (!!extra[k]?.core || !!l.coreNumbers.trim() || !!err("coreNumbers"));
               const showNote = !!extra[k]?.note || !!l.note.trim() || !!err("note");
@@ -368,11 +370,28 @@ export function ServiceSection({
                             value={l.destination}
                             onChange={(v) => setRow(k, { destination: v })}
                             points={points}
+                            suggested={pairs.map((x) => ({ name: x.name, hint: `มีในระบบ · ${kmText(x.distanceKm)} km` }))}
                             placeholder={type === "BANDWIDTH" ? "ปลายทาง (ถ้ามี)" : "ปลายทาง"}
                             invalid={!!err("destination")}
                             describedBy={err("destination") ? `${p}.destination-error` : undefined}
                           />
                         </div>
+                        </div>
+                      )}
+                      {pairs.length > 0 && !l.destination.trim() && (
+                        <div className="mt-1 flex flex-wrap items-center gap-1 text-xs">
+                          <span className="text-ink-muted">ปลายทางที่มีในระบบ:</span>
+                          {pairs.slice(0, 6).map((x) => (
+                            <button
+                              key={x.name}
+                              type="button"
+                              onClick={() => setRow(k, { destination: x.name, distanceKm: x.distanceKm })}
+                              className="inline-flex min-h-8 items-center rounded-full border border-input bg-surface px-2.5 text-primary tabular-nums outline-none hover:border-brand-purple/40 hover:bg-brand-purple-soft focus-visible:ring-2 focus-visible:ring-ring"
+                            >
+                              {x.name} · {kmText(x.distanceKm)} km
+                            </button>
+                          ))}
+                          {pairs.length > 6 && <span className="text-ink-muted">และอีก {pairs.length - 6} เส้นทาง (พิมพ์เพื่อค้นหา)</span>}
                         </div>
                       )}
                       {partnerNames.length > 0 && <p className="mt-1 text-xs break-words whitespace-normal text-ink-muted">ใช้ร่วมกับ: {partnerNames.join(", ")}</p>}

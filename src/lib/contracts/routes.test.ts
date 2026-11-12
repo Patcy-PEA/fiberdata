@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cableAccepts, findSegment, newSegmentCable, normNode, routeCoreOverflow, routeKey, similarCompanyName, type SegmentLite } from "./routes";
+import { cableAccepts, findSegment, newSegmentCable, normNode, pairedEnds, routeCoreOverflow, routeKey, similarCompanyName, type SegmentLite } from "./routes";
 
 const seg = (o: Partial<SegmentLite> = {}): SegmentLite => ({ id: "s1", nodeA: "สถานีไฟฟ้าจุน", nodeB: "ODF Outdoor", cableType: "ADSS", distanceKm: "13.717", ...o });
 
@@ -92,5 +92,25 @@ describe("routeCoreOverflow", () => {
   it("ระยะ (phase) ต่างกันไม่รวมกัน — เรียกแยกต่อ phase", () => {
     expect(routeCoreOverflow([row("ก", "ข", "20")], []).size).toBe(0);
     expect(routeCoreOverflow([row("ก", "ข", "10")], []).size).toBe(0);
+  });
+});
+
+describe("pairedEnds", () => {
+  const segs: SegmentLite[] = [
+    { id: "1", nodeA: "สถานี ก", nodeB: "สถานี ข", cableType: "ADSS", distanceKm: "10.5" },
+    { id: "2", nodeA: "สถานี ค", nodeB: "สถานี  ก ", cableType: null, distanceKm: "3" },
+    { id: "3", nodeA: "สถานี ก", nodeB: "สถานี ง", cableType: "OPGW", distanceKm: "7" },
+    { id: "4", nodeA: "สถานี ข", nodeB: "สถานี ก", cableType: "ADSS", distanceKm: "99" },
+  ];
+  it("คืนปลายอีกด้านของเส้นทางที่ต่อกับต้นทาง ไม่สนทิศทาง/ช่องว่าง ไม่ซ้ำ เรียงตามชื่อ เฉพาะชนิดสายที่รองรับ", () => {
+    expect(pairedEnds(segs, "DARK_FIBER", "ADSS", " สถานี  ก")).toEqual([
+      { name: "สถานี ข", distanceKm: "10.5" },
+      { name: "สถานี ค", distanceKm: "3" },
+    ]);
+    expect(pairedEnds(segs, "OPGW", null, "สถานี ก").map((x) => x.name)).toEqual(["สถานี ค", "สถานี ง"]);
+  });
+  it("ต้นทางว่างหรือไม่มีในระบบ → ไม่มีคำแนะนำ", () => {
+    expect(pairedEnds(segs, "DARK_FIBER", "ADSS", "  ")).toEqual([]);
+    expect(pairedEnds(segs, "DARK_FIBER", "ADSS", "จุดใหม่")).toEqual([]);
   });
 });

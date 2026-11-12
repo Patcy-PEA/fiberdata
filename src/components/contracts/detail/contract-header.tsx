@@ -50,7 +50,7 @@ export function ContractHeader({ c, sharedWith = [] }: { c: ContractDetail; shar
           <p className="text-2xl leading-tight font-bold text-primary tabular-nums">
             {monthly.value}{" "}
             <span className="text-sm font-normal whitespace-nowrap text-ink-muted">
-              {monthly.unit}/เดือน <span className="text-xs text-ink-subtle">ไม่รวม VAT</span>
+              {monthly.unit}/เดือน <span className="text-xs text-ink-subtle">(ไม่รวม VAT)</span>
             </span>
           </p>
         ) : (

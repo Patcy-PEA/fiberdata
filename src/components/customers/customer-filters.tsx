@@ -55,8 +55,24 @@ export function CustomerFilters({ regions }: { regions: RegionRef[] }) {
           value={q}
           onChange={(e) => onSearch(e.target.value)}
           placeholder="ค้นหาชื่อบริษัท หรือเลขผู้เสียภาษี"
-          className="h-10 w-full rounded-control border border-input bg-surface pr-3 pl-10 text-sm text-ink outline-none placeholder:text-ink-subtle hover:border-brand-purple/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          className={cn(
+            "h-10 w-full rounded-control border border-input bg-surface pl-10 text-sm text-ink outline-none placeholder:text-ink-subtle hover:border-brand-purple/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 [&::-webkit-search-cancel-button]:hidden",
+            any ? "pr-32" : "pr-3",
+          )}
         />
+        {/* อยู่ในช่องค้นหา (ไม่กินที่ในแถว) — แถวตัวกรองกว้างเต็มเท่าตาราง และไม่ขยับตอนเลือกตัวกรอง */}
+        {any && (
+          <button
+            type="button"
+            onClick={() => {
+              setQ("");
+              set({ q: null, g: null, r: null });
+            }}
+            className="absolute right-1 flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-primary outline-none hover:bg-brand-purple-soft focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <X className="size-3.5" aria-hidden="true" /> ล้างตัวกรอง
+          </button>
+        )}
       </label>
 
       <DropdownMenu modal={false}>
@@ -92,24 +108,6 @@ export function CustomerFilters({ regions }: { regions: RegionRef[] }) {
           ))}
         </DropdownMenuContent>
       </DropdownMenu>
-
-      {/* จองที่ไว้เสมอ (ซ่อนแบบ invisible เมื่อไม่มีตัวกรอง) — ช่องค้นหาและ dropdown จะได้ไม่ขยับตอนเลือกตัวกรอง */}
-      <button
-        type="button"
-        disabled={!any}
-        aria-hidden={!any}
-        tabIndex={any ? 0 : -1}
-        onClick={() => {
-          setQ("");
-          set({ q: null, g: null, r: null });
-        }}
-        className={cn(
-          "flex min-h-10 items-center gap-1.5 rounded-control px-3 text-sm font-medium text-primary outline-none hover:bg-brand-purple-soft focus-visible:ring-2 focus-visible:ring-ring",
-          !any && "invisible max-sm:hidden",
-        )}
-      >
-        <X className="size-3.5" aria-hidden="true" /> ล้างตัวกรอง
-      </button>
     </div>
   );
 }

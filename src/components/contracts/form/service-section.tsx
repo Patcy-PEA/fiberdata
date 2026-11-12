@@ -1,8 +1,7 @@
 "use client";
 
-import { MoreHorizontal, Trash2, Users } from "lucide-react";
+import { Trash2, Users } from "lucide-react";
 import { Fragment, useState, type KeyboardEvent } from "react";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import type { ServiceType } from "@/generated/prisma/enums";
 import { formatBaht } from "@/lib/billing";
@@ -326,7 +325,7 @@ export function ServiceSection({
                 บาท/เดือน
               </th>
               <th scope="col" className={th}>
-                <span className="sr-only">เมนูแถว</span>
+                <span className="sr-only">ลบแถว</span>
               </th>
             </tr>
           </thead>
@@ -431,42 +430,9 @@ export function ServiceSection({
                       {full && calcRow && <p className="mt-0.5 text-right text-xs whitespace-nowrap text-ink-subtle tabular-nums">{`${formatBaht(full)} ÷ ${rowN}`}</p>}
                     </td>
                     <td className={cn(td, "px-0 text-center")}>
-                      <DropdownMenu>
-                        <DropdownMenuTrigger
-                          render={
-                            <button
-                              type="button"
-                              aria-label={`เมนูแถว ${k + 1}`}
-                              className="flex size-10 items-center justify-center rounded-control text-ink-muted outline-none hover:bg-brand-purple-soft hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
-                            />
-                          }
-                        >
-                          <MoreHorizontal className="size-4" aria-hidden="true" />
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="min-w-40">
-                          {isCore && (
-                            <DropdownMenuItem
-                              onClick={() => {
-                                setExtra((e) => ({ ...e, [k]: { ...e[k], core: true } }));
-                                requestAnimationFrame(() => document.getElementById(`${p}.coreNumbers`)?.focus());
-                              }}
-                            >
-                              เลข core
-                            </DropdownMenuItem>
-                          )}
-                          <DropdownMenuItem
-                            onClick={() => {
-                              setExtra((e) => ({ ...e, [k]: { ...e[k], note: true } }));
-                              requestAnimationFrame(() => document.getElementById(`${p}.note`)?.focus());
-                            }}
-                          >
-                            หมายเหตุ
-                          </DropdownMenuItem>
-                          <DropdownMenuItem variant="destructive" onClick={() => removeRow(k)}>
-                            ลบแถว
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
+                      <button type="button" onClick={() => removeRow(k)} aria-label={`ลบแถว ${k + 1}`} title="ลบแถว" className={trashBtn}>
+                        <Trash2 aria-hidden="true" className="size-4" />
+                      </button>
                     </td>
                   </tr>
                   {(showCore || showNote) && (

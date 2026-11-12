@@ -1,0 +1,159 @@
+"use client";
+
+import { Clock3 } from "lucide-react";
+import Link from "next/link";
+import { useActionState, useEffect, useState } from "react";
+import { assignLineCores, type FormState } from "@/app/(app)/fiber/actions";
+import { FormMessage } from "@/components/customers/form-bits";
+import { buttonVariants } from "@/components/ui/button";
+import { SheetClose } from "@/components/ui/sheet";
+import { CORE_STATUS_LABEL } from "@/lib/fiber/labels";
+import type { CoreCell, LineCores } from "@/lib/fiber/load";
+import { cn } from "@/lib/utils";
+import { coreCellCls, coreGridCls } from "./core-grid";
+import { CORE_CELL } from "./core-tone";
+import { panelBody, panelFooter, SidePanel } from "./side-panel";
+
+/**
+ * กล่อง "รอระบุ" — core ที่สัญญาขอแล้วแต่ยังไม่ระบุเลข แสดงแยกจาก "ว่าง" พร้อมชื่อบริษัทและจำนวน core (REQUIREMENTS §3)
+ * กบข./กดส. ระบุ/แก้เลข core จริงของแต่ละรายการได้จากที่นี่ (REQUIREMENTS §2)
+ */
+export function LineCoresPanel({ segmentId, lines, cells, canAssign }: { segmentId: string; lines: LineCores[]; cells: CoreCell[]; canAssign: boolean }) {
+  const [openId, setOpenId] = useState<string | null>(null);
+  const selected = lines.find((l) => l.lineItemId === openId) ?? null;
+  const waiting = lines.filter((l) => l.pending > 0);
+  const assigned = lines.filter((l) => l.pending === 0);
+  const totalPending = waiting.reduce((a, l) => a + l.pending, 0);
+  if (!waiting.length && !(canAssign && assigned.length)) return null;
+
+  const assignBtn = (l: LineCores, label: string) => (
+    <button type="button" onClick={() => setOpenId(l.lineItemId)} className={cn(buttonVariants({ variant: "outline" }), "shrink-0")} aria-label={`${label} — ${l.companyName} (${l.contractNo})`}>
+      {label}
+    </button>
+  );
+
+  return (
+    <>
+      {waiting.length > 0 && (
+        <section aria-labelledby="pending-title" className="rounded-xl border border-brand-gold/50 bg-brand-gold/10 px-4 py-3.5">
+          <h3 id="pending-title" className="flex items-center gap-2 font-semibold">
+            <Clock3 className="size-4 shrink-0 text-brand-gold" aria-hidden="true" />
+            รอระบุ {totalPending} core
+          </h3>
+          <p className="mt-0.5 text-sm text-ink-muted">สัญญาขอใช้แล้วแต่ยังไม่ระบุเลข core — ไม่นับรวมกับ “ว่าง”</p>
+          <ul className="mt-3 divide-y divide-brand-gold/25">
+            {waiting.map((l) => (
+              <li key={l.lineItemId} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2.5">
+                <div className="min-w-0 flex-1 basis-52">
+                  <p className="font-medium break-words">{l.companyName}</p>
+                  <p className="text-sm text-ink-muted">
+                    <Link href={`/contracts/${l.contractId}`} className="rounded-sm font-medium text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+                      {l.contractNo}
+                    </Link>
+                    {l.numbers.length > 0 && <span className="tabular-nums"> · ระบุแล้ว core {l.numbers.join(", ")}</span>}
+                  </p>
+                </div>
+                <p className="text-sm whitespace-nowrap tabular-nums">
+                  <span className="text-lg font-semibold text-primary">{l.pending}</span> <span className="text-ink-muted">core</span>
+                </p>
+                {canAssign && assignBtn(l, "ระบุเลข core")}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {canAssign && assigned.length > 0 && (
+        <section aria-labelledby="assigned-title" className="rounded-xl border border-border px-4 py-3.5">
+          <h3 id="assigned-title" className="font-semibold">
+            ระบุเลข core แล้ว
+          </h3>
+          <ul className="mt-1 divide-y divide-divider">
+            {assigned.map((l) => (
+              <li key={l.lineItemId} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2.5">
+                <div className="min-w-0 flex-1 basis-52">
+                  <p className="font-medium break-words">{l.companyName}</p>
+                  <p className="text-sm text-ink-muted tabular-nums">
+                    {l.contractNo} · core {l.numbers.join(", ")}
+                  </p>
+                </div>
+                {assignBtn(l, "แก้เลข core")}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {canAssign && (
+        <SidePanel open={selected !== null} onClose={() => setOpenId(null)} eyebrow={selected ? `${selected.companyName} · ${selected.contractNo}` : undefined} title="ระบุเลข core">
+          {selected && <AssignForm key={selected.lineItemId} segmentId={segmentId} line={selected} cells={cells} onDone={() => setOpenId(null)} />}
+        </SidePanel>
+      )}
+    </>
+  );
+}
+
+function AssignForm({ segmentId, line, cells, onDone }: { segmentId: string; line: LineCores; cells: CoreCell[]; onDone: () => void }) {
+  const [state, formAction, pending] = useActionState<FormState, FormData>(assignLineCores.bind(null, segmentId, line.lineItemId), {});
+  const [picked, setPicked] = useState<number[]>(line.numbers);
+  const quota = line.numbers.length + line.pending;
+  const full = picked.length >= quota;
+
+  useEffect(() => {
+    if (state.ok) onDone();
+  }, [state, onDone]);
+
+  // ตรวจจำนวนใน updater ด้วย — กดเร็วติดกันก่อน re-render ก็เลือกเกินจำนวนที่สัญญาใช้ไม่ได้
+  const toggle = (n: number) => setPicked((p) => (p.includes(n) ? p.filter((x) => x !== n) : p.length >= quota ? p : [...p, n].sort((a, b) => a - b)));
+
+  return (
+    <form action={formAction} className="flex min-h-0 flex-1 flex-col">
+      <input type="hidden" name="cores" value={picked.join(",")} />
+      <div className={panelBody}>
+        <FormMessage message={state.message ?? state.errors?.cores} />
+        <p className="text-sm leading-relaxed text-ink-muted">
+          สัญญาใช้ <span className="font-semibold text-ink">{quota} core</span> ในช่วงสายนี้ — เลือกเลข core ที่ใช้งานจริง (เลือกได้เฉพาะ core ว่างและ core เดิมของรายการนี้) ที่ยังไม่เลือกคงเป็น “รอระบุ”
+        </p>
+        <ul className={coreGridCls} aria-label="เลือกเลข core">
+          {cells.map((c) => {
+            const own = c.holder?.lineItemId === line.lineItemId;
+            const on = picked.includes(c.number);
+            const selectable = own || (c.status === "FREE" && !c.holder);
+            const disabled = !selectable || (!on && full);
+            return (
+              <li key={c.number}>
+                <button
+                  type="button"
+                  aria-pressed={on}
+                  disabled={disabled}
+                  onClick={() => toggle(c.number)}
+                  aria-label={`core ${c.number}${selectable ? "" : ` — ${CORE_STATUS_LABEL[c.status]} เลือกไม่ได้`}`}
+                  className={cn(
+                    coreCellCls,
+                    "outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+                    on ? CORE_CELL.IN_USE : selectable ? cn(CORE_CELL.FREE, !full && "hover:border-brand-purple") : cn(CORE_CELL[c.status], "opacity-45"),
+                    disabled && selectable && "opacity-45",
+                    disabled && "cursor-not-allowed",
+                  )}
+                >
+                  {c.number}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        <p className="text-sm tabular-nums" aria-live="polite">
+          เลือกแล้ว <span className="font-semibold text-primary">{picked.length}</span> / {quota} core
+          {picked.length > 0 && <span className="text-ink-muted"> · core {picked.join(", ")}</span>}
+          {picked.length < quota && <span className="text-ink-muted"> · รอระบุอีก {quota - picked.length}</span>}
+        </p>
+      </div>
+      <div className={panelFooter}>
+        <SheetClose className={buttonVariants({ variant: "outline", size: "lg" })}>ยกเลิก</SheetClose>
+        <button type="submit" disabled={pending} className={buttonVariants({ size: "lg" })}>
+          {pending ? "กำลังบันทึก…" : "บันทึกเลข core"}
+        </button>
+      </div>
+    </form>
+  );
+}

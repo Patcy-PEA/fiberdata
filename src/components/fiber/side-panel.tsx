@@ -1,0 +1,35 @@
+"use client";
+
+import { X } from "lucide-react";
+import type { ReactNode } from "react";
+import { Sheet, SheetClose, SheetContent, SheetTitle } from "@/components/ui/sheet";
+
+/** แผงเลื่อนจากขวา 440px (แบบเดียวกับแผงผู้ประสานงานในหน้าคู่สัญญา) — children เป็น body + footer ของแผง */
+export function SidePanel({ open, onClose, eyebrow, title, children }: { open: boolean; onClose: () => void; eyebrow?: string; title: string; children: ReactNode }) {
+  return (
+    <Sheet open={open} onOpenChange={(o) => !o && onClose()}>
+      <SheetContent
+        side="right"
+        showCloseButton={false}
+        className="w-full gap-0 border-l-0 p-0 text-base shadow-[-12px_0_40px_rgba(20,16,40,0.16)] data-[side=right]:w-full data-[side=right]:sm:max-w-[440px]"
+      >
+        <div className="flex items-start gap-3 border-b border-divider px-6 pt-6 pb-[18px]">
+          <div className="min-w-0 flex-1">
+            {eyebrow && <p className="mb-1 text-sm font-medium break-words text-primary">{eyebrow}</p>}
+            <SheetTitle className="text-2xl leading-tight font-semibold">{title}</SheetTitle>
+          </div>
+          <SheetClose
+            aria-label="ปิด"
+            className="flex size-11 shrink-0 items-center justify-center rounded-control border border-input bg-surface outline-none hover:border-brand-purple/40 focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <X className="size-[18px]" aria-hidden="true" />
+          </SheetClose>
+        </div>
+        {children}
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+export const panelBody = "flex flex-1 flex-col gap-5 overflow-y-auto px-6 py-5";
+export const panelFooter = "flex justify-end gap-2 border-t border-divider px-6 py-4";

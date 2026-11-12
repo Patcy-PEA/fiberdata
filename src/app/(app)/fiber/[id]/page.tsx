@@ -1,0 +1,223 @@
+import { ChevronLeft, Pencil } from "lucide-react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { connection } from "next/server";
+import { Suspense } from "react";
+import { ContractStatusBadge, RegionBadge } from "@/components/customers/badges";
+import { CoreGrid } from "@/components/fiber/core-grid";
+import { CORE_DOT, CoreBar } from "@/components/fiber/core-tone";
+import { DeleteSegment } from "@/components/fiber/delete-segment";
+import { LineCoresPanel } from "@/components/fiber/line-cores";
+import { LossHistory } from "@/components/fiber/loss-history";
+import { DetailSkeleton } from "@/components/fiber/skeleton";
+import { PageHeader } from "@/components/shell/page-header";
+import { buttonVariants } from "@/components/ui/button";
+import { getCurrentUser } from "@/lib/auth";
+import { formatKm } from "@/lib/fiber/compute";
+import { CABLE_LABEL } from "@/lib/fiber/labels";
+import { getSegment, type ContractUse, type SegmentDetail } from "@/lib/fiber/load";
+import { formatDateTimeBE } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import { deleteSegment } from "../actions";
+
+export const metadata: Metadata = { title: "ช่วงสาย · Fiber Data" };
+
+const card = "rounded-card border border-border bg-card shadow-card";
+
+function BackLink() {
+  return (
+    <Link
+      href="/fiber"
+      className="mb-2 inline-flex min-h-10 items-center gap-1 rounded-control px-1.5 text-sm font-medium text-ink-muted outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <ChevronLeft className="size-4" aria-hidden="true" /> ช่วงสายทั้งหมด
+    </Link>
+  );
+}
+
+const Empty = ({ children = "ยังไม่ระบุ" }: { children?: React.ReactNode }) => <span className="text-ink-subtle">{children}</span>;
+
+function Info({ label, children, className }: { label: string; children: React.ReactNode; className?: string }) {
+  return (
+    <div className={cn("min-w-0", className)}>
+      <dt className="mb-1 text-sm text-ink-muted">{label}</dt>
+      <dd className="text-base break-words">{children}</dd>
+    </div>
+  );
+}
+
+/** ตัวเลขสรุป — "รอระบุ" แยกจาก "ว่าง" (REQUIREMENTS §3) */
+function Stats({ s }: { s: SegmentDetail }) {
+  const c = s.counts;
+  const stats = [
+    { label: "ระยะทาง", value: formatKm(s.distanceKm), unit: "km", dot: null },
+    { label: "ใช้งาน", value: `${c.inUse}`, unit: `จาก ${c.total} core`, dot: CORE_DOT.IN_USE },
+    { label: "รอระบุ", value: `${c.pending}`, unit: "core", dot: CORE_DOT.PENDING },
+    { label: "ว่าง", value: `${c.free}`, unit: "core", dot: cn(CORE_DOT.FREE, "ring-1 ring-ink-subtle/40") },
+  ];
+  return (
+    <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {stats.map((x) => (
+        <div key={x.label} className={cn(card, "px-5 py-4")}>
+          <dt className="mb-1 flex items-center gap-2 text-sm text-ink-muted">
+            {x.dot && <span aria-hidden="true" className={cn("size-2.5 shrink-0 rounded-full", x.dot)} />}
+            {x.label}
+          </dt>
+          <dd className="text-2xl leading-tight font-semibold text-primary tabular-nums">
+            {x.value} <span className="text-sm font-normal whitespace-nowrap text-ink-muted">{x.unit}</span>
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function SegmentInfo({ s }: { s: SegmentDetail }) {
+  return (
+    <section aria-labelledby="info-title" className={cn(card, "px-5 py-5 sm:px-6")}>
+      <h2 id="info-title" className="mb-4 text-lg font-semibold">
+        ข้อมูลช่วงสาย
+      </h2>
+      <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
+        <Info label="ต้นทาง">{s.nodeA}</Info>
+        <Info label="ปลายทาง">{s.nodeB}</Info>
+        <Info label="ชนิดสาย">{s.cableType ? CABLE_LABEL[s.cableType] : <Empty />}</Info>
+        <Info label="มาตรฐานเส้นใย">{s.fiberStandard ?? <Empty />}</Info>
+        <Info label="เขต">{s.region ? <RegionBadge region={s.region} /> : <Empty />}</Info>
+        <Info label="จังหวัด / อำเภอ">{s.province || s.district ? [s.province, s.district].filter(Boolean).join(" / ") : <Empty />}</Info>
+        <Info label="หมายเหตุ" className="sm:col-span-2">
+          {s.note ? <span className="whitespace-pre-line">{s.note}</span> : <Empty>—</Empty>}
+        </Info>
+      </dl>
+      <p className="mt-5 border-t border-divider pt-3 text-sm text-ink-subtle">
+        สร้างเมื่อ {formatDateTimeBE(s.createdAt)} · แก้ไขล่าสุด {formatDateTimeBE(s.updatedAt)}
+      </p>
+    </section>
+  );
+}
+
+function Contracts({ rows }: { rows: ContractUse[] }) {
+  return (
+    <section aria-labelledby="contracts-title" className={card}>
+      <div className="border-b border-divider px-5 py-4">
+        <h2 id="contracts-title" className="text-lg font-semibold">
+          สัญญาที่ใช้ช่วงสายนี้
+        </h2>
+        <p className="text-sm text-ink-muted">{rows.length ? `${rows.length} ฉบับ${rows.length > 1 ? " · ใช้ช่วงสายร่วมกัน" : ""}` : "ยังไม่มีสัญญา"}</p>
+      </div>
+      {rows.length === 0 ? (
+        <p className="px-5 py-8 text-center text-sm text-ink-muted">ยังไม่มีสัญญาที่ใช้ช่วงสายนี้</p>
+      ) : (
+        <ul className="divide-y divide-divider">
+          {rows.map((k) => (
+            <li key={k.contractId}>
+              <Link
+                href={`/contracts/${k.contractId}`}
+                className="flex flex-wrap items-start gap-x-4 gap-y-2 px-5 py-4 outline-none transition-colors hover:bg-brand-purple-soft focus-visible:bg-brand-purple-soft focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+              >
+                <div className="min-w-0 flex-1 basis-48">
+                  <p className="font-semibold text-primary">
+                    {k.contractNo}
+                    {k.revisionNo > 0 && <span className="ml-2 text-sm font-normal text-ink-muted">แก้ไขครั้งที่ {k.revisionNo}</span>}
+                  </p>
+                  <p className="text-sm break-words text-ink-muted">{k.companyName}</p>
+                  {k.sharedWith.length > 0 && <p className="mt-1 text-sm break-words text-ink-muted">ใช้ร่วมกับ {k.sharedWith.join(", ")}</p>}
+                </div>
+                <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:flex-col sm:items-end sm:text-right">
+                  <ContractStatusBadge status={k.status} />
+                  <p className="text-sm tabular-nums">
+                    {k.numbers.length > 0 && (
+                      <>
+                        <span className="text-ink-muted">core </span>
+                        <span className="font-semibold text-primary">{k.numbers.join(", ")}</span>
+                      </>
+                    )}
+                    {k.numbers.length > 0 && k.pending > 0 && <span className="text-ink-muted"> · </span>}
+                    {k.pending > 0 && (
+                      <>
+                        <span className="text-ink-muted">รอระบุ </span>
+                        <span className="font-semibold text-primary">{k.pending}</span>
+                        <span className="text-ink-muted"> core</span>
+                      </>
+                    )}
+                    {k.numbers.length === 0 && k.pending === 0 && <Empty>ไม่มี core ที่ผูกอยู่</Empty>}
+                  </p>
+                </div>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+async function SegmentContent({ params }: { params: PageProps<"/fiber/[id]">["params"] }) {
+  await connection();
+  const { id } = await params;
+  const [s, user] = await Promise.all([getSegment(id), getCurrentUser()]);
+  if (!s) notFound();
+  // REQUIREMENTS §2: กบท. แก้ช่วงสาย + สถานะ core; กบข./กดส. ระบุเลข core + บันทึกผล OTDR
+  const isKbt = user.role === "KBT";
+  const isTech = user.role === "TECH";
+  const route = `${s.nodeA} → ${s.nodeB}`;
+
+  const actions = isKbt && (
+    <Link href={`/fiber/${s.id}/edit`} className={buttonVariants({ size: "lg" })}>
+      <Pencil aria-hidden="true" /> แก้ไข
+    </Link>
+  );
+  const description = [s.cableType ? CABLE_LABEL[s.cableType] : "ยังไม่ระบุชนิดสาย", `${s.totalCores} core`, s.region ? `${s.region.code} ${s.region.office}` : null].filter(Boolean).join(" · ");
+
+  return (
+    <>
+      <BackLink />
+      <PageHeader title={route} description={description} actions={actions} />
+      <div className="flex flex-col gap-5">
+        <Stats s={s} />
+        <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+          <div className="flex min-w-0 flex-col gap-5">
+            <section aria-labelledby="cores-title" className={cn(card, "px-5 py-5 sm:px-6")}>
+              <div className="mb-4 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+                <div>
+                  <h2 id="cores-title" className="text-lg font-semibold">
+                    สถานะ core
+                  </h2>
+                  <p className="text-sm text-ink-muted">{isKbt ? "กดที่ core เพื่อดูรายละเอียดหรือกำหนดสถานะ" : "กดที่ core เพื่อดูรายละเอียด"}</p>
+                </div>
+                <CoreBar counts={s.counts} className="w-full max-w-48" />
+              </div>
+              <CoreGrid segmentId={s.id} cells={s.cells} counts={s.counts} canSetStatus={isKbt} />
+              <div className="mt-5 flex flex-col gap-3 empty:hidden">
+                <LineCoresPanel segmentId={s.id} lines={s.lines} cells={s.cells} canAssign={isTech} />
+              </div>
+            </section>
+            <LossHistory segmentId={s.id} route={route} loss={s.loss} totalCores={s.totalCores} canRecord={isTech} />
+          </div>
+          <div className="flex min-w-0 flex-col gap-5">
+            <Contracts rows={s.contracts} />
+            <SegmentInfo s={s} />
+            {isKbt && <DeleteSegment action={deleteSegment.bind(null, s.id)} route={route} lineItemCount={s.lineItemCount} />}
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}
+
+export default function SegmentPage({ params }: PageProps<"/fiber/[id]">) {
+  return (
+    <Suspense
+      fallback={
+        <>
+          <BackLink />
+          <PageHeader title="ช่วงสาย" />
+          <DetailSkeleton />
+        </>
+      }
+    >
+      <SegmentContent params={params} />
+    </Suspense>
+  );
+}

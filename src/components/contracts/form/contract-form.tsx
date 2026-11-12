@@ -335,11 +335,11 @@ export function ContractForm(props: Props) {
                   ))}
                 </div>
               </div>
-              <p className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-divider bg-brand-purple-soft px-5 py-3 text-sm sm:px-6">
+              <p className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-primary/15 bg-primary/10 px-5 py-3 text-sm text-primary sm:px-6">
                 <span className="font-semibold">รวมค่าบริการทั้งสิ้น</span>
                 <span className="ml-auto whitespace-nowrap tabular-nums">
-                  <span className="font-semibold text-primary">{formatBaht(phaseTotals[pi].total)}</span>
-                  <span className="text-ink-muted"> บาท/เดือน</span>
+                  <span className="text-base font-semibold text-primary">{formatBaht(phaseTotals[pi].total)}</span>
+                  <span className="text-primary/70"> บาท/เดือน</span>
                 </span>
               </p>
             </section>

@@ -1,0 +1,183 @@
+/**
+ * แปลงบันทึกประวัติ (AuditLog) เป็นข้อความภาษาไทยที่อ่านรู้เรื่อง:
+ * ใคร (บัญชี + หน่วยงาน) ทำอะไร กับอะไร ที่หน้าไหน ส่วนไหน และเปลี่ยนจากอะไรเป็นอะไร
+ * — แทนการแสดงข้อมูลดิบแบบ JSON
+ */
+import { formatBaht } from "@/lib/billing";
+import { formatDmyBE } from "@/lib/format";
+import {
+  CORE_STATUS_LABEL,
+  DOCUMENT_KIND_LABEL,
+  GUARANTEE_TYPE_LABEL,
+  REVISION_TYPE_LABEL,
+  SERVICE_TYPE_LABEL,
+} from "@/lib/contracts/labels";
+import { CUSTOMER_GROUP_LABEL, ENTITY_LABEL, FIELD_LABEL, ROLE_UNIT } from "./format";
+
+export type AuditIn = {
+  entity: string;
+  entityId: string;
+  field: string | null;
+  oldValue: unknown;
+  newValue: unknown;
+  actor: string;
+  role: string;
+};
+
+export type AuditText = {
+  /** สั้น ๆ สำหรับหัวรายการ เช่น `ลบเอกสาร "ยืนยัน"` */
+  title: string;
+  /** ประโยคเต็ม เช่น `demo-kbt (กบท.) ลบเอกสาร "ยืนยัน" ในหน้า Fiber optic ส่วนเอกสารแนบ` */
+  sentence: string;
+  action: "เพิ่ม" | "ลบ" | "แก้ไข";
+  who: string;
+  page: string;
+  section: string;
+  /** เฉพาะการแก้ไขทีละช่อง */
+  change?: { before: string; after: string };
+  /** รายละเอียดของรายการที่เพิ่ม/ลบ (ป้ายไทย ไม่ใช่ชื่อฟิลด์) */
+  details: { k: string; v: string }[];
+};
+
+type Rec = Record<string, unknown>;
+const isRec = (v: unknown): v is Rec => typeof v === "object" && v !== null && !Array.isArray(v);
+
+/** หน้า + ส่วนของแต่ละตาราง */
+const WHERE: Record<string, [string, string]> = {
+  Customer: ["หน้าคู่สัญญา", "ข้อมูลบริษัท"],
+  CustomerContact: ["หน้าคู่สัญญา", "ผู้ประสานงาน"],
+  Contract: ["หน้าสัญญา", "ข้อมูลสัญญา"],
+  ContractRevision: ["หน้าสัญญา", "การแก้ไขสัญญา (Revision)"],
+  RevisionSharePartner: ["หน้าสัญญา", "บริษัทที่ใช้ร่วม"],
+  RevisionPhase: ["หน้าสัญญา", "ระยะของสัญญา"],
+  ServiceLineItem: ["หน้าสัญญา", "รายการบริการ"],
+  LineSharePartner: ["หน้าสัญญา", "บริษัทที่ใช้ร่วม"],
+  FiberSegment: ["หน้า Fiber optic", "ข้อมูลเส้นทาง"],
+  CoreAssignment: ["หน้า Fiber optic", "สถานะ core"],
+  CoreLossRecord: ["หน้า Fiber optic", "ผลทดสอบ OTDR"],
+  RouteCostShare: ["หน้า Fiber optic", "การแบ่งค่าใช้จ่าย"],
+  ConduitRoute: ["หน้าท่อร้อยสาย", "เส้นทางท่อ"],
+  MainDuct: ["หน้าท่อร้อยสาย", "ท่อหลัก"],
+  SubDuct: ["หน้าท่อร้อยสาย", "ท่อย่อย"],
+  DuctBooking: ["หน้าท่อร้อยสาย", "การจองท่อ"],
+  SiteEquipment: ["หน้าสถานที่", "อุปกรณ์ในสถานี"],
+  RateTable: ["อัตราค่าบริการ", "ตารางอัตรา"],
+};
+
+/** เอกสารแนบ: หน้าขึ้นกับว่าแนบกับอะไร */
+function documentPage(r: Rec | null): string {
+  if (!r) return "เอกสาร";
+  if (r.fiberSegmentId) return "หน้า Fiber optic";
+  if (r.contractId || r.revisionId) return "หน้าสัญญา";
+  if (r.customerId) return "หน้าคู่สัญญา";
+  if (r.ductBookingId) return "หน้าท่อร้อยสาย";
+  return "หน้าเอกสาร";
+}
+
+const MONEY_FIELDS = new Set(["rate", "monthlyAmount", "monthlyTotal", "guaranteeAmount", "amount", "totalValue"]);
+const NAME_FIELDS = ["contractNo", "companyName", "title", "fileName", "name", "equipmentName", "code"] as const;
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}(T|$)/;
+
+const STATUS_LABEL: Record<string, Record<string, string>> = {
+  CoreAssignment: CORE_STATUS_LABEL,
+  Contract: { ACTIVE: "ใช้งาน", CANCELLED: "ยกเลิก", EXPIRED: "หมดอายุ" },
+  Customer: { ACTIVE: "ใช้งาน", INACTIVE: "ไม่ใช้งาน" },
+  SubDuct: { FREE: "ว่าง", RESERVED: "จอง", IN_USE: "ใช้งาน" },
+};
+
+const short = (s: string, n = 40) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
+
+/** ชื่อที่คนอ่านเข้าใจของรายการ เช่น เลขสัญญา ชื่อบริษัท ชื่อไฟล์ เส้นทาง A – B, core 3 */
+export function recordName(entity: string, r: Rec | null): string | null {
+  if (!r) return null;
+  if (entity === "FiberSegment" && r.nodeA && r.nodeB) return `${r.nodeA} – ${r.nodeB}`;
+  if (entity === "CoreAssignment" && r.coreNumber != null) return `core ${r.coreNumber}`;
+  if (entity === "ContractRevision" && r.revisionNo != null) return `ครั้งที่ ${r.revisionNo}`;
+  if (entity === "RevisionPhase" && r.phaseNo != null) return `ระยะที่ ${r.phaseNo}`;
+  if (entity === "ServiceLineItem" && typeof r.serviceType === "string") return SERVICE_TYPE_LABEL[r.serviceType as keyof typeof SERVICE_TYPE_LABEL] ?? r.serviceType;
+  for (const f of NAME_FIELDS) if (typeof r[f] === "string" && r[f]) return r[f] as string;
+  return null;
+}
+
+/** ค่าของช่องหนึ่ง → ข้อความไทย (สถานะ วันที่ เงิน ฯลฯ) */
+export function fieldValue(entity: string, field: string | null, v: unknown, names?: Map<string, string>): string {
+  if (field === "serviceLineItemId") return v ? "ผูกกับรายการบริการในสัญญา" : "ไม่ผูกกับสัญญา";
+  if (v === null || v === undefined || v === "") return "ไม่ระบุ";
+  // ช่องอ้างอิง (…Id) → ชื่อ เช่น เขต จังหวัด แทนรหัสภายใน
+  if (field?.endsWith("Id") && typeof v === "string") return names?.get(v) ?? "รายการอื่น";
+  if (typeof v === "boolean") return v ? "ใช่" : "ไม่ใช่";
+  if (field === "status" && typeof v === "string") return STATUS_LABEL[entity]?.[v] ?? v;
+  if (field === "customerGroup" && typeof v === "string") return CUSTOMER_GROUP_LABEL[v] ?? v;
+  if (field === "serviceType" && typeof v === "string") return SERVICE_TYPE_LABEL[v as keyof typeof SERVICE_TYPE_LABEL] ?? v;
+  if (field === "kind" && typeof v === "string") return DOCUMENT_KIND_LABEL[v as keyof typeof DOCUMENT_KIND_LABEL] ?? v;
+  if (field === "revisionType" && typeof v === "string") return REVISION_TYPE_LABEL[v as keyof typeof REVISION_TYPE_LABEL] ?? v;
+  if (field === "guaranteeType" && typeof v === "string") return GUARANTEE_TYPE_LABEL[v as keyof typeof GUARANTEE_TYPE_LABEL] ?? v;
+  if (field && MONEY_FIELDS.has(field) && (typeof v === "string" || typeof v === "number")) return `${formatBaht(v)} บาท`;
+  if (typeof v === "string" && ISO_DATE.test(v)) return formatDmyBE(v.slice(0, 10));
+  if (typeof v === "string" || typeof v === "number") return String(v);
+  if (isRec(v)) return recordName(entity, v) ?? (typeof v.label === "string" ? v.label : "ข้อมูลหลายช่อง");
+  if (Array.isArray(v)) return v.map((x) => fieldValue(entity, field, x)).join(", ");
+  return String(v);
+}
+
+/** รายละเอียดของรายการที่เพิ่ม/ลบ: เฉพาะช่องที่คนอ่านสนใจ (ไม่แสดง id / key) */
+function details(entity: string, r: Rec | null): { k: string; v: string }[] {
+  if (!r) return [];
+  const out: { k: string; v: string }[] = [];
+  const add = (k: string, field: string) => {
+    if (r[field] !== null && r[field] !== undefined && r[field] !== "") out.push({ k, v: fieldValue(entity, field, r[field]) });
+  };
+  if (entity === "Document") {
+    add("ประเภทเอกสาร", "kind");
+    add("ชื่อเอกสาร", "title");
+    add("ชื่อไฟล์", "fileName");
+    add("วันที่ทดสอบ", "measuredAt");
+    return out;
+  }
+  for (const [field, label] of Object.entries(FIELD_LABEL)) {
+    if (field in r) add(label, field);
+    if (out.length >= 6) break;
+  }
+  return out;
+}
+
+export function describeAudit(a: AuditIn, names?: Map<string, string>): AuditText {
+  // มี field = แก้ทีละช่อง (ค่าเดิมอาจว่าง) · ไม่มี field = เพิ่ม/ลบทั้งรายการ
+  const action: AuditText["action"] = a.field ? "แก้ไข" : a.oldValue === null ? "เพิ่ม" : a.newValue === null ? "ลบ" : "แก้ไข";
+  const entityLabel = ENTITY_LABEL[a.entity] ?? a.entity;
+  const unit = ROLE_UNIT[a.role] ?? a.role;
+  const who = `${a.actor} (${unit})`;
+  const rec = isRec(a.newValue) ? a.newValue : isRec(a.oldValue) ? a.oldValue : null;
+  const [page, section] =
+    a.entity === "Document" ? [documentPage(rec), "เอกสารแนบ"] : (WHERE[a.entity] ?? ["ระบบ", entityLabel]);
+  const where = `ใน${page}${section ? ` ส่วน${section}` : ""}`;
+
+  // แก้ไขทีละช่อง: "แก้ไขสถานะ ในหน้า Fiber optic ส่วนสถานะ core จาก ว่าง เป็น จอง"
+  if (action === "แก้ไข" && a.field) {
+    const fieldLabel = FIELD_LABEL[a.field] ?? a.field;
+    const before = fieldValue(a.entity, a.field, a.oldValue, names);
+    const after = fieldValue(a.entity, a.field, a.newValue, names);
+    return {
+      title: `แก้ไข${fieldLabel} · ${entityLabel}`,
+      sentence: `${who} แก้ไข${fieldLabel} ${where} จาก "${short(before)}" เป็น "${short(after)}"`,
+      action,
+      who,
+      page,
+      section,
+      change: { before, after },
+      details: [],
+    };
+  }
+
+  const name = recordName(a.entity, rec);
+  const named = name ? ` "${short(name)}"` : "";
+  return {
+    title: `${action}${entityLabel}${named}`,
+    sentence: `${who} ${action}${entityLabel}${named} ${where}`,
+    action,
+    who,
+    page,
+    section,
+    details: details(a.entity, rec),
+  };
+}

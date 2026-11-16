@@ -17,8 +17,8 @@ function RowBody({ r }: { r: DetailRow }) {
         </span>
         <span className="text-sm font-semibold whitespace-nowrap tabular-nums">{r.value}</span>
       </div>
-      {r.label2 && <p className="mt-0.5 text-sm">{r.label2}</p>}
-      {r.sub && <p className="mt-0.5 text-sm text-ink-muted">{r.sub}</p>}
+      {r.label2 && <p className="mt-0.5 text-sm break-words">{r.label2}</p>}
+      {r.sub && <p className="mt-0.5 text-sm break-words text-ink-muted">{r.sub}</p>}
       {r.barPct !== undefined && (
         <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-divider">
           <span
@@ -118,6 +118,10 @@ export function DetailPanel({
             </div>
 
             <div className="flex flex-1 flex-col gap-[22px] overflow-y-auto px-6 pt-5 pb-7">
+              {panel.lead && (
+                <p className="rounded-xl bg-brand-purple-soft px-[18px] py-4 text-base leading-relaxed break-words">{panel.lead}</p>
+              )}
+
               {panel.big && (
                 <div className="rounded-xl bg-brand-purple-soft px-[18px] py-4">
                   <p className="mb-0.5 text-sm text-ink-muted">{panel.big.label}</p>
@@ -229,9 +233,9 @@ export function DetailPanel({
               {panel.kv && panel.kv.length > 0 && (
                 <div className="grid grid-cols-2 gap-2.5">
                   {panel.kv.map((kv) => (
-                    <div key={kv.k} className="rounded-control border border-border px-3.5 py-3">
+                    <div key={kv.k} className="min-w-0 rounded-control border border-border px-3.5 py-3">
                       <p className="mb-0.5 text-xs text-ink-muted">{kv.k}</p>
-                      <p className="text-base font-semibold">{kv.v}</p>
+                      <p className="text-base font-semibold break-words">{kv.v}</p>
                     </div>
                   ))}
                 </div>

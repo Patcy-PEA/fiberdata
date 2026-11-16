@@ -18,10 +18,7 @@ import {
   type ServiceGroup,
 } from "./compute";
 import {
-  auditValue,
   CUSTOMER_GROUP_LABEL,
-  ENTITY_LABEL,
-  FIELD_LABEL,
   fmtBahtTh,
   fmtShortTh,
   fmtInt,
@@ -33,6 +30,7 @@ import {
   toCE,
   ymOf,
 } from "./format";
+import { describeAudit } from "./audit-text";
 import type { DashboardView, DetailPanel, DetailRow, IconKey, Tone } from "./types";
 
 const GROUP_TONE: Record<ServiceGroup, Tone> = { fiber: "navy", bw: "gold", site: "site", duct: "duct" };
@@ -457,30 +455,39 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
   };
 
   // ───── ประวัติ (AuditLog) ─────
+  // แสดงเป็นประโยค: ใคร ทำอะไร กับอะไร ที่หน้าไหน ส่วนไหน + วันที่เวลาเต็ม (ไม่แสดงข้อมูลดิบ)
+  const auditNames = new Map<string, string>([
+    ...regions.map((r) => [r.id, `${r.code} ${r.office}`] as [string, string]),
+    ...regions.flatMap((r) => r.provinces.map((p) => [p.id, p.name] as [string, string])),
+  ]);
   const hist = audits.map((a) => {
-    const action = a.oldValue === null ? "เพิ่ม" : a.newValue === null ? "ลบ" : "แก้ไข";
-    const icon: IconKey = action === "เพิ่ม" ? "plus" : action === "ลบ" ? "trash" : a.entity === "CoreAssignment" ? "core" : "edit";
-    const title = `${action}${ENTITY_LABEL[a.entity] ?? a.entity}${a.field ? ` · ${FIELD_LABEL[a.field] ?? a.field}` : ""}`;
-    const who = `${ROLE_UNIT[a.role] ?? a.role} (${a.actor})`;
-    const time = formatRelativeTh(a.at, now);
+    const t = describeAudit(a, auditNames);
+    const icon: IconKey = t.action === "เพิ่ม" ? "plus" : t.action === "ลบ" ? "trash" : a.entity === "CoreAssignment" ? "core" : "edit";
+    const unit = ROLE_UNIT[a.role] ?? a.role;
+    const relative = formatRelativeTh(a.at, now);
+    const when = `${formatDateTimeBE(a.at)} น.`;
     return {
       id: String(a.id),
-      title,
-      meta: `${ROLE_UNIT[a.role] ?? a.role} · ${time}`,
+      title: t.title,
+      meta: `${unit} · ${relative}`,
       icon,
       tone: (a.entity === "RateTable" || a.entity === "Document" ? "gold" : "navy") as Tone,
       panel: {
         eyebrow: "ประวัติการแก้ไข",
-        title,
-        subtitle: `โดย ${who} · ${time}`,
-        diff: { before: auditValue(a.oldValue), after: auditValue(a.newValue) },
+        title: t.title,
+        subtitle: `${when} (${relative})`,
+        lead: t.sentence,
+        diff: t.change,
         kv: [
-          { k: "รายการ", v: `${ENTITY_LABEL[a.entity] ?? a.entity} #${a.entityId.slice(-6)}` },
-          { k: "เวลา", v: formatDateTimeBE(a.at) },
+          { k: "ผู้ทำรายการ", v: t.who },
+          { k: "วันที่และเวลา", v: when },
+          { k: "หน้า", v: t.page },
+          { k: "ส่วน", v: t.section },
+          ...t.details,
           ...(a.reason ? [{ k: "เหตุผล", v: a.reason }] : []),
         ],
       } satisfies DetailPanel,
-      row: { label: title, value: ROLE_UNIT[a.role] ?? a.role, sub: `${time} · ${auditValue(a.oldValue)} → ${auditValue(a.newValue)}` },
+      row: { label: t.title, value: unit, label2: t.sentence, sub: `${when} · ${relative}` },
     };
   });
   for (const h of hist) panels[`hist:${h.id}`] = h.panel;

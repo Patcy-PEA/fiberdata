@@ -71,6 +71,13 @@ export const FIELD_LABEL: Record<string, string> = {
   origin: "ต้นทาง",
   destination: "ปลายทาง",
   paymentDays: "ระยะชำระ (วัน)",
+  statusReason: "เหตุผลของสถานะ",
+  serviceLineItemId: "สัญญาที่ใช้ core",
+  usedBy: "ผู้ใช้งาน",
+  totalCores: "จำนวน core",
+  provinceId: "จังหวัด",
+  regionId: "เขต",
+  customerGroup: "กลุ่มคู่สัญญา",
 };
 
 /** แปลงค่าใน AuditLog (Json) เป็นข้อความสั้น */

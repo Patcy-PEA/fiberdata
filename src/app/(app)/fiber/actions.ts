@@ -4,13 +4,29 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { auditedTransaction } from "@/lib/audit";
 import { getCurrentUser } from "@/lib/auth";
-import { addLossTx, assignLineCoresTx, createSegmentTx, deleteLossTx, deleteSegmentTx, setCoreStatusTx, updateSegmentTx, type Saved } from "@/lib/fiber/save";
-import { parseCoreNumbers, parseCoreStatus, parseLoss, parseSegment, type FieldErrors } from "@/lib/fiber/validate";
+import { db } from "@/lib/db";
+import type { PendingUpload } from "@/lib/documents/save";
+import { validateUpload } from "@/lib/documents/upload";
+import { getStorage, newFileKey } from "@/lib/files/storage";
+import {
+  addOtdrTx,
+  assignLineCoresTx,
+  attachSegmentFileTx,
+  createSegmentTx,
+  deleteLossTx,
+  deleteOtdrTx,
+  deleteSegmentFileTx,
+  deleteSegmentTx,
+  setCoreStatusTx,
+  updateSegmentTx,
+  type Saved,
+} from "@/lib/fiber/save";
+import { parseCoreNumbers, parseCoreStatus, parseDocTitle, parseOtdr, parseSegment, type FieldErrors } from "@/lib/fiber/validate";
 
 /** ผลของ action ที่ใช้กับ useActionState */
 export type FormState = { ok?: boolean; errors?: FieldErrors; message?: string; values?: Record<string, string> };
 
-const KBT_ONLY: FormState = { message: "สิทธิ์ของคุณดูข้อมูลได้อย่างเดียว — การเพิ่ม/แก้ไขเส้นทางและกำหนดสถานะ core ทำได้เฉพาะ กบท." };
+const KBT_ONLY: FormState = { message: "สิทธิ์ของคุณดูข้อมูลได้อย่างเดียว — การเพิ่ม/แก้ไขเส้นทาง แนบไฟล์ และกำหนดสถานะ core ทำได้เฉพาะ กบท." };
 const TECH_ONLY: FormState = { message: "สิทธิ์ของคุณดูข้อมูลได้อย่างเดียว — การระบุเลข core และบันทึกผล OTDR ทำได้เฉพาะ กบข./กดส." };
 const FAILED: FormState = { message: "บันทึกไม่สำเร็จ ข้อมูลยังไม่ถูกเปลี่ยน — ลองใหม่อีกครั้ง" };
 
@@ -36,6 +52,20 @@ function stateOf(result: Saved | undefined, fd?: FormData): FormState {
   if ("message" in result) return { message: result.message, values: fd && valuesOf(fd) };
   return { ok: true };
 }
+
+/** ตรวจ + เก็บไฟล์จากฟอร์ม (PDF/JPG/PNG ไม่เกิน 25 MB) — ชื่อไฟล์ของผู้ใช้ไม่ถูกใช้สร้าง key */
+async function storeFile(fd: FormData): Promise<{ upload: PendingUpload } | { error: string }> {
+  const file = fd.get("file");
+  if (!(file instanceof File) || file.size === 0) return { error: "กรุณาเลือกไฟล์" };
+  const check = validateUpload({ name: file.name, type: file.type, size: file.size });
+  if (!check.ok) return { error: check.message };
+  const key = newFileKey(check.ext);
+  await getStorage().put(key, new Uint8Array(await file.arrayBuffer()), file.type);
+  return { upload: { key, fileName: file.name, mimeType: file.type, sizeBytes: file.size } };
+}
+
+/** ลบไฟล์จริงหลัง transaction commit — ไม่สำเร็จไม่ทำให้ action ล้ม (ไฟล์ค้างเก็บกวาดได้ด้วย files:cleanup) */
+const removeFile = (key: string) => getStorage().delete(key).catch((e: unknown) => console.error("ลบไฟล์ไม่สำเร็จ", key, e));
 
 const logged = (what: string) => (e: unknown) => {
   console.error(`${what} failed`, e);
@@ -77,11 +107,14 @@ export async function setCoreStatus(segmentId: string, coreNumber: number, _prev
   const actor = await actorOf("KBT");
   if (!actor) return KBT_ONLY;
   const parsed = parseCoreStatus(fd);
-  if (!parsed.ok) return { errors: parsed.errors };
+  if (!parsed.ok) return { errors: parsed.errors, values: valuesOf(fd) };
 
-  const result = await auditedTransaction(actor, (tx) => setCoreStatusTx(tx, segmentId, coreNumber, parsed.data.status)).catch(logged("setCoreStatus"));
+  // เหตุผลบันทึกใน audit log ด้วย
+  const result = await auditedTransaction({ ...actor, reason: parsed.data.statusReason ?? undefined }, (tx) => setCoreStatusTx(tx, segmentId, coreNumber, parsed.data)).catch(
+    logged("setCoreStatus"),
+  );
   if (result && "ok" in result) refresh();
-  return stateOf(result);
+  return stateOf(result, fd);
 }
 
 export async function assignLineCores(segmentId: string, lineItemId: string, _prev: FormState, fd: FormData): Promise<FormState> {
@@ -96,15 +129,68 @@ export async function assignLineCores(segmentId: string, lineItemId: string, _pr
   return stateOf(result, fd);
 }
 
-export async function addLoss(segmentId: string, _prev: FormState, fd: FormData): Promise<FormState> {
+/** บันทึกผล OTDR: ไฟล์ (บังคับ) + วันที่ทดสอบ + ค่า Loss ราย core (ไม่บังคับ, ฟิลด์ซ้ำ lossCore/lossDb) */
+export async function addOtdr(segmentId: string, _prev: FormState, fd: FormData): Promise<FormState> {
   const actor = await actorOf("TECH");
   if (!actor) return TECH_ONLY;
-  const parsed = parseLoss(fd, todayBangkok());
-  if (!parsed.ok) return { errors: parsed.errors, values: valuesOf(fd) };
+  const seg = await db.fiberSegment.findUnique({ where: { id: segmentId }, select: { totalCores: true } });
+  if (!seg) return { message: "ไม่พบเส้นทางนี้ อาจถูกลบไปแล้ว" };
+  const strings = (k: string) => fd.getAll(k).map((v) => (typeof v === "string" ? v : ""));
+  const parsed = parseOtdr({ measuredAt: String(fd.get("measuredAt") ?? ""), cores: strings("lossCore"), dbs: strings("lossDb") }, todayBangkok(), seg.totalCores);
+  const file = fd.get("file");
+  const errors: FieldErrors = parsed.ok ? {} : { ...parsed.errors };
+  if (!(file instanceof File) || file.size === 0) errors.file = "กรุณาแนบไฟล์ผล OTDR";
+  if (!parsed.ok || Object.keys(errors).length) return { errors };
 
-  const result = await auditedTransaction(actor, (tx) => addLossTx(tx, segmentId, parsed.data)).catch(logged("addLoss"));
-  if (result && "ok" in result) refresh();
-  return stateOf(result, fd);
+  const stored = await storeFile(fd);
+  if ("error" in stored) return { errors: { file: stored.error } };
+  const result = await auditedTransaction({ ...actor, reason: "บันทึกผล OTDR" }, (tx) => addOtdrTx(tx, segmentId, parsed.data, stored.upload, actor.actor)).catch(logged("addOtdr"));
+  if (!result || !("ok" in result)) {
+    await removeFile(stored.upload.key);
+    return stateOf(result);
+  }
+  refresh();
+  return { ok: true };
+}
+
+export async function deleteOtdr(segmentId: string, documentId: string): Promise<FormState> {
+  const actor = await actorOf("TECH");
+  if (!actor) return TECH_ONLY;
+  const result = await auditedTransaction({ ...actor, reason: "ลบผล OTDR ที่บันทึกผิด" }, (tx) => deleteOtdrTx(tx, segmentId, documentId)).catch(logged("deleteOtdr"));
+  if (!result || !("ok" in result)) return stateOf(result);
+  await removeFile(result.fileKey);
+  refresh();
+  return { ok: true };
+}
+
+/** แนบไฟล์เอกสาร/รูปที่เกี่ยวข้องกับเส้นทาง (กบท.) */
+export async function attachSegmentFile(segmentId: string, _prev: FormState, fd: FormData): Promise<FormState> {
+  const actor = await actorOf("KBT");
+  if (!actor) return KBT_ONLY;
+  const parsed = parseDocTitle(fd);
+  if (!parsed.ok) return { errors: parsed.errors, values: valuesOf(fd) };
+  const stored = await storeFile(fd);
+  if ("error" in stored) return { errors: { file: stored.error }, values: valuesOf(fd) };
+
+  const result = await auditedTransaction({ ...actor, reason: "แนบไฟล์เส้นทาง" }, (tx) => attachSegmentFileTx(tx, segmentId, stored.upload, parsed.data.title, actor.actor)).catch(
+    logged("attachSegmentFile"),
+  );
+  if (!result || !("ok" in result)) {
+    await removeFile(stored.upload.key);
+    return stateOf(result, fd);
+  }
+  refresh();
+  return { ok: true };
+}
+
+export async function deleteSegmentFile(segmentId: string, documentId: string): Promise<FormState> {
+  const actor = await actorOf("KBT");
+  if (!actor) return KBT_ONLY;
+  const result = await auditedTransaction({ ...actor, reason: "ลบไฟล์แนบของเส้นทาง" }, (tx) => deleteSegmentFileTx(tx, segmentId, documentId)).catch(logged("deleteSegmentFile"));
+  if (!result || !("ok" in result)) return stateOf(result);
+  await removeFile(result.fileKey);
+  refresh();
+  return { ok: true };
 }
 
 export async function deleteLoss(segmentId: string, lossId: string): Promise<FormState> {

@@ -5,7 +5,7 @@ import "dotenv/config";
 import { afterAll, describe, expect, it } from "vitest";
 import { auditedTransaction } from "@/lib/audit";
 import { db, type TX } from "@/lib/db";
-import { addLossTx, assignLineCoresTx, createSegmentTx, deleteLossTx, deleteSegmentTx, setCoreStatusTx, updateSegmentTx } from "./save";
+import { addOtdrTx, assignLineCoresTx, attachSegmentFileTx, createSegmentTx, deleteLossTx, deleteOtdrTx, deleteSegmentFileTx, deleteSegmentTx, setCoreStatusTx, updateSegmentTx } from "./save";
 import type { SegmentInput } from "./validate";
 
 class Rollback extends Error {}
@@ -36,6 +36,8 @@ const sample: SegmentInput = {
   district: "บ้านโป่ง",
   note: null,
 };
+
+const FREE = { status: "FREE" as const, statusReason: null, usedBy: null };
 
 describe.skipIf(!reachable)("fiber save (DB)", () => {
   afterAll(() => db.$disconnect());
@@ -72,18 +74,38 @@ describe.skipIf(!reachable)("fiber save (DB)", () => {
       expect(await count()).toBe(14);
       expect(await tx.auditLog.count({ where: { entity: "FiberSegment", entityId: r.id, field: "distanceKm" } })).toBe(1);
 
-      expect(await setCoreStatusTx(tx, r.id, 14, "RESERVED")).toEqual({ ok: true });
+      expect(await setCoreStatusTx(tx, r.id, 14, { status: "RESERVED", statusReason: "จองให้งานทดสอบ (ตัวอย่าง)", usedBy: null })).toEqual({ ok: true });
       expect(await updateSegmentTx(tx, r.id, { ...sample, totalCores: 12 })).toMatchObject({ errors: { totalCores: expect.stringContaining("core 14") } });
       expect(await deleteSegmentTx(tx, r.id)).toMatchObject({ message: expect.stringContaining("ไม่ว่าง") });
 
-      expect(await setCoreStatusTx(tx, r.id, 14, "FREE")).toEqual({ ok: true });
-      expect(await setCoreStatusTx(tx, r.id, 15, "FREE")).toMatchObject({ message: expect.any(String) });
+      expect(await setCoreStatusTx(tx, r.id, 14, FREE)).toEqual({ ok: true });
+      expect(await setCoreStatusTx(tx, r.id, 15, FREE)).toMatchObject({ message: expect.any(String) });
       expect(await updateSegmentTx(tx, r.id, { ...sample, totalCores: 12 })).toEqual({ ok: true });
       expect(await count()).toBe(12);
 
       expect(await deleteSegmentTx(tx, r.id)).toEqual({ ok: true });
       expect(await tx.fiberSegment.findUnique({ where: { id: r.id } })).toBeNull();
       expect(await updateSegmentTx(tx, r.id, sample)).toMatchObject({ message: expect.any(String) });
+    });
+  });
+
+  it("กฟภ.ใช้เอง เก็บผู้ใช้และเหตุผล; กลับเป็นว่างล้างทั้งคู่; ไฟล์แนบทำให้ลบเส้นทางไม่ได้จนกว่าจะลบไฟล์", async () => {
+    await rolledBack(kbt, async (tx) => {
+      const r = await createSegmentTx(tx, sample);
+      if (!("ok" in r)) throw new Error("สร้างไม่สำเร็จ");
+      const core = () => tx.coreAssignment.findFirstOrThrow({ where: { segmentId: r.id, coreNumber: 3 }, select: { status: true, statusReason: true, usedBy: true } });
+
+      expect(await setCoreStatusTx(tx, r.id, 3, { status: "PEA_INTERNAL", statusReason: "ใช้สื่อสาร SCADA (ตัวอย่าง)", usedBy: "กฟจ.ตัวอย่าง" })).toEqual({ ok: true });
+      expect(await core()).toEqual({ status: "PEA_INTERNAL", statusReason: "ใช้สื่อสาร SCADA (ตัวอย่าง)", usedBy: "กฟจ.ตัวอย่าง" });
+      expect(await setCoreStatusTx(tx, r.id, 3, FREE)).toEqual({ ok: true });
+      expect(await core()).toEqual({ status: "FREE", statusReason: null, usedBy: null });
+
+      const f = await attachSegmentFileTx(tx, r.id, { key: "test/photo.jpg", fileName: "รูปตัวอย่าง.jpg", mimeType: "image/jpeg", sizeBytes: 1 }, "รูปเสา (ตัวอย่าง)", "test-kbt");
+      if (!("ok" in f)) throw new Error("แนบไม่สำเร็จ");
+      expect(await deleteSegmentTx(tx, r.id)).toMatchObject({ message: expect.stringContaining("ไฟล์แนบ") });
+      expect(await deleteSegmentFileTx(tx, "other", f.id)).toMatchObject({ message: expect.any(String) });
+      expect(await deleteSegmentFileTx(tx, r.id, f.id)).toEqual({ ok: true, fileKey: "test/photo.jpg" });
+      expect(await deleteSegmentTx(tx, r.id)).toEqual({ ok: true });
     });
   });
 
@@ -112,16 +134,29 @@ describe.skipIf(!reachable)("fiber save (DB)", () => {
       // ฝ่ายเทคนิคแก้เอง ไม่แจ้งเตือนตัวเอง แต่ต้องมี audit
       expect(await tx.auditLog.count({ where: { actor: "test-tech", entity: "CoreAssignment" } })).toBeGreaterThanOrEqual(quota);
 
-      expect(await setCoreStatusTx(tx, segmentId, pick[0], "FAULTY")).toMatchObject({ message: expect.stringContaining("ตามสัญญา") });
+      expect(await setCoreStatusTx(tx, segmentId, pick[0], { status: "FAULTY", statusReason: "ทดสอบ", usedBy: null })).toMatchObject({ message: expect.stringContaining("ตามสัญญา") });
       expect(await assignLineCoresTx(tx, segmentId, lineItemId, [...pick, freeNumbers[quota] ?? 999])).toMatchObject({ errors: { cores: expect.any(String) } });
 
-      const loss = await addLossTx(tx, segmentId, { coreNumber: pick[0], measuredAt: "2026-11-01", lossDb: "3.25" });
-      expect(loss).toEqual({ ok: true });
-      const rec = await tx.coreLossRecord.findFirstOrThrow({ where: { coreAssignment: { segmentId, coreNumber: pick[0] } } });
+      // ผล OTDR = ไฟล์ + วันที่ + ค่า Loss (ไม่บังคับ); key สมมุติ ไม่มีไฟล์จริง (tx ไม่ตรวจ storage)
+      const file = { key: "test/otdr-sample.pdf", fileName: "ผล OTDR ตัวอย่าง.pdf", mimeType: "application/pdf", sizeBytes: 1 };
+      const otdr = await addOtdrTx(tx, segmentId, { measuredAt: "2026-11-01", losses: [{ coreNumber: pick[0], lossDb: "3.25" }] }, file, "test-tech");
+      if (!("ok" in otdr)) throw new Error("บันทึก OTDR ไม่สำเร็จ");
+      const rec = await tx.coreLossRecord.findFirstOrThrow({ where: { documentId: otdr.id } });
       expect(rec.lossDb.toString()).toBe("3.25");
-      expect(await addLossTx(tx, segmentId, { coreNumber: 999, measuredAt: "2026-11-01", lossDb: "1" })).toMatchObject({ errors: { coreNumber: expect.any(String) } });
-      expect(await deleteLossTx(tx, "other-segment", rec.id)).toMatchObject({ message: expect.any(String) });
-      expect(await deleteLossTx(tx, segmentId, rec.id)).toEqual({ ok: true });
+      expect((await tx.document.findUniqueOrThrow({ where: { id: otdr.id } })).measuredAt?.toISOString().slice(0, 10)).toBe("2026-11-01");
+      expect(await addOtdrTx(tx, segmentId, { measuredAt: "2026-11-01", losses: [{ coreNumber: 999, lossDb: "1" }] }, { ...file, key: "test/x.pdf" }, "test-tech")).toMatchObject({
+        errors: { "losses.0": expect.any(String) },
+      });
+      // ลบได้เฉพาะ OTDR ของเส้นทางนี้ ด้วยฟังก์ชันของ OTDR เท่านั้น
+      expect(await deleteSegmentFileTx(tx, segmentId, otdr.id)).toMatchObject({ message: expect.any(String) });
+      expect(await deleteOtdrTx(tx, "other-segment", otdr.id)).toMatchObject({ message: expect.any(String) });
+      expect(await deleteOtdrTx(tx, segmentId, otdr.id)).toEqual({ ok: true, fileKey: file.key });
+      expect(await tx.coreLossRecord.count({ where: { documentId: otdr.id } })).toBe(0);
+
+      // ค่า Loss เดิมที่ไม่มีไฟล์ ลบได้
+      const legacy = await tx.coreLossRecord.create({ data: { coreAssignmentId: (await tx.coreAssignment.findFirstOrThrow({ where: { segmentId, coreNumber: pick[0] } })).id, measuredAt: new Date("2026-10-01"), lossDb: "2" } });
+      expect(await deleteLossTx(tx, "other-segment", legacy.id)).toMatchObject({ message: expect.any(String) });
+      expect(await deleteLossTx(tx, segmentId, legacy.id)).toEqual({ ok: true });
 
       expect(await assignLineCoresTx(tx, segmentId, lineItemId, [])).toEqual({ ok: true });
       expect(await own()).toEqual(Array.from({ length: quota }, () => ({ coreNumber: null, status: "PENDING" })));

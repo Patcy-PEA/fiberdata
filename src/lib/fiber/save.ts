@@ -1,8 +1,8 @@
-import type { CoreStatus } from "@/generated/prisma/enums";
 import { routeKey } from "@/lib/contracts/routes";
 import type { TX } from "@/lib/db";
 import { planLineCores, planResize, resolveRegionId, type CoreRow } from "./compute";
-import type { FieldErrors, LossInput, SegmentInput } from "./validate";
+import type { PendingUpload } from "@/lib/documents/save";
+import type { CoreStatusInput, FieldErrors, OtdrInput, SegmentInput } from "./validate";
 
 /**
  * เขียนข้อมูลเส้นทาง / core / ผล OTDR — ต้องเรียกใน auditedTransaction ด้วย tx เท่านั้น
@@ -73,7 +73,7 @@ export async function deleteSegmentTx(tx: TX, id: string): Promise<Saved> {
   const s = await tx.fiberSegment.findUnique({ where: { id }, select: { _count: { select: { lineItems: true, documents: true, costShares: true } } } });
   if (!s) return MISSING;
   if (s._count.lineItems || s._count.costShares) return { message: `ลบไม่ได้ — มีรายการบริการในสัญญา ${s._count.lineItems} รายการที่ใช้เส้นทางนี้` };
-  if (s._count.documents) return { message: "ลบไม่ได้ — มีเอกสารแนบกับเส้นทางนี้" };
+  if (s._count.documents) return { message: "ลบไม่ได้ — มีไฟล์แนบหรือผล OTDR ของเส้นทางนี้ ลบไฟล์ก่อน" };
   const rows = await coreRows(tx, id);
   if (rows.some((r) => r.status !== "FREE" || r.serviceLineItemId)) return { message: "ลบไม่ได้ — มี core ที่ไม่ว่าง ปรับเป็นว่างก่อน" };
 
@@ -84,14 +84,14 @@ export async function deleteSegmentTx(tx: TX, id: string): Promise<Saved> {
 }
 
 /** กบท. กำหนดสถานะราย core — เฉพาะ core ที่ไม่ได้ผูกกับสัญญา */
-export async function setCoreStatusTx(tx: TX, segmentId: string, coreNumber: number, status: CoreStatus): Promise<Saved> {
+export async function setCoreStatusTx(tx: TX, segmentId: string, coreNumber: number, d: CoreStatusInput): Promise<Saved> {
   const seg = await tx.fiberSegment.findUnique({ where: { id: segmentId }, select: { totalCores: true } });
   if (!seg) return MISSING;
   if (!Number.isInteger(coreNumber) || coreNumber < 1 || coreNumber > seg.totalCores) return { message: `เส้นทางนี้มี core 1–${seg.totalCores}` };
   const row = await tx.coreAssignment.findFirst({ where: { segmentId, coreNumber }, select: { id: true, serviceLineItemId: true } });
   if (row?.serviceLineItemId) return { message: `core ${coreNumber} ใช้งานตามสัญญาอยู่ — เปลี่ยนได้จากการแก้ไขสัญญา` };
-  if (row) await tx.coreAssignment.update({ where: { id: row.id }, data: { status } });
-  else await tx.coreAssignment.create({ data: { segmentId, coreNumber, status } });
+  if (row) await tx.coreAssignment.update({ where: { id: row.id }, data: d });
+  else await tx.coreAssignment.create({ data: { segmentId, coreNumber, ...d } });
   return { ok: true };
 }
 
@@ -103,23 +103,74 @@ export async function assignLineCoresTx(tx: TX, segmentId: string, lineItemId: s
   if (!planned.ok) return { errors: { cores: planned.error } };
   const { claim, release, removePending, createPending } = planned.plan;
 
-  for (const id of release) await tx.coreAssignment.update({ where: { id }, data: { status: "FREE", serviceLineItemId: null } });
-  for (const id of claim) await tx.coreAssignment.update({ where: { id }, data: { status: "IN_USE", serviceLineItemId: lineItemId } });
+  for (const id of release) await tx.coreAssignment.update({ where: { id }, data: { status: "FREE", serviceLineItemId: null, statusReason: null, usedBy: null } });
+  for (const id of claim) await tx.coreAssignment.update({ where: { id }, data: { status: "IN_USE", serviceLineItemId: lineItemId, statusReason: null, usedBy: null } });
   for (const id of removePending) await tx.coreAssignment.delete({ where: { id } });
   for (let i = 0; i < createPending; i++) await tx.coreAssignment.create({ data: { segmentId, serviceLineItemId: lineItemId, status: "PENDING", coreNumber: null } });
   return { ok: true };
 }
 
-/** กบข./กดส. บันทึกผลทดสอบ OTDR ของ core 1 แกน */
-export async function addLossTx(tx: TX, segmentId: string, d: LossInput): Promise<Saved> {
+/**
+ * กบข./กดส. บันทึกผลทดสอบ OTDR 1 ครั้ง: ไฟล์ผล (Document OTDR_RESULT) + วันที่ทดสอบ + ค่า Loss ราย core (ไม่บังคับ)
+ * ไฟล์ต้องเก็บใน storage แล้ว — ถ้า tx ล้ม ผู้เรียกลบไฟล์ทิ้ง
+ */
+export async function addOtdrTx(tx: TX, segmentId: string, d: OtdrInput, file: PendingUpload, uploadedBy: string): Promise<Saved<{ id: string }>> {
   if (!(await tx.fiberSegment.findUnique({ where: { id: segmentId }, select: { id: true } }))) return MISSING;
-  const row = await tx.coreAssignment.findFirst({ where: { segmentId, coreNumber: d.coreNumber }, select: { id: true } });
-  if (!row) return { errors: { coreNumber: `ไม่พบ core ${d.coreNumber} ในเส้นทางนี้` } };
-  await tx.coreLossRecord.create({ data: { coreAssignmentId: row.id, measuredAt: asDate(d.measuredAt), lossDb: d.lossDb } });
-  return { ok: true };
+  const cores = new Map(
+    (await tx.coreAssignment.findMany({ where: { segmentId, coreNumber: { in: d.losses.map((l) => l.coreNumber) } }, select: { id: true, coreNumber: true } })).map((c) => [c.coreNumber!, c.id]),
+  );
+  const errors: FieldErrors = {};
+  d.losses.forEach((l, i) => {
+    if (!cores.has(l.coreNumber)) errors[`losses.${i}`] = `ไม่พบ core ${l.coreNumber} ในเส้นทางนี้`;
+  });
+  if (Object.keys(errors).length) return { errors };
+
+  const doc = await tx.document.create({
+    data: {
+      kind: "OTDR_RESULT",
+      fileKey: file.key,
+      fileName: file.fileName,
+      mimeType: file.mimeType,
+      sizeBytes: file.sizeBytes,
+      uploadedBy,
+      measuredAt: asDate(d.measuredAt),
+      fiberSegmentId: segmentId,
+    },
+    select: { id: true },
+  });
+  for (const l of d.losses)
+    await tx.coreLossRecord.create({ data: { coreAssignmentId: cores.get(l.coreNumber)!, measuredAt: asDate(d.measuredAt), lossDb: l.lossDb, documentId: doc.id } });
+  return { ok: true, id: doc.id };
 }
 
-/** ลบผลทดสอบที่บันทึกผิด — ต้องเป็นของเส้นทางนี้ */
+/** ลบผล OTDR ทั้งครั้ง (ไฟล์ + ค่า Loss ที่บันทึกพร้อมไฟล์) — คืน fileKey ให้ผู้เรียกลบไฟล์จริงหลัง commit */
+export async function deleteOtdrTx(tx: TX, segmentId: string, documentId: string): Promise<Saved<{ fileKey: string }>> {
+  const doc = await tx.document.findUnique({ where: { id: documentId }, select: { fiberSegmentId: true, kind: true, fileKey: true } });
+  if (!doc || doc.fiberSegmentId !== segmentId || doc.kind !== "OTDR_RESULT") return { message: "ไม่พบผลทดสอบนี้ อาจถูกลบไปแล้ว" };
+  await tx.coreLossRecord.deleteMany({ where: { documentId } });
+  await tx.document.delete({ where: { id: documentId } });
+  return { ok: true, fileKey: doc.fileKey };
+}
+
+/** กบท. แนบไฟล์เอกสาร/รูปที่เกี่ยวข้องกับเส้นทาง */
+export async function attachSegmentFileTx(tx: TX, segmentId: string, file: PendingUpload, title: string | null, uploadedBy: string): Promise<Saved<{ id: string }>> {
+  if (!(await tx.fiberSegment.findUnique({ where: { id: segmentId }, select: { id: true } }))) return MISSING;
+  const doc = await tx.document.create({
+    data: { kind: "OTHER", title, fileKey: file.key, fileName: file.fileName, mimeType: file.mimeType, sizeBytes: file.sizeBytes, uploadedBy, fiberSegmentId: segmentId },
+    select: { id: true },
+  });
+  return { ok: true, id: doc.id };
+}
+
+/** กบท. ลบไฟล์แนบของเส้นทาง (ไม่ใช่ผล OTDR) — คืน fileKey ให้ผู้เรียกลบไฟล์จริงหลัง commit */
+export async function deleteSegmentFileTx(tx: TX, segmentId: string, documentId: string): Promise<Saved<{ fileKey: string }>> {
+  const doc = await tx.document.findUnique({ where: { id: documentId }, select: { fiberSegmentId: true, kind: true, fileKey: true } });
+  if (!doc || doc.fiberSegmentId !== segmentId || doc.kind === "OTDR_RESULT") return { message: "ไม่พบไฟล์นี้ อาจถูกลบไปแล้ว" };
+  await tx.document.delete({ where: { id: documentId } });
+  return { ok: true, fileKey: doc.fileKey };
+}
+
+/** ลบค่า Loss ที่บันทึกไว้โดยไม่มีไฟล์ (ข้อมูลเดิม) — ต้องเป็นของเส้นทางนี้ */
 export async function deleteLossTx(tx: TX, segmentId: string, lossId: string): Promise<Saved> {
   const hit = await tx.coreLossRecord.findUnique({ where: { id: lossId }, select: { coreAssignment: { select: { segmentId: true } } } });
   if (hit?.coreAssignment.segmentId !== segmentId) return { message: "ไม่พบผลทดสอบนี้ อาจถูกลบไปแล้ว" };

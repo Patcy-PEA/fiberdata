@@ -43,7 +43,15 @@ const SERVICE_TH: Record<string, string> = {
   SITE: "พื้นที่ติดตั้งอุปกรณ์",
   CONDUIT: "ท่อร้อยสาย",
 };
-const ROUTE_SERVICES = new Set(["DARK_FIBER", "SUBMARINE", "OPGW", "WAVELENGTH", "BANDWIDTH"]);
+const CORE_TH: Record<string, string> = {
+  PENDING: "รอระบุ",
+  FREE: "ว่าง",
+  RESERVED: "จอง",
+  IN_USE: "ใช้งาน",
+  PEA_INTERNAL: "กฟภ.ใช้เอง",
+  FAULTY: "ชำรุด",
+};
+const ROUTE_SERVICES =new Set(["DARK_FIBER", "SUBMARINE", "OPGW", "WAVELENGTH", "BANDWIDTH"]);
 const ROUTE_FIELDS = new Set(["origin", "destination", "quantity", "circuitCount", "coreNumbers", "distanceKm", "fiberSegmentId", "serviceType"]);
 const SEGMENT_FIELDS = new Set(["nodeA", "nodeB", "cableType", "totalCores", "distanceKm", "regionId"]);
 
@@ -116,10 +124,13 @@ export function notificationsForChange(e: ChangeEvent, actor: AuditActor, now: D
       // (24 core = 48 แจ้งเตือน; สัญญาขอ 4 core = 8 แจ้งเตือน)
       if (e.op !== "update" && (row.status === "FREE" || row.status === "PENDING")) return [];
       const core = row.coreNumber ? `core ${row.coreNumber}` : "core (รอระบุ)";
+      const status = CORE_TH[String(row.status)] ?? String(row.status);
+      const who = row.usedBy ? ` (${row.usedBy})` : "";
+      const why = row.statusReason ? ` — ${row.statusReason}` : "";
       return toTech({
         type: "CORE_CHANGED",
         sendEmail: false,
-        payload: { text: `กบท. ปรับสถานะ ${core} เป็น ${row.status}`, segmentId: row.segmentId, coreAssignmentId: e.id },
+        payload: { text: `กบท. ปรับสถานะ ${core} เป็น ${status}${who}${why}`, segmentId: row.segmentId, coreAssignmentId: e.id },
       });
     }
 

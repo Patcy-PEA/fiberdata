@@ -78,11 +78,30 @@ export function parseSegment(src: Source): Parsed<SegmentInput> {
   return { ok: true, data: { nodeA, nodeB, cableType, fiberStandard, totalCores, distanceKm: kmRaw, regionId: orNull(text(src, "regionId")), province, district, note } };
 }
 
-/** สถานะที่ กบท. ตั้งเองได้ (ว่าง / จอง / กฟภ.ใช้เอง / ชำรุด) */
-export function parseCoreStatus(src: Source): Parsed<{ status: CoreStatus }> {
+export type CoreStatusInput = { status: CoreStatus; statusReason: string | null; usedBy: string | null };
+
+/**
+ * สถานะที่ กบท. ตั้งเองได้ (ว่าง / จอง / กฟภ.ใช้เอง / ชำรุด)
+ * ทุกสถานะยกเว้นว่างต้องมีเหตุผล; กฟภ.ใช้เองต้องระบุผู้ใช้; ว่าง → ล้างเหตุผลและผู้ใช้
+ */
+export function parseCoreStatus(src: Source): Parsed<CoreStatusInput> {
   const raw = text(src, "status");
   const status = SETTABLE_CORE_STATUSES.find((s) => s === raw);
-  return status ? { ok: true, data: { status } } : { ok: false, errors: { status: "กรุณาเลือกสถานะ" } };
+  if (!status) return { ok: false, errors: { status: "กรุณาเลือกสถานะ" } };
+  if (status === "FREE") return { ok: true, data: { status, statusReason: null, usedBy: null } };
+
+  const errors: FieldErrors = {};
+  const statusReason = orNull(textBlock(src, "statusReason"));
+  if (!statusReason) errors.statusReason = "กรุณาระบุเหตุผล";
+  else if (statusReason.length > 500) errors.statusReason = "เหตุผลยาวเกิน 500 ตัวอักษร";
+
+  const usedBy = status === "PEA_INTERNAL" ? orNull(text(src, "usedBy")) : null;
+  if (status === "PEA_INTERNAL") {
+    if (!usedBy) errors.usedBy = "กรุณาระบุผู้ใช้งาน (หน่วยงาน/ผู้รับผิดชอบ)";
+    else if (usedBy.length > 200) errors.usedBy = "ยาวเกิน 200 ตัวอักษร";
+  }
+  if (Object.keys(errors).length) return { ok: false, errors };
+  return { ok: true, data: { status, statusReason, usedBy } };
 }
 
 /**
@@ -102,27 +121,46 @@ export function parseCoreNumbers(raw: string): number[] | null {
   return [...out].sort((a, b) => a - b);
 }
 
-export type LossInput = { coreNumber: number; measuredAt: string; lossDb: string };
+export type OtdrLoss = { coreNumber: number; lossDb: string };
+export type OtdrInput = { measuredAt: string; losses: OtdrLoss[] };
 
-/** ผลทดสอบ OTDR ของ core 1 แกน — วันที่ วว/ดด/ปปปป (พ.ศ.) ไม่เกินวันนี้, ค่า loss 0–99.99 dB */
-export function parseLoss(src: Source, today: string): Parsed<LossInput> {
+/**
+ * ผลทดสอบ OTDR 1 ครั้ง = ไฟล์ผล (ตรวจแยกตอนอัปโหลด) + วันที่ทดสอบ + ค่า Loss ราย core (ไม่บังคับ)
+ * วันที่ วว/ดด/ปปปป (พ.ศ.) ไม่เกินวันนี้; ค่า loss 0–99.99 dB; แถวที่ว่างทั้ง core และค่าถูกข้าม
+ * error ของแถวใช้ path "losses.i"
+ */
+export function parseOtdr(f: { measuredAt: string; cores: string[]; dbs: string[] }, today: string, totalCores: number): Parsed<OtdrInput> {
   const errors: FieldErrors = {};
-
-  const coreRaw = text(src, "coreNumber");
-  const coreNumber = /^\d{1,3}$/.test(coreRaw) ? Number(coreRaw) : NaN;
-  if (!coreRaw) errors.coreNumber = "กรุณาเลือก core";
-  else if (!(coreNumber >= 1)) errors.coreNumber = "เลข core ไม่ถูกต้อง";
-
-  const dateRaw = text(src, "measuredAt");
+  const dateRaw = f.measuredAt.trim();
   const measuredAt = dateRaw ? parseDmyBE(dateRaw) : null;
   if (!dateRaw) errors.measuredAt = "กรุณาระบุวันที่ทดสอบ";
   else if (!measuredAt) errors.measuredAt = "วันที่ไม่ถูกต้อง (วว/ดด/ปปปป พ.ศ.)";
   else if (measuredAt > today) errors.measuredAt = "วันที่ทดสอบต้องไม่เกินวันนี้";
 
-  const lossDb = text(src, "lossDb");
-  if (!lossDb) errors.lossDb = "กรุณาระบุค่า loss";
-  else if (!/^\d{1,2}(\.\d{1,2})?$/.test(lossDb)) errors.lossDb = "ค่า loss ต้องเป็นตัวเลข 0–99.99 (dB)";
+  const losses: OtdrLoss[] = [];
+  const seen = new Set<number>();
+  const rows = Math.max(f.cores.length, f.dbs.length);
+  for (let i = 0; i < rows; i++) {
+    const coreRaw = (f.cores[i] ?? "").trim();
+    const lossDb = (f.dbs[i] ?? "").trim();
+    if (!coreRaw && !lossDb) continue;
+    const coreNumber = /^\d{1,3}$/.test(coreRaw) ? Number(coreRaw) : NaN;
+    if (!(coreNumber >= 1 && coreNumber <= totalCores)) errors[`losses.${i}`] = "กรุณาเลือก core";
+    else if (!/^\d{1,2}(\.\d{1,2})?$/.test(lossDb)) errors[`losses.${i}`] = "ค่า loss ต้องเป็นตัวเลข 0–99.99 (dB)";
+    else if (seen.has(coreNumber)) errors[`losses.${i}`] = `core ${coreNumber} ซ้ำ`;
+    else {
+      seen.add(coreNumber);
+      losses.push({ coreNumber, lossDb });
+    }
+  }
 
   if (Object.keys(errors).length || !measuredAt) return { ok: false, errors };
-  return { ok: true, data: { coreNumber, measuredAt, lossDb } };
+  return { ok: true, data: { measuredAt, losses } };
+}
+
+/** คำอธิบายไฟล์แนบของเส้นทาง (ไม่บังคับ) */
+export function parseDocTitle(src: Source): Parsed<{ title: string | null }> {
+  const title = orNull(text(src, "title"));
+  if (title && title.length > 200) return { ok: false, errors: { title: "คำอธิบายยาวเกิน 200 ตัวอักษร" } };
+  return { ok: true, data: { title } };
 }

@@ -55,6 +55,9 @@ describe("notificationsForChange", () => {
     const e = ev({ model: "CoreAssignment", op: "update", before: { status: "FREE", coreNumber: 5 }, after: { status: "RESERVED", coreNumber: 5 } });
     expect(notificationsForChange(e, kbt, now)).toHaveLength(2);
     expect(notificationsForChange(e, tech, now)).toEqual([]);
+    // ข้อความเป็นภาษาไทย พร้อมผู้ใช้และเหตุผล
+    const internal = ev({ model: "CoreAssignment", op: "update", before: { status: "FREE", coreNumber: 5 }, after: { status: "PEA_INTERNAL", coreNumber: 5, usedBy: "กฟจ.ตัวอย่าง", statusReason: "SCADA" } });
+    expect(notificationsForChange(internal, kbt, now)[0].payload.text).toBe("กบท. ปรับสถานะ core 5 เป็น กฟภ.ใช้เอง (กฟจ.ตัวอย่าง) — SCADA");
   });
 
   it("สร้าง/ลบ core ว่างที่ไม่ผูกสัญญา (เพิ่ม/ลบช่วงสาย ปรับจำนวน core) → ไม่แจ้งราย core; core ที่ผูกสัญญายังแจ้ง", () => {

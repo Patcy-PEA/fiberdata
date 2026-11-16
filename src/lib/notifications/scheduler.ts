@@ -20,6 +20,7 @@ export async function runScheduledNotifications(now: Date = new Date()) {
         nodeB: true,
         createdAt: true,
         coreAssignments: { select: { lossRecords: { select: { measuredAt: true }, orderBy: { measuredAt: "desc" }, take: 1 } } },
+        documents: { where: { kind: "OTDR_RESULT", measuredAt: { not: null } }, select: { measuredAt: true }, orderBy: { measuredAt: "desc" }, take: 1 },
       },
     }),
   ]);
@@ -37,7 +38,10 @@ export async function runScheduledNotifications(now: Date = new Date()) {
     ),
     ...otdrNotifications(
       segments.map((s) => {
-        const last = s.coreAssignments.flatMap((ca) => ca.lossRecords.map((l) => l.measuredAt)).sort((a, b) => b.getTime() - a.getTime())[0];
+        // ทดสอบล่าสุด = ค่า Loss ราย core หรือไฟล์ผล OTDR (ที่อาจไม่มีค่า Loss) วันที่ล่าสุด
+        const last = [...s.coreAssignments.flatMap((ca) => ca.lossRecords.map((l) => l.measuredAt)), ...s.documents.flatMap((d) => (d.measuredAt ? [d.measuredAt] : []))].sort(
+          (a, b) => b.getTime() - a.getTime(),
+        )[0];
         return { id: s.id, nodeA: s.nodeA, nodeB: s.nodeB, lastTestedAt: last ? last.toISOString().slice(0, 10) : null, createdAt: isoBangkok(s.createdAt) };
       }),
       today,

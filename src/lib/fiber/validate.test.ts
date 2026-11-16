@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseCoreNumbers, parseCoreStatus, parseLoss, parseSegment } from "./validate";
+import { parseCoreNumbers, parseCoreStatus, parseDocTitle, parseOtdr, parseSegment } from "./validate";
 
 const src = (o: Record<string, string>) => ({ get: (k: string) => o[k] });
 const base = { nodeA: "  จุดตัวอย่าง  ก ", nodeB: "จุดตัวอย่าง ข", totalCores: "24", distanceKm: "10.347" };
@@ -39,11 +39,25 @@ describe("parseSegment", () => {
 
 describe("parseCoreStatus", () => {
   it("รับเฉพาะสถานะที่ กบท. ตั้งเองได้", () => {
-    expect(parseCoreStatus(src({ status: "RESERVED" }))).toEqual({ ok: true, data: { status: "RESERVED" } });
-    expect(parseCoreStatus(src({ status: "FREE" })).ok).toBe(true);
-    expect(parseCoreStatus(src({ status: "IN_USE" })).ok).toBe(false);
-    expect(parseCoreStatus(src({ status: "PENDING" })).ok).toBe(false);
+    expect(parseCoreStatus(src({ status: "IN_USE", statusReason: "x" })).ok).toBe(false);
+    expect(parseCoreStatus(src({ status: "PENDING", statusReason: "x" })).ok).toBe(false);
     expect(parseCoreStatus(src({})).ok).toBe(false);
+  });
+  it("ว่าง: ไม่ต้องมีเหตุผล และล้างเหตุผล/ผู้ใช้ที่ส่งมา", () => {
+    expect(parseCoreStatus(src({ status: "FREE", statusReason: "เดิม", usedBy: "เดิม" }))).toEqual({ ok: true, data: { status: "FREE", statusReason: null, usedBy: null } });
+  });
+  it("จอง/ชำรุด: บังคับเหตุผล ไม่เก็บผู้ใช้", () => {
+    expect(parseCoreStatus(src({ status: "RESERVED", statusReason: " " }))).toMatchObject({ ok: false, errors: { statusReason: "กรุณาระบุเหตุผล" } });
+    expect(parseCoreStatus(src({ status: "FAULTY", statusReason: "สายขาดช่วงเสาที่ 12", usedBy: "x" }))).toEqual({ ok: true, data: { status: "FAULTY", statusReason: "สายขาดช่วงเสาที่ 12", usedBy: null } });
+    expect(parseCoreStatus(src({ status: "RESERVED", statusReason: "ก".repeat(501) })).ok).toBe(false);
+  });
+  it("กฟภ.ใช้เอง: บังคับทั้งผู้ใช้และเหตุผล", () => {
+    expect(parseCoreStatus(src({ status: "PEA_INTERNAL", statusReason: "SCADA" }))).toMatchObject({ ok: false, errors: { usedBy: expect.any(String) } });
+    expect(parseCoreStatus(src({ status: "PEA_INTERNAL", usedBy: "กฟจ.ตัวอย่าง" }))).toMatchObject({ ok: false, errors: { statusReason: expect.any(String) } });
+    expect(parseCoreStatus(src({ status: "PEA_INTERNAL", usedBy: " กฟจ.ตัวอย่าง ", statusReason: "สื่อสาร SCADA" }))).toEqual({
+      ok: true,
+      data: { status: "PEA_INTERNAL", statusReason: "สื่อสาร SCADA", usedBy: "กฟจ.ตัวอย่าง" },
+    });
   });
 });
 
@@ -64,16 +78,31 @@ describe("parseCoreNumbers", () => {
   });
 });
 
-describe("parseLoss", () => {
+describe("parseOtdr", () => {
   const today = "2026-11-12";
-  it("วันที่ พ.ศ. → ค.ศ., ค่า loss เก็บเป็น string", () => {
-    expect(parseLoss(src({ coreNumber: "4", measuredAt: "01/11/2569", lossDb: "3.25" }), today)).toEqual({ ok: true, data: { coreNumber: 4, measuredAt: "2026-11-01", lossDb: "3.25" } });
+  const f = (o: Partial<{ measuredAt: string; cores: string[]; dbs: string[] }>) => ({ measuredAt: "01/11/2569", cores: [], dbs: [], ...o });
+  it("วันที่ พ.ศ. → ค.ศ.; ค่า Loss ไม่บังคับ; แถวว่างถูกข้าม", () => {
+    expect(parseOtdr(f({}), today, 24)).toEqual({ ok: true, data: { measuredAt: "2026-11-01", losses: [] } });
+    expect(parseOtdr(f({ cores: ["4", "", "11"], dbs: ["3.25", "", "0.5"] }), today, 24)).toEqual({
+      ok: true,
+      data: { measuredAt: "2026-11-01", losses: [{ coreNumber: 4, lossDb: "3.25" }, { coreNumber: 11, lossDb: "0.5" }] },
+    });
   });
-  it("ข้อผิดพลาด: วันที่อนาคต / รูปแบบวันที่ / ค่า loss / ไม่เลือก core", () => {
-    expect(parseLoss(src({ coreNumber: "4", measuredAt: "13/11/2569", lossDb: "3" }), today)).toMatchObject({ ok: false, errors: { measuredAt: "วันที่ทดสอบต้องไม่เกินวันนี้" } });
-    expect(parseLoss(src({ coreNumber: "4", measuredAt: "2026-11-01", lossDb: "3" }), today).ok).toBe(false);
-    expect(parseLoss(src({ coreNumber: "4", measuredAt: "01/11/2569", lossDb: "-1" }), today).ok).toBe(false);
-    expect(parseLoss(src({ coreNumber: "4", measuredAt: "01/11/2569", lossDb: "3.255" }), today).ok).toBe(false);
-    expect(parseLoss(src({ measuredAt: "01/11/2569", lossDb: "3" }), today)).toMatchObject({ ok: false, errors: { coreNumber: expect.any(String) } });
+  it("ข้อผิดพลาด: วันที่อนาคต/รูปแบบผิด, core นอกช่วง, ค่า loss ผิด, core ซ้ำ (ราย path losses.i)", () => {
+    expect(parseOtdr(f({ measuredAt: "13/11/2569" }), today, 24)).toMatchObject({ ok: false, errors: { measuredAt: "วันที่ทดสอบต้องไม่เกินวันนี้" } });
+    expect(parseOtdr(f({ measuredAt: "2026-11-01" }), today, 24).ok).toBe(false);
+    expect(parseOtdr(f({ measuredAt: "" }), today, 24)).toMatchObject({ ok: false, errors: { measuredAt: "กรุณาระบุวันที่ทดสอบ" } });
+    expect(parseOtdr(f({ cores: ["25"], dbs: ["1"] }), today, 24)).toMatchObject({ ok: false, errors: { "losses.0": expect.any(String) } });
+    expect(parseOtdr(f({ cores: ["4"], dbs: ["3.255"] }), today, 24)).toMatchObject({ ok: false, errors: { "losses.0": expect.any(String) } });
+    expect(parseOtdr(f({ cores: ["4"], dbs: [""] }), today, 24).ok).toBe(false);
+    expect(parseOtdr(f({ cores: ["4", "4"], dbs: ["1", "2"] }), today, 24)).toMatchObject({ ok: false, errors: { "losses.1": "core 4 ซ้ำ" } });
+  });
+});
+
+describe("parseDocTitle", () => {
+  it("ไม่บังคับ ยาวไม่เกิน 200", () => {
+    expect(parseDocTitle(src({}))).toEqual({ ok: true, data: { title: null } });
+    expect(parseDocTitle(src({ title: " รูปเสา  ต้นที่ 12 " }))).toEqual({ ok: true, data: { title: "รูปเสา ต้นที่ 12" } });
+    expect(parseDocTitle(src({ title: "ก".repeat(201) })).ok).toBe(false);
   });
 });

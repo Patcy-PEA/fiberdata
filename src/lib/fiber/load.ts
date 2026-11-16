@@ -74,6 +74,10 @@ export type CoreCell = {
   /** สัญญาที่ใช้ core นี้ (ถ้าผูกกับรายการบริการ) */
   holder: Holder | null;
   lastLoss: { measuredAt: string; lossDb: string } | null;
+  /** เหตุผลของสถานะที่ กบท. ตั้งเอง */
+  statusReason: string | null;
+  /** ผู้ใช้ core เมื่อ กฟภ.ใช้เอง */
+  usedBy: string | null;
 };
 
 /** core ของรายการบริการ 1 รายการบนเส้นทางนี้: เลขที่ระบุแล้ว + จำนวนที่ยังรอระบุ */
@@ -91,6 +95,12 @@ export type ContractUse = {
   sharedWith: string[];
 };
 
+export type SegmentFile = { id: string; title: string | null; fileName: string; mimeType: string | null; sizeBytes: number | null; uploadedAt: Date };
+
+/** ผลทดสอบ OTDR 1 ครั้ง = ไฟล์ + วันที่ทดสอบ + ค่า Loss ราย core ที่บันทึกพร้อมไฟล์ */
+export type OtdrTest = { documentId: string; fileName: string; mimeType: string | null; measuredAt: string | null; uploadedAt: Date; losses: { coreNumber: number; lossDb: string }[] };
+
+/** ค่า Loss ที่บันทึกโดยไม่มีไฟล์ (ข้อมูลเดิม) */
 export type LossRow = { id: string; coreNumber: number; measuredAt: string; lossDb: string };
 
 export type SegmentDetail = {
@@ -112,6 +122,9 @@ export type SegmentDetail = {
   cells: CoreCell[];
   lines: LineCores[];
   contracts: ContractUse[];
+  /** ไฟล์เอกสาร/รูปที่เกี่ยวข้อง (ไม่รวมผล OTDR) */
+  files: SegmentFile[];
+  otdr: OtdrTest[];
   loss: LossRow[];
   /** จำนวนรายการบริการในสัญญา (ทุกฉบับแก้ไข) ที่อ้างเส้นทางนี้ — มากกว่า 0 ลบเส้นทางไม่ได้ */
   lineItemCount: number;
@@ -126,8 +139,12 @@ export async function getSegment(id: string): Promise<SegmentDetail | null> {
         orderBy: { coreNumber: "asc" },
         include: {
           serviceLineItem: { select: { id: true, serviceType: true, phase: { select: { revision: contractOfLine } } } },
-          lossRecords: { orderBy: [{ measuredAt: "desc" }, { createdAt: "desc" }], select: { id: true, measuredAt: true, lossDb: true } },
+          lossRecords: { orderBy: [{ measuredAt: "desc" }, { createdAt: "desc" }], select: { id: true, measuredAt: true, lossDb: true, documentId: true } },
         },
+      },
+      documents: {
+        orderBy: [{ measuredAt: "desc" }, { uploadedAt: "desc" }],
+        include: { lossRecords: { select: { lossDb: true, coreAssignment: { select: { coreNumber: true } } } } },
       },
       lineItems: { select: { phase: { select: { revision: contractOfLine } }, sharePartners: { select: { customer: { select: { companyName: true } } } } } },
     },
@@ -177,8 +194,10 @@ export async function getSegment(id: string): Promise<SegmentDetail | null> {
       status: a.status,
       holder,
       lastLoss: last ? { measuredAt: fromDbDate(last.measuredAt), lossDb: last.lossDb.toString() } : null,
+      statusReason: a.statusReason,
+      usedBy: a.usedBy,
     });
-    for (const l of a.lossRecords) loss.push({ id: l.id, coreNumber: a.coreNumber, measuredAt: fromDbDate(l.measuredAt), lossDb: l.lossDb.toString() });
+    for (const l of a.lossRecords) if (!l.documentId) loss.push({ id: l.id, coreNumber: a.coreNumber, measuredAt: fromDbDate(l.measuredAt), lossDb: l.lossDb.toString() });
   }
 
   return {
@@ -198,9 +217,23 @@ export async function getSegment(id: string): Promise<SegmentDetail | null> {
     updatedAt: s.updatedAt,
     counts: countCores(s.totalCores, s.coreAssignments),
     // core ที่ไม่มีแถวในฐานข้อมูล (ข้อมูลไม่ครบ) แสดงเป็นว่าง
-    cells: Array.from({ length: s.totalCores }, (_, i) => cells.get(i + 1) ?? { number: i + 1, status: "FREE" as const, holder: null, lastLoss: null }),
+    cells: Array.from({ length: s.totalCores }, (_, i) => cells.get(i + 1) ?? { number: i + 1, status: "FREE" as const, holder: null, lastLoss: null, statusReason: null, usedBy: null }),
     lines: [...lines.values()].map((l) => ({ ...l, numbers: l.numbers.sort((a, b) => a - b) })).sort((a, b) => byThai(a.contractNo, b.contractNo)),
     contracts: [...contracts.values()].map((c) => ({ ...c, numbers: c.numbers.sort((a, b) => a - b), sharedWith: c.sharedWith.sort(byThai) })).sort((a, b) => byThai(a.contractNo, b.contractNo)),
+    files: s.documents
+      .filter((d) => d.kind !== "OTDR_RESULT")
+      .map((d) => ({ id: d.id, title: d.title, fileName: d.fileName, mimeType: d.mimeType, sizeBytes: d.sizeBytes, uploadedAt: d.uploadedAt }))
+      .sort((a, b) => b.uploadedAt.getTime() - a.uploadedAt.getTime()),
+    otdr: s.documents
+      .filter((d) => d.kind === "OTDR_RESULT")
+      .map((d) => ({
+        documentId: d.id,
+        fileName: d.fileName,
+        mimeType: d.mimeType,
+        measuredAt: d.measuredAt ? fromDbDate(d.measuredAt) : null,
+        uploadedAt: d.uploadedAt,
+        losses: d.lossRecords.flatMap((l) => (l.coreAssignment.coreNumber == null ? [] : [{ coreNumber: l.coreAssignment.coreNumber, lossDb: l.lossDb.toString() }])).sort((a, b) => a.coreNumber - b.coreNumber),
+      })),
     loss: loss.sort((a, b) => b.measuredAt.localeCompare(a.measuredAt) || a.coreNumber - b.coreNumber),
     lineItemCount: s.lineItems.length,
   };

@@ -380,6 +380,10 @@ model CoreAssignment {
   status            CoreStatus       @default(FREE)
   serviceLineItemId String?
   serviceLineItem   ServiceLineItem? @relation(fields: [serviceLineItemId], references: [id])
+  /// เหตุผลของสถานะที่ กบท. ตั้งเอง (จอง / กฟภ.ใช้เอง / ชำรุด) — บังคับทุกสถานะยกเว้นว่าง
+  statusReason      String?
+  /// ผู้ใช้ core เมื่อสถานะ กฟภ.ใช้เอง (หน่วยงาน/ผู้รับผิดชอบ)
+  usedBy            String?
   updatedAt         DateTime         @updatedAt
 
   lossRecords CoreLossRecord[]
@@ -541,6 +545,8 @@ model Document {
   sizeBytes  Int?
   uploadedBy String
   uploadedAt DateTime     @default(now())
+  /// วันที่ทดสอบ — ใช้กับผล OTDR (kind = OTDR_RESULT) นับรอบทดสอบถัดไป
+  measuredAt DateTime?    @db.Date
 
   customerId     String?
   customer       Customer?         @relation(fields: [customerId], references: [id])
@@ -557,4 +563,5 @@ model Document {
 
   @@index([contractId])
   @@index([revisionId])
+  @@index([fiberSegmentId])
 }

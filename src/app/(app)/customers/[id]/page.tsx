@@ -23,6 +23,9 @@ export const metadata: Metadata = { title: "คู่สัญญา · Fiber Da
 
 const CABLE_LABEL: Record<string, string> = { ADSS: "ADSS", FIG8: "Fig-8", OPGW: "OPGW", SUBMARINE: "Submarine" };
 const card = "rounded-card border border-border bg-card shadow-card";
+/** แถวในรายการที่กดไปหน้าอื่นได้ */
+const rowLink =
+  "flex flex-wrap items-start gap-x-4 gap-y-2 px-5 py-4 outline-none transition-colors hover:bg-brand-purple-soft/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
 
 function BackLink() {
   return (
@@ -115,30 +118,32 @@ function Contracts({ rows, companyName }: { rows: ContractRow[]; companyName: st
       ) : (
         <ul className="divide-y divide-divider">
           {rows.map((k) => (
-            <li key={k.id} className="flex flex-wrap items-start gap-x-4 gap-y-2 px-5 py-4">
-              <div className="min-w-0 flex-1 basis-56">
-                <p className="font-semibold text-primary">
-                  {k.contractNo}
-                  {k.revisionNo > 0 && <span className="ml-2 text-sm font-normal text-ink-muted">แก้ไขครั้งที่ {k.revisionNo}</span>}
-                </p>
-                <p className="truncate text-sm text-ink-muted">{companyName}</p>
-                <p className="mt-1 text-sm text-ink-muted tabular-nums">
-                  {k.startDate ? `${formatDmyBE(k.startDate)} – ${formatDmyBE(k.endDate)}` : k.endDate ? `สิ้นสุด ${formatDmyBE(k.endDate)}` : "ยังไม่ระบุระยะเวลาสัญญา"}
-                </p>
-              </div>
-              <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:flex-col sm:items-end sm:text-right">
-                <ContractStatusBadge status={k.status} />
-                <p className="text-sm">
-                  {k.monthlyTotal ? (
-                    <>
-                      <span className="font-semibold text-primary tabular-nums">{formatBaht(k.monthlyTotal)}</span>
-                      <span className="text-ink-muted"> บาท/เดือน</span>
-                    </>
-                  ) : (
-                    <Empty>ยังไม่มีรายการบริการ</Empty>
-                  )}
-                </p>
-              </div>
+            <li key={k.id}>
+              <Link href={`/contracts/${k.id}`} className={rowLink}>
+                <div className="min-w-0 flex-1 basis-56">
+                  <p className="font-semibold text-primary">
+                    {k.contractNo}
+                    {k.revisionNo > 0 && <span className="ml-2 text-sm font-normal text-ink-muted">แก้ไขครั้งที่ {k.revisionNo}</span>}
+                  </p>
+                  <p className="truncate text-sm text-ink-muted">{companyName}</p>
+                  <p className="mt-1 text-sm text-ink-muted tabular-nums">
+                    {k.startDate ? `${formatDmyBE(k.startDate)} – ${formatDmyBE(k.endDate)}` : k.endDate ? `สิ้นสุด ${formatDmyBE(k.endDate)}` : "ยังไม่ระบุระยะเวลาสัญญา"}
+                  </p>
+                </div>
+                <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:flex-col sm:items-end sm:text-right">
+                  <ContractStatusBadge status={k.status} />
+                  <p className="text-sm">
+                    {k.monthlyTotal ? (
+                      <>
+                        <span className="font-semibold text-primary tabular-nums">{formatBaht(k.monthlyTotal)}</span>
+                        <span className="text-ink-muted"> บาท/เดือน</span>
+                      </>
+                    ) : (
+                      <Empty>ยังไม่มีรายการบริการ</Empty>
+                    )}
+                  </p>
+                </div>
+              </Link>
             </li>
           ))}
         </ul>
@@ -161,30 +166,32 @@ function Routes({ rows }: { rows: SegmentRow[] }) {
       ) : (
         <ul className="divide-y divide-divider">
           {rows.map((s) => (
-            <li key={s.id} className="flex flex-wrap items-start gap-x-4 gap-y-2 px-5 py-4">
-              <div className="min-w-0 flex-1 basis-56">
-                <p className="font-medium break-words">
-                  {s.nodeA} <span className="text-ink-subtle">→</span> {s.nodeB}
-                </p>
-                <p className="mt-1 text-sm text-ink-muted">
-                  {[s.cableType && CABLE_LABEL[s.cableType], `${Number(s.distanceKm).toLocaleString("en-US", { maximumFractionDigits: 3 })} km`, s.contractNos.join(", ")]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </p>
-              </div>
-              <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:flex-col sm:items-end sm:text-right">
-                {s.region && <RegionBadge region={s.region} />}
-                <p className="text-sm tabular-nums">
-                  {s.cores ? (
-                    <>
-                      <span className="font-semibold text-primary">{s.cores}</span>
-                      <span className="text-ink-muted"> / {s.totalCores} core</span>
-                    </>
-                  ) : (
-                    <span className="text-ink-muted">{s.totalCores} core</span>
-                  )}
-                </p>
-              </div>
+            <li key={s.id}>
+              <Link href={`/fiber/${s.id}`} className={rowLink}>
+                <div className="min-w-0 flex-1 basis-56">
+                  <p className="font-medium break-words">
+                    {s.nodeA} <span className="text-ink-subtle">→</span> {s.nodeB}
+                  </p>
+                  <p className="mt-1 text-sm text-ink-muted">
+                    {[s.cableType && CABLE_LABEL[s.cableType], `${Number(s.distanceKm).toLocaleString("en-US", { maximumFractionDigits: 3 })} km`, s.contractNos.join(", ")]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </p>
+                </div>
+                <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:flex-col sm:items-end sm:text-right">
+                  {s.region && <RegionBadge region={s.region} />}
+                  <p className="text-sm tabular-nums">
+                    {s.cores ? (
+                      <>
+                        <span className="font-semibold text-primary">{s.cores}</span>
+                        <span className="text-ink-muted"> / {s.totalCores} core</span>
+                      </>
+                    ) : (
+                      <span className="text-ink-muted">{s.totalCores} core</span>
+                    )}
+                  </p>
+                </div>
+              </Link>
             </li>
           ))}
         </ul>

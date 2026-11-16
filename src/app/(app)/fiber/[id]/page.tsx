@@ -10,6 +10,7 @@ import { CORE_DOT, CoreBar } from "@/components/fiber/core-tone";
 import { DeleteSegment } from "@/components/fiber/delete-segment";
 import { LineCoresPanel } from "@/components/fiber/line-cores";
 import { LossHistory } from "@/components/fiber/loss-history";
+import { SegmentFiles } from "@/components/fiber/segment-files";
 import { DetailSkeleton } from "@/components/fiber/skeleton";
 import { PageHeader } from "@/components/shell/page-header";
 import { buttonVariants } from "@/components/ui/button";
@@ -193,10 +194,11 @@ async function SegmentContent({ params }: { params: PageProps<"/fiber/[id]">["pa
                 <LineCoresPanel segmentId={s.id} lines={s.lines} cells={s.cells} canAssign={isTech} />
               </div>
             </section>
-            <LossHistory segmentId={s.id} route={route} loss={s.loss} totalCores={s.totalCores} canRecord={isTech} />
+            <LossHistory segmentId={s.id} route={route} otdr={s.otdr} loss={s.loss} totalCores={s.totalCores} canRecord={isTech} />
           </div>
           <div className="flex min-w-0 flex-col gap-5">
             <Contracts rows={s.contracts} />
+            <SegmentFiles segmentId={s.id} route={route} files={s.files} canEdit={isKbt} />
             <SegmentInfo s={s} />
             {isKbt && <DeleteSegment action={deleteSegment.bind(null, s.id)} route={route} lineItemCount={s.lineItemCount} />}
           </div>

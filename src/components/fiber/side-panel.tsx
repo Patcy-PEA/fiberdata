@@ -1,7 +1,7 @@
 "use client";
 
 import { X } from "lucide-react";
-import type { ReactNode } from "react";
+import { startTransition, type FormEvent, type ReactNode } from "react";
 import { Sheet, SheetClose, SheetContent, SheetTitle } from "@/components/ui/sheet";
 
 /** แผงเลื่อนจากขวา 440px (แบบเดียวกับแผงผู้ประสานงานในหน้าคู่สัญญา) — children เป็น body + footer ของแผง */
@@ -33,3 +33,13 @@ export function SidePanel({ open, onClose, eyebrow, title, children }: { open: b
 
 export const panelBody = "flex flex-1 flex-col gap-5 overflow-y-auto px-6 py-5";
 export const panelFooter = "flex justify-end gap-2 border-t border-divider px-6 py-4";
+
+/**
+ * ส่งฟอร์มเข้า action ของ useActionState โดยไม่รีเซ็ตฟอร์ม (form action ของ React รีเซ็ตทุกครั้ง)
+ * — ส่งไม่ผ่านแล้วตัวเลือก/ไฟล์ที่เลือกไว้ยังอยู่ ไม่ต้องเลือกใหม่
+ */
+export const keepValues = (action: (fd: FormData) => void) => (e: FormEvent<HTMLFormElement>) => {
+  e.preventDefault();
+  const fd = new FormData(e.currentTarget);
+  startTransition(() => action(fd));
+};

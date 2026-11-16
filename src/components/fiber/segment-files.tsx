@@ -1,8 +1,8 @@
 "use client";
 
-import { Paperclip, Trash2 } from "lucide-react";
+import { Eye, Paperclip, Pencil, Trash2 } from "lucide-react";
 import { useActionState, useEffect, useState } from "react";
-import { attachSegmentFile, deleteSegmentFile, type FormState } from "@/app/(app)/fiber/actions";
+import { attachSegmentFile, deleteSegmentFile, type FormState, updateSegmentFile } from "@/app/(app)/fiber/actions";
 import { ConfirmDelete } from "@/components/customers/confirm-delete";
 import { Field, fieldProps, FormMessage, inputCls } from "@/components/customers/form-bits";
 import { buttonVariants } from "@/components/ui/button";
@@ -14,8 +14,13 @@ import { ACCEPT, docUrl, FILE_HINT, FileThumb, formatSize } from "./file-bits";
 import { keepValues, panelBody, panelFooter, SidePanel } from "./side-panel";
 
 /** ไฟล์เอกสาร/รูปที่เกี่ยวข้องกับเส้นทาง — ทุกคนเปิดดูได้, แนบ/ลบได้เฉพาะ กบท. */
+/** ปุ่มไอคอนท้ายแถวไฟล์ (ดู / แก้ไข / ลบ) ขนาดเดียวกัน */
+const iconBtn =
+  "inline-flex size-10 shrink-0 items-center justify-center rounded-control text-ink-muted outline-none hover:bg-brand-purple-soft hover:text-primary focus-visible:ring-2 focus-visible:ring-ring";
+
 export function SegmentFiles({ segmentId, route, files, canEdit }: { segmentId: string; route: string; files: SegmentFile[]; canEdit: boolean }) {
   const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<SegmentFile | null>(null);
 
   return (
     <section aria-labelledby="files-title" className="rounded-card border border-border bg-card shadow-card">
@@ -53,15 +58,30 @@ export function SegmentFiles({ segmentId, route, files, canEdit }: { segmentId: 
                   </span>
                 </span>
               </a>
+              <a
+                href={docUrl(f.id)}
+                target="_blank"
+                rel="noopener"
+                aria-label={`ดูไฟล์ ${f.title ?? f.fileName}`}
+                title="ดูไฟล์"
+                className={iconBtn}
+              >
+                <Eye className="size-4" aria-hidden="true" />
+              </a>
               {canEdit && (
-                <ConfirmDelete
-                  action={deleteSegmentFile.bind(null, segmentId, f.id)}
-                  title="ลบไฟล์แนบ?"
-                  description={`ลบ ${f.title ?? f.fileName} ออกจากเส้นทางนี้ — ประวัติการลบจะถูกบันทึกไว้`}
-                  triggerLabel={`ลบไฟล์ ${f.title ?? f.fileName}`}
-                  triggerClassName="inline-flex size-10 shrink-0 items-center justify-center rounded-control text-ink-muted outline-none hover:bg-danger/5 hover:text-danger focus-visible:ring-2 focus-visible:ring-ring"
-                  trigger={<Trash2 className="size-4" aria-hidden="true" />}
-                />
+                <>
+                  <button type="button" onClick={() => setEditing(f)} aria-label={`แก้ไขไฟล์ ${f.title ?? f.fileName}`} title="แก้ไขคำอธิบาย" className={iconBtn}>
+                    <Pencil className="size-4" aria-hidden="true" />
+                  </button>
+                  <ConfirmDelete
+                    action={deleteSegmentFile.bind(null, segmentId, f.id)}
+                    title="ลบไฟล์แนบ?"
+                    description={`ลบ ${f.title ?? f.fileName} ออกจากเส้นทางนี้ — ประวัติการลบจะถูกบันทึกไว้`}
+                    triggerLabel={`ลบไฟล์ ${f.title ?? f.fileName}`}
+                    triggerClassName={iconBtn}
+                    trigger={<Trash2 className="size-4" aria-hidden="true" />}
+                  />
+                </>
               )}
             </li>
           ))}
@@ -69,11 +89,44 @@ export function SegmentFiles({ segmentId, route, files, canEdit }: { segmentId: 
       )}
 
       {canEdit && (
-        <SidePanel open={open} onClose={() => setOpen(false)} eyebrow={route} title="แนบไฟล์">
-          {open && <AttachForm segmentId={segmentId} onDone={() => setOpen(false)} />}
-        </SidePanel>
+        <>
+          <SidePanel open={open} onClose={() => setOpen(false)} eyebrow={route} title="แนบไฟล์">
+            {open && <AttachForm segmentId={segmentId} onDone={() => setOpen(false)} />}
+          </SidePanel>
+          <SidePanel open={editing !== null} onClose={() => setEditing(null)} eyebrow={route} title="แก้ไขคำอธิบายไฟล์">
+            {editing && <EditForm key={editing.id} segmentId={segmentId} file={editing} onDone={() => setEditing(null)} />}
+          </SidePanel>
+        </>
       )}
     </section>
+  );
+}
+
+function EditForm({ segmentId, file, onDone }: { segmentId: string; file: SegmentFile; onDone: () => void }) {
+  const [state, formAction, pending] = useActionState<FormState, FormData>(updateSegmentFile.bind(null, segmentId, file.id), {});
+  const [title, setTitle] = useState(file.title ?? "");
+  const e = state.errors ?? {};
+
+  useEffect(() => {
+    if (state.ok) onDone();
+  }, [state, onDone]);
+
+  return (
+    <form onSubmit={keepValues(formAction)} noValidate className="flex min-h-0 flex-1 flex-col">
+      <div className={panelBody}>
+        <FormMessage message={state.message} />
+        <p className="text-sm break-words text-ink-muted">ไฟล์: {file.fileName} · แก้ได้เฉพาะคำอธิบาย ไฟล์เดิมไม่เปลี่ยน</p>
+        <Field id="title" label="คำอธิบาย" hint="เช่น แบบแนวสาย, รูปจุดต่อ, หนังสืออนุมัติ" error={e.title}>
+          <input {...fieldProps("title", e.title, "เช่น แบบแนวสาย, รูปจุดต่อ, หนังสืออนุมัติ")} value={title} onChange={(x) => setTitle(x.target.value)} maxLength={200} className={cn(inputCls, "h-11")} />
+        </Field>
+      </div>
+      <div className={panelFooter}>
+        <SheetClose className={buttonVariants({ variant: "outline", size: "lg" })}>ยกเลิก</SheetClose>
+        <button type="submit" disabled={pending} className={buttonVariants({ size: "lg" })}>
+          {pending ? "กำลังบันทึก…" : "บันทึก"}
+        </button>
+      </div>
+    </form>
   );
 }
 

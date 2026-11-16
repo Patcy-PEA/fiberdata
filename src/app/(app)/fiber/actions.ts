@@ -18,6 +18,7 @@ import {
   deleteSegmentFileTx,
   deleteSegmentTx,
   setCoreStatusTx,
+  updateSegmentFileTx,
   updateSegmentTx,
   type Saved,
 } from "@/lib/fiber/save";
@@ -181,6 +182,21 @@ export async function attachSegmentFile(segmentId: string, _prev: FormState, fd:
     await removeFile(stored.upload.key);
     return stateOf(result, fd);
   }
+  refresh();
+  return { ok: true };
+}
+
+/** กบท. แก้คำอธิบายของไฟล์แนบ (ไฟล์เดิมไม่เปลี่ยน) */
+export async function updateSegmentFile(segmentId: string, documentId: string, _prev: FormState, fd: FormData): Promise<FormState> {
+  const actor = await actorOf("KBT");
+  if (!actor) return KBT_ONLY;
+  const parsed = parseDocTitle(fd);
+  if (!parsed.ok) return { errors: parsed.errors, values: valuesOf(fd) };
+
+  const result = await auditedTransaction({ ...actor, reason: "แก้คำอธิบายไฟล์แนบของเส้นทาง" }, (tx) => updateSegmentFileTx(tx, segmentId, documentId, parsed.data.title)).catch(
+    logged("updateSegmentFile"),
+  );
+  if (!result || !("ok" in result)) return stateOf(result, fd);
   refresh();
   return { ok: true };
 }

@@ -170,6 +170,14 @@ export async function deleteSegmentFileTx(tx: TX, segmentId: string, documentId:
   return { ok: true, fileKey: doc.fileKey };
 }
 
+/** กบท. แก้คำอธิบายของไฟล์แนบของเส้นทาง (ไม่ใช่ผล OTDR; ไฟล์เองไม่เปลี่ยน) — บันทึก audit อัตโนมัติจาก extension */
+export async function updateSegmentFileTx(tx: TX, segmentId: string, documentId: string, title: string | null): Promise<Saved> {
+  const doc = await tx.document.findUnique({ where: { id: documentId }, select: { fiberSegmentId: true, kind: true } });
+  if (!doc || doc.fiberSegmentId !== segmentId || doc.kind === "OTDR_RESULT") return { message: "ไม่พบไฟล์นี้ อาจถูกลบไปแล้ว" };
+  await tx.document.update({ where: { id: documentId }, data: { title } });
+  return { ok: true };
+}
+
 /** ลบค่า Loss ที่บันทึกไว้โดยไม่มีไฟล์ (ข้อมูลเดิม) — ต้องเป็นของเส้นทางนี้ */
 export async function deleteLossTx(tx: TX, segmentId: string, lossId: string): Promise<Saved> {
   const hit = await tx.coreLossRecord.findUnique({ where: { id: lossId }, select: { coreAssignment: { select: { segmentId: true } } } });

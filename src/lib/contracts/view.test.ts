@@ -136,6 +136,10 @@ describe("groupServices", () => {
     const g = groupServices(phase(1, null, null, "94219.80", lines), null, "c1");
     expect(g.groups[0].maintenance).toBeNull();
   });
+  it("lump-sum lines without rate don't hide the group rateLabel", () => {
+    const lines = [ln("DARK_FIBER", "A", "B", 2, 5, 1100, "11000.00"), ln("DARK_FIBER", "ค่าบำรุงรักษา", null, null, null, null, "11750.00")];
+    expect(groupServices(phase(1, null, null, "22750.00", lines), null, "c1").groups[0].rateLabel).toBe("1,100 บาท/core/km/เดือน");
+  });
   it("mixed DF rates give null rateLabel", () => {
     const lines = [ln("DARK_FIBER", "A", "B", 1, 1, 1100, "1100.00"), ln("DARK_FIBER", "C", "D", 1, 1, 1200, "1200.00")];
     expect(groupServices(phase(1, null, null, "2300.00", lines), null, "c1").groups[0].rateLabel).toBeNull();

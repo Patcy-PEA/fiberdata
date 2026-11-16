@@ -126,9 +126,11 @@ export function serviceHref(l: LineItemRow, contractId: string): string {
 }
 
 function rateLabelOf(kind: ServiceGroupKind, lines: LineItemRow[]): string | null {
-  if (!lines.length || lines.some((l) => l.rate == null)) return null;
-  const first = D(lines[0].rate!);
-  if (!lines.every((l) => D(l.rate!).eq(first))) return null;
+  // รายการเหมาจ่ายที่ไม่มีอัตรา (เช่น ค่าบำรุงรักษาขั้นต่ำที่บันทึกเป็นรายการ) ไม่นับ — ดูเฉพาะรายการที่มีอัตรา
+  const rated = lines.filter((l) => l.rate != null);
+  if (!rated.length) return null;
+  const first = D(rated[0].rate!);
+  if (!rated.every((l) => D(l.rate!).eq(first))) return null;
   return `${bahtLabel(first.toString())} บาท/${RATE_UNIT[kind]}/เดือน`;
 }
 

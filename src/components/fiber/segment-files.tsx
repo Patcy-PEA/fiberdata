@@ -1,6 +1,7 @@
 "use client";
 
 import { Eye, Paperclip, Pencil, Trash2 } from "lucide-react";
+import Link from "next/link";
 import { useActionState, useEffect, useState } from "react";
 import { attachSegmentFile, deleteSegmentFile, type FormState, updateSegmentFile } from "@/app/(app)/fiber/actions";
 import { ConfirmDelete } from "@/components/customers/confirm-delete";
@@ -58,16 +59,9 @@ export function SegmentFiles({ segmentId, route, files, canEdit }: { segmentId: 
                   </span>
                 </span>
               </a>
-              <a
-                href={docUrl(f.id)}
-                target="_blank"
-                rel="noopener"
-                aria-label={`ดูไฟล์ ${f.title ?? f.fileName}`}
-                title="ดูไฟล์"
-                className={iconBtn}
-              >
+              <Link href={`/fiber/${segmentId}/files/${f.id}`} aria-label={`ดูไฟล์ ${f.title ?? f.fileName}`} title="ดูไฟล์" className={iconBtn}>
                 <Eye className="size-4" aria-hidden="true" />
-              </a>
+              </Link>
               {canEdit && (
                 <>
                   <button type="button" onClick={() => setEditing(f)} aria-label={`แก้ไขไฟล์ ${f.title ?? f.fileName}`} title="แก้ไขคำอธิบาย" className={iconBtn}>

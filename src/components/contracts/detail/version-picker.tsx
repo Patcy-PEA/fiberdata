@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronDown, ChevronLeft, Plus } from "lucide-react";
+import { Check, ChevronDown, Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
@@ -58,7 +58,6 @@ export function VersionPicker({
   const [pending, startTransition] = useTransition();
   const list = [...revisions].sort((a, b) => b.revisionNo - a.revisionNo);
   const current = list.find((r) => r.revisionNo === selected) ?? list[0];
-  const older = list.find((r) => r.revisionNo < selected);
   const notEffective = selected !== effective.revisionNo;
 
   const go = (rev: number | null) =>
@@ -111,21 +110,10 @@ export function VersionPicker({
           })}
         </DropdownMenuContent>
       </DropdownMenu>
-      <button
-        type="button"
-        disabled={!older}
-        onClick={() => older && go(older.revisionNo)}
-        className={buttonVariants({ variant: "outline" })}
-      >
-        <ChevronLeft aria-hidden="true" /> ครั้งก่อน
-      </button>
       {notEffective && (
-        <>
-          <span className="text-sm font-medium text-primary">ไม่ใช่ฉบับที่มีผลอยู่</span>
-          <button type="button" onClick={() => go(null)} className={buttonVariants({ variant: "outline" })}>
-            กลับไปฉบับปัจจุบัน
-          </button>
-        </>
+        <button type="button" onClick={() => go(null)} className={buttonVariants({ variant: "outline" })}>
+          กลับไปฉบับปัจจุบัน
+        </button>
       )}
       <span className="ml-auto text-sm text-ink-subtle">ทั้งหมด {list.length} ฉบับ</span>
       {canAdd && (

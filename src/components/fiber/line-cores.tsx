@@ -16,7 +16,7 @@ import { panelBody, panelFooter, SidePanel } from "./side-panel";
 
 /**
  * กล่อง "รอระบุ" — core ที่สัญญาขอแล้วแต่ยังไม่ระบุเลข แสดงแยกจาก "ว่าง" พร้อมชื่อบริษัทและจำนวน core (REQUIREMENTS §3)
- * กบข./กดส. ระบุ/แก้เลข core จริงของแต่ละรายการได้จากที่นี่ (REQUIREMENTS §2)
+ * กบท. และ กบข./กดส. ระบุ/แก้เลข core จริงของแต่ละรายการได้จากที่นี่ (REQUIREMENTS §2)
  */
 export function LineCoresPanel({ segmentId, lines, cells, canAssign }: { segmentId: string; lines: LineCores[]; cells: CoreCell[]; canAssign: boolean }) {
   const [openId, setOpenId] = useState<string | null>(null);

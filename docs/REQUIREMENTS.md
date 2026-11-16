@@ -25,7 +25,7 @@
 | สร้าง/แก้ไข/ลบสัญญาและการแก้ไขเพิ่มเติม | ✓ | ดู | ดู |
 | เพิ่ม/แก้ไข/ลบเส้นทาง Fiber, วงจร Bandwidth, ตู้, ท่อ | ✓ | ดู | ดู |
 | กำหนดสถานะ core รายแกน (ว่าง/จอง/ใช้งาน) | ✓ | ดู | ดู |
-| ระบุหมายเลข core ที่ใช้งานจริงต่อสัญญา | ดู | ✓ | ดู |
+| ระบุหมายเลข core ที่ใช้งานจริงต่อสัญญา | ✓ | ✓ | ดู |
 | บันทึกผลทดสอบ OTDR/NMS และแจ้งขัดข้อง | ดู | ✓ | ดู |
 | ตั้งค่าตารางอัตราค่าบริการ | ✓ | – | ดู |
 | จัดการข้อมูลลูกค้า (CRUD, ผู้ประสานงาน, ที่อยู่) | ✓ | ดู | ดู |
@@ -46,7 +46,7 @@
 - **ServiceLineItem**: phase_id, service_type (DARK_FIBER / SUBMARINE / OPGW / WAVELENGTH / BANDWIDTH / SITE / CONDUIT), origin, destination, quantity (core / Mbps / วงจร / ตู้ / ท่อย่อย), core_numbers (int[] ถ้ามี), distance_km, rate, monthly_amount
 - **FiberSegment**: node_a, node_b, cable_type (ADSS/Fig-8/OPGW/Submarine), fiber_standard (G.652D/G.655...), total_cores (ปกติ 24), distance_km, region_code, province, district
 - **CoreAssignment**: segment_id, core_number (1..total_cores), status (`PENDING` รอระบุ / `FREE` ว่าง / `RESERVED` จอง / `IN_USE` ใช้งาน / `PEA_INTERNAL` กฟภ.ใช้เอง / `FAULTY` ชำรุด), service_line_item_id?, loss_history[] (date, dB, file)
-  - สร้างรายการบริการใหม่ → ระบบสร้าง CoreAssignment สถานะ `PENDING` ตามจำนวน core แล้ว กบข./กดส. ระบุเลข core จริงภายหลัง
+  - สร้างรายการบริการใหม่ → ระบบสร้าง CoreAssignment สถานะ `PENDING` ตามจำนวน core แล้ว กบข./กดส. หรือ กบท. ระบุเลข core จริงภายหลัง
   - การแสดงผล: core `PENDING` **ห้ามนับรวมกับ "ว่าง"** — แสดงแยกเป็นกล่อง "รอระบุ" พร้อมชื่อบริษัทและจำนวน core
 - **RouteCostShare**: segment_id/route, service_line_item_id, share_ratio — เส้นทางร่วม 2-3 ราย **หารเท่ากันตามจำนวนผู้ใช้** (2 ราย = 50%, 3 ราย = 33.33%)
 - **ConduitRoute**: origin, destination, distance_km, region_code

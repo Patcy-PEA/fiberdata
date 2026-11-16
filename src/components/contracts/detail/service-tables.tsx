@@ -183,7 +183,7 @@ export function ServiceTables({
   groups: ServiceGroup[];
   total: string;
   title: string;
-  /** lineItemId → ข้อมูลแผงระบุเลข core (เฉพาะ กบข./กดส.) */
+  /** lineItemId → ข้อมูลแผงระบุเลข core (กบท. และ กบข./กดส.) */
   assign?: Record<string, CoreAssignTarget>;
 }) {
   const diff = D(total).minus(sum(groups.map((g) => g.subtotal)));

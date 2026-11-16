@@ -27,6 +27,7 @@ import { parseCoreNumbers, parseCoreStatus, parseDocTitle, parseOtdr, parseSegme
 export type FormState = { ok?: boolean; errors?: FieldErrors; message?: string; values?: Record<string, string> };
 
 const KBT_ONLY: FormState = { message: "สิทธิ์ของคุณดูข้อมูลได้อย่างเดียว — การเพิ่ม/แก้ไขเส้นทาง แนบไฟล์ และกำหนดสถานะ core ทำได้เฉพาะ กบท." };
+const ASSIGN_ONLY: FormState = { message: "สิทธิ์ของคุณดูข้อมูลได้อย่างเดียว — การระบุเลข core ทำได้เฉพาะ กบท. และ กบข./กดส." };
 const TECH_ONLY: FormState = { message: "สิทธิ์ของคุณดูข้อมูลได้อย่างเดียว — การระบุเลข core และบันทึกผล OTDR ทำได้เฉพาะ กบข./กดส." };
 const FAILED: FormState = { message: "บันทึกไม่สำเร็จ ข้อมูลยังไม่ถูกเปลี่ยน — ลองใหม่อีกครั้ง" };
 
@@ -35,9 +36,9 @@ const FAILED: FormState = { message: "บันทึกไม่สำเร็
  * - กบท.: เพิ่ม/แก้ไข/ลบเส้นทาง Fiber, กำหนดสถานะ core รายแกน
  * - กบข./กดส.: ระบุหมายเลข core ที่ใช้งานจริงต่อสัญญา, บันทึกผลทดสอบ OTDR
  */
-async function actorOf(role: "KBT" | "TECH") {
+async function actorOf(role: "KBT" | "TECH" | ("KBT" | "TECH")[]) {
   const user = await getCurrentUser();
-  if (user.role !== role) return null;
+  if (!(Array.isArray(role) ? role : [role]).some((r) => r === user.role)) return null;
   return { actor: user.id, role: user.role, unit: user.unit };
 }
 
@@ -118,8 +119,9 @@ export async function setCoreStatus(segmentId: string, coreNumber: number, _prev
 }
 
 export async function assignLineCores(segmentId: string, lineItemId: string, _prev: FormState, fd: FormData): Promise<FormState> {
-  const actor = await actorOf("TECH");
-  if (!actor) return TECH_ONLY;
+  // กบท. ระบุเลข core เองได้ด้วย (นอกจาก กบข./กดส.)
+  const actor = await actorOf(["TECH", "KBT"]);
+  if (!actor) return ASSIGN_ONLY;
   const raw = fd.get("cores");
   const numbers = parseCoreNumbers(typeof raw === "string" ? raw : "");
   if (!numbers) return { errors: { cores: "รูปแบบเลข core ไม่ถูกต้อง (เช่น 4, 11 หรือ 16-19)" }, values: valuesOf(fd) };

@@ -59,9 +59,9 @@ async function ContractContent({ params, searchParams }: PageProps<"/contracts/[
   }
   const title = revision ? `${revisionLabel(revision.revisionNo)}${revision.phases.length > 1 && phase ? ` · ระยะที่ ${phase.phaseNo}` : ""}` : "";
   const revisionRefs = c.revisions.map((r) => ({ id: r.id, revisionNo: r.revisionNo }));
-  // กบข./กดส. ระบุเลข core ได้จากหน้านี้ — โหลดตาราง core ของเส้นทางที่รายการยังมี core ผูกอยู่
+  // กบท. และ กบข./กดส. ระบุเลข core ได้จากหน้านี้ — โหลดตาราง core ของเส้นทางที่รายการยังมี core ผูกอยู่
   const coreLineIds =
-    user.role === "TECH" && services
+    (user.role === "TECH" || user.role === "KBT") && services
       ? services.groups.flatMap((g) => (g.kind === "ROUTE" ? g.rows.filter((r) => r.line.cores.pending + r.line.cores.numbered.length > 0).map((r) => r.line.id) : []))
       : [];
   const assign = await loadCoreAssignTargets(coreLineIds);

@@ -159,7 +159,7 @@ async function SegmentContent({ params }: { params: PageProps<"/fiber/[id]">["pa
   const { id } = await params;
   const [s, user] = await Promise.all([getSegment(id), getCurrentUser()]);
   if (!s) notFound();
-  // REQUIREMENTS §2: กบท. แก้เส้นทาง + สถานะ core; กบข./กดส. ระบุเลข core + บันทึกผล OTDR
+  // REQUIREMENTS §2: กบท. แก้เส้นทาง + สถานะ core; กบข./กดส. บันทึกผล OTDR; ระบุเลข core ได้ทั้งสองหน่วย
   const isKbt = user.role === "KBT";
   const isTech = user.role === "TECH";
   const route = `${s.nodeA} → ${s.nodeB}`;
@@ -191,7 +191,7 @@ async function SegmentContent({ params }: { params: PageProps<"/fiber/[id]">["pa
               </div>
               <CoreGrid segmentId={s.id} cells={s.cells} counts={s.counts} canSetStatus={isKbt} />
               <div className="mt-5 flex flex-col gap-3 empty:hidden">
-                <LineCoresPanel segmentId={s.id} lines={s.lines} cells={s.cells} canAssign={isTech} />
+                <LineCoresPanel segmentId={s.id} lines={s.lines} cells={s.cells} canAssign={isTech || isKbt} />
               </div>
             </section>
             <LossHistory segmentId={s.id} route={route} otdr={s.otdr} loss={s.loss} totalCores={s.totalCores} canRecord={isTech} />

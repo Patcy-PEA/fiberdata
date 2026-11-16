@@ -14,8 +14,8 @@ const pendingPill = cn(pill, "h-5 bg-brand-gold/15 px-2 text-primary ring-1 ring
 
 /**
  * เลข core ของรายการบริการในตารางสัญญา
- * - กบข./กดส. (มี target): ป้าย "รอระบุ" / "แก้เลข core" เปิดแผงด้านขวาเลือกเลข core จากตาราง core ของเส้นทางนั้น
- * - สิทธิ์อื่น: ป้าย "รอระบุ" เป็นลิงก์ไปหน้าเส้นทาง (ผู้ระบุคือ กบข./กดส.)
+ * - กบท. และ กบข./กดส. (มี target): ป้าย "รอระบุ" / "แก้เลข core" เปิดแผงด้านขวาเลือกเลข core จากตาราง core ของเส้นทางนั้น
+ * - ผู้บริหาร: ป้าย "รอระบุ" เป็นลิงก์ไปหน้าเส้นทาง (ดูอย่างเดียว)
  */
 export function CoreNumbers({ numbered, pending, href, target }: { numbered: number[]; pending: number; href: string; target?: CoreAssignTarget }) {
   const [open, setOpen] = useState(false);
@@ -31,7 +31,7 @@ export function CoreNumbers({ numbered, pending, href, target }: { numbered: num
             <ChevronRight className="size-3.5" aria-hidden="true" />
           </button>
         ) : (
-          <Link href={href} title="กบข./กดส. ระบุเลข core ในหน้าเส้นทาง" className={cn(pendingPill, focus, "hover:bg-brand-gold/30")}>
+          <Link href={href} title="ดูเส้นทางนี้" className={cn(pendingPill, focus, "hover:bg-brand-gold/30")}>
             รอระบุ จำนวน {coresText(pending)}
           </Link>
         ))}

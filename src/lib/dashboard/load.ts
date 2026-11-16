@@ -350,6 +350,7 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
   };
   const contractRow = (c: ContractIn): DetailRow => ({
     label: c.contractNo,
+    href: `/contracts/${c.id}`,
     label2: c.customerName,
     value: currentMonthly(c).isZero() ? "—" : `${formatBaht(currentMonthly(c))} บาท/เดือน`,
     sub: [c.status === "ACTIVE" ? (isNearExpiry(c.endDate, todayIso) ? "ใกล้ครบกำหนด" : "ใช้งาน") : c.status === "CANCELLED" ? "ยกเลิก" : "หมดอายุ", ...servicesOf(c)].join(" · "),

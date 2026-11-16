@@ -1,6 +1,7 @@
 "use client";
 
 import { ChevronRight } from "lucide-react";
+import Link from "next/link";
 import type { DashboardView } from "@/lib/dashboard/types";
 import { cn } from "@/lib/utils";
 import { Filters, RegionPicker } from "./filters";
@@ -158,7 +159,16 @@ export function RegionCard({
                 >
                   <div className="flex items-baseline justify-between gap-3">
                     <span className="min-w-0 text-sm font-medium">
-                      {c.label}
+                      {c.href ? (
+                        <Link
+                          href={c.href}
+                          className="rounded-sm text-primary underline decoration-brand-purple/40 decoration-dashed underline-offset-4 outline-none hover:text-brand-purple focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          {c.label}
+                        </Link>
+                      ) : (
+                        c.label
+                      )}
                     </span>
                     <span className="text-sm font-semibold whitespace-nowrap tabular-nums">
                       {c.value}

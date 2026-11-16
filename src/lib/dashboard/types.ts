@@ -6,6 +6,8 @@ export type DetailRow = {
   label: string;
   /** บรรทัดรองใต้ label เช่น ชื่อบริษัทใต้เลขสัญญา */
   label2?: string;
+  /** ลิงก์ของแถว เช่น หน้าสัญญา (ใช้กับ label) */
+  href?: string;
   value: string;
   sub?: string;
   /** 0–100 */

@@ -53,7 +53,7 @@ export const coreSummary = (c: CoreCounts) =>
     .filter(Boolean)
     .join(" · ");
 
-/** แถบสัดส่วนการใช้ core ของช่วงสาย (ส่วนที่เหลือ = ว่าง) */
+/** แถบสัดส่วนการใช้ core ของเส้นทาง (ส่วนที่เหลือ = ว่าง) */
 export function CoreBar({ counts, className }: { counts: CoreCounts; className?: string }) {
   const total = Math.max(counts.total, 1);
   return (

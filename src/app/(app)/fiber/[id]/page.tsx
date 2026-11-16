@@ -21,7 +21,7 @@ import { formatDateTimeBE } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { deleteSegment } from "../actions";
 
-export const metadata: Metadata = { title: "ช่วงสาย · Fiber Data" };
+export const metadata: Metadata = { title: "เส้นทาง · Fiber Data" };
 
 const card = "rounded-card border border-border bg-card shadow-card";
 
@@ -31,7 +31,7 @@ function BackLink() {
       href="/fiber"
       className="mb-2 inline-flex min-h-10 items-center gap-1 rounded-control px-1.5 text-sm font-medium text-ink-muted outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <ChevronLeft className="size-4" aria-hidden="true" /> ช่วงสายทั้งหมด
+      <ChevronLeft className="size-4" aria-hidden="true" /> เส้นทางทั้งหมด
     </Link>
   );
 }
@@ -77,7 +77,7 @@ function SegmentInfo({ s }: { s: SegmentDetail }) {
   return (
     <section aria-labelledby="info-title" className={cn(card, "px-5 py-5 sm:px-6")}>
       <h2 id="info-title" className="mb-4 text-lg font-semibold">
-        ข้อมูลช่วงสาย
+        ข้อมูลเส้นทาง
       </h2>
       <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
         <Info label="ต้นทาง">{s.nodeA}</Info>
@@ -102,12 +102,12 @@ function Contracts({ rows }: { rows: ContractUse[] }) {
     <section aria-labelledby="contracts-title" className={card}>
       <div className="border-b border-divider px-5 py-4">
         <h2 id="contracts-title" className="text-lg font-semibold">
-          สัญญาที่ใช้ช่วงสายนี้
+          สัญญาที่ใช้เส้นทางนี้
         </h2>
-        <p className="text-sm text-ink-muted">{rows.length ? `${rows.length} ฉบับ${rows.length > 1 ? " · ใช้ช่วงสายร่วมกัน" : ""}` : "ยังไม่มีสัญญา"}</p>
+        <p className="text-sm text-ink-muted">{rows.length ? `${rows.length} ฉบับ${rows.length > 1 ? " · ใช้เส้นทางร่วมกัน" : ""}` : "ยังไม่มีสัญญา"}</p>
       </div>
       {rows.length === 0 ? (
-        <p className="px-5 py-8 text-center text-sm text-ink-muted">ยังไม่มีสัญญาที่ใช้ช่วงสายนี้</p>
+        <p className="px-5 py-8 text-center text-sm text-ink-muted">ยังไม่มีสัญญาที่ใช้เส้นทางนี้</p>
       ) : (
         <ul className="divide-y divide-divider">
           {rows.map((k) => (
@@ -158,7 +158,7 @@ async function SegmentContent({ params }: { params: PageProps<"/fiber/[id]">["pa
   const { id } = await params;
   const [s, user] = await Promise.all([getSegment(id), getCurrentUser()]);
   if (!s) notFound();
-  // REQUIREMENTS §2: กบท. แก้ช่วงสาย + สถานะ core; กบข./กดส. ระบุเลข core + บันทึกผล OTDR
+  // REQUIREMENTS §2: กบท. แก้เส้นทาง + สถานะ core; กบข./กดส. ระบุเลข core + บันทึกผล OTDR
   const isKbt = user.role === "KBT";
   const isTech = user.role === "TECH";
   const route = `${s.nodeA} → ${s.nodeB}`;
@@ -212,7 +212,7 @@ export default function SegmentPage({ params }: PageProps<"/fiber/[id]">) {
       fallback={
         <>
           <BackLink />
-          <PageHeader title="ช่วงสาย" />
+          <PageHeader title="เส้นทาง" />
           <DetailSkeleton />
         </>
       }

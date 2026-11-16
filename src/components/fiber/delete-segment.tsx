@@ -10,8 +10,8 @@ import { cn } from "@/lib/utils";
 const dangerBtn = "bg-danger text-white hover:bg-danger/85 aria-expanded:bg-danger/85";
 
 /**
- * การ์ดลบช่วงสาย (เฉพาะ กบท.) — ลบได้เฉพาะช่วงสายที่ยังไม่ถูกใช้ (กรณีกรอกผิด)
- * ช่วงสายที่มีรายการบริการในสัญญา (รวมฉบับแก้ไขเก่า) ลบไม่ได้ เพราะสัญญาไม่ถูกเขียนทับ
+ * การ์ดลบเส้นทาง (เฉพาะ กบท.) — ลบได้เฉพาะเส้นทางที่ยังไม่ถูกใช้ (กรณีกรอกผิด)
+ * เส้นทางที่มีรายการบริการในสัญญา (รวมฉบับแก้ไขเก่า) ลบไม่ได้ เพราะสัญญาไม่ถูกเขียนทับ
  */
 export function DeleteSegment({ action, route, lineItemCount }: { action: () => Promise<FormState>; route: string; lineItemCount: number }) {
   const [open, setOpen] = useState(false);
@@ -19,17 +19,17 @@ export function DeleteSegment({ action, route, lineItemCount }: { action: () => 
 
   if (lineItemCount > 0) {
     return (
-      <section aria-label="ลบช่วงสาย" className="rounded-card border border-border bg-card px-5 py-4 shadow-card">
-        <p className="text-sm leading-relaxed text-ink-muted">ลบช่วงสายนี้ไม่ได้ — มีรายการบริการในสัญญา {lineItemCount} รายการที่อ้างถึง (รวมฉบับแก้ไขก่อนหน้า)</p>
+      <section aria-label="ลบเส้นทาง" className="rounded-card border border-border bg-card px-5 py-4 shadow-card">
+        <p className="text-sm leading-relaxed text-ink-muted">ลบเส้นทางนี้ไม่ได้ — มีรายการบริการในสัญญา {lineItemCount} รายการที่อ้างถึง (รวมฉบับแก้ไขก่อนหน้า)</p>
       </section>
     );
   }
 
   return (
-    <section aria-label="ลบช่วงสาย" className="rounded-card border border-danger/25 bg-card px-5 py-4 shadow-card">
+    <section aria-label="ลบเส้นทาง" className="rounded-card border border-danger/25 bg-card px-5 py-4 shadow-card">
       <Dialog.Root open={open} onOpenChange={setOpen}>
         <Dialog.Trigger className={cn(buttonVariants({ size: "lg" }), dangerBtn, "w-full")}>
-          <Trash2 aria-hidden="true" /> ลบช่วงสาย
+          <Trash2 aria-hidden="true" /> ลบเส้นทาง
         </Dialog.Trigger>
         <Dialog.Portal>
           <Dialog.Backdrop className="fixed inset-0 z-50 bg-black/30 transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0" />
@@ -37,9 +37,9 @@ export function DeleteSegment({ action, route, lineItemCount }: { action: () => 
             <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-full bg-danger/10 text-danger" aria-hidden="true">
               <Trash2 className="size-5" />
             </div>
-            <Dialog.Title className="mb-2 text-center text-lg font-semibold">ยืนยันลบช่วงสายนี้?</Dialog.Title>
+            <Dialog.Title className="mb-2 text-center text-lg font-semibold">ยืนยันลบเส้นทางนี้?</Dialog.Title>
             <Dialog.Description className="text-center text-sm leading-relaxed text-ink-muted">
-              <span className="font-medium text-ink">{route}</span> พร้อม core และประวัติ Loss ของช่วงสายจะถูกลบออกจากระบบ — ประวัติการลบจะถูกบันทึกไว้
+              <span className="font-medium text-ink">{route}</span> พร้อม core และประวัติ Loss ของเส้นทางจะถูกลบออกจากระบบ — ประวัติการลบจะถูกบันทึกไว้
             </Dialog.Description>
             {state.message && (
               <p role="alert" className="mt-4 rounded-lg bg-danger/5 px-3 py-2 text-sm text-danger">

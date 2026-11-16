@@ -10,7 +10,7 @@ import { parseCoreNumbers, parseCoreStatus, parseLoss, parseSegment, type FieldE
 /** ผลของ action ที่ใช้กับ useActionState */
 export type FormState = { ok?: boolean; errors?: FieldErrors; message?: string; values?: Record<string, string> };
 
-const KBT_ONLY: FormState = { message: "สิทธิ์ของคุณดูข้อมูลได้อย่างเดียว — การเพิ่ม/แก้ไขช่วงสายและกำหนดสถานะ core ทำได้เฉพาะ กบท." };
+const KBT_ONLY: FormState = { message: "สิทธิ์ของคุณดูข้อมูลได้อย่างเดียว — การเพิ่ม/แก้ไขเส้นทางและกำหนดสถานะ core ทำได้เฉพาะ กบท." };
 const TECH_ONLY: FormState = { message: "สิทธิ์ของคุณดูข้อมูลได้อย่างเดียว — การระบุเลข core และบันทึกผล OTDR ทำได้เฉพาะ กบข./กดส." };
 const FAILED: FormState = { message: "บันทึกไม่สำเร็จ ข้อมูลยังไม่ถูกเปลี่ยน — ลองใหม่อีกครั้ง" };
 
@@ -64,11 +64,11 @@ export async function updateSegment(id: string, _prev: FormState, fd: FormData):
   redirect(`/fiber/${id}`);
 }
 
-/** ลบช่วงสายที่ยังไม่ถูกใช้ (กรณีกรอกผิด) */
+/** ลบเส้นทางที่ยังไม่ถูกใช้ (กรณีกรอกผิด) */
 export async function deleteSegment(id: string): Promise<FormState> {
   const actor = await actorOf("KBT");
   if (!actor) return KBT_ONLY;
-  const result = await auditedTransaction({ ...actor, reason: "ลบช่วงสายที่ยังไม่ถูกใช้" }, (tx) => deleteSegmentTx(tx, id)).catch(logged("deleteSegment"));
+  const result = await auditedTransaction({ ...actor, reason: "ลบเส้นทางที่ยังไม่ถูกใช้" }, (tx) => deleteSegmentTx(tx, id)).catch(logged("deleteSegment"));
   if (!result || !("ok" in result)) return stateOf(result);
   redirect("/fiber");
 }

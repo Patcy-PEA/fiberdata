@@ -40,7 +40,7 @@ async function AddButton() {
   if (user.role !== "KBT") return null;
   return (
     <Link href="/fiber/new" className={buttonVariants({ size: "lg" })}>
-      <Plus aria-hidden="true" /> เพิ่มช่วงสาย
+      <Plus aria-hidden="true" /> เพิ่มเส้นทาง
     </Link>
   );
 }

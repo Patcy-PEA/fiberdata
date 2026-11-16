@@ -1,5 +1,5 @@
 /**
- * คำนวณฝั่งช่วงสาย Fiber (pure — มี unit test): นับสถานะ core, กรองรายการ, วางแผนระบุเลข core, ปรับจำนวน core, หาเขตจากจังหวัด/อำเภอ
+ * คำนวณฝั่งเส้นทาง Fiber (pure — มี unit test): นับสถานะ core, กรองรายการ, วางแผนระบุเลข core, ปรับจำนวน core, หาเขตจากจังหวัด/อำเภอ
  */
 import type { CableType, CoreStatus } from "@/generated/prisma/enums";
 import type { RegionRef } from "@/lib/customers/compute";
@@ -19,7 +19,7 @@ export type CoreCounts = {
 };
 
 /**
- * นับ core ของช่วงสาย: แถวมีเลข = core จริงบนสาย, แถวไม่มีเลข = "รอระบุ"
+ * นับ core ของเส้นทาง: แถวมีเลข = core จริงบนสาย, แถวไม่มีเลข = "รอระบุ"
  * ว่าง = จำนวน core ทั้งเส้น − core ที่มีสถานะอื่น (กันกรณีแถว core ไม่ครบตามจำนวนทั้งเส้น)
  */
 export function countCores(totalCores: number, rows: { coreNumber: number | null; status: CoreStatus }[]): CoreCounts {
@@ -50,7 +50,7 @@ export type SegmentListItem = {
   province: string | null;
   district: string | null;
   cores: CoreCounts;
-  /** สัญญา/คู่สัญญาที่ใช้ช่วงสายนี้ (ฉบับแก้ไขล่าสุดของแต่ละสัญญา) */
+  /** สัญญา/คู่สัญญาที่ใช้เส้นทางนี้ (ฉบับแก้ไขล่าสุดของแต่ละสัญญา) */
   contractNos: string[];
   companies: string[];
 };
@@ -59,7 +59,7 @@ export type FiberQuery = { q?: string; region?: string; cable?: string; usage?: 
 
 const squash = (s: string) => s.toLowerCase().replace(/\s+/g, "");
 
-/** กรองรายการช่วงสาย — ค้นจุดต้นทาง/ปลายทาง จังหวัด อำเภอ เลขที่สัญญา ชื่อคู่สัญญา; เขต; ชนิดสาย; การใช้งาน */
+/** กรองรายการเส้นทาง — ค้นจุดต้นทาง/ปลายทาง จังหวัด อำเภอ เลขที่สัญญา ชื่อคู่สัญญา; เขต; ชนิดสาย; การใช้งาน */
 export function filterSegments(items: SegmentListItem[], query: FiberQuery): SegmentListItem[] {
   const q = squash(query.q?.trim() ?? "");
   return items.filter((s) => {
@@ -110,21 +110,21 @@ export type AssignPlan = {
 export type Planned<T> = { ok: true; plan: T } | { ok: false; error: string };
 
 /**
- * วางแผนเมื่อฝ่ายเทคนิคระบุเลข core ทั้งชุดของรายการบริการ 1 รายการบนช่วงสายนี้
+ * วางแผนเมื่อฝ่ายเทคนิคระบุเลข core ทั้งชุดของรายการบริการ 1 รายการบนเส้นทางนี้
  * จำนวน core ของรายการ (เลขที่ระบุแล้ว + รอระบุ) คงเดิมเสมอ — จำนวนเปลี่ยนได้จากการแก้ไขสัญญาเท่านั้น
  */
 export function planLineCores(rows: CoreRow[], lineItemId: string, numbers: number[], totalCores: number): Planned<AssignPlan> {
   const own = rows.filter((r) => r.serviceLineItemId === lineItemId);
-  if (!own.length) return { ok: false, error: "รายการบริการนี้ไม่มี core ในช่วงสายนี้" };
+  if (!own.length) return { ok: false, error: "รายการบริการนี้ไม่มี core ในเส้นทางนี้" };
   const wanted = [...new Set(numbers)];
   if (wanted.length !== numbers.length) return { ok: false, error: "เลข core ซ้ำกัน" };
   if (wanted.length > own.length) return { ok: false, error: `รายการนี้ใช้ ${own.length} core — ระบุเลขได้ไม่เกิน ${own.length} เลข` };
 
   const plan: AssignPlan = { claim: [], release: [], removePending: [], createPending: 0 };
   for (const n of wanted) {
-    if (!Number.isInteger(n) || n < 1 || n > totalCores) return { ok: false, error: `ช่วงสายนี้มี core 1–${totalCores}` };
+    if (!Number.isInteger(n) || n < 1 || n > totalCores) return { ok: false, error: `เส้นทางนี้มี core 1–${totalCores}` };
     const row = rows.find((r) => r.coreNumber === n);
-    if (!row) return { ok: false, error: `ไม่พบ core ${n} ในช่วงสายนี้` };
+    if (!row) return { ok: false, error: `ไม่พบ core ${n} ในเส้นทางนี้` };
     if (row.serviceLineItemId === lineItemId) continue;
     if (row.status !== "FREE" || row.serviceLineItemId) return { ok: false, error: `core ${n} ไม่ว่าง` };
     plan.claim.push(row.id);

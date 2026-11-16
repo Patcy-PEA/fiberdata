@@ -76,7 +76,7 @@ export type CoreCell = {
   lastLoss: { measuredAt: string; lossDb: string } | null;
 };
 
-/** core ของรายการบริการ 1 รายการบนช่วงสายนี้: เลขที่ระบุแล้ว + จำนวนที่ยังรอระบุ */
+/** core ของรายการบริการ 1 รายการบนเส้นทางนี้: เลขที่ระบุแล้ว + จำนวนที่ยังรอระบุ */
 export type LineCores = Holder & { serviceType: ServiceType; numbers: number[]; pending: number };
 
 export type ContractUse = {
@@ -87,7 +87,7 @@ export type ContractUse = {
   revisionNo: number;
   numbers: number[];
   pending: number;
-  /** บริษัทที่ใช้ร่วมในรายการของช่วงสายนี้ */
+  /** บริษัทที่ใช้ร่วมในรายการของเส้นทางนี้ */
   sharedWith: string[];
 };
 
@@ -113,7 +113,7 @@ export type SegmentDetail = {
   lines: LineCores[];
   contracts: ContractUse[];
   loss: LossRow[];
-  /** จำนวนรายการบริการในสัญญา (ทุกฉบับแก้ไข) ที่อ้างช่วงสายนี้ — มากกว่า 0 ลบช่วงสายไม่ได้ */
+  /** จำนวนรายการบริการในสัญญา (ทุกฉบับแก้ไข) ที่อ้างเส้นทางนี้ — มากกว่า 0 ลบเส้นทางไม่ได้ */
   lineItemCount: number;
 };
 
@@ -143,7 +143,7 @@ export async function getSegment(id: string): Promise<SegmentDetail | null> {
     return row;
   };
 
-  // สัญญาที่ใช้ช่วงสายนี้ตามฉบับแก้ไขล่าสุด
+  // สัญญาที่ใช้เส้นทางนี้ตามฉบับแก้ไขล่าสุด
   for (const li of s.lineItems) {
     const rev = li.phase.revision;
     if (rev.contract.revisions[0]?.id !== rev.id) continue;
@@ -217,7 +217,7 @@ export async function loadProvinceRules(client: Pick<typeof db, "province"> = db
   return rows.map((p) => ({ name: p.name, defaultRegionId: p.defaultRegionId, overrides: p.districtOverrides })).sort((a, b) => byThai(a.name, b.name));
 }
 
-/** ตัวเลือกเขต/จังหวัดสำหรับฟอร์มช่วงสาย */
+/** ตัวเลือกเขต/จังหวัดสำหรับฟอร์มเส้นทาง */
 export async function loadSegmentFormOptions(): Promise<SegmentFormOptions> {
   const [regions, provinces] = await Promise.all([db.region.findMany({ orderBy: { sortOrder: "asc" } }), loadProvinceRules()]);
   return { regions: regions.map((r) => ({ id: r.id, ...regionRef(r) })), provinces };

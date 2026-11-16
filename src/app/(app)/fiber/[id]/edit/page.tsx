@@ -10,7 +10,7 @@ import { db } from "@/lib/db";
 import { loadSegmentFormOptions } from "@/lib/fiber/load";
 import { updateSegment } from "../../actions";
 
-export const metadata: Metadata = { title: "แก้ไขช่วงสาย · Fiber Data" };
+export const metadata: Metadata = { title: "แก้ไขเส้นทาง · Fiber Data" };
 
 async function EditSegment({ params }: { params: PageProps<"/fiber/[id]/edit">["params"] }) {
   await connection();
@@ -28,7 +28,7 @@ async function EditSegment({ params }: { params: PageProps<"/fiber/[id]/edit">["
 
   return (
     <>
-      <PageHeader title="แก้ไขข้อมูลช่วงสาย" description={`${s.nodeA} → ${s.nodeB}`} />
+      <PageHeader title="แก้ไขข้อมูลเส้นทาง" description={`${s.nodeA} → ${s.nodeB}`} />
       {user.role === "KBT" ? (
         <SegmentForm action={updateSegment.bind(null, s.id)} initial={{ ...s, distanceKm: s.distanceKm.toString() }} cancelHref={back} submitLabel="บันทึกการแก้ไข" options={options} />
       ) : (
@@ -40,7 +40,7 @@ async function EditSegment({ params }: { params: PageProps<"/fiber/[id]/edit">["
 
 export default function EditSegmentPage({ params }: PageProps<"/fiber/[id]/edit">) {
   return (
-    <Suspense fallback={<PageHeader title="แก้ไขข้อมูลช่วงสาย" />}>
+    <Suspense fallback={<PageHeader title="แก้ไขข้อมูลเส้นทาง" />}>
       <EditSegment params={params} />
     </Suspense>
   );

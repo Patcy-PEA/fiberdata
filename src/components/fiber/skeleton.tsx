@@ -2,7 +2,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 export function ListSkeleton() {
   return (
-    <div className="flex flex-col gap-4" aria-busy="true" aria-label="กำลังโหลดรายการช่วงสาย">
+    <div className="flex flex-col gap-4" aria-busy="true" aria-label="กำลังโหลดรายการเส้นทาง">
       <div className="flex flex-wrap gap-2">
         <Skeleton className="h-10 min-w-60 flex-1 rounded-control" />
         <Skeleton className="h-10 w-[170px] rounded-control" />
@@ -32,7 +32,7 @@ export function ListSkeleton() {
 
 export function DetailSkeleton() {
   return (
-    <div className="flex flex-col gap-5" aria-busy="true" aria-label="กำลังโหลดข้อมูลช่วงสาย">
+    <div className="flex flex-col gap-5" aria-busy="true" aria-label="กำลังโหลดข้อมูลเส้นทาง">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[0, 1, 2, 3].map((i) => (
           <Skeleton key={i} className="h-[84px] rounded-card" />

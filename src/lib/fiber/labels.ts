@@ -1,4 +1,4 @@
-/** ป้ายภาษาไทยของ enum ฝั่งช่วงสาย Fiber (ใช้ได้ทั้ง server และ client) */
+/** ป้ายภาษาไทยของ enum ฝั่งเส้นทาง Fiber (ใช้ได้ทั้ง server และ client) */
 import type { CableType, CoreStatus } from "@/generated/prisma/enums";
 
 export const CABLE_TYPES: { value: CableType; label: string }[] = [
@@ -38,5 +38,5 @@ export const USAGE_FILTERS = [
 
 export type UsageFilter = (typeof USAGE_FILTERS)[number]["value"];
 
-/** ค่าตัวกรองชนิดสายสำหรับช่วงสายที่ยังไม่ระบุชนิดสาย */
+/** ค่าตัวกรองชนิดสายสำหรับเส้นทางที่ยังไม่ระบุชนิดสาย */
 export const CABLE_NONE = "NONE";

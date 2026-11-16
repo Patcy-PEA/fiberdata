@@ -29,7 +29,7 @@ const LEGEND: { status: CoreCell["status"]; key: keyof CoreCounts }[] = [
 ];
 
 /**
- * core ทุกแกนของช่วงสาย ลงสีตามสถานะ (REQUIREMENTS §7) — กดดูรายละเอียดราย core
+ * core ทุกแกนของเส้นทาง ลงสีตามสถานะ (REQUIREMENTS §7) — กดดูรายละเอียดราย core
  * กบท. กำหนดสถานะได้เฉพาะ core ที่ไม่ได้ผูกกับสัญญา; "รอระบุ" ไม่มีเลข จึงไม่อยู่ในตารางนี้ (แสดงเป็นกล่องแยก)
  */
 export function CoreGrid({ segmentId, cells, counts, canSetStatus }: { segmentId: string; cells: CoreCell[]; counts: CoreCounts; canSetStatus: boolean }) {

@@ -40,7 +40,7 @@ const sample: SegmentInput = {
 describe.skipIf(!reachable)("fiber save (DB)", () => {
   afterAll(() => db.$disconnect());
 
-  it("สร้างช่วงสาย: core ว่างครบตามจำนวน หาเขตจากจังหวัด/อำเภอ บันทึก audit; ซ้ำเส้นทางเดิม (กลับทิศ) ไม่ได้", async () => {
+  it("สร้างเส้นทาง: core ว่างครบตามจำนวน หาเขตจากจังหวัด/อำเภอ บันทึก audit; ซ้ำเส้นทางเดิม (กลับทิศ) ไม่ได้", async () => {
     const before = { segments: await db.fiberSegment.count(), audit: await db.auditLog.count() };
     await rolledBack(kbt, async (tx) => {
       const r = await createSegmentTx(tx, sample);
@@ -51,7 +51,7 @@ describe.skipIf(!reachable)("fiber save (DB)", () => {
       expect(s.coreAssignments.every((c) => c.status === "FREE")).toBe(true);
       expect(await tx.auditLog.count({ where: { actor: "test-kbt", entity: "FiberSegment", entityId: r.id } })).toBe(1);
       expect(await tx.auditLog.count({ where: { actor: "test-kbt", entity: "CoreAssignment" } })).toBe(12);
-      // แจ้ง กบข./กดส. ครั้งเดียวที่ช่วงสาย ไม่แจ้งราย core
+      // แจ้ง กบข./กดส. ครั้งเดียวที่เส้นทาง ไม่แจ้งราย core
       const notis = await tx.notification.findMany({ where: { payload: { path: ["segmentId"], equals: r.id } }, select: { type: true, recipientUnit: true } });
       expect(notis.map((n) => `${n.type}:${n.recipientUnit}`).sort()).toEqual(["ROUTE_CHANGED:KBK", "ROUTE_CHANGED:KDS"]);
 
@@ -62,7 +62,7 @@ describe.skipIf(!reachable)("fiber save (DB)", () => {
     expect(await db.auditLog.count()).toBe(before.audit);
   });
 
-  it("แก้ไขช่วงสาย: เพิ่ม/ลดจำนวน core; ลดไม่ได้ถ้า core ท้ายเส้นไม่ว่าง; ลบได้เมื่อไม่ถูกใช้", async () => {
+  it("แก้ไขเส้นทาง: เพิ่ม/ลดจำนวน core; ลดไม่ได้ถ้า core ท้ายเส้นไม่ว่าง; ลบได้เมื่อไม่ถูกใช้", async () => {
     await rolledBack(kbt, async (tx) => {
       const r = await createSegmentTx(tx, sample);
       if (!("ok" in r)) throw new Error("สร้างไม่สำเร็จ");
@@ -87,7 +87,7 @@ describe.skipIf(!reachable)("fiber save (DB)", () => {
     });
   });
 
-  it("ช่วงสายที่มีรายการบริการในสัญญา ลบไม่ได้", async () => {
+  it("เส้นทางที่มีรายการบริการในสัญญา ลบไม่ได้", async () => {
     const used = await db.fiberSegment.findFirstOrThrow({ where: { lineItems: { some: {} } }, select: { id: true } });
     await rolledBack(kbt, async (tx) => {
       expect(await deleteSegmentTx(tx, used.id)).toMatchObject({ message: expect.stringContaining("รายการบริการในสัญญา") });

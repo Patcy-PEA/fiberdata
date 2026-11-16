@@ -1,5 +1,5 @@
 /**
- * ตรวจและแปลงข้อมูลจากฟอร์มช่วงสาย / สถานะ core / เลข core / ผล OTDR (pure — มี unit test)
+ * ตรวจและแปลงข้อมูลจากฟอร์มเส้นทาง / สถานะ core / เลข core / ผล OTDR (pure — มี unit test)
  * ค่าว่างแปลงเป็น null เพื่อเก็บลงฟิลด์ optional
  */
 import type { CableType, CoreStatus } from "@/generated/prisma/enums";

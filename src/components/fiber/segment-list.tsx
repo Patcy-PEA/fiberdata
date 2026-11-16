@@ -16,7 +16,7 @@ const card = "rounded-card border border-border bg-card shadow-card";
 function Totals({ items }: { items: SegmentListItem[] }) {
   const t = totalsOf(items);
   const stats = [
-    { label: "ช่วงสาย", value: t.segments.toLocaleString("en-US"), unit: `เส้น · ${formatKm(t.distanceKm)} km`, dot: null },
+    { label: "เส้นทาง", value: t.segments.toLocaleString("en-US"), unit: `เส้น · ${formatKm(t.distanceKm)} km`, dot: null },
     { label: "core ใช้งาน", value: t.cores.inUse.toLocaleString("en-US"), unit: `จาก ${t.cores.total.toLocaleString("en-US")} core`, dot: CORE_DOT.IN_USE },
     { label: "core รอระบุ", value: t.cores.pending.toLocaleString("en-US"), unit: "core", dot: CORE_DOT.PENDING },
     { label: "core ว่าง", value: t.cores.free.toLocaleString("en-US"), unit: "core", dot: cn(CORE_DOT.FREE, "ring-1 ring-ink-subtle/40") },
@@ -45,8 +45,8 @@ export function SegmentList({ items, total, filtered }: { items: SegmentListItem
         <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-2xl bg-brand-purple-tint text-primary">
           <NavIcon d={navItem("/fiber").icon} size={22} />
         </div>
-        <p className="mb-1 text-lg font-semibold">{filtered ? "ไม่พบช่วงสายตามตัวกรอง" : "ยังไม่มีข้อมูลช่วงสาย"}</p>
-        <p className="text-sm text-ink-muted">{filtered ? "ลองเปลี่ยนคำค้นหรือล้างตัวกรอง" : "เพิ่มช่วงสายแรกด้วยปุ่ม “เพิ่มช่วงสาย” หรือสร้างจากรายการบริการในสัญญา"}</p>
+        <p className="mb-1 text-lg font-semibold">{filtered ? "ไม่พบเส้นทางตามตัวกรอง" : "ยังไม่มีข้อมูลเส้นทาง"}</p>
+        <p className="text-sm text-ink-muted">{filtered ? "ลองเปลี่ยนคำค้นหรือล้างตัวกรอง" : "เพิ่มเส้นทางแรกด้วยปุ่ม “เพิ่มเส้นทาง” หรือสร้างจากรายการบริการในสัญญา"}</p>
       </div>
     );
   }
@@ -54,9 +54,9 @@ export function SegmentList({ items, total, filtered }: { items: SegmentListItem
   return (
     <>
       <Totals items={items} />
-      <section aria-label="รายการช่วงสาย Fiber" className={cn(card, "overflow-hidden")}>
+      <section aria-label="รายการเส้นทาง Fiber" className={cn(card, "overflow-hidden")}>
         <div className={`hidden border-b border-divider bg-brand-purple-soft px-5 py-3 text-sm font-medium text-ink-muted ${COLS}`}>
-          <span>ช่วงสาย (ต้นทาง → ปลายทาง)</span>
+          <span>เส้นทาง (ต้นทาง → ปลายทาง)</span>
           <span className="text-center">เขต</span>
           <span className="text-center">ชนิดสาย</span>
           <span className="text-right">ระยะทาง</span>
@@ -122,7 +122,7 @@ export function SegmentList({ items, total, filtered }: { items: SegmentListItem
           })}
         </ul>
         <p className="border-t border-divider px-5 py-3 text-sm text-ink-muted">
-          แสดง {items.length} จาก {total} ช่วงสาย · “รอระบุ” = core ที่สัญญาขอแล้วแต่ยังไม่ระบุเลข (ไม่นับรวมกับว่าง)
+          แสดง {items.length} จาก {total} เส้นทาง · “รอระบุ” = core ที่สัญญาขอแล้วแต่ยังไม่ระบุเลข (ไม่นับรวมกับว่าง)
         </p>
       </section>
     </>

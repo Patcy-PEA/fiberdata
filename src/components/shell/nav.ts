@@ -45,7 +45,7 @@ export const NAV: NavGroup[] = [
         href: "/fiber",
         label: "Fiber optic",
         icon: "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 7.6h.01M16 10.4h.01M14.5 15.3h.01M9.5 15.3h.01M8 10.4h.01M12 12h.01",
-        description: "ช่วงสาย Fiber / Submarine และสถานะการใช้งานระดับ core",
+        description: "เส้นทาง Fiber / Submarine และสถานะการใช้งานระดับ core",
       },
       {
         href: "/bandwidth",

@@ -112,7 +112,7 @@ function AssignForm({ segmentId, line, cells, onDone }: { segmentId: string; lin
       <div className={panelBody}>
         <FormMessage message={state.message ?? state.errors?.cores} />
         <p className="text-sm leading-relaxed text-ink-muted">
-          สัญญาใช้ <span className="font-semibold text-ink">{quota} core</span> ในช่วงสายนี้ — เลือกเลข core ที่ใช้งานจริง (เลือกได้เฉพาะ core ว่างและ core เดิมของรายการนี้) ที่ยังไม่เลือกคงเป็น “รอระบุ”
+          สัญญาใช้ <span className="font-semibold text-ink">{quota} core</span> ในเส้นทางนี้ — เลือกเลข core ที่ใช้งานจริง (เลือกได้เฉพาะ core ว่างและ core เดิมของรายการนี้) ที่ยังไม่เลือกคงเป็น “รอระบุ”
         </p>
         <ul className={coreGridCls} aria-label="เลือกเลข core">
           {cells.map((c) => {

@@ -99,7 +99,7 @@ describe("planLineCores", () => {
     r[10] = used(11, "L");
     expect(planLineCores(r, "L", [], 24)).toEqual({ ok: true, plan: { claim: [], release: ["c4", "c11"], removePending: [], createPending: 2 } });
   });
-  it("ปฏิเสธ: เกินจำนวนที่สัญญาขอ / core ไม่ว่าง / นอกช่วง / ซ้ำ / รายการไม่มี core ในช่วงสายนี้", () => {
+  it("ปฏิเสธ: เกินจำนวนที่สัญญาขอ / core ไม่ว่าง / นอกช่วง / ซ้ำ / รายการไม่มี core ในเส้นทางนี้", () => {
     const r = [...rows];
     r[4] = used(5, "อื่น");
     r[5] = { ...free(6), status: "FAULTY" };

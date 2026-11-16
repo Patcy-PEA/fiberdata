@@ -35,7 +35,7 @@ export function LossHistory({ segmentId, route, loss, totalCores, canRecord }: {
       </div>
 
       {loss.length === 0 ? (
-        <p className="px-5 py-8 text-center text-sm text-ink-muted">ยังไม่มีผลทดสอบ OTDR ของช่วงสายนี้{canRecord ? " — กด “บันทึกผลทดสอบ”" : ""}</p>
+        <p className="px-5 py-8 text-center text-sm text-ink-muted">ยังไม่มีผลทดสอบ OTDR ของเส้นทางนี้{canRecord ? " — กด “บันทึกผลทดสอบ”" : ""}</p>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">

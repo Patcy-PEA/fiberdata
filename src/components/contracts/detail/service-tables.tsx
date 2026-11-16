@@ -1,11 +1,13 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { D, formatBaht, sum } from "@/lib/billing";
+import type { CoreAssignTarget } from "@/lib/contracts/load-cores";
 import type { LineItemRow } from "@/lib/contracts/load-detail";
 import type { ServiceType } from "@/generated/prisma/enums";
 import type { ServiceGroup, ServiceGroupKind } from "@/lib/contracts/view";
 import { cn } from "@/lib/utils";
 import { card, pill } from "./bits";
+import { CoreNumbers } from "./core-assign";
 
 /** วงกลมเลขข้อ — สีตามประเภทบริการ (ตรงกับจุดสีในรายการ/ตัวกรอง); สีอ่อน (ทอง, ทราย) ใช้ตัวอักษร primary */
 const CIRCLE: Record<ServiceType, string> = {
@@ -83,7 +85,7 @@ function RouteName({ l, href }: { l: LineItemRow; href: string }) {
   );
 }
 
-function ServiceCard({ g }: { g: ServiceGroup }) {
+function ServiceCard({ g, assign }: { g: ServiceGroup; assign?: Record<string, CoreAssignTarget> }) {
   const spec = COLS[g.kind];
   const span = spec.cols.length + 1;
   return (
@@ -127,14 +129,7 @@ function ServiceCard({ g }: { g: ServiceGroup }) {
                     {r.isNew && <span className={cn(pill, "h-5 bg-success/10 px-2 text-success")}>ใหม่</span>}
                   </div>
                   {g.kind === "ROUTE" && (r.line.cores.numbered.length > 0 || r.line.cores.pending > 0) && (
-                    <div className="mt-1 flex flex-wrap items-center gap-2">
-                      {r.line.cores.numbered.length > 0 && <span className="text-xs text-ink-muted tabular-nums">core {r.line.cores.numbered.join(", ")}</span>}
-                      {r.line.cores.pending > 0 && (
-                        <span className={cn(pill, "h-5 bg-brand-gold/15 px-2 text-primary ring-1 ring-brand-gold ring-inset")}>
-                          รอระบุ จำนวน {r.line.cores.pending} {r.line.cores.pending === 1 ? "core" : "cores"}
-                        </span>
-                      )}
-                    </div>
+                    <CoreNumbers numbered={r.line.cores.numbered} pending={r.line.cores.pending} href={r.href} target={assign?.[r.line.id]} />
                   )}
                   {r.line.sharedWith.length > 0 && <p className="mt-1 text-xs break-words text-ink-muted">ใช้ร่วมกับ: {r.line.sharedWith.map((x) => x.companyName).join(", ")}</p>}
                   {!g.rateLabel && r.line.rate && <p className="mt-1 text-xs text-ink-muted tabular-nums">อัตรา {formatBaht(r.line.rate)} บาท</p>}
@@ -179,12 +174,23 @@ function ServiceCard({ g }: { g: ServiceGroup }) {
 }
 
 /** ตารางบริการแยกประเภท (หนึ่งการ์ดต่อประเภท) + แถบรวมค่าบริการทั้งสิ้นของฉบับ/ระยะที่เลือก */
-export function ServiceTables({ groups, total, title }: { groups: ServiceGroup[]; total: string; title: string }) {
+export function ServiceTables({
+  groups,
+  total,
+  title,
+  assign,
+}: {
+  groups: ServiceGroup[];
+  total: string;
+  title: string;
+  /** lineItemId → ข้อมูลแผงระบุเลข core (เฉพาะ กบข./กดส.) */
+  assign?: Record<string, CoreAssignTarget>;
+}) {
   const diff = D(total).minus(sum(groups.map((g) => g.subtotal)));
   return (
     <div className="flex min-w-0 flex-col gap-3">
       {groups.map((g) => (
-        <ServiceCard key={g.serviceType} g={g} />
+        <ServiceCard key={g.serviceType} g={g} assign={assign} />
       ))}
       {!diff.isZero() && <p className="px-1 text-sm text-ink-muted tabular-nums">ส่วนต่างตามสัญญา {formatBaht(diff)} บาท</p>}
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-card bg-primary px-5 py-3.5 text-white">

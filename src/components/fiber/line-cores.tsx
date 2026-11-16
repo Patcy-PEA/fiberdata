@@ -93,7 +93,8 @@ export function LineCoresPanel({ segmentId, lines, cells, canAssign }: { segment
   );
 }
 
-function AssignForm({ segmentId, line, cells, onDone }: { segmentId: string; line: LineCores; cells: CoreCell[]; onDone: () => void }) {
+/** ฟอร์มเลือกเลข core ของรายการ 1 รายการ — ใช้ทั้งในหน้าเส้นทางและแผงในหน้าสัญญา */
+export function AssignForm({ segmentId, line, cells, onDone }: { segmentId: string; line: LineCores; cells: CoreCell[]; onDone: () => void }) {
   const [state, formAction, pending] = useActionState<FormState, FormData>(assignLineCores.bind(null, segmentId, line.lineItemId), {});
   const [picked, setPicked] = useState<number[]>(line.numbers);
   const quota = line.numbers.length + line.pending;

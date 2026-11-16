@@ -14,6 +14,7 @@ import { VersionPicker } from "@/components/contracts/detail/version-picker";
 import { ContractDetailSkeleton } from "@/components/contracts/skeleton";
 import { PageHeader } from "@/components/shell/page-header";
 import { getCurrentUser } from "@/lib/auth";
+import { loadCoreAssignTargets } from "@/lib/contracts/load-cores";
 import { getContract } from "@/lib/contracts/load-detail";
 import { changeSummary, currentMonthlyTotal, groupServices, pickView, previousPhase } from "@/lib/contracts/view";
 import { cn } from "@/lib/utils";
@@ -58,6 +59,12 @@ async function ContractContent({ params, searchParams }: PageProps<"/contracts/[
   }
   const title = revision ? `${revisionLabel(revision.revisionNo)}${revision.phases.length > 1 && phase ? ` · ระยะที่ ${phase.phaseNo}` : ""}` : "";
   const revisionRefs = c.revisions.map((r) => ({ id: r.id, revisionNo: r.revisionNo }));
+  // กบข./กดส. ระบุเลข core ได้จากหน้านี้ — โหลดตาราง core ของเส้นทางที่รายการยังมี core ผูกอยู่
+  const coreLineIds =
+    user.role === "TECH" && services
+      ? services.groups.flatMap((g) => (g.kind === "ROUTE" ? g.rows.filter((r) => r.line.cores.pending + r.line.cores.numbered.length > 0).map((r) => r.line.id) : []))
+      : [];
+  const assign = await loadCoreAssignTargets(coreLineIds);
 
   return (
     <>
@@ -98,7 +105,7 @@ async function ContractContent({ params, searchParams }: PageProps<"/contracts/[
             <AuditPanel rows={c.history} />
           </div>
           {services && services.groups.length > 0 ? (
-            <ServiceTables groups={services.groups} total={services.total} title={title} />
+            <ServiceTables groups={services.groups} total={services.total} title={title} assign={assign} />
           ) : (
             <div className={cn(card, "min-w-0")}>
               <EmptyState>ยังไม่มีรายการบริการในฉบับนี้</EmptyState>

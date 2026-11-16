@@ -31,6 +31,7 @@ export async function loadContractFormOptions(): Promise<ContractFormOptions> {
     db.customer.findMany({ orderBy: { companyName: "asc" }, select: { id: true, companyName: true } }),
     db.region.findMany({ orderBy: { sortOrder: "asc" } }),
     db.fiberSegment.findMany({
+      where: { deletedAt: null },
       orderBy: [{ nodeA: "asc" }, { nodeB: "asc" }],
       include: { region: { select: { code: true } }, _count: { select: { coreAssignments: { where: { status: "FREE" } } } } },
     }),

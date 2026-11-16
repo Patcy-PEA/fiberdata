@@ -72,7 +72,7 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
         },
       },
     }),
-    db.fiberSegment.findMany({ select: { id: true, totalCores: true, region: { select: { code: true } } } }),
+    db.fiberSegment.findMany({ where: { deletedAt: null }, select: { id: true, totalCores: true, region: { select: { code: true } } } }),
     db.coreAssignment.groupBy({ by: ["segmentId", "status"], _count: { _all: true } }),
     db.auditLog.findMany({ orderBy: { at: "desc" }, take: 30 }),
   ]);

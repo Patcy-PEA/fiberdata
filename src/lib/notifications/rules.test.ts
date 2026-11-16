@@ -40,6 +40,12 @@ describe("notificationsForChange", () => {
     expect(ns[0].type).toBe("ROUTE_CHANGED");
   });
 
+  it("ลบช่วงสายแบบซ่อน (deletedAt) → แจ้งว่าลบ", () => {
+    const seg = { nodeA: "A", nodeB: "B", deletedAt: null };
+    const [n] = notificationsForChange(ev({ model: "FiberSegment", op: "update", before: seg, after: { ...seg, deletedAt: new Date() } }), kbt, now);
+    expect(n.payload.text).toBe("ลบช่วงสาย A → B");
+  });
+
   it("รายการสถานที่ หรือแก้ฟิลด์ที่ไม่กระทบเส้นทาง → ไม่แจ้ง", () => {
     expect(notificationsForChange(ev({ model: "ServiceLineItem", op: "create", after: { serviceType: "SITE", origin: "สฟฟ." } }), kbt, now)).toEqual([]);
     expect(

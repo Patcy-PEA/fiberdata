@@ -160,8 +160,10 @@ async function SegmentContent({ params }: { params: PageProps<"/fiber/[id]">["pa
   const [s, user] = await Promise.all([getSegment(id), getCurrentUser()]);
   if (!s) notFound();
   // REQUIREMENTS §2: กบท. แก้เส้นทาง + สถานะ core; กบข./กดส. บันทึกผล OTDR; ระบุเลข core ได้ทั้งสองหน่วย
-  const isKbt = user.role === "KBT";
-  const isTech = user.role === "TECH";
+  // เส้นทางที่ลบแล้ว (ซ่อนไว้เป็นประวัติของสัญญาเดิม) ดูได้อย่างเดียว
+  const deleted = s.deletedAt !== null;
+  const isKbt = user.role === "KBT" && !deleted;
+  const isTech = user.role === "TECH" && !deleted;
   const route = `${s.nodeA} → ${s.nodeB}`;
 
   const actions = isKbt && (
@@ -176,6 +178,11 @@ async function SegmentContent({ params }: { params: PageProps<"/fiber/[id]">["pa
       <BackLink />
       <PageHeader title={route} description={description} actions={actions} />
       <div className="flex flex-col gap-5">
+        {s.deletedAt && (
+          <p role="status" className="rounded-card border border-danger/25 bg-danger/5 px-5 py-3.5 text-sm leading-relaxed">
+            <span className="font-semibold text-danger">เส้นทางนี้ถูกลบแล้ว</span> เมื่อ {formatDateTimeBE(s.deletedAt)} — แสดงไว้เป็นประวัติของสัญญาเดิมเท่านั้น แก้ไขไม่ได้
+          </p>
+        )}
         <Stats s={s} />
         <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
           <div className="flex min-w-0 flex-col gap-5">
@@ -200,7 +207,14 @@ async function SegmentContent({ params }: { params: PageProps<"/fiber/[id]">["pa
           <div className="flex min-w-0 flex-col gap-5">
             <Contracts rows={s.contracts} />
             <SegmentInfo s={s} />
-            {isKbt && <DeleteSegment action={deleteSegment.bind(null, s.id)} route={route} lineItemCount={s.lineItemCount} />}
+            {isKbt && (
+              <DeleteSegment
+                action={deleteSegment.bind(null, s.id)}
+                route={route}
+                blockers={s.deleteBlockers}
+                keepsHistory={s.lineItemCount > 0 || s.files.length > 0 || s.otdr.length > 0}
+              />
+            )}
           </div>
         </div>
       </div>

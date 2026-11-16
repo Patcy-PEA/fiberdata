@@ -16,8 +16,8 @@ async function EditSegment({ params }: { params: PageProps<"/fiber/[id]/edit">["
   await connection();
   const { id } = await params;
   const [s, user, options] = await Promise.all([
-    db.fiberSegment.findUnique({
-      where: { id },
+    db.fiberSegment.findFirst({
+      where: { id, deletedAt: null },
       select: { id: true, nodeA: true, nodeB: true, cableType: true, fiberStandard: true, totalCores: true, distanceKm: true, regionId: true, province: true, district: true, note: true },
     }),
     getCurrentUser(),

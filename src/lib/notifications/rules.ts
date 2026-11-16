@@ -53,7 +53,7 @@ const CORE_TH: Record<string, string> = {
 };
 const ROUTE_SERVICES =new Set(["DARK_FIBER", "SUBMARINE", "OPGW", "WAVELENGTH", "BANDWIDTH"]);
 const ROUTE_FIELDS = new Set(["origin", "destination", "quantity", "circuitCount", "coreNumbers", "distanceKm", "fiberSegmentId", "serviceType"]);
-const SEGMENT_FIELDS = new Set(["nodeA", "nodeB", "cableType", "totalCores", "distanceKm", "regionId"]);
+const SEGMENT_FIELDS = new Set(["nodeA", "nodeB", "cableType", "totalCores", "distanceKm", "regionId", "deletedAt"]);
 
 const DAY = 86_400_000;
 const isoDay = (d: unknown) => (d instanceof Date ? d.toISOString().slice(0, 10) : String(d ?? "").slice(0, 10));
@@ -97,7 +97,9 @@ export function notificationsForChange(e: ChangeEvent, actor: AuditActor, now: D
 
     case "FiberSegment": {
       if (!changed(e, SEGMENT_FIELDS)) return [];
-      const verb = e.op === "create" ? "เพิ่ม" : e.op === "delete" ? "ลบ" : "แก้ไข";
+      // ลบแบบซ่อน (deletedAt) = ลบ
+      const hidden = e.op === "update" && !e.before?.deletedAt && !!e.after?.deletedAt;
+      const verb = e.op === "create" ? "เพิ่ม" : e.op === "delete" || hidden ? "ลบ" : "แก้ไข";
       return toTech({
         type: "ROUTE_CHANGED",
         sendEmail: false,

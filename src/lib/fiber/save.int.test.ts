@@ -76,20 +76,20 @@ describe.skipIf(!reachable)("fiber save (DB)", () => {
 
       expect(await setCoreStatusTx(tx, r.id, 14, { status: "RESERVED", statusReason: "จองให้งานทดสอบ (ตัวอย่าง)", usedBy: null })).toEqual({ ok: true });
       expect(await updateSegmentTx(tx, r.id, { ...sample, totalCores: 12 })).toMatchObject({ errors: { totalCores: expect.stringContaining("core 14") } });
-      expect(await deleteSegmentTx(tx, r.id)).toMatchObject({ message: expect.stringContaining("ไม่ว่าง") });
+      expect(await deleteSegmentTx(tx, r.id)).toMatchObject({ message: expect.stringContaining("core 14") });
 
       expect(await setCoreStatusTx(tx, r.id, 14, FREE)).toEqual({ ok: true });
       expect(await setCoreStatusTx(tx, r.id, 15, FREE)).toMatchObject({ message: expect.any(String) });
       expect(await updateSegmentTx(tx, r.id, { ...sample, totalCores: 12 })).toEqual({ ok: true });
       expect(await count()).toBe(12);
 
-      expect(await deleteSegmentTx(tx, r.id)).toEqual({ ok: true });
+      expect(await deleteSegmentTx(tx, r.id)).toEqual({ ok: true, hidden: false });
       expect(await tx.fiberSegment.findUnique({ where: { id: r.id } })).toBeNull();
       expect(await updateSegmentTx(tx, r.id, sample)).toMatchObject({ message: expect.any(String) });
     });
   });
 
-  it("กฟภ.ใช้เอง เก็บผู้ใช้และเหตุผล; กลับเป็นว่างล้างทั้งคู่; ไฟล์แนบทำให้ลบเส้นทางไม่ได้จนกว่าจะลบไฟล์", async () => {
+  it("กฟภ.ใช้เอง เก็บผู้ใช้และเหตุผล; กลับเป็นว่างล้างทั้งคู่; มีไฟล์แนบ → ลบแบบซ่อนไว้เป็นประวัติ", async () => {
     await rolledBack(kbt, async (tx) => {
       const r = await createSegmentTx(tx, sample);
       if (!("ok" in r)) throw new Error("สร้างไม่สำเร็จ");
@@ -102,17 +102,30 @@ describe.skipIf(!reachable)("fiber save (DB)", () => {
 
       const f = await attachSegmentFileTx(tx, r.id, { key: "test/photo.jpg", fileName: "รูปตัวอย่าง.jpg", mimeType: "image/jpeg", sizeBytes: 1 }, "รูปเสา (ตัวอย่าง)", "test-kbt");
       if (!("ok" in f)) throw new Error("แนบไม่สำเร็จ");
-      expect(await deleteSegmentTx(tx, r.id)).toMatchObject({ message: expect.stringContaining("ไฟล์แนบ") });
       expect(await deleteSegmentFileTx(tx, "other", f.id)).toMatchObject({ message: expect.any(String) });
-      expect(await deleteSegmentFileTx(tx, r.id, f.id)).toEqual({ ok: true, fileKey: "test/photo.jpg" });
-      expect(await deleteSegmentTx(tx, r.id)).toEqual({ ok: true });
+      expect(await deleteSegmentTx(tx, r.id)).toEqual({ ok: true, hidden: true });
+      const hidden = await tx.fiberSegment.findUniqueOrThrow({ where: { id: r.id }, select: { deletedAt: true } });
+      expect(hidden.deletedAt).toBeInstanceOf(Date);
+      expect(await tx.document.count({ where: { id: f.id } })).toBe(1);
+      // เส้นทางที่ลบแล้วแก้อะไรไม่ได้ และสร้างเส้นทางเดิมใหม่ได้
+      expect(await setCoreStatusTx(tx, r.id, 3, FREE)).toMatchObject({ message: expect.stringContaining("ถูกลบ") });
+      expect(await deleteSegmentFileTx(tx, r.id, f.id)).toMatchObject({ message: expect.any(String) });
+      expect(await deleteSegmentTx(tx, r.id)).toMatchObject({ message: expect.any(String) });
+      expect(await createSegmentTx(tx, sample)).toMatchObject({ ok: true });
     });
   });
 
-  it("เส้นทางที่มีรายการบริการในสัญญา ลบไม่ได้", async () => {
-    const used = await db.fiberSegment.findFirstOrThrow({ where: { lineItems: { some: {} } }, select: { id: true } });
+  it("เส้นทางที่สัญญาที่ใช้งานอยู่ (ฉบับล่าสุด) ยังใช้ ลบไม่ได้ — บอกเลขสัญญาที่ต้องจัดการ", async () => {
+    const used = await db.serviceLineItem.findFirstOrThrow({
+      where: { fiberSegmentId: { not: null }, phase: { revision: { contract: { status: "ACTIVE" } } } },
+      orderBy: { phase: { revision: { revisionNo: "desc" } } },
+      select: { fiberSegmentId: true, phase: { select: { revision: { select: { contract: { select: { contractNo: true, revisions: { orderBy: { revisionNo: "desc" }, take: 1, select: { id: true } } } }, id: true } } } } },
+    });
+    const rev = used.phase.revision;
+    // ใช้รายการของฉบับล่าสุดเท่านั้น
+    if (rev.contract.revisions[0]?.id !== rev.id) return;
     await rolledBack(kbt, async (tx) => {
-      expect(await deleteSegmentTx(tx, used.id)).toMatchObject({ message: expect.stringContaining("รายการบริการในสัญญา") });
+      expect(await deleteSegmentTx(tx, used.fiberSegmentId!)).toMatchObject({ message: expect.stringContaining(rev.contract.contractNo) });
     });
   });
 

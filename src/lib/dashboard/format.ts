@@ -75,6 +75,7 @@ export const FIELD_LABEL: Record<string, string> = {
   serviceLineItemId: "สัญญาที่ใช้ core",
   usedBy: "ผู้ใช้งาน",
   totalCores: "จำนวน core",
+  deletedAt: "ลบเส้นทาง",
   provinceId: "จังหวัด",
   regionId: "เขต",
   customerGroup: "กลุ่มคู่สัญญา",

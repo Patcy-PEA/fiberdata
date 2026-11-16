@@ -29,6 +29,7 @@ const byThai = (a: string, b: string) => a.localeCompare(b, "th", { numeric: tru
 
 export async function listSegments(query: FiberQuery): Promise<{ items: SegmentListItem[]; total: number }> {
   const rows = await db.fiberSegment.findMany({
+    where: { deletedAt: null },
     include: {
       region: true,
       coreAssignments: { select: { coreNumber: true, status: true } },
@@ -126,8 +127,12 @@ export type SegmentDetail = {
   files: SegmentFile[];
   otdr: OtdrTest[];
   loss: LossRow[];
-  /** จำนวนรายการบริการในสัญญา (ทุกฉบับแก้ไข) ที่อ้างเส้นทางนี้ — มากกว่า 0 ลบเส้นทางไม่ได้ */
+  /** จำนวนรายการบริการในสัญญา (ทุกฉบับแก้ไข) ที่อ้างเส้นทางนี้ — มากกว่า 0 ลบแล้วจะซ่อนไว้เป็นประวัติแทนการลบจริง */
   lineItemCount: number;
+  /** ลบแล้ว (ซ่อน) — แสดงเป็นประวัติของสัญญาเดิมเท่านั้น */
+  deletedAt: Date | null;
+  /** สิ่งที่ต้องจัดการก่อนลบ: สัญญาที่ใช้งานอยู่ (ฉบับล่าสุด) ที่ยังใช้เส้นทาง + core ที่ กบท. ตั้งสถานะไว้ */
+  deleteBlockers: { contracts: { contractId: string; contractNo: string; companyName: string }[]; cores: number[] };
 };
 
 export async function getSegment(id: string): Promise<SegmentDetail | null> {
@@ -161,9 +166,11 @@ export async function getSegment(id: string): Promise<SegmentDetail | null> {
   };
 
   // สัญญาที่ใช้เส้นทางนี้ตามฉบับแก้ไขล่าสุด
+  const activeIds = new Set<string>();
   for (const li of s.lineItems) {
     const rev = li.phase.revision;
     if (rev.contract.revisions[0]?.id !== rev.id) continue;
+    if (rev.contract.status === "ACTIVE") activeIds.add(rev.contract.id);
     const row = contractUse(rev);
     for (const p of li.sharePartners) if (!row.sharedWith.includes(p.customer.companyName)) row.sharedWith.push(p.customer.companyName);
   }
@@ -236,6 +243,11 @@ export async function getSegment(id: string): Promise<SegmentDetail | null> {
       })),
     loss: loss.sort((a, b) => b.measuredAt.localeCompare(a.measuredAt) || a.coreNumber - b.coreNumber),
     lineItemCount: s.lineItems.length,
+    deletedAt: s.deletedAt,
+    deleteBlockers: {
+      contracts: [...contracts.values()].filter((c) => activeIds.has(c.contractId)).map(({ contractId, contractNo, companyName }) => ({ contractId, contractNo, companyName })).sort((a, b) => byThai(a.contractNo, b.contractNo)),
+      cores: [...cells.values()].filter((c) => !c.holder && c.status !== "FREE").map((c) => c.number).sort((a, b) => a - b),
+    },
   };
 }
 

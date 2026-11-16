@@ -70,7 +70,7 @@ function rangeError(l: ParsedLine, total: number, path: string): FieldErrors {
 const isRouteLine = (l: ParsedLine) => FIBER_TYPES.includes(l.serviceType) && !l.fiberSegmentId && !!l.origin && !!l.destination;
 
 async function loadSegmentLites(tx: TX): Promise<(SegmentLite & { totalCores: number })[]> {
-  return (await tx.fiberSegment.findMany({ select: { id: true, nodeA: true, nodeB: true, cableType: true, distanceKm: true, totalCores: true } })).map((s) => ({
+  return (await tx.fiberSegment.findMany({ where: { deletedAt: null }, select: { id: true, nodeA: true, nodeB: true, cableType: true, distanceKm: true, totalCores: true } })).map((s) => ({
     id: s.id,
     nodeA: s.nodeA,
     nodeB: s.nodeB,

@@ -100,7 +100,7 @@ export async function updateSegment(id: string, _prev: FormState, fd: FormData):
 export async function deleteSegment(id: string): Promise<FormState> {
   const actor = await actorOf("KBT");
   if (!actor) return KBT_ONLY;
-  const result = await auditedTransaction({ ...actor, reason: "ลบเส้นทางที่ยังไม่ถูกใช้" }, (tx) => deleteSegmentTx(tx, id)).catch(logged("deleteSegment"));
+  const result = await auditedTransaction({ ...actor, reason: "ลบเส้นทาง" }, (tx) => deleteSegmentTx(tx, id)).catch(logged("deleteSegment"));
   if (!result || !("ok" in result)) return stateOf(result);
   redirect("/fiber");
 }
@@ -136,7 +136,7 @@ export async function assignLineCores(segmentId: string, lineItemId: string, _pr
 export async function addOtdr(segmentId: string, _prev: FormState, fd: FormData): Promise<FormState> {
   const actor = await actorOf(["TECH", "KBT"]);
   if (!actor) return TECH_ONLY;
-  const seg = await db.fiberSegment.findUnique({ where: { id: segmentId }, select: { totalCores: true } });
+  const seg = await db.fiberSegment.findFirst({ where: { id: segmentId, deletedAt: null }, select: { totalCores: true } });
   if (!seg) return { message: "ไม่พบเส้นทางนี้ อาจถูกลบไปแล้ว" };
   const strings = (k: string) => fd.getAll(k).map((v) => (typeof v === "string" ? v : ""));
   const parsed = parseOtdr({ measuredAt: String(fd.get("measuredAt") ?? ""), cores: strings("lossCore"), dbs: strings("lossDb") }, todayBangkok(), seg.totalCores);

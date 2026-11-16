@@ -361,6 +361,8 @@ model FiberSegment {
   note          String?
   createdAt     DateTime   @default(now())
   updatedAt     DateTime   @updatedAt
+  /// ลบแล้ว (ซ่อนจากรายการ/ตัวเลือก) — ใช้กับเส้นทางที่สัญญาฉบับเก่ายังอ้างถึง จึงลบแถวจริงไม่ได้
+  deletedAt     DateTime?
 
   coreAssignments CoreAssignment[]
   lineItems       ServiceLineItem[]

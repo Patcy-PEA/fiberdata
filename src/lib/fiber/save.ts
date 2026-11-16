@@ -15,6 +15,9 @@ const MISSING = { message: "ไม่พบเส้นทางนี้ อา
 
 const asDate = (iso: string) => new Date(`${iso}T00:00:00Z`);
 
+/** เส้นทางที่ยังไม่ถูกลบ — เส้นทางที่ลบแล้วแก้ไขอะไรไม่ได้ */
+const live = (tx: TX, id: string) => tx.fiberSegment.findFirst({ where: { id, deletedAt: null }, select: { id: true, totalCores: true } });
+
 const coreRows = (tx: TX, segmentId: string): Promise<CoreRow[]> =>
   tx.coreAssignment.findMany({ where: { segmentId }, select: { id: true, coreNumber: true, status: true, serviceLineItemId: true } });
 
@@ -36,7 +39,7 @@ async function resolveLocation(tx: TX, d: SegmentInput): Promise<{ regionId: str
 /** เส้นทางเดียวกัน (ไม่สนทิศทาง/ช่องว่าง/ตัวพิมพ์) + ชนิดสายเดียวกัน ถือว่าซ้ำ */
 async function duplicateRoute(tx: TX, d: SegmentInput, exceptId?: string): Promise<boolean> {
   const key = routeKey(d.nodeA, d.nodeB);
-  const all = await tx.fiberSegment.findMany({ select: { id: true, nodeA: true, nodeB: true, cableType: true } });
+  const all = await tx.fiberSegment.findMany({ where: { deletedAt: null }, select: { id: true, nodeA: true, nodeB: true, cableType: true } });
   return all.some((s) => s.id !== exceptId && s.cableType === d.cableType && routeKey(s.nodeA, s.nodeB) === key);
 }
 
@@ -52,7 +55,7 @@ export async function createSegmentTx(tx: TX, d: SegmentInput): Promise<Saved<{ 
 }
 
 export async function updateSegmentTx(tx: TX, id: string, d: SegmentInput): Promise<Saved> {
-  if (!(await tx.fiberSegment.findUnique({ where: { id }, select: { id: true } }))) return MISSING;
+  if (!(await live(tx, id))) return MISSING;
   const loc = await resolveLocation(tx, d);
   if ("errors" in loc) return loc;
   if (await duplicateRoute(tx, d, id)) return { errors: DUPLICATE };
@@ -68,24 +71,46 @@ export async function updateSegmentTx(tx: TX, id: string, d: SegmentInput): Prom
   return { ok: true };
 }
 
-/** ลบได้เฉพาะเส้นทางที่ยังไม่ถูกใช้: ไม่มีรายการบริการในสัญญา (ทุกฉบับแก้ไข) ไม่มี core ที่ไม่ว่าง และไม่มีเอกสารแนบ */
-export async function deleteSegmentTx(tx: TX, id: string): Promise<Saved> {
-  const s = await tx.fiberSegment.findUnique({ where: { id }, select: { _count: { select: { lineItems: true, documents: true, costShares: true } } } });
+/**
+ * ลบเส้นทาง — ต้องจัดการก่อน: สัญญาที่ใช้งานอยู่ (ฉบับแก้ไขล่าสุด สถานะใช้งาน) ต้องไม่ใช้เส้นทางนี้แล้ว
+ * และ core ที่ กบท. ตั้งสถานะเอง (จอง/กฟภ.ใช้เอง/ชำรุด) ต้องปรับเป็นว่าง
+ * ไม่มีอะไรอ้างถึงเลย → ลบแถวจริง; สัญญาฉบับเก่า/สัญญาที่สิ้นสุดแล้ว หรือไฟล์แนบยังอ้างถึง → ซ่อน (deletedAt) เก็บไว้เป็นประวัติ
+ */
+export async function deleteSegmentTx(tx: TX, id: string): Promise<Saved<{ hidden: boolean }>> {
+  const s = await tx.fiberSegment.findFirst({
+    where: { id, deletedAt: null },
+    select: {
+      _count: { select: { lineItems: true, documents: true, costShares: true } },
+      lineItems: {
+        select: {
+          phase: {
+            select: { revision: { select: { id: true, contract: { select: { contractNo: true, status: true, revisions: { orderBy: { revisionNo: "desc" }, take: 1, select: { id: true } } } } } } },
+          },
+        },
+      },
+    },
+  });
   if (!s) return MISSING;
-  if (s._count.lineItems || s._count.costShares) return { message: `ลบไม่ได้ — มีรายการบริการในสัญญา ${s._count.lineItems} รายการที่ใช้เส้นทางนี้` };
-  if (s._count.documents) return { message: "ลบไม่ได้ — มีไฟล์แนบหรือผล OTDR ของเส้นทางนี้ ลบไฟล์ก่อน" };
+  const revs = s.lineItems.map((l) => l.phase.revision);
+  const active = [...new Set(revs.filter((r) => r.contract.status === "ACTIVE" && r.contract.revisions[0]?.id === r.id).map((r) => r.contract.contractNo))];
+  if (active.length) return { message: `ลบไม่ได้ — สัญญาที่ใช้งานอยู่ยังใช้เส้นทางนี้ (${active.join(", ")}) แก้ไขสัญญาให้ไม่ใช้เส้นทางนี้ก่อน` };
   const rows = await coreRows(tx, id);
-  if (rows.some((r) => r.status !== "FREE" || r.serviceLineItemId)) return { message: "ลบไม่ได้ — มี core ที่ไม่ว่าง ปรับเป็นว่างก่อน" };
+  const held = rows.filter((r) => r.coreNumber != null && !r.serviceLineItemId && r.status !== "FREE").map((r) => r.coreNumber);
+  if (held.length) return { message: `ลบไม่ได้ — core ${held.join(", ")} ยังมีสถานะที่ตั้งไว้ ปรับเป็นว่างก่อน` };
 
+  if (s._count.lineItems || s._count.costShares || s._count.documents) {
+    await tx.fiberSegment.update({ where: { id }, data: { deletedAt: new Date() } });
+    return { ok: true, hidden: true };
+  }
   await tx.coreLossRecord.deleteMany({ where: { coreAssignment: { segmentId: id } } });
   for (const r of rows) await tx.coreAssignment.delete({ where: { id: r.id } });
   await tx.fiberSegment.delete({ where: { id } });
-  return { ok: true };
+  return { ok: true, hidden: false };
 }
 
 /** กบท. กำหนดสถานะราย core — เฉพาะ core ที่ไม่ได้ผูกกับสัญญา */
 export async function setCoreStatusTx(tx: TX, segmentId: string, coreNumber: number, d: CoreStatusInput): Promise<Saved> {
-  const seg = await tx.fiberSegment.findUnique({ where: { id: segmentId }, select: { totalCores: true } });
+  const seg = await live(tx, segmentId);
   if (!seg) return MISSING;
   if (!Number.isInteger(coreNumber) || coreNumber < 1 || coreNumber > seg.totalCores) return { message: `เส้นทางนี้มี core 1–${seg.totalCores}` };
   const row = await tx.coreAssignment.findFirst({ where: { segmentId, coreNumber }, select: { id: true, serviceLineItemId: true } });
@@ -97,7 +122,7 @@ export async function setCoreStatusTx(tx: TX, segmentId: string, coreNumber: num
 
 /** กบข./กดส. ระบุเลข core จริงทั้งชุดของรายการบริการ 1 รายการ (เลขที่ไม่ได้เลือกแล้วคืนเป็นว่าง ที่ยังขาดคงเป็นรอระบุ) */
 export async function assignLineCoresTx(tx: TX, segmentId: string, lineItemId: string, numbers: number[]): Promise<Saved> {
-  const seg = await tx.fiberSegment.findUnique({ where: { id: segmentId }, select: { totalCores: true } });
+  const seg = await live(tx, segmentId);
   if (!seg) return MISSING;
   const planned = planLineCores(await coreRows(tx, segmentId), lineItemId, numbers, seg.totalCores);
   if (!planned.ok) return { errors: { cores: planned.error } };
@@ -115,7 +140,7 @@ export async function assignLineCoresTx(tx: TX, segmentId: string, lineItemId: s
  * ไฟล์ต้องเก็บใน storage แล้ว — ถ้า tx ล้ม ผู้เรียกลบไฟล์ทิ้ง
  */
 export async function addOtdrTx(tx: TX, segmentId: string, d: OtdrInput, file: PendingUpload, uploadedBy: string): Promise<Saved<{ id: string }>> {
-  if (!(await tx.fiberSegment.findUnique({ where: { id: segmentId }, select: { id: true } }))) return MISSING;
+  if (!(await live(tx, segmentId))) return MISSING;
   const cores = new Map(
     (await tx.coreAssignment.findMany({ where: { segmentId, coreNumber: { in: d.losses.map((l) => l.coreNumber) } }, select: { id: true, coreNumber: true } })).map((c) => [c.coreNumber!, c.id]),
   );
@@ -145,6 +170,7 @@ export async function addOtdrTx(tx: TX, segmentId: string, d: OtdrInput, file: P
 
 /** ลบผล OTDR ทั้งครั้ง (ไฟล์ + ค่า Loss ที่บันทึกพร้อมไฟล์) — คืน fileKey ให้ผู้เรียกลบไฟล์จริงหลัง commit */
 export async function deleteOtdrTx(tx: TX, segmentId: string, documentId: string): Promise<Saved<{ fileKey: string }>> {
+  if (!(await live(tx, segmentId))) return MISSING;
   const doc = await tx.document.findUnique({ where: { id: documentId }, select: { fiberSegmentId: true, kind: true, fileKey: true } });
   if (!doc || doc.fiberSegmentId !== segmentId || doc.kind !== "OTDR_RESULT") return { message: "ไม่พบผลทดสอบนี้ อาจถูกลบไปแล้ว" };
   await tx.coreLossRecord.deleteMany({ where: { documentId } });
@@ -154,7 +180,7 @@ export async function deleteOtdrTx(tx: TX, segmentId: string, documentId: string
 
 /** กบท. แนบไฟล์เอกสาร/รูปที่เกี่ยวข้องกับเส้นทาง */
 export async function attachSegmentFileTx(tx: TX, segmentId: string, file: PendingUpload, title: string | null, uploadedBy: string): Promise<Saved<{ id: string }>> {
-  if (!(await tx.fiberSegment.findUnique({ where: { id: segmentId }, select: { id: true } }))) return MISSING;
+  if (!(await live(tx, segmentId))) return MISSING;
   const doc = await tx.document.create({
     data: { kind: "OTHER", title, fileKey: file.key, fileName: file.fileName, mimeType: file.mimeType, sizeBytes: file.sizeBytes, uploadedBy, fiberSegmentId: segmentId },
     select: { id: true },
@@ -164,6 +190,7 @@ export async function attachSegmentFileTx(tx: TX, segmentId: string, file: Pendi
 
 /** กบท. ลบไฟล์แนบของเส้นทาง (ไม่ใช่ผล OTDR) — คืน fileKey ให้ผู้เรียกลบไฟล์จริงหลัง commit */
 export async function deleteSegmentFileTx(tx: TX, segmentId: string, documentId: string): Promise<Saved<{ fileKey: string }>> {
+  if (!(await live(tx, segmentId))) return MISSING;
   const doc = await tx.document.findUnique({ where: { id: documentId }, select: { fiberSegmentId: true, kind: true, fileKey: true } });
   if (!doc || doc.fiberSegmentId !== segmentId || doc.kind === "OTDR_RESULT") return { message: "ไม่พบไฟล์นี้ อาจถูกลบไปแล้ว" };
   await tx.document.delete({ where: { id: documentId } });
@@ -172,6 +199,7 @@ export async function deleteSegmentFileTx(tx: TX, segmentId: string, documentId:
 
 /** กบท. แก้คำอธิบายของไฟล์แนบของเส้นทาง (ไม่ใช่ผล OTDR; ไฟล์เองไม่เปลี่ยน) — บันทึก audit อัตโนมัติจาก extension */
 export async function updateSegmentFileTx(tx: TX, segmentId: string, documentId: string, title: string | null): Promise<Saved> {
+  if (!(await live(tx, segmentId))) return MISSING;
   const doc = await tx.document.findUnique({ where: { id: documentId }, select: { fiberSegmentId: true, kind: true } });
   if (!doc || doc.fiberSegmentId !== segmentId || doc.kind === "OTDR_RESULT") return { message: "ไม่พบไฟล์นี้ อาจถูกลบไปแล้ว" };
   await tx.document.update({ where: { id: documentId }, data: { title } });
@@ -180,6 +208,7 @@ export async function updateSegmentFileTx(tx: TX, segmentId: string, documentId:
 
 /** ลบค่า Loss ที่บันทึกไว้โดยไม่มีไฟล์ (ข้อมูลเดิม) — ต้องเป็นของเส้นทางนี้ */
 export async function deleteLossTx(tx: TX, segmentId: string, lossId: string): Promise<Saved> {
+  if (!(await live(tx, segmentId))) return MISSING;
   const hit = await tx.coreLossRecord.findUnique({ where: { id: lossId }, select: { coreAssignment: { select: { segmentId: true } } } });
   if (hit?.coreAssignment.segmentId !== segmentId) return { message: "ไม่พบผลทดสอบนี้ อาจถูกลบไปแล้ว" };
   await tx.coreLossRecord.delete({ where: { id: lossId } });

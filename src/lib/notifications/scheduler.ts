@@ -14,6 +14,7 @@ export async function runScheduledNotifications(now: Date = new Date()) {
   const [contracts, segments] = await Promise.all([
     db.contract.findMany({ where: { status: "ACTIVE", endDate: { not: null } }, include: { customer: true } }),
     db.fiberSegment.findMany({
+      where: { deletedAt: null },
       select: {
         id: true,
         nodeA: true,

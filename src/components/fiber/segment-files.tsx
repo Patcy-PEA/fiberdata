@@ -1,7 +1,6 @@
 "use client";
 
 import { Eye, Paperclip, Pencil, Trash2 } from "lucide-react";
-import Link from "next/link";
 import { useActionState, useEffect, useState } from "react";
 import { attachSegmentFile, deleteSegmentFile, type FormState, updateSegmentFile } from "@/app/(app)/fiber/actions";
 import { ConfirmDelete } from "@/components/customers/confirm-delete";
@@ -12,6 +11,7 @@ import type { SegmentFile } from "@/lib/fiber/load";
 import { formatDateTimeBE } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { ACCEPT, docUrl, FILE_HINT, FileThumb, formatSize } from "./file-bits";
+import { FilePreviewModal } from "./file-preview-modal";
 import { keepValues, panelBody, panelFooter, SidePanel } from "./side-panel";
 
 /** ไฟล์เอกสาร/รูปที่เกี่ยวข้องกับเส้นทาง — ทุกคนเปิดดูได้, แนบ/ลบได้เฉพาะ กบท. */
@@ -22,6 +22,7 @@ const iconBtn =
 export function SegmentFiles({ segmentId, route, files, canEdit }: { segmentId: string; route: string; files: SegmentFile[]; canEdit: boolean }) {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<SegmentFile | null>(null);
+  const [viewing, setViewing] = useState<SegmentFile | null>(null);
 
   return (
     <section aria-labelledby="files-title" className="rounded-card border border-border bg-card shadow-card">
@@ -59,9 +60,9 @@ export function SegmentFiles({ segmentId, route, files, canEdit }: { segmentId: 
                   </span>
                 </span>
               </a>
-              <Link href={`/fiber/${segmentId}/files/${f.id}`} aria-label={`ดูไฟล์ ${f.title ?? f.fileName}`} title="ดูไฟล์" className={iconBtn}>
+              <button type="button" onClick={() => setViewing(f)} aria-haspopup="dialog" aria-label={`ดูไฟล์ ${f.title ?? f.fileName}`} title="ดูไฟล์" className={iconBtn}>
                 <Eye className="size-4" aria-hidden="true" />
-              </Link>
+              </button>
               {canEdit && (
                 <>
                   <button type="button" onClick={() => setEditing(f)} aria-label={`แก้ไขไฟล์ ${f.title ?? f.fileName}`} title="แก้ไขคำอธิบาย" className={iconBtn}>
@@ -81,6 +82,12 @@ export function SegmentFiles({ segmentId, route, files, canEdit }: { segmentId: 
           ))}
         </ul>
       )}
+
+      <FilePreviewModal
+        file={viewing && { ...viewing, meta: [formatSize(viewing.sizeBytes), formatDateTimeBE(viewing.uploadedAt)].filter(Boolean).join(" · ") }}
+        url={docUrl}
+        onClose={() => setViewing(null)}
+      />
 
       {canEdit && (
         <>

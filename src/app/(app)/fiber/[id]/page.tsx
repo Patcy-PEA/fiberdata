@@ -194,11 +194,11 @@ async function SegmentContent({ params }: { params: PageProps<"/fiber/[id]">["pa
                 <LineCoresPanel segmentId={s.id} lines={s.lines} cells={s.cells} canAssign={isTech || isKbt} />
               </div>
             </section>
+            <SegmentFiles segmentId={s.id} route={route} files={s.files} canEdit={isKbt} />
             <LossHistory segmentId={s.id} route={route} otdr={s.otdr} loss={s.loss} totalCores={s.totalCores} canRecord={isTech || isKbt} />
           </div>
           <div className="flex min-w-0 flex-col gap-5">
             <Contracts rows={s.contracts} />
-            <SegmentFiles segmentId={s.id} route={route} files={s.files} canEdit={isKbt} />
             <SegmentInfo s={s} />
             {isKbt && <DeleteSegment action={deleteSegment.bind(null, s.id)} route={route} lineItemCount={s.lineItemCount} />}
           </div>

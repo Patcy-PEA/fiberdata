@@ -61,8 +61,12 @@ describe("notificationsForChange", () => {
     const free = { segmentId: "s", coreNumber: 25, status: "FREE", serviceLineItemId: null };
     expect(notificationsForChange(ev({ model: "CoreAssignment", op: "create", after: free }), kbt, now)).toEqual([]);
     expect(notificationsForChange(ev({ model: "CoreAssignment", op: "delete", before: free }), kbt, now)).toEqual([]);
+    // core รอระบุที่สัญญาสร้าง/ลบ → ไม่แจ้งราย core (รายการบริการแจ้ง ServiceLineItem แล้ว)
     const pending = { segmentId: "s", coreNumber: null, status: "PENDING", serviceLineItemId: "L" };
-    expect(notificationsForChange(ev({ model: "CoreAssignment", op: "create", after: pending }), kbt, now)).toHaveLength(2);
+    expect(notificationsForChange(ev({ model: "CoreAssignment", op: "create", after: pending }), kbt, now)).toEqual([]);
+    expect(notificationsForChange(ev({ model: "CoreAssignment", op: "delete", before: pending }), kbt, now)).toEqual([]);
+    // แก้สถานะ core รอระบุ/ผูกสัญญาด้วยมือยังแจ้ง
+    expect(notificationsForChange(ev({ model: "CoreAssignment", op: "update", before: { ...pending, status: "PENDING" }, after: { ...pending, coreNumber: 4, status: "IN_USE" } }), kbt, now)).toHaveLength(2);
     // สถานะ core ว่างที่ กบท. ตั้งเป็นอย่างอื่นตอนสร้าง (core ที่ไม่มีแถว) ยังแจ้ง
     expect(notificationsForChange(ev({ model: "CoreAssignment", op: "create", after: { ...free, status: "FAULTY" } }), kbt, now)).toHaveLength(2);
   });

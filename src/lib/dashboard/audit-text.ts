@@ -29,7 +29,7 @@ export type AuditText = {
   title: string;
   /** ประโยคเต็ม เช่น `demo-kbt (กบท.) ลบเอกสาร "ยืนยัน" ในหน้า Fiber optic ส่วนเอกสารแนบ` */
   sentence: string;
-  action: "เพิ่ม" | "ลบ" | "แก้ไข";
+  action: "เพิ่ม" | "ลบ" | "กู้คืน" | "แก้ไข";
   who: string;
   page: string;
   section: string;
@@ -39,7 +39,7 @@ export type AuditText = {
   details: { k: string; v: string }[];
 };
 
-type Rec = Record<string, unknown>;
+export type Rec = Record<string, unknown>;
 const isRec = (v: unknown): v is Rec => typeof v === "object" && v !== null && !Array.isArray(v);
 
 /** หน้า + ส่วนของแต่ละตาราง */
@@ -91,7 +91,8 @@ const short = (s: string, n = 40) => (s.length > n ? `${s.slice(0, n - 1)}…` :
 export function recordName(entity: string, r: Rec | null): string | null {
   if (!r) return null;
   if (entity === "FiberSegment" && r.nodeA && r.nodeB) return `${r.nodeA} – ${r.nodeB}`;
-  if (entity === "CoreAssignment" && r.coreNumber != null) return `core ${r.coreNumber}`;
+  if (entity === "CoreAssignment" && r.coreNumber != null)
+    return `core ${r.coreNumber}${r.nodeA && r.nodeB ? ` เส้นทาง ${r.nodeA} – ${r.nodeB}` : ""}`;
   if (entity === "ContractRevision" && r.revisionNo != null) return `ครั้งที่ ${r.revisionNo}`;
   if (entity === "RevisionPhase" && r.phaseNo != null) return `ระยะที่ ${r.phaseNo}`;
   if (entity === "ServiceLineItem" && typeof r.serviceType === "string") return SERVICE_TYPE_LABEL[r.serviceType as keyof typeof SERVICE_TYPE_LABEL] ?? r.serviceType;
@@ -141,13 +142,29 @@ function details(entity: string, r: Rec | null): { k: string; v: string }[] {
   return out;
 }
 
-export function describeAudit(a: AuditIn, names?: Map<string, string>): AuditText {
+/**
+ * @param names    รหัสอ้างอิง (เขต จังหวัด) → ชื่อ
+ * @param records  entityId → ข้อมูลปัจจุบันของรายการ (ใช้ตั้งชื่อเมื่อบันทึกมีแค่ช่องเดียว เช่น ลบเส้นทางแบบ deletedAt)
+ */
+export function describeAudit(a: AuditIn, names?: Map<string, string>, records?: Map<string, Rec>): AuditText {
+  // ลบแบบเก็บประวัติ (deletedAt) = ลบ / กู้คืน — ไม่ใช่ "แก้ไขช่องวันที่ลบ"
+  const softDelete = a.field === "deletedAt";
   // มี field = แก้ทีละช่อง (ค่าเดิมอาจว่าง) · ไม่มี field = เพิ่ม/ลบทั้งรายการ
-  const action: AuditText["action"] = a.field ? "แก้ไข" : a.oldValue === null ? "เพิ่ม" : a.newValue === null ? "ลบ" : "แก้ไข";
+  const action: AuditText["action"] = softDelete
+    ? a.newValue
+      ? "ลบ"
+      : "กู้คืน"
+    : a.field
+      ? "แก้ไข"
+      : a.oldValue === null
+        ? "เพิ่ม"
+        : a.newValue === null
+          ? "ลบ"
+          : "แก้ไข";
   const entityLabel = ENTITY_LABEL[a.entity] ?? a.entity;
   const unit = ROLE_UNIT[a.role] ?? a.role;
   const who = `${a.actor} (${unit})`;
-  const rec = isRec(a.newValue) ? a.newValue : isRec(a.oldValue) ? a.oldValue : null;
+  const rec = isRec(a.newValue) ? a.newValue : isRec(a.oldValue) ? a.oldValue : (records?.get(a.entityId) ?? null);
   const [page, section] =
     a.entity === "Document" ? [documentPage(rec), "เอกสารแนบ"] : (WHERE[a.entity] ?? ["ระบบ", entityLabel]);
   const where = `ใน${page}${section ? ` ส่วน${section}` : ""}`;
@@ -157,9 +174,12 @@ export function describeAudit(a: AuditIn, names?: Map<string, string>): AuditTex
     const fieldLabel = FIELD_LABEL[a.field] ?? a.field;
     const before = fieldValue(a.entity, a.field, a.oldValue, names);
     const after = fieldValue(a.entity, a.field, a.newValue, names);
+    const target = recordName(a.entity, rec);
+    // core: "ของ core 7 เส้นทาง A – B" · อื่น ๆ: "ของเส้นทาง \"A – B\""
+    const of = !target ? "" : a.entity === "CoreAssignment" ? `ของ ${short(target, 60)} ` : `ของ${entityLabel} "${target}" `;
     return {
-      title: `แก้ไข${fieldLabel} · ${entityLabel}`,
-      sentence: `${who} แก้ไข${fieldLabel} ${where} จาก "${short(before)}" เป็น "${short(after)}"`,
+      title: `แก้ไข${fieldLabel} · ${target ? short(target, 30) : entityLabel}`,
+      sentence: `${who} แก้ไข${fieldLabel}${of ? "" : " "}${of}${where} จาก "${short(before)}" เป็น "${short(after)}"`,
       action,
       who,
       page,
@@ -170,10 +190,12 @@ export function describeAudit(a: AuditIn, names?: Map<string, string>): AuditTex
   }
 
   const name = recordName(a.entity, rec);
-  const named = name ? ` "${short(name)}"` : "";
+  // หัวเรื่องตัดสั้น · ประโยคแสดงชื่อเต็ม (ต้นทาง–ปลายทางครบ)
+  const named = name ? ` "${short(name, 60)}"` : "";
+  const fullName = name ? ` "${name}"` : "";
   return {
     title: `${action}${entityLabel}${named}`,
-    sentence: `${who} ${action}${entityLabel}${named} ${where}`,
+    sentence: `${who} ${action}${entityLabel}${fullName} ${where}`,
     action,
     who,
     page,

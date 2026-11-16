@@ -41,7 +41,7 @@ describe("describeAudit — ประวัติเป็นประโยค 
 
   it("เพิ่มเส้นทาง → ชื่อเป็น ต้นทาง – ปลายทาง", () => {
     const t = describeAudit({ ...base, entity: "FiberSegment", field: null, oldValue: null, newValue: { nodeA: "สฟ.ระยอง", nodeB: "สฟ.มาบตาพุด", totalCores: 24 } });
-    expect(t.title).toBe('เพิ่มช่วงสาย "สฟ.ระยอง – สฟ.มาบตาพุด"');
+    expect(t.title).toBe('เพิ่มเส้นทาง "สฟ.ระยอง – สฟ.มาบตาพุด"');
   });
 });
 
@@ -64,5 +64,34 @@ describe("แก้ช่องที่เดิมว่าง / ช่อง�
     const names = new Map([["r1", "กฟก.1 พระนครศรีอยุธยา"]]);
     const t = describeAudit({ ...base, entity: "Customer", field: "regionId", oldValue: null, newValue: "r1" }, names);
     expect(t.change).toEqual({ before: "ไม่ระบุ", after: "กฟก.1 พระนครศรีอยุธยา" });
+  });
+});
+
+describe("ลบเส้นทางแบบเก็บประวัติ (deletedAt)", () => {
+  const records = new Map([["seg9", { nodeA: "สฟ.บ้านโป่ง", nodeB: "สฟ.ราชบุรี", totalCores: 24 }]]);
+  const del = { ...base, entityId: "seg9", entity: "FiberSegment", field: "deletedAt", oldValue: null, newValue: "2026-11-16T06:41:06.635Z" };
+
+  it("บอกว่าลบเส้นทางไหน ต้นทาง–ปลายทาง", () => {
+    const t = describeAudit(del, undefined, records);
+    expect(t.action).toBe("ลบ");
+    expect(t.title).toBe('ลบเส้นทาง "สฟ.บ้านโป่ง – สฟ.ราชบุรี"');
+    expect(t.sentence).toBe('demo-kbt (กบท.) ลบเส้นทาง "สฟ.บ้านโป่ง – สฟ.ราชบุรี" ในหน้า Fiber optic ส่วนข้อมูลเส้นทาง');
+    expect(t.details).toEqual([
+      { k: "ต้นทาง", v: "สฟ.บ้านโป่ง" },
+      { k: "ปลายทาง", v: "สฟ.ราชบุรี" },
+      { k: "จำนวน core", v: "24" },
+    ]);
+  });
+
+  it("ล้าง deletedAt = กู้คืน", () => {
+    const t = describeAudit({ ...del, oldValue: del.newValue, newValue: null }, undefined, records);
+    expect(t.action).toBe("กู้คืน");
+    expect(t.title).toBe('กู้คืนเส้นทาง "สฟ.บ้านโป่ง – สฟ.ราชบุรี"');
+  });
+
+  it("แก้สถานะ core บอกเลข core และเส้นทาง", () => {
+    const recs = new Map([["c1", { coreNumber: 7, nodeA: "A", nodeB: "B" }]]);
+    const t = describeAudit({ ...base, entityId: "c1", entity: "CoreAssignment", field: "status", oldValue: "FREE", newValue: "IN_USE" }, undefined, recs);
+    expect(t.sentence).toBe('demo-kbt (กบท.) แก้ไขสถานะของ core 7 เส้นทาง A – B ในหน้า Fiber optic ส่วนสถานะ core จาก "ว่าง" เป็น "ใช้งาน"');
   });
 });

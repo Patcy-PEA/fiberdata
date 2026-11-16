@@ -30,7 +30,7 @@ import {
   toCE,
   ymOf,
 } from "./format";
-import { describeAudit } from "./audit-text";
+import { describeAudit, type Rec } from "./audit-text";
 import type { DashboardView, DetailPanel, DetailRow, IconKey, Tone } from "./types";
 
 const GROUP_TONE: Record<ServiceGroup, Tone> = { fiber: "navy", bw: "gold", site: "site", duct: "duct" };
@@ -460,8 +460,25 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
     ...regions.map((r) => [r.id, `${r.code} ${r.office}`] as [string, string]),
     ...regions.flatMap((r) => r.provinces.map((p) => [p.id, p.name] as [string, string])),
   ]);
+  // ข้อมูลปัจจุบันของรายการที่บันทึกมีแค่ช่องเดียว (เช่น ลบเส้นทาง = deletedAt) → ใช้บอกชื่อเส้นทาง/core/บริษัท/สัญญา
+  const idsOf = (entity: string) => [...new Set(audits.filter((a) => a.entity === entity).map((a) => a.entityId))];
+  const [segRecs, coreRecs, custRecs, contractRecs] = await Promise.all([
+    db.fiberSegment.findMany({ where: { id: { in: idsOf("FiberSegment") } }, select: { id: true, nodeA: true, nodeB: true, totalCores: true } }),
+    db.coreAssignment.findMany({
+      where: { id: { in: idsOf("CoreAssignment") } },
+      select: { id: true, coreNumber: true, segment: { select: { nodeA: true, nodeB: true } } },
+    }),
+    db.customer.findMany({ where: { id: { in: idsOf("Customer") } }, select: { id: true, companyName: true } }),
+    db.contract.findMany({ where: { id: { in: idsOf("Contract") } }, select: { id: true, contractNo: true } }),
+  ]);
+  const auditRecords = new Map<string, Rec>([
+    ...segRecs.map((r) => [r.id, r] as [string, Rec]),
+    ...coreRecs.map((r) => [r.id, { coreNumber: r.coreNumber, nodeA: r.segment.nodeA, nodeB: r.segment.nodeB }] as [string, Rec]),
+    ...custRecs.map((r) => [r.id, r] as [string, Rec]),
+    ...contractRecs.map((r) => [r.id, r] as [string, Rec]),
+  ]);
   const hist = audits.map((a) => {
-    const t = describeAudit(a, auditNames);
+    const t = describeAudit(a, auditNames, auditRecords);
     const icon: IconKey = t.action === "เพิ่ม" ? "plus" : t.action === "ลบ" ? "trash" : a.entity === "CoreAssignment" ? "core" : "edit";
     const unit = ROLE_UNIT[a.role] ?? a.role;
     const relative = formatRelativeTh(a.at, now);

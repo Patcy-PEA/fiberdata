@@ -28,7 +28,7 @@ export type FormState = { ok?: boolean; errors?: FieldErrors; message?: string; 
 
 const KBT_ONLY: FormState = { message: "สิทธิ์ของคุณดูข้อมูลได้อย่างเดียว — การเพิ่ม/แก้ไขเส้นทาง แนบไฟล์ และกำหนดสถานะ core ทำได้เฉพาะ กบท." };
 const ASSIGN_ONLY: FormState = { message: "สิทธิ์ของคุณดูข้อมูลได้อย่างเดียว — การระบุเลข core ทำได้เฉพาะ กบท. และ กบข./กดส." };
-const TECH_ONLY: FormState = { message: "สิทธิ์ของคุณดูข้อมูลได้อย่างเดียว — การระบุเลข core และบันทึกผล OTDR ทำได้เฉพาะ กบข./กดส." };
+const TECH_ONLY: FormState = { message: "สิทธิ์ของคุณดูข้อมูลได้อย่างเดียว — การระบุเลข core และบันทึกผล OTDR ทำได้เฉพาะ กบท. กบข. และกดส." };
 const FAILED: FormState = { message: "บันทึกไม่สำเร็จ ข้อมูลยังไม่ถูกเปลี่ยน — ลองใหม่อีกครั้ง" };
 
 /**
@@ -133,7 +133,7 @@ export async function assignLineCores(segmentId: string, lineItemId: string, _pr
 
 /** บันทึกผล OTDR: ไฟล์ (บังคับ) + วันที่ทดสอบ + ค่า Loss ราย core (ไม่บังคับ, ฟิลด์ซ้ำ lossCore/lossDb) */
 export async function addOtdr(segmentId: string, _prev: FormState, fd: FormData): Promise<FormState> {
-  const actor = await actorOf("TECH");
+  const actor = await actorOf(["TECH", "KBT"]);
   if (!actor) return TECH_ONLY;
   const seg = await db.fiberSegment.findUnique({ where: { id: segmentId }, select: { totalCores: true } });
   if (!seg) return { message: "ไม่พบเส้นทางนี้ อาจถูกลบไปแล้ว" };
@@ -156,7 +156,7 @@ export async function addOtdr(segmentId: string, _prev: FormState, fd: FormData)
 }
 
 export async function deleteOtdr(segmentId: string, documentId: string): Promise<FormState> {
-  const actor = await actorOf("TECH");
+  const actor = await actorOf(["TECH", "KBT"]);
   if (!actor) return TECH_ONLY;
   const result = await auditedTransaction({ ...actor, reason: "ลบผล OTDR ที่บันทึกผิด" }, (tx) => deleteOtdrTx(tx, segmentId, documentId)).catch(logged("deleteOtdr"));
   if (!result || !("ok" in result)) return stateOf(result);
@@ -196,7 +196,7 @@ export async function deleteSegmentFile(segmentId: string, documentId: string): 
 }
 
 export async function deleteLoss(segmentId: string, lossId: string): Promise<FormState> {
-  const actor = await actorOf("TECH");
+  const actor = await actorOf(["TECH", "KBT"]);
   if (!actor) return TECH_ONLY;
   const result = await auditedTransaction({ ...actor, reason: "ลบผลทดสอบที่บันทึกผิด" }, (tx) => deleteLossTx(tx, segmentId, lossId)).catch(logged("deleteLoss"));
   if (result && "ok" in result) refresh();

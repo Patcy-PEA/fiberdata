@@ -23,6 +23,8 @@ export type LineItemRow = {
   /** บริษัทที่ใช้ร่วมของแถวนี้ (เรียงตามชื่อ) */
   sharedWith: { id: string; companyName: string }[];
   fiberSegmentId: string | null;
+  /** สถานที่ของรายการบริการ SITE (ผูกจากชื่อสถานที่ตอนบันทึกสัญญา) */
+  siteId?: string | null;
   note: string | null;
   /** core ที่ผูกกับรายการนี้: เลขที่ระบุแล้ว (เรียง) + จำนวนที่ยังรอระบุ */
   cores: { numbered: number[]; pending: number };
@@ -274,6 +276,7 @@ export async function getContract(id: string, now: Date = new Date()): Promise<C
           shareRatio: str(l.shareRatio),
           sharedWith: l.sharePartners.map((x) => x.customer).sort((a, b) => a.companyName.localeCompare(b.companyName, "th")),
           fiberSegmentId: l.fiberSegmentId,
+          siteId: l.siteId,
           note: l.note,
           cores: {
             numbered: l.coreAssignments.flatMap((a) => (a.coreNumber == null ? [] : [a.coreNumber])).sort((a, b) => a - b),

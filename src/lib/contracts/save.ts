@@ -6,6 +6,7 @@ import { assertSafeKey, getStorage } from "@/lib/files/storage";
 import { effectivePhaseIndex, planCores, type CoreNeed } from "./cores";
 import { findSegment, NEW_SEGMENT_CORES, newSegmentCable, routeCoreOverflow, type SegmentLite } from "./routes";
 import { contractValueWith, FIBER_TYPES, ROUTE_TYPES, type FieldErrors, type ParsedHeader, type ParsedLine, type ParsedRevision } from "./validate";
+import { siteForLineTx } from "@/lib/sites/save";
 
 /**
  * เขียนสัญญา/การแก้ไขสัญญาใน transaction เดียว (เรียกภายใน auditedTransaction)
@@ -166,7 +167,16 @@ export async function resolveSegmentsTx(tx: TX, rev: ParsedRevision, ctx: { regi
 }
 
 /** สร้าง revision + ระยะ + รายการ คืน id ของรายการในระยะที่มีผล (สำหรับผูก core) */
-async function writeRevision(tx: TX, contractId: string, revisionNo: number, rev: ParsedRevision, totalValue: string | null, guarantee: string | null, today: string) {
+async function writeRevision(
+  tx: TX,
+  contractId: string,
+  revisionNo: number,
+  rev: ParsedRevision,
+  totalValue: string | null,
+  guarantee: string | null,
+  today: string,
+  regionId: string | null,
+) {
   const r = await tx.contractRevision.create({
     data: {
       contractId,
@@ -189,7 +199,9 @@ async function writeRevision(tx: TX, contractId: string, revisionNo: number, rev
       select: { id: true },
     });
     for (const { sharedWith, ...l } of p.lines) {
-      const li = await tx.serviceLineItem.create({ data: { ...l, phaseId: phase.id }, select: { id: true } });
+      // รายการสถานที่ผูกกับหน้าสถานที่ตามชื่อ (ไม่มีก็สร้างใหม่ใช้เขตของสัญญา)
+      const siteId = l.serviceType === "SITE" ? await siteForLineTx(tx, l.origin, regionId) : null;
+      const li = await tx.serviceLineItem.create({ data: { ...l, siteId, phaseId: phase.id }, select: { id: true } });
       for (const customerId of sharedWith) await tx.lineSharePartner.create({ data: { lineItemId: li.id, customerId } });
       if (pi === eff && l.fiberSegmentId && l.quantityUnit === "CORE") {
         needs.push({ key: li.id, segmentId: l.fiberSegmentId, cores: Math.round(Number(l.quantity)), coreNumbers: l.coreNumbers });
@@ -245,7 +257,7 @@ export async function createContractTx(tx: TX, h: ParsedHeader, rev: ParsedRevis
     },
     select: { id: true },
   });
-  const { revisionId, needs } = await writeRevision(tx, c.id, 0, { ...rev, revisionType: "ORIGINAL" }, total?.toFixed(2) ?? null, guarantee, today);
+  const { revisionId, needs } = await writeRevision(tx, c.id, 0, { ...rev, revisionType: "ORIGINAL" }, total?.toFixed(2) ?? null, guarantee, today, h.regionId);
   await applyCores(tx, c.id, needs);
   for (const f of files) await attachToRevision(tx, f, c.id, revisionId);
   return { id: c.id };
@@ -279,7 +291,7 @@ export async function reviseContractTx(tx: TX, contractId: string, rev: ParsedRe
   const total = contractValueWith(previous, asInput(revisionNo, rev));
   const guarantee = rev.guaranteeAmount ?? (total ? guaranteeAmount(total).toFixed(2) : null);
 
-  const { revisionId, needs } = await writeRevision(tx, contractId, revisionNo, rev, total?.toFixed(2) ?? null, guarantee, today);
+  const { revisionId, needs } = await writeRevision(tx, contractId, revisionNo, rev, total?.toFixed(2) ?? null, guarantee, today, k.regionId);
   const first = rev.phases[0].effectiveStart;
   const start = iso(k.startDate);
   await tx.contract.update({

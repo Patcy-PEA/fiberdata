@@ -119,7 +119,7 @@ export function serviceHref(l: LineItemRow, contractId: string): string {
     case "BANDWIDTH":
       return `/bandwidth?contract=${contractId}`;
     case "SITE":
-      return `/sites?q=${encodeURIComponent(l.origin)}`;
+      return l.siteId ? `/sites/${l.siteId}` : `/sites?q=${encodeURIComponent(l.origin)}`;
     case "CONDUIT":
       return `/ducts?contract=${contractId}`;
   }

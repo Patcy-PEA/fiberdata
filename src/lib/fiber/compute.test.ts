@@ -131,18 +131,18 @@ describe("planResize", () => {
 
 describe("resolveRegionId", () => {
   const rules = [
-    { name: "ราชบุรี", defaultRegionId: "กฟต.1", overrides: [{ district: "บ้านโป่ง", regionId: "กฟก.3" }] },
+    { name: "ตัวอย่างบุรี", defaultRegionId: "กฟต.1", overrides: [{ district: "ทดสอบ", regionId: "กฟก.3" }] },
     { name: "บุรีรัมย์", defaultRegionId: "กฟฉ.3", overrides: [] },
   ];
-  it("ราชบุรี: บ้านโป่ง → กฟก.3, อำเภออื่น → กฟต.1", () => {
-    expect(resolveRegionId("ราชบุรี", "บ้านโป่ง", rules)).toBe("กฟก.3");
-    expect(resolveRegionId("จังหวัดราชบุรี", "อ.บ้านโป่ง", rules)).toBe("กฟก.3");
-    expect(resolveRegionId("ราชบุรี", "โพธาราม", rules)).toBe("กฟต.1");
-    expect(resolveRegionId("ราชบุรี", null, rules)).toBe("กฟต.1");
+  it("จังหวัดที่แยกเขตตามอำเภอ: อำเภอที่ override → เขตของอำเภอ, อำเภออื่น → เขตปริยาย", () => {
+    expect(resolveRegionId("ตัวอย่างบุรี", "ทดสอบ", rules)).toBe("กฟก.3");
+    expect(resolveRegionId("จังหวัดตัวอย่างบุรี", "อ.ทดสอบ", rules)).toBe("กฟก.3");
+    expect(resolveRegionId("ตัวอย่างบุรี", "อำเภออื่น", rules)).toBe("กฟต.1");
+    expect(resolveRegionId("ตัวอย่างบุรี", null, rules)).toBe("กฟต.1");
   });
   it("จังหวัดทั่วไป → เขตปริยาย; ไม่รู้จัก/ไม่ระบุ → null", () => {
     expect(resolveRegionId("บุรีรัมย์", "เมือง", rules)).toBe("กฟฉ.3");
     expect(resolveRegionId("ไม่มีจังหวัดนี้", null, rules)).toBeNull();
-    expect(resolveRegionId(null, "บ้านโป่ง", rules)).toBeNull();
+    expect(resolveRegionId(null, "ทดสอบ", rules)).toBeNull();
   });
 });

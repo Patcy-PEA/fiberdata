@@ -144,7 +144,7 @@ model Region {
   sites             Site[]
 }
 
-/// จังหวัด → เขตปริยาย; ถ้าบางอำเภออยู่คนละเขต (ราชบุรี) ใช้ DistrictRegionOverride
+/// จังหวัด → เขตปริยาย; ถ้าบางอำเภออยู่คนละเขต ใช้ DistrictRegionOverride
 model Province {
   id              String @id @default(cuid())
   name            String @unique
@@ -155,7 +155,7 @@ model Province {
   customers         Customer[]
 }
 
-/// เช่น ราชบุรี/บ้านโป่ง → กฟก.3 (อำเภออื่นของราชบุรี → กฟต.1 ตาม defaultRegion)
+/// อำเภอที่อยู่คนละเขตกับจังหวัด (เดิมใช้กับ ราชบุรี/บ้านโป่ง → กฟก.3 — ปัจจุบันราชบุรีทั้งจังหวัดอยู่ กฟก.3 ไม่มี override)
 model DistrictRegionOverride {
   id         String   @id @default(cuid())
   provinceId String

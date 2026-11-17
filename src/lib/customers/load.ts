@@ -206,7 +206,7 @@ export async function getCustomer(id: string, now: Date = new Date()): Promise<C
 
 export type LocationOptions = {
   regions: (RegionRef & { id: string })[];
-  /** จังหวัดเรียงตามชื่อ พร้อมเขตปริยาย (ราชบุรีบางอำเภออยู่คนละเขต → ผู้ใช้เปลี่ยนเขตเองได้) */
+  /** จังหวัดเรียงตามชื่อ พร้อมเขตปริยาย (จังหวัดที่บางอำเภออยู่คนละเขต → ผู้ใช้เปลี่ยนเขตเองได้) */
   provinces: { id: string; name: string; defaultRegionId: string; regionIds: string[] }[];
 };
 

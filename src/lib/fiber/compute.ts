@@ -164,7 +164,7 @@ export type ProvinceRule = { name: string; defaultRegionId: string; overrides: {
 
 const normDistrict = (s: string) => s.trim().replace(/^(อำเภอ|อ\.)\s*/, "").replace(/\s+/g, "");
 
-/** เขตของจังหวัด — ถ้าอำเภออยู่คนละเขต (ราชบุรี/บ้านโป่ง → กฟก.3) ใช้เขตของอำเภอ; ไม่รู้จักจังหวัด → null */
+/** เขตของจังหวัด — ถ้าอำเภออยู่คนละเขต (DistrictRegionOverride) ใช้เขตของอำเภอ; ไม่รู้จักจังหวัด → null */
 export function resolveRegionId(province: string | null, district: string | null, rules: ProvinceRule[]): string | null {
   if (!province) return null;
   const p = rules.find((x) => x.name === province.trim().replace(/^(จังหวัด|จ\.)\s*/, ""));

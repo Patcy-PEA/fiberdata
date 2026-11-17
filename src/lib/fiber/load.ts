@@ -253,7 +253,7 @@ export async function getSegment(id: string): Promise<SegmentDetail | null> {
 
 export type SegmentFormOptions = {
   regions: (RegionRef & { id: string })[];
-  /** จังหวัดเรียงตามชื่อ พร้อมกฎเขต (ราชบุรี/บ้านโป่ง → กฟก.3) */
+  /** จังหวัดเรียงตามชื่อ พร้อมกฎเขตรายอำเภอ (ถ้ามี) */
   provinces: ProvinceRule[];
 };
 

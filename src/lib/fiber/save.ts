@@ -21,7 +21,7 @@ const live = (tx: TX, id: string) => tx.fiberSegment.findFirst({ where: { id, de
 const coreRows = (tx: TX, segmentId: string): Promise<CoreRow[]> =>
   tx.coreAssignment.findMany({ where: { segmentId }, select: { id: true, coreNumber: true, status: true, serviceLineItemId: true } });
 
-/** เขตที่เลือกต้องมีจริง; ไม่เลือกเขต → หาจากจังหวัด/อำเภอ (ราชบุรี/บ้านโป่ง → กฟก.3) */
+/** เขตที่เลือกต้องมีจริง; ไม่เลือกเขต → หาจากจังหวัด/อำเภอ */
 async function resolveLocation(tx: TX, d: SegmentInput): Promise<{ regionId: string | null } | { errors: FieldErrors }> {
   if (d.regionId) {
     const hit = await tx.region.findUnique({ where: { id: d.regionId }, select: { id: true } });

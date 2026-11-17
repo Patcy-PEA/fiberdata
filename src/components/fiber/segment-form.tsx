@@ -135,7 +135,7 @@ export function SegmentForm({
 }
 
 /**
- * จังหวัด + อำเภอ + เขต — เลือกจังหวัด/พิมพ์อำเภอแล้วตั้งเขตให้อัตโนมัติ (ราชบุรี/บ้านโป่ง → กฟก.3 อำเภออื่น → กฟต.1)
+ * จังหวัด + อำเภอ + เขต — เลือกจังหวัด/พิมพ์อำเภอแล้วตั้งเขตให้อัตโนมัติ (ใช้เขตรายอำเภอถ้าจังหวัดนั้นแยกเขต)
  * ผู้ใช้เปลี่ยนเขตเองได้; ถ้าเลือกเขตเองแล้ว ระบบไม่ทับ
  */
 export function LocationFields({
@@ -195,7 +195,7 @@ export function LocationFields({
             auto(province, e.target.value);
           }}
           maxLength={100}
-          placeholder="เช่น บ้านโป่ง"
+          placeholder="เช่น เมือง"
           className={cn(inputCls, "h-11")}
         />
       </Field>

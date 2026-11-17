@@ -169,8 +169,11 @@ export function LocationFields({
           {...fieldProps("province", errors.province)}
           value={province}
           onChange={(e) => {
+            // เปลี่ยนจังหวัด → อำเภอเดิมใช้ไม่ได้แล้ว ล้างทิ้ง และหาเขตใหม่จากจังหวัดเสมอ (แม้เคยเลือกเขตเอง)
             setProvince(e.target.value);
-            auto(e.target.value, district);
+            setDistrict("");
+            setManual(false);
+            setRegionId(resolveRegionId(e.target.value || null, null, options.provinces) ?? "");
           }}
           className={cn(inputCls, "h-11 pr-8")}
         >

@@ -17,7 +17,7 @@ const card = "rounded-card border border-border bg-card shadow-card";
 const field = cn(inputCls, "h-10 text-sm");
 const label = "mb-1 block text-sm text-ink-muted";
 const KINDS = Object.entries(DOCUMENT_KIND_LABEL) as [DocumentKind, string][];
-const frameH = "h-[480px] xl:h-[calc(100dvh-300px)] xl:min-h-[440px]";
+const frameH = "h-[540px] xl:h-[calc(100dvh-250px)] xl:min-h-[480px]";
 const UPLOAD_FAILED = "อัปโหลดไม่สำเร็จ — ไฟล์อาจใหญ่เกินไป หรือการเชื่อมต่อขัดข้อง";
 
 /** ตรวจฝั่ง client ก่อนส่ง (server ตรวจซ้ำ) */

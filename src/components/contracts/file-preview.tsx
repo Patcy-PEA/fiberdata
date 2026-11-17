@@ -58,28 +58,30 @@ export function FilePreview({
     });
   return (
     <div className="flex flex-col gap-2">
-      <div role="group" aria-label="ซูมตัวอย่างไฟล์" className="flex items-center justify-end gap-1 text-sm">
-        <button type="button" onClick={() => step(-1)} disabled={zoom === ZOOMS[0]} aria-label="ซูมออก" title="ซูมออก" className={zoomBtn}>
-          <Minus aria-hidden="true" className="size-4" />
-        </button>
-        <span aria-live="polite" className="min-w-16 text-center text-ink-muted tabular-nums">
-          {zoom == null ? "พอดีกว้าง" : `${zoom}%`}
-        </span>
-        <button type="button" onClick={() => step(1)} disabled={zoom === ZOOMS[ZOOMS.length - 1]} aria-label="ซูมเข้า" title="ซูมเข้า" className={zoomBtn}>
-          <Plus aria-hidden="true" className="size-4" />
-        </button>
-        <button type="button" onClick={() => setZoom(null)} disabled={zoom == null} aria-label="พอดีความกว้าง" title="พอดีความกว้าง" className={zoomBtn}>
-          <MoveHorizontal aria-hidden="true" className="size-4" />
-        </button>
-      </div>
+      {isImage && (
+        <div role="group" aria-label="ซูมตัวอย่างไฟล์" className="flex items-center justify-end gap-1 text-sm">
+          <button type="button" onClick={() => step(-1)} disabled={zoom === ZOOMS[0]} aria-label="ซูมออก" title="ซูมออก" className={zoomBtn}>
+            <Minus aria-hidden="true" className="size-4" />
+          </button>
+          <span aria-live="polite" className="min-w-16 text-center text-ink-muted tabular-nums">
+            {zoom == null ? "พอดีกว้าง" : `${zoom}%`}
+          </span>
+          <button type="button" onClick={() => step(1)} disabled={zoom === ZOOMS[ZOOMS.length - 1]} aria-label="ซูมเข้า" title="ซูมเข้า" className={zoomBtn}>
+            <Plus aria-hidden="true" className="size-4" />
+          </button>
+          <button type="button" onClick={() => setZoom(null)} disabled={zoom == null} aria-label="พอดีความกว้าง" title="พอดีความกว้าง" className={zoomBtn}>
+            <MoveHorizontal aria-hidden="true" className="size-4" />
+          </button>
+        </div>
+      )}
       {isImage ? (
         <div className={cn(frameClass, "overflow-auto rounded-control border border-input bg-surface")}>
           {/* eslint-disable-next-line @next/next/no-img-element -- ไฟล์ผ่าน route ที่ตรวจสิทธิ์ ไม่ใช้ next/image optimizer */}
           <img src={url} alt={fileName} className={cn("mx-auto", zoom == null && "max-w-full")} style={zoom == null ? undefined : { width: `${zoom}%`, maxWidth: "none" }} />
         </div>
       ) : (
-        // เปลี่ยนซูมของ PDF ต้องโหลดกรอบใหม่ (ตัวอ่าน PDF ของเบราว์เซอร์อ่านค่าซูมจาก #zoom ตอนเปิดเท่านั้น)
-        <iframe key={zoom ?? "fit"} src={`${url}#${zoom == null ? "view=FitH" : `zoom=${zoom}`}`} title={fileName} className={cn(frameClass, "w-full rounded-control border border-input bg-surface")} />
+        // PDF ซูมด้วยแถบเครื่องมือของตัวอ่าน PDF ในเบราว์เซอร์เอง — เปิดมาพอดีความกว้าง
+        <iframe src={`${url}#view=FitH`} title={fileName} className={cn(frameClass, "w-full rounded-control border border-input bg-surface")} />
       )}
     </div>
   );

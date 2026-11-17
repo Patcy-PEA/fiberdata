@@ -15,6 +15,7 @@ import { ContractDetailSkeleton } from "@/components/contracts/skeleton";
 import { PageHeader } from "@/components/shell/page-header";
 import { getCurrentUser } from "@/lib/auth";
 import { loadCoreAssignTargets } from "@/lib/contracts/load-cores";
+import { GUARANTEE_TYPE_LABEL } from "@/lib/contracts/labels";
 import { getContract } from "@/lib/contracts/load-detail";
 import { changeSummary, currentMonthlyTotal, groupServices, pickView, previousPhase } from "@/lib/contracts/view";
 import { cn } from "@/lib/utils";
@@ -81,7 +82,10 @@ async function ContractContent({ params, searchParams }: PageProps<"/contracts/[
               revisionType: r.revisionType,
               signedDate: r.signedDate,
               monthly: pickView(c.revisions, today, { rev: String(r.revisionNo) }, { cancelled }).phase?.monthlyTotal ?? "0",
+              totalValue: r.totalContractValue,
+              guarantee: r.guaranteeAmount,
             }))}
+            guaranteeType={c.guaranteeType ? GUARANTEE_TYPE_LABEL[c.guaranteeType] : null}
             selected={revision.revisionNo}
             effective={effective}
             canAdd={canEdit && c.status !== "CANCELLED"}

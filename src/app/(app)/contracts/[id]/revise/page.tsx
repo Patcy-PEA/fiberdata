@@ -13,7 +13,7 @@ import { getContract } from "@/lib/contracts/load-detail";
 import { loadContractFormOptions, loadRevisionInputs } from "@/lib/contracts/load-form";
 import { reviseContract } from "../../actions";
 
-export const metadata: Metadata = { title: "แก้ไขสัญญา · Fiber Data" };
+export const metadata: Metadata = { title: "เพิ่มเอกสารการเปลี่ยนแปลง · Fiber Data" };
 
 async function Revise({ params }: PageProps<"/contracts/[id]/revise">) {
   await connection();
@@ -30,7 +30,7 @@ async function Revise({ params }: PageProps<"/contracts/[id]/revise">) {
       >
         <ChevronLeft className="size-4" aria-hidden="true" /> {c.contractNo}
       </Link>
-      <PageHeader title={`แก้ไขสัญญา ${c.contractNo}`} description={`${c.customer.companyName} · ตั้งต้นจากรายการของครั้งล่าสุด`} />
+      <PageHeader title={`เพิ่มเอกสารการเปลี่ยนแปลง ${c.contractNo}`} description={`${c.customer.companyName} · ตั้งต้นจากรายการของครั้งล่าสุด`} />
     </>
   );
   if (user.role !== "KBT") return (<>{header}<ReadOnly backHref={back} /></>);
@@ -46,7 +46,7 @@ async function Revise({ params }: PageProps<"/contracts/[id]/revise">) {
         action={reviseContract.bind(null, c.id)}
         options={options}
         cancelHref={back}
-        submitLabel="บันทึกการแก้ไข"
+        submitLabel="บันทึกเอกสารการเปลี่ยนแปลง"
         nextRevisionNo={(latest?.revisionNo ?? -1) + 1}
         previous={previous}
         initialPhases={latest ? phasesToDraft(latest) : []}

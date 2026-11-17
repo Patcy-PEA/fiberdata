@@ -8,6 +8,7 @@ import { ContractStatusBadge, RegionBadge } from "@/components/customers/badges"
 import { DetailSkeleton } from "@/components/fiber/skeleton";
 import { PageHeader } from "@/components/shell/page-header";
 import { AssetsCard } from "@/components/sites/assets-card";
+import { DuplicatesCard } from "@/components/sites/duplicates-card";
 import { MaintenanceCard } from "@/components/sites/maintenance-card";
 import { SiteFormButton } from "@/components/sites/site-form";
 import { buttonVariants } from "@/components/ui/button";
@@ -143,6 +144,17 @@ function SiteInfo({ s }: { s: SiteDetail }) {
             <Empty />
           )}
         </Info>
+        {s.aliases.length > 0 && (
+          <Info label="ชื่ออื่น (จากการรวม / เปลี่ยนชื่อ)" className="sm:col-span-2">
+            <ul className="flex flex-col gap-0.5">
+              {s.aliases.map((a) => (
+                <li key={a} className="text-base">
+                  {a}
+                </li>
+              ))}
+            </ul>
+          </Info>
+        )}
         <Info label="จังหวัด / อำเภอ">{s.province || s.district ? [s.province, s.district].filter(Boolean).join(" / ") : <Empty />}</Info>
         <Info label="Google Map" className="sm:col-span-2">
           {hasPoint ? <span className="tabular-nums">{`${s.latitude}, ${s.longitude}`}</span> : link ? "มีลิงก์แผนที่" : <Empty />}
@@ -209,6 +221,7 @@ async function SiteContent({ params }: { params: PageProps<"/sites/[id]">["param
           <div className="flex min-w-0 flex-col gap-5">
             <Contracts rows={s.contracts} />
             <SiteInfo s={s} />
+            {canEdit && <DuplicatesCard siteId={s.id} siteName={s.name} similar={s.similar} others={s.others} />}
           </div>
         </div>
       </div>

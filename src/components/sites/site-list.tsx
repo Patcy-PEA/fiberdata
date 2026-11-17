@@ -82,7 +82,15 @@ export function SiteList({ items, filtered }: { items: SiteListItem[]; filtered:
                 )}
               >
                 <span className="min-w-0 basis-full xl:basis-auto">
-                  <span className="block font-semibold break-words text-primary">{s.name}</span>
+                  <span className="block font-semibold break-words text-primary">
+                    {s.name}
+                    {s.maybeDuplicates > 0 && (
+                      <span className="ml-2 inline-flex h-5 items-center gap-1 rounded-full bg-brand-gold/15 px-2 align-middle text-xs font-medium text-primary">
+                        <span aria-hidden="true" className="size-1.5 rounded-full bg-brand-gold" />
+                        อาจซ้ำ
+                      </span>
+                    )}
+                  </span>
                   <span className="block truncate text-sm text-ink-muted">{s.contractNos.length ? `${s.currentContracts ? "" : "เคยใช้ใน "}${s.contractNos.join(", ")}` : "ยังไม่มีสัญญา"}</span>
                 </span>
                 <span className="xl:text-center">{s.region ? <RegionBadge region={s.region} /> : <span className="text-sm text-ink-subtle">ไม่ระบุเขต</span>}</span>

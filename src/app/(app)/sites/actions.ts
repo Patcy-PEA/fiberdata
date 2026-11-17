@@ -13,6 +13,8 @@ import {
   createSiteTx,
   deleteAssetTx,
   deleteSiteFileTx,
+  markDistinctTx,
+  mergeSitesTx,
   updateAssetTx,
   updateMaintenanceTx,
   updateSiteFileTx,
@@ -191,4 +193,23 @@ export async function deleteSiteFile(siteId: string, documentId: string): Promis
   await removeFiles([result.fileKey]);
   refresh();
   return { ok: true };
+}
+
+// ───────────── สถานที่ซ้ำ ─────────────
+
+/** รวมสถานที่ fromId เข้ากับสถานที่นี้ (keepId) — ชื่อของ fromId เก็บเป็นชื่ออื่น */
+export async function mergeSites(keepId: string, fromId: string): Promise<FormState> {
+  const actor = await editor();
+  if (!actor) return READ_ONLY;
+  const result = await auditedTransaction({ ...actor, reason: "รวมสถานที่ที่ซ้ำกัน" }, (tx) => mergeSitesTx(tx, keepId, fromId)).catch(logged("mergeSites"));
+  if (result && "ok" in result) refresh();
+  return stateOf(result);
+}
+
+export async function markDistinct(siteId: string, otherId: string): Promise<FormState> {
+  const actor = await editor();
+  if (!actor) return READ_ONLY;
+  const result = await auditedTransaction({ ...actor, reason: "ยืนยันว่าไม่ใช่สถานที่เดียวกัน" }, (tx) => markDistinctTx(tx, siteId, otherId, actor.actor)).catch(logged("markDistinct"));
+  if (result && "ok" in result) refresh();
+  return stateOf(result);
 }

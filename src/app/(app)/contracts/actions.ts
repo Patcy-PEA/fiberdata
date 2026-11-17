@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { auditedTransaction } from "@/lib/audit";
 import { getCurrentUser } from "@/lib/auth";
 import { DocumentKind } from "@/generated/prisma/enums";
-import { createContractTx, reviseContractTx } from "@/lib/contracts/save";
+import { createContractTx, editRevisionTx, reviseContractTx } from "@/lib/contracts/save";
 import { parseHeader, parseRevision, type AttachmentDraft, type ContractHeaderDraft, type FieldErrors, type RevisionDraft } from "@/lib/contracts/validate";
 import type { DocumentInputBase } from "@/lib/documents/save";
 
@@ -42,8 +42,16 @@ function parseAttachment(a: AttachmentDraft | null | undefined): { ok: true; dat
   const annexNo = a.kind === "ANNEX" ? Number(a.annexNo) : null;
   if (a.kind === "ANNEX" && !(Number.isInteger(annexNo) && annexNo! >= 1 && annexNo! <= 8)) return { ok: false, error: "กรุณาระบุเลขที่ภาคผนวก 1–8" };
   // title = ชื่อประเภทที่ระบุเอง ใช้กับ "อื่น ๆ" เท่านั้น
-  const title = a.kind === "OTHER" ? String(a.title ?? "").trim().slice(0, 200) || null : null;
-  const fileName = String(a.fileName ?? "").trim().slice(0, 255) || "ไฟล์แนบ";
+  const title =
+    a.kind === "OTHER"
+      ? String(a.title ?? "")
+          .trim()
+          .slice(0, 200) || null
+      : null;
+  const fileName =
+    String(a.fileName ?? "")
+      .trim()
+      .slice(0, 255) || "ไฟล์แนบ";
   return { ok: true, data: { key: a.key, fileName, mimeType: String(a.mimeType ?? ""), sizeBytes: Number(a.sizeBytes) || 0, kind: a.kind, annexNo, title } };
 }
 
@@ -81,6 +89,36 @@ export async function createContract(_prev: ContractFormState, fd: FormData): Pr
   if ("errors" in out) return { errors: out.errors };
   if ("message" in out) return { message: out.message };
   redirect(`/contracts/${out.id}`);
+}
+
+/**
+ * แก้ไขข้อมูลที่กรอกผิดของฉบับล่าสุด (ไม่สร้างฉบับใหม่) — ต้องระบุเหตุผล บันทึกใน audit log
+ * ต้นฉบับ (ครั้งที่ 0) ส่ง header มาด้วย; ฉบับเปลี่ยนแปลงไม่มี header
+ */
+export async function editRevision(contractId: string, revisionNo: number, _prev: ContractFormState, fd: FormData): Promise<ContractFormState> {
+  const p = payload<{ header?: ContractHeaderDraft; revision: RevisionDraft; attachments?: AttachmentDraft[]; reason?: string }>(fd);
+  if (!p) return FAILED;
+  const reason = String(p.reason ?? "").trim();
+  const actor = await kbtActor(`แก้ไขข้อมูลที่กรอกผิด (${revisionNo === 0 ? "ต้นฉบับ" : `ครั้งที่ ${revisionNo}`}): ${reason}`);
+  if (!actor) return NO_PERMISSION;
+  const errors: FieldErrors = {};
+  if (!reason) errors.editReason = "ระบุเหตุผลที่แก้ไข เช่น กรอกอัตราผิด";
+  else if (reason.length > 500) errors.editReason = "เหตุผลยาวเกิน 500 ตัวอักษร";
+  if (revisionNo > 0 && p.revision.revisionType === "ORIGINAL") errors.revisionType = "เลือกประเภทเอกสารการเปลี่ยนแปลง";
+  if (revisionNo === 0 && !p.header) return FAILED;
+  const h = revisionNo === 0 && p.header ? parseHeader(p.header) : null;
+  const r = parseRevision(revisionNo === 0 ? { ...p.revision, revisionType: "ORIGINAL" } : p.revision);
+  const a = parseAttachments(p.attachments);
+  if ((h && !h.ok) || !r.ok || Object.keys(a.errors).length || Object.keys(errors).length) return { errors: { ...errors, ...(h && !h.ok ? h.errors : {}), ...(r.ok ? {} : r.errors), ...a.errors } };
+
+  const out = await auditedTransaction(actor, (tx) => editRevisionTx(tx, contractId, revisionNo, h?.ok ? h.data : null, r.data, todayIso(), a.data)).catch((e: unknown) => {
+    console.error("editRevision failed", contractId, revisionNo, e);
+    return null;
+  });
+  if (!out) return FAILED;
+  if ("errors" in out) return { errors: out.errors };
+  if ("message" in out) return { message: out.message };
+  redirect(`/contracts/${contractId}?rev=${revisionNo}`);
 }
 
 export async function reviseContract(contractId: string, _prev: ContractFormState, fd: FormData): Promise<ContractFormState> {

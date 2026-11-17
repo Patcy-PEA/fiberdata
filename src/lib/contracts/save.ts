@@ -3,7 +3,7 @@ import { currentAudit } from "@/lib/audit/context";
 import type { TX } from "@/lib/db";
 import { createDocumentTx, type DocumentInputBase } from "@/lib/documents/save";
 import { assertSafeKey, getStorage } from "@/lib/files/storage";
-import { effectivePhaseIndex, planCores, type CoreNeed } from "./cores";
+import { effectivePhaseIndex, planCores, type CoreNeed, type ExistingCore } from "./cores";
 import { findSegment, NEW_SEGMENT_CORES, newSegmentCable, routeCoreOverflow, type SegmentLite } from "./routes";
 import { contractValueWith, FIBER_TYPES, ROUTE_TYPES, type FieldErrors, type ParsedHeader, type ParsedLine, type ParsedRevision } from "./validate";
 import { siteForLineTx } from "@/lib/sites/save";
@@ -167,16 +167,7 @@ export async function resolveSegmentsTx(tx: TX, rev: ParsedRevision, ctx: { regi
 }
 
 /** สร้าง revision + ระยะ + รายการ คืน id ของรายการในระยะที่มีผล (สำหรับผูก core) */
-async function writeRevision(
-  tx: TX,
-  contractId: string,
-  revisionNo: number,
-  rev: ParsedRevision,
-  totalValue: string | null,
-  guarantee: string | null,
-  today: string,
-  regionId: string | null,
-) {
+async function writeRevision(tx: TX, contractId: string, revisionNo: number, rev: ParsedRevision, totalValue: string | null, guarantee: string | null, today: string, regionId: string | null) {
   const r = await tx.contractRevision.create({
     data: {
       contractId,
@@ -190,6 +181,12 @@ async function writeRevision(
     },
     select: { id: true },
   });
+  return { revisionId: r.id, needs: await writeRevisionContent(tx, r.id, rev, today, regionId) };
+}
+
+/** สร้างบริษัทใช้ร่วม + ระยะ + รายการของ revision คืนความต้องการ core ของระยะที่มีผล */
+async function writeRevisionContent(tx: TX, revisionId: string, rev: ParsedRevision, today: string, regionId: string | null): Promise<CoreNeed[]> {
+  const r = { id: revisionId };
   for (const customerId of rev.sharedWith) await tx.revisionSharePartner.create({ data: { revisionId: r.id, customerId } });
   const eff = effectivePhaseIndex(rev.phases, today);
   const needs: CoreNeed[] = [];
@@ -208,14 +205,19 @@ async function writeRevision(
       }
     }
   }
-  return { revisionId: r.id, needs };
+  return needs;
 }
 
-/** ผูก core ตามแผน — core เดิมของสัญญา = core ที่ผูกกับรายการของ revision ก่อนหน้า */
-async function applyCores(tx: TX, contractId: string, needs: CoreNeed[]) {
-  const existing = await tx.coreAssignment.findMany({
+const CORE_SELECT = { id: true, segmentId: true, coreNumber: true, status: true } as const;
+
+/**
+ * ผูก core ตามแผน — core เดิมของสัญญา = core ที่ผูกกับรายการของ revision ก่อนหน้า
+ * existing: ส่งมาเองเมื่อรายการเดิมถูกลบก่อนวางแผน (แก้ไขข้อมูลฉบับเดิม / ลบฉบับล่าสุด)
+ */
+async function applyCores(tx: TX, contractId: string, needs: CoreNeed[], existing?: ExistingCore[]) {
+  existing ??= await tx.coreAssignment.findMany({
     where: { serviceLineItem: { phase: { revision: { contractId } } }, NOT: { serviceLineItemId: { in: needs.map((n) => n.key) } } },
-    select: { id: true, segmentId: true, coreNumber: true, status: true },
+    select: CORE_SELECT,
   });
   const plan = planCores(existing, needs);
   for (const x of plan.relink) await tx.coreAssignment.update({ where: { id: x.id }, data: { serviceLineItemId: x.key } });
@@ -306,5 +308,116 @@ export async function reviseContractTx(tx: TX, contractId: string, rev: ParsedRe
   });
   await applyCores(tx, contractId, needs);
   for (const f of stored.files) await attachToRevision(tx, f, contractId, revisionId);
+  return { id: contractId, revisionNo };
+}
+
+export const ONLY_LATEST = "แก้ไขหรือลบได้เฉพาะฉบับล่าสุด — ฉบับก่อนหน้ามีฉบับที่ต่อจากกันอยู่";
+const HAS_DEPENDENTS = "รายการบริการของฉบับนี้มีข้อมูลอุปกรณ์หรือการแบ่งค่าใช้จ่ายผูกอยู่ — แก้ไข/ลบจากหน้านี้ไม่ได้";
+
+/** ลบระยะ + รายการ + บริษัทใช้ร่วมของ revision (core ที่ผูกอยู่ถูกปลดไว้ก่อน ผู้เรียกวางแผน core ใหม่) */
+async function clearRevisionContent(tx: TX, revisionId: string): Promise<{ message: string } | null> {
+  const lines = await tx.serviceLineItem.findMany({
+    where: { phase: { revisionId } },
+    select: { id: true, _count: { select: { costShares: true, siteEquipment: true } } },
+  });
+  if (lines.some((l) => l._count.costShares || l._count.siteEquipment)) return { message: HAS_DEPENDENTS };
+  const ids = lines.map((l) => l.id);
+  await tx.coreAssignment.updateMany({ where: { serviceLineItemId: { in: ids } }, data: { serviceLineItemId: null } });
+  await tx.lineSharePartner.deleteMany({ where: { lineItemId: { in: ids } } });
+  await tx.serviceLineItem.deleteMany({ where: { id: { in: ids } } });
+  await tx.revisionPhase.deleteMany({ where: { revisionId } });
+  await tx.revisionSharePartner.deleteMany({ where: { revisionId } });
+  return null;
+}
+
+/** core ทั้งหมดที่สัญญานี้ถืออยู่ (ผูกกับรายการของทุก revision) */
+const contractCores = (tx: TX, contractId: string) => tx.coreAssignment.findMany({ where: { serviceLineItem: { phase: { revision: { contractId } } } }, select: CORE_SELECT });
+
+/**
+ * แก้ไขข้อมูลที่กรอกผิดของฉบับล่าสุด "ในฉบับเดิม" (ไม่สร้างฉบับใหม่) — ข้อยกเว้นของกฎ "แก้สัญญา = revision ใหม่"
+ * ใช้เฉพาะเมื่อข้อมูลที่บันทึกไม่ตรงเอกสารจริง; ทุกช่องที่เปลี่ยนถูกบันทึกใน audit log พร้อมเหตุผล
+ * header: ส่งมาเมื่อแก้ต้นฉบับ (ครั้งที่ 0) เท่านั้น
+ * core: core ที่สัญญาถืออยู่ถูกวางแผนใหม่ตามรายการที่แก้ (เลขเดิมคงไว้, เพิ่ม = รอระบุ, ลด = คืน)
+ */
+export async function editRevisionTx(
+  tx: TX,
+  contractId: string,
+  revisionNo: number,
+  header: ParsedHeader | null,
+  rev: ParsedRevision,
+  today: string,
+  attachments: DocumentInputBase[] = [],
+): Promise<Out> {
+  const k = await tx.contract.findUnique({
+    where: { id: contractId },
+    select: {
+      status: true,
+      contractNo: true,
+      customerId: true,
+      regionId: true,
+      revisions: { select: { id: true, revisionNo: true, phases: { select: { phaseNo: true, effectiveStart: true, effectiveEnd: true, monthlyTotal: true } } } },
+    },
+  });
+  if (!k) return { message: "ไม่พบสัญญานี้ อาจถูกลบไปแล้ว" };
+  if (k.status === "CANCELLED") return { message: "สัญญานี้ถูกยกเลิกแล้ว แก้ไขไม่ได้" };
+  const target = k.revisions.find((r) => r.revisionNo === revisionNo);
+  if (!target) return { message: "ไม่พบฉบับนี้ อาจถูกลบไปแล้ว" };
+  if (revisionNo !== Math.max(...k.revisions.map((r) => r.revisionNo))) return { message: ONLY_LATEST };
+  if ((revisionNo === 0) !== (header !== null)) return { message: "ข้อมูลที่ส่งมาไม่ตรงกับฉบับที่แก้ไข" };
+
+  const customerId = header?.customerId ?? k.customerId;
+  const regionId = header ? header.regionId : k.regionId;
+  const contractNo = header?.contractNo ?? k.contractNo;
+  const stored = await storedAttachments(attachments);
+  const errors: FieldErrors = { ...stored.errors };
+  if (header) {
+    const dup = await tx.contract.findUnique({ where: { contractNo: header.contractNo }, select: { id: true } });
+    if (dup && dup.id !== contractId) errors.contractNo = "เลขที่สัญญานี้มีในระบบแล้ว";
+    if (!(await tx.customer.findUnique({ where: { id: header.customerId }, select: { id: true } }))) errors.customerId = "ไม่พบคู่สัญญา";
+    if (header.regionId && !(await tx.region.findUnique({ where: { id: header.regionId }, select: { id: true } }))) errors.regionId = "เขตไม่ถูกต้อง";
+  }
+  Object.assign(errors, await segmentErrors(tx, rev), await partnerErrors(tx, customerId, rev));
+  if (Object.keys(errors).length) return { errors };
+  rev = await resolveSegmentsTx(tx, rev, { regionId, contractNo });
+
+  const previous: RevisionInput[] = k.revisions
+    .filter((r) => r.revisionNo < revisionNo)
+    .map((r) => ({
+      revisionNo: r.revisionNo,
+      phases: r.phases.map((p) => ({ phaseNo: p.phaseNo, effectiveStart: iso(p.effectiveStart), effectiveEnd: iso(p.effectiveEnd), monthlyTotal: p.monthlyTotal.toString() })),
+    }));
+  const total = contractValueWith(previous, asInput(revisionNo, rev));
+  const guarantee = rev.guaranteeAmount ?? (total ? guaranteeAmount(total).toFixed(2) : null);
+
+  // core ที่สัญญาถืออยู่ — เก็บไว้ก่อนลบรายการเดิม แล้ววางแผนใหม่กับรายการที่แก้
+  const existing = await contractCores(tx, contractId);
+  const blocked = await clearRevisionContent(tx, target.id);
+  if (blocked) return blocked;
+  await tx.contractRevision.update({
+    where: { id: target.id },
+    data: {
+      revisionType: revisionNo === 0 ? "ORIGINAL" : rev.revisionType,
+      signedDate: rev.signedDate ? asDate(rev.signedDate) : null,
+      documentRefs: rev.documentRefs,
+      totalContractValue: total?.toFixed(2) ?? null,
+      guaranteeAmount: guarantee,
+      note: rev.note,
+    },
+  });
+  const needs = await writeRevisionContent(tx, target.id, rev, today, regionId);
+  await applyCores(tx, contractId, needs, existing);
+
+  const starts = [...previous.flatMap((r) => r.phases.map((p) => p.effectiveStart)), rev.phases[0].effectiveStart].filter((d): d is string => !!d).sort();
+  await tx.contract.update({
+    where: { id: contractId },
+    data: {
+      ...(header ?? {}),
+      ...(revisionNo === 0 ? { signedDate: rev.signedDate ? asDate(rev.signedDate) : null } : {}),
+      startDate: starts.length ? asDate(starts[0]) : null,
+      endDate: asDate(rev.phases.at(-1)!.effectiveEnd),
+      guaranteeAmount: guarantee,
+    },
+  });
+  for (const f of stored.files) await attachToRevision(tx, f, contractId, target.id);
   return { id: contractId, revisionNo };
 }

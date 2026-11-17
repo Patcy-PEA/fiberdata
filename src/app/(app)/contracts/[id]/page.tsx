@@ -1,4 +1,4 @@
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, Pencil } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -13,6 +13,7 @@ import { ServiceTables } from "@/components/contracts/detail/service-tables";
 import { VersionPicker } from "@/components/contracts/detail/version-picker";
 import { ContractDetailSkeleton } from "@/components/contracts/skeleton";
 import { PageHeader } from "@/components/shell/page-header";
+import { buttonVariants } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth";
 import { loadCoreAssignTargets } from "@/lib/contracts/load-cores";
 import { GUARANTEE_TYPE_LABEL } from "@/lib/contracts/labels";
@@ -86,6 +87,17 @@ async function ContractContent({ params, searchParams }: PageProps<"/contracts/[
               guarantee: r.guaranteeAmount,
             }))}
             guaranteeType={c.guaranteeType ? GUARANTEE_TYPE_LABEL[c.guaranteeType] : null}
+            actions={
+              canEdit && c.status !== "CANCELLED" ? (
+                revision.revisionNo === c.revisions[0]?.revisionNo ? (
+                  <Link href={`/contracts/${c.id}/edit?rev=${revision.revisionNo}`} className={buttonVariants({ variant: "outline" })}>
+                    <Pencil aria-hidden="true" /> แก้ไข
+                  </Link>
+                ) : (
+                  <span className="text-xs text-ink-subtle">แก้ไขได้เฉพาะฉบับล่าสุด</span>
+                )
+              ) : null
+            }
             selected={revision.revisionNo}
             effective={effective}
             canAdd={canEdit && c.status !== "CANCELLED"}

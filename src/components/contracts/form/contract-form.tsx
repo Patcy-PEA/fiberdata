@@ -45,6 +45,8 @@ type Props = {
 } & (
   | { mode: "create"; initialHeader?: Partial<ContractHeaderDraft> }
   | { mode: "revise"; nextRevisionNo: number; previous: RevisionInput[]; initialPhases: PhaseDraft[]; customerId: string }
+  /** แก้ไขข้อมูลที่กรอกผิดของฉบับเดิม — initialHeader มีเฉพาะต้นฉบับ (ครั้งที่ 0) */
+  | { mode: "edit"; revisionNo: number; previous: RevisionInput[]; initialRevision: RevisionDraft; initialHeader: ContractHeaderDraft | null; customerId: string }
 );
 
 /** ระยะเวลาชำระไม่แสดงในฟอร์ม — ใช้ค่าตั้งต้น 45 วันเสมอ (REQUIREMENTS §5) */
@@ -67,17 +69,30 @@ export function ContractForm(props: Props) {
   const [state, formAction, pending] = useActionState(props.action, {});
   const errors = state.errors ?? {};
 
-  const [header, setHeader] = useState<ContractHeaderDraft>(() => ({ ...EMPTY_HEADER, ...(props.mode === "create" ? props.initialHeader : {}) }));
-  const [rev, setRev] = useState<RevisionDraft>(() => ({
-    revisionType: props.mode === "create" ? "ORIGINAL" : "AMENDMENT",
-    signedDate: "",
-    documentRefs: "",
-    note: "",
-    guaranteeAmount: "",
-    // รายการเรียงเป็นหมวดตามประเภทบริการเสมอ — ลำดับที่แสดง = ลำดับที่บันทึก = index ของ error จาก server
-    // ระยะใหม่เริ่มไม่มีรายการ (ผู้ใช้เลือกหมวดเอง) — รายการที่ยังไม่มีประเภทไม่มีที่แสดงในหน้านี้จึงไม่ตั้งต้นไว้
-    phases: (props.mode === "revise" && props.initialPhases.length ? props.initialPhases : [emptyPhase()]).map((p) => ({ ...p, lines: orderLinesBySection(p.lines.filter((l) => l.serviceType)) })),
+  // ต้นฉบับแสดงส่วนข้อมูลสัญญา (สร้างใหม่ / แก้ไขข้อมูลต้นฉบับ) · ฉบับเปลี่ยนแปลงแสดงส่วนประเภทเอกสาร
+  const showHeader = props.mode === "create" || (props.mode === "edit" && props.initialHeader !== null);
+  const [header, setHeader] = useState<ContractHeaderDraft>(() => ({
+    ...EMPTY_HEADER,
+    ...(props.mode === "create" ? props.initialHeader : props.mode === "edit" ? (props.initialHeader ?? {}) : {}),
   }));
+  const [reason, setReason] = useState("");
+  const [rev, setRev] = useState<RevisionDraft>(() =>
+    props.mode === "edit"
+      ? { ...props.initialRevision, phases: props.initialRevision.phases.map((p) => ({ ...p, lines: orderLinesBySection(p.lines.filter((l) => l.serviceType)) })) }
+      : {
+          revisionType: props.mode === "create" ? "ORIGINAL" : "AMENDMENT",
+          signedDate: "",
+          documentRefs: "",
+          note: "",
+          guaranteeAmount: "",
+          // รายการเรียงเป็นหมวดตามประเภทบริการเสมอ — ลำดับที่แสดง = ลำดับที่บันทึก = index ของ error จาก server
+          // ระยะใหม่เริ่มไม่มีรายการ (ผู้ใช้เลือกหมวดเอง) — รายการที่ยังไม่มีประเภทไม่มีที่แสดงในหน้านี้จึงไม่ตั้งต้นไว้
+          phases: (props.mode === "revise" && props.initialPhases.length ? props.initialPhases : [emptyPhase()]).map((p) => ({
+            ...p,
+            lines: orderLinesBySection(p.lines.filter((l) => l.serviceType)),
+          })),
+        },
+  );
   // รายชื่อคู่สัญญาอยู่ใน state เพื่อให้บริษัทที่เพิ่งเพิ่มจากฟอร์มนี้ขึ้นในทั้งสองช่องเลือกทันที (ไม่ reload ฟอร์ม)
   const [customers, setCustomers] = useState(options.customers);
   const [quick, setQuick] = useState<{ target: "customer" } | { target: "partner"; pi: number; li: number } | null>(null);
@@ -87,11 +102,11 @@ export function ContractForm(props: Props) {
     setQuick(q);
   };
   const [attachments, setAttachments] = useState<AttachmentDraft[]>([]);
-  const initial = useRef(JSON.stringify({ header, rev, attachments }));
-  const isDirty = () => JSON.stringify({ header, rev, attachments }) !== initial.current;
+  const initial = useRef(JSON.stringify({ header, rev, attachments, reason }));
+  const isDirty = () => JSON.stringify({ header, rev, attachments, reason }) !== initial.current;
 
   // คู่สัญญาหลักของสัญญา — ไม่ให้เป็นคู่ใช้ร่วมของแถวใด
-  const mainCustomerId = props.mode === "create" ? header.customerId : props.customerId;
+  const mainCustomerId = props.mode === "create" || showHeader ? header.customerId : props.customerId;
   /** เอาบริษัทออกจากคู่ใช้ร่วมของทุกแถว (เมื่อถูกเลือกเป็นคู่สัญญาหลัก) */
   const dropPartner = (r: RevisionDraft, id: string): RevisionDraft => ({
     ...r,
@@ -141,8 +156,8 @@ export function ContractForm(props: Props) {
     if (!o.size) return errors;
     return { ...errors, ...Object.fromEntries([...o].map(([i, m]) => [`phases.${pi}.lines.${i}.quantity`, m])) };
   };
-  const previous = props.mode === "revise" ? props.previous : [];
-  const revNo = props.mode === "revise" ? props.nextRevisionNo : 0;
+  const previous = props.mode === "create" ? [] : props.previous;
+  const revNo = props.mode === "revise" ? props.nextRevisionNo : props.mode === "edit" ? props.revisionNo : 0;
   const dated = rev.phases.map((p, i) => ({ s: parseDmyBE(p.effectiveStart), e: parseDmyBE(p.effectiveEnd), t: phaseTotals[i].total }));
   const total =
     dated.length && dated.every((d) => d.s && d.e)
@@ -156,14 +171,35 @@ export function ContractForm(props: Props) {
 
   return (
     <form action={formAction} noValidate className="flex flex-col gap-5">
-      <input type="hidden" name="payload" value={JSON.stringify(props.mode === "create" ? { header, revision: rev, attachments } : { revision: rev, attachments })} />
+      <input
+        type="hidden"
+        name="payload"
+        value={JSON.stringify(
+          props.mode === "create"
+            ? { header, revision: rev, attachments }
+            : props.mode === "edit"
+              ? { ...(showHeader ? { header } : {}), revision: rev, attachments, reason }
+              : { revision: rev, attachments },
+        )}
+      />
       <FormMessage message={state.message ?? (errorCount ? `ข้อมูลยังไม่ครบหรือไม่ถูกต้อง ${errorCount} จุด — ตรวจช่องที่มีข้อความสีแดง` : undefined)} />
 
       {/* ซ้าย: ไฟล์สัญญาเปิดค้างไว้ขณะกรอก · ขวา: ฟอร์ม — จอแคบ ไฟล์อยู่บน ฟอร์มอยู่ล่าง */}
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,9fr)_minmax(0,13fr)]">
         <PdfPane value={attachments} onChange={setAttachments} defaultKind={rev.revisionType === "ATTACHMENT_CHANGE" ? "LETTER" : "CONTRACT"} errors={errors} />
         <div className="flex min-w-0 flex-col gap-5">
-          {props.mode === "create" ? (
+          {props.mode === "edit" && (
+            <section aria-labelledby="e-title" className="rounded-card border border-brand-gold bg-brand-gold/10 px-5 py-4 sm:px-6">
+              <h2 id="e-title" className="font-semibold text-primary">
+                แก้ไขข้อมูลของ{revNo === 0 ? "ต้นฉบับ" : `ครั้งที่ ${revNo}`} — ไม่สร้างฉบับใหม่
+              </h2>
+              <p className="mb-3 text-sm text-ink-muted">ใช้เมื่อข้อมูลที่บันทึกไว้ไม่ตรงเอกสาร (กรอกผิด) · ถ้ามีเอกสารการเปลี่ยนแปลงจริง ให้ใช้ “เพิ่มเอกสารการเปลี่ยนแปลง” แทน</p>
+              <Field id="editReason" label="เหตุผลที่แก้ไข" required hint="บันทึกในประวัติพร้อมค่าเดิมและค่าใหม่ทุกช่อง" error={errors.editReason}>
+                <input {...fp("editReason", errors)} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} placeholder="เช่น กรอกอัตราผิด, วันที่สิ้นสุดผิด" className={field} />
+              </Field>
+            </section>
+          )}
+          {showHeader ? (
             <section aria-labelledby="h-title" className={cn(card, "px-5 py-5 sm:px-6")}>
               <h2 id="h-title" className="mb-4 text-lg font-semibold">
                 ข้อมูลสัญญา
@@ -188,7 +224,13 @@ export function ContractForm(props: Props) {
                   />
                 </Field>
                 <Field id="signedDate" label="วันที่ลงนาม" hint="วว/ดด/ปปปป (พ.ศ.)" error={errors.signedDate}>
-                  <input {...fp("signedDate", errors)} value={rev.signedDate} onChange={(e) => setRev({ ...rev, signedDate: e.target.value })} placeholder="11/02/2569" className={cn(field, "tabular-nums")} />
+                  <input
+                    {...fp("signedDate", errors)}
+                    value={rev.signedDate}
+                    onChange={(e) => setRev({ ...rev, signedDate: e.target.value })}
+                    placeholder="11/02/2569"
+                    className={cn(field, "tabular-nums")}
+                  />
                 </Field>
                 <Field id="regionId" label="เขต (กฟภ.)" error={errors.regionId}>
                   <select {...fp("regionId", errors)} value={header.regionId} onChange={(e) => setHeader({ ...header, regionId: e.target.value })} className={cn(field, "pr-8")}>
@@ -201,19 +243,32 @@ export function ContractForm(props: Props) {
                   </select>
                 </Field>
                 <Field id="autoRenewYears" label="ต่ออายุอัตโนมัติ (ปี)" error={errors.autoRenewYears}>
-                  <input {...fp("autoRenewYears", errors)} value={header.autoRenewYears} onChange={(e) => setHeader({ ...header, autoRenewYears: e.target.value })} inputMode="numeric" className={cn(field, "tabular-nums")} />
+                  <input
+                    {...fp("autoRenewYears", errors)}
+                    value={header.autoRenewYears}
+                    onChange={(e) => setHeader({ ...header, autoRenewYears: e.target.value })}
+                    inputMode="numeric"
+                    className={cn(field, "tabular-nums")}
+                  />
                 </Field>
                 <Field id="note" label="หมายเหตุ" error={errors.note} className="sm:col-span-2">
-                  <textarea {...fp("note", errors)} value={header.note} onChange={(e) => setHeader({ ...header, note: e.target.value })} rows={2} maxLength={1000} className={cn(inputCls, "min-h-20 py-2.5")} />
+                  <textarea
+                    {...fp("note", errors)}
+                    value={header.note}
+                    onChange={(e) => setHeader({ ...header, note: e.target.value })}
+                    rows={2}
+                    maxLength={1000}
+                    className={cn(inputCls, "min-h-20 py-2.5")}
+                  />
                 </Field>
               </div>
             </section>
           ) : (
             <section aria-labelledby="r-title" className={cn(card, "px-5 py-5 sm:px-6")}>
               <h2 id="r-title" className="mb-1 text-lg font-semibold">
-                การแก้ไขครั้งที่ {revNo}
+                {props.mode === "edit" ? `ข้อมูลเอกสารครั้งที่ ${revNo}` : `การแก้ไขครั้งที่ ${revNo}`}
               </h2>
-              <p className="mb-4 text-sm text-ink-muted">บันทึกเป็นครั้งใหม่ ข้อมูลครั้งก่อนยังอยู่ครบ · ครั้งใหม่มีผลแทนตั้งแต่วันเริ่มของระยะแรก</p>
+              <p className="mb-4 text-sm text-ink-muted">{props.mode === "edit" ? "แก้ตามเอกสารจริงของครั้งนี้" : "บันทึกเป็นครั้งใหม่ ข้อมูลครั้งก่อนยังอยู่ครบ · ครั้งใหม่มีผลแทนตั้งแต่วันเริ่มของระยะแรก"}</p>
               <fieldset className="mb-4">
                 <legend className="mb-2 text-sm font-medium">
                   ประเภท<span className="text-danger"> *</span>
@@ -227,7 +282,12 @@ export function ContractForm(props: Props) {
                         rev.revisionType === t ? "border-brand-purple bg-brand-purple-soft font-medium text-primary" : "border-input hover:border-brand-purple/40",
                       )}
                     >
-                      <input type="radio" name="revisionType" value={t} checked={rev.revisionType === t} onChange={() => {
+                      <input
+                        type="radio"
+                        name="revisionType"
+                        value={t}
+                        checked={rev.revisionType === t}
+                        onChange={() => {
                           const kindFor = (x: RevisionType) => (x === "ATTACHMENT_CHANGE" ? "LETTER" : "CONTRACT");
                           // ไฟล์แรกยังเป็นค่าตั้งต้นเดิม (ผู้ใช้ยังไม่เลือกเอง) → เปลี่ยนตามประเภทการแก้ไขใหม่
                           if (attachments[0]?.kind === kindFor(rev.revisionType)) setAttachments([{ ...attachments[0], kind: kindFor(t) }, ...attachments.slice(1)]);
@@ -243,7 +303,13 @@ export function ContractForm(props: Props) {
               </fieldset>
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field id="signedDate" label={rev.revisionType === "AMENDMENT" ? "วันที่ลงนาม" : "วันที่ยืนยัน"} hint="วว/ดด/ปปปป (พ.ศ.)" error={errors.signedDate}>
-                  <input {...fp("signedDate", errors)} value={rev.signedDate} onChange={(e) => setRev({ ...rev, signedDate: e.target.value })} placeholder="11/02/2569" className={cn(field, "tabular-nums")} />
+                  <input
+                    {...fp("signedDate", errors)}
+                    value={rev.signedDate}
+                    onChange={(e) => setRev({ ...rev, signedDate: e.target.value })}
+                    placeholder="11/02/2569"
+                    className={cn(field, "tabular-nums")}
+                  />
                 </Field>
                 <Field id="documentRefs" label="เอกสารอ้างอิง" hint="เช่น เลขที่หนังสือขอ/ยืนยัน" error={errors.documentRefs}>
                   <input {...fp("documentRefs", errors)} value={rev.documentRefs} onChange={(e) => setRev({ ...rev, documentRefs: e.target.value })} maxLength={500} className={field} />
@@ -328,7 +394,10 @@ export function ContractForm(props: Props) {
                         requestAnimationFrame(() => document.getElementById(`phases.${pi}.lines.${p.lines.length}.origin`)?.focus());
                       }}
                       aria-label={`เพิ่มหมวด ${t.label}`}
-                      className={cn("inline-flex min-h-10 items-center rounded-control border px-3 text-sm font-medium text-ink outline-none focus-visible:ring-2 focus-visible:ring-ring", SERVICE_TINT[t.value])}
+                      className={cn(
+                        "inline-flex min-h-10 items-center rounded-control border px-3 text-sm font-medium text-ink outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        SERVICE_TINT[t.value],
+                      )}
                     >
                       {t.label}
                     </button>
@@ -378,15 +447,20 @@ export function ContractForm(props: Props) {
               ))}
             </ul>
             <div className="border-t border-divider pt-3">
-              <p className="text-sm text-ink-muted">มูลค่าทั้งสัญญา{props.mode === "revise" ? " (รวมช่วงก่อนหน้า)" : ""}</p>
+              <p className="text-sm text-ink-muted">มูลค่าทั้งสัญญา{revNo > 0 ? " (รวมช่วงก่อนหน้า)" : ""}</p>
               <p className="text-2xl font-semibold text-primary tabular-nums">
                 {total ? formatBaht(total) : "—"} <span className="text-sm font-normal text-ink-muted">บาท</span>
               </p>
               {!total && <p className="text-xs text-ink-muted">ระบุวันเริ่ม–สิ้นสุดของทุกระยะเพื่อคำนวณ</p>}
             </div>
-            {props.mode === "create" && (
+            {showHeader && (
               <Field id="guaranteeType" label="ประเภทหลักประกัน" error={errors.guaranteeType}>
-                <select {...fp("guaranteeType", errors)} value={header.guaranteeType} onChange={(e) => setHeader({ ...header, guaranteeType: e.target.value as ContractHeaderDraft["guaranteeType"] })} className={cn(field, "pr-8")}>
+                <select
+                  {...fp("guaranteeType", errors)}
+                  value={header.guaranteeType}
+                  onChange={(e) => setHeader({ ...header, guaranteeType: e.target.value as ContractHeaderDraft["guaranteeType"] })}
+                  className={cn(field, "pr-8")}
+                >
                   <option value="">— ไม่ระบุ —</option>
                   {Object.entries(GUARANTEE_TYPE_LABEL).map(([k, v]) => (
                     <option key={k} value={k}>

@@ -6,7 +6,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { auditedTransaction } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { getStorage, newFileKey } from "@/lib/files/storage";
-import { createContractTx, reviseContractTx } from "./save";
+import { createContractTx, editRevisionTx, ONLY_LATEST, reviseContractTx } from "./save";
 import { emptyLine, parseHeader, parseRevision, type LineDraft, type RevisionDraft } from "./validate";
 
 class Rollback extends Error {}
@@ -84,7 +84,13 @@ describe.skipIf(!reachable)("สร้าง/แก้ไขสัญญา (DB)
     expect(Number(df2)).toBeGreaterThan(0);
     // core: ครั้งแรก 2 (เลขที่ระบุ + รอระบุ 1) → ครั้งใหม่ย้ายมาทั้ง 2 + รอระบุเพิ่ม 1, ครั้งเดิมไม่เหลือ core ผูก
     expect(seen.rev0Cores).toBe(0);
-    expect((seen.rev1Cores as [number | null, string][]).sort()).toEqual([[freeNo, "IN_USE"], [null, "PENDING"], [null, "PENDING"]].sort());
+    expect((seen.rev1Cores as [number | null, string][]).sort()).toEqual(
+      [
+        [freeNo, "IN_USE"],
+        [null, "PENDING"],
+        [null, "PENDING"],
+      ].sort(),
+    );
     expect(seen.header).toEqual(["2026-10-01", "2029-09-30", (seen.revisions as string[][])[1][3]]);
     expect(seen.audit as number).toBeGreaterThan(8);
     expect(seen.notified).toBe(1);
@@ -113,8 +119,7 @@ describe.skipIf(!reachable)("สร้าง/แก้ไขสัญญา (DB)
     if (!r.ok) throw new Error(JSON.stringify(r.errors));
     return r.data;
   };
-  const dfRow = (origin: string, destination: string, o: Partial<LineDraft> = {}) =>
-    line({ serviceType: "DARK_FIBER", origin, destination, distanceKm: "10", quantity: "2", ...o });
+  const dfRow = (origin: string, destination: string, o: Partial<LineDraft> = {}) => line({ serviceType: "DARK_FIBER", origin, destination, distanceKm: "10", quantity: "2", ...o });
 
   it("one segment for repeated new route: เส้นทางใหม่ที่พิมพ์ซ้ำ (A→B และ B→A) สร้างช่วงสายเดียว 24 core", async () => {
     const customer = await db.customer.findFirstOrThrow({ select: { id: true } });
@@ -128,7 +133,9 @@ describe.skipIf(!reachable)("สร้าง/แก้ไขสัญญา (DB)
         if (!("id" in created)) throw new Error(JSON.stringify(created));
         const lines = await tx.serviceLineItem.findMany({ where: { phase: { revision: { contractId: created.id } } }, select: { fiberSegmentId: true } });
         const segId = lines[0].fiberSegmentId;
-        const seg = segId ? await tx.fiberSegment.findUnique({ where: { id: segId }, select: { totalCores: true, note: true, cableType: true, coreAssignments: { select: { coreNumber: true } } } }) : null;
+        const seg = segId
+          ? await tx.fiberSegment.findUnique({ where: { id: segId }, select: { totalCores: true, note: true, cableType: true, coreAssignments: { select: { coreNumber: true } } } })
+          : null;
         seen = {
           newSegs: (await tx.fiberSegment.count()) - segsBefore,
           ids: lines.map((l) => l.fiberSegmentId),
@@ -231,7 +238,12 @@ describe.skipIf(!reachable)("สร้าง/แก้ไขสัญญา (DB)
     await expect(
       auditedTransaction(kbt, async (tx) => {
         seen = {
-          out: await createContractTx(tx, hdr("บ.9990/2569", customer.id), rev(draftOf([dfRow("จุดทดสอบ ช", "จุดทดสอบ ซ", { quantity: "20" }), dfRow("จุดทดสอบ ซ", "จุดทดสอบ ช", { quantity: "10" })])), TODAY),
+          out: await createContractTx(
+            tx,
+            hdr("บ.9990/2569", customer.id),
+            rev(draftOf([dfRow("จุดทดสอบ ช", "จุดทดสอบ ซ", { quantity: "20" }), dfRow("จุดทดสอบ ซ", "จุดทดสอบ ช", { quantity: "10" })])),
+            TODAY,
+          ),
           segs: (await tx.fiberSegment.count()) - before.segs,
         };
         throw new Rollback();
@@ -375,5 +387,80 @@ describe.skipIf(!reachable)("สร้าง/แก้ไขสัญญา (DB)
     expect(await db.document.count()).toBe(before.docs);
     expect(await getStorage().get(key)).toBeNull();
     expect(await getStorage().get(key2)).toBeNull();
+  });
+  it("แก้ไขข้อมูลที่กรอกผิดของฉบับล่าสุด: แก้ในฉบับเดิม (ไม่เพิ่มฉบับ), core เลขเดิมคงไว้, ฉบับก่อนหน้าแก้ไม่ได้ แล้ว rollback", async () => {
+    const customer = await db.customer.findFirstOrThrow({ select: { id: true } });
+    const seg = await db.fiberSegment.findFirstOrThrow({
+      where: { coreAssignments: { some: { status: "FREE", coreNumber: { in: [1, 2, 3] } } } },
+      select: { id: true, nodeA: true, nodeB: true, distanceKm: true, coreAssignments: { where: { status: "FREE" }, select: { coreNumber: true }, orderBy: { coreNumber: "asc" }, take: 1 } },
+    });
+    const freeNo = seg.coreAssignments[0].coreNumber!;
+    const before = { contracts: await db.contract.count(), audit: await db.auditLog.count(), cores: await db.coreAssignment.count() };
+    const df = (cores: string, rate = "") =>
+      line({ serviceType: "DARK_FIBER", origin: seg.nodeA, destination: seg.nodeB, distanceKm: seg.distanceKm.toString(), quantity: cores, coreNumbers: String(freeNo), fiberSegmentId: seg.id, rate });
+    const rev0: RevisionDraft = {
+      revisionType: "ORIGINAL",
+      signedDate: "01/10/2569",
+      documentRefs: "",
+      note: "",
+      guaranteeAmount: "",
+      phases: [{ effectiveStart: "01/10/2569", effectiveEnd: "30/09/2572", lines: [df("2")] }],
+    };
+    const h = parseHeader({ contractNo: "บ.9997/2569", customerId: customer.id, guaranteeType: "E_LG", regionId: "", autoRenewYears: "", paymentDays: "", note: "ตัวอย่างสำหรับทดสอบ" });
+    const r0 = parseRevision(rev0);
+    const r1 = parseRevision({ ...rev0, revisionType: "AMENDMENT", phases: [{ ...rev0.phases[0], effectiveStart: "01/01/2570", lines: [df("3")] }] });
+    // แก้ครั้งที่ 1: กรอกจำนวน core ผิด 3 → 2 และอัตราผิด
+    const fixed = parseRevision({ ...rev0, revisionType: "AMENDMENT", phases: [{ ...rev0.phases[0], effectiveStart: "01/01/2570", lines: [df("2", "1000")] }] });
+    if (!h.ok || !r0.ok || !r1.ok || !fixed.ok) throw new Error("parse failed");
+
+    let seen: Record<string, unknown> = {};
+    await expect(
+      auditedTransaction({ ...kbt, reason: "แก้ไขข้อมูลที่กรอกผิด: ทดสอบ" }, async (tx) => {
+        const created = await createContractTx(tx, h.data, r0.data, TODAY);
+        if (!("id" in created)) throw new Error(JSON.stringify(created));
+        await reviseContractTx(tx, created.id, r1.data, TODAY);
+        const revBefore = await tx.contractRevision.findFirstOrThrow({ where: { contractId: created.id, revisionNo: 1 }, select: { id: true } });
+        const oldOnly = await editRevisionTx(tx, created.id, 0, h.data, r0.data, TODAY);
+        const edited = await editRevisionTx(tx, created.id, 1, null, fixed.data, TODAY);
+        const k = await tx.contract.findUniqueOrThrow({
+          where: { id: created.id },
+          include: { revisions: { orderBy: { revisionNo: "asc" }, include: { phases: { include: { lineItems: { include: { coreAssignments: true } } } } } } },
+        });
+        seen = {
+          oldOnly,
+          edited,
+          sameRow: k.revisions[1].id === revBefore.id,
+          revisions: k.revisions.map((r) => [r.revisionNo, r.revisionType]),
+          line: [k.revisions[1].phases[0].lineItems[0].quantity?.toString(), k.revisions[1].phases[0].lineItems[0].rate?.toString()],
+          cores: k.revisions[1].phases[0].lineItems[0].coreAssignments.map((c) => [c.coreNumber, c.status]),
+          contractCores: await tx.coreAssignment.count({ where: { serviceLineItem: { phase: { revision: { contractId: created.id } } } } }),
+          reasoned: await tx.auditLog.count({ where: { entity: "ServiceLineItem", reason: { contains: "แก้ไขข้อมูลที่กรอกผิด" } } }),
+        };
+        throw new Rollback();
+      }),
+    ).rejects.toBeInstanceOf(Rollback);
+
+    expect(seen.oldOnly).toEqual({ message: ONLY_LATEST });
+    expect(seen.edited).toEqual(expect.objectContaining({ revisionNo: 1 }));
+    // ยังเป็น 2 ฉบับ และครั้งที่ 1 เป็นแถวเดิม (แก้ในฉบับเดิม)
+    expect(seen.sameRow).toBe(true);
+    expect(seen.revisions).toEqual([
+      [0, "ORIGINAL"],
+      [1, "AMENDMENT"],
+    ]);
+    expect(seen.line).toEqual(["2", "1000"]);
+    // core: เลขเดิมยังผูกอยู่ + รอระบุ 1 (จาก 3 เหลือ 2 → รอระบุส่วนเกินถูกลบ)
+    expect((seen.cores as [number | null, string][]).sort()).toEqual(
+      [
+        [freeNo, "IN_USE"],
+        [null, "PENDING"],
+      ].sort(),
+    );
+    expect(seen.contractCores).toBe(2);
+    expect(seen.reasoned as number).toBeGreaterThan(0);
+
+    expect(await db.contract.count()).toBe(before.contracts);
+    expect(await db.auditLog.count()).toBe(before.audit);
+    expect(await db.coreAssignment.count()).toBe(before.cores);
   });
 });

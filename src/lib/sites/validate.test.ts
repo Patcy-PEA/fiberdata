@@ -91,10 +91,11 @@ describe("parseMaintenance", () => {
 
 describe("parseAsset", () => {
   it("กฟภ. ไม่ต้องระบุชื่อเจ้าของ", () => {
-    expect(parseAsset(form({ name: "UPS 3 kVA", ownerType: "PEA", ownerName: "ไม่ใช้" }))).toEqual({
+    expect(parseAsset(form({ name: "UPS 3 kVA", ownerType: "PEA", ownerName: " กฟฉ.3  นครราชสีมา " }))).toEqual({
       ok: true,
-      data: { name: "UPS 3 kVA", detail: null, ownerType: "PEA", ownerCustomerId: null, ownerName: null },
+      data: { name: "UPS 3 kVA", detail: null, ownerType: "PEA", ownerCustomerId: null, ownerName: "กฟฉ.3 นครราชสีมา" },
     });
+    expect(parseAsset(form({ name: "UPS", ownerType: "PEA" }))).toEqual({ ok: false, errors: { ownerName: "ระบุหน่วยงานของ กฟภ." } });
   });
   it("คู่สัญญาต้องเลือกบริษัท", () => {
     expect(parseAsset(form({ name: "Switch", ownerType: "CUSTOMER" }))).toEqual({ ok: false, errors: { ownerCustomerId: "เลือกคู่สัญญาที่เป็นเจ้าของ" } });

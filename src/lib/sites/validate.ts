@@ -189,6 +189,11 @@ export function parseAsset(src: Source): Parsed<AssetInput> {
   else if (owner === "CUSTOMER") {
     ownerCustomerId = orNull(text(src, "ownerCustomerId"));
     if (!ownerCustomerId) errors.ownerCustomerId = "เลือกคู่สัญญาที่เป็นเจ้าของ";
+  } else if (owner === "PEA") {
+    // กฟภ. ต้องระบุหน่วยงานที่เป็นเจ้าของ (เช่น กฟฉ.3 นครราชสีมา, ฝ่ายเทคนิค)
+    ownerName = orNull(text(src, "ownerName"));
+    if (!ownerName) errors.ownerName = "ระบุหน่วยงานของ กฟภ.";
+    else if (ownerName.length > 200) errors.ownerName = "ชื่อหน่วยงานยาวเกิน 200 ตัวอักษร";
   } else if (owner === "OTHER") {
     ownerName = orNull(text(src, "ownerName"));
     if (!ownerName) errors.ownerName = "ระบุชื่อเจ้าของทรัพย์สิน";

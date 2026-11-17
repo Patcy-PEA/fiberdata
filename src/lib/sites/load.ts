@@ -182,6 +182,8 @@ export type SiteAssetRow = {
   ownerCustomerId: string | null;
   /** ชื่อที่แสดง: กฟภ. / ชื่อบริษัท / ชื่อที่กรอกเอง */
   ownerLabel: string;
+  /** กฟภ. = หน่วยงาน, อื่น ๆ = ชื่อที่กรอก (null เมื่อเป็นคู่สัญญา) */
+  ownerName: string | null;
   createdAt: Date;
   createdBy: string;
   files: SiteFile[];
@@ -269,6 +271,7 @@ export async function getSite(id: string): Promise<SiteDetail | null> {
       ownerType: a.ownerType,
       ownerCustomerId: a.ownerCustomerId,
       ownerLabel: a.ownerType === "PEA" ? "กฟภ." : a.ownerType === "CUSTOMER" ? (a.ownerCustomer?.companyName ?? "คู่สัญญา") : (a.ownerName ?? "อื่น ๆ"),
+      ownerName: a.ownerName,
       createdAt: a.createdAt,
       createdBy: a.createdBy,
       files: a.documents.map(fileRow),

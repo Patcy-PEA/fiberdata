@@ -27,7 +27,13 @@ const chip = (on: boolean) =>
   );
 
 function OwnerPill({ a, owners }: { a: SiteAssetRow; owners: Owner[] }) {
-  if (a.ownerType === "PEA") return <span className="inline-flex rounded-full bg-primary px-2.5 py-0.5 text-xs font-medium text-primary-foreground">กฟภ.</span>;
+  if (a.ownerType === "PEA")
+    return (
+      <>
+        <span className="inline-flex rounded-full bg-primary px-2.5 py-0.5 text-xs font-medium text-primary-foreground">กฟภ.</span>
+        {a.ownerName && <span className="mt-1 block text-xs break-words text-ink-subtle">{a.ownerName}</span>}
+      </>
+    );
   if (a.ownerType === "CUSTOMER") {
     const nos = owners.find((o) => o.id === a.ownerCustomerId)?.contractNos ?? [];
     return (
@@ -271,6 +277,18 @@ function AssetForm({ siteId, owners, asset, onDone }: { siteId: string; owners: 
                 </option>
               ))}
             </select>
+          </Field>
+        )}
+        {owner === "PEA" && (
+          <Field id="ownerName" label="หน่วยงาน" required error={e.ownerName}>
+            <input
+              {...fieldProps("ownerName", e.ownerName)}
+              defaultValue={asset?.ownerType === "PEA" ? (asset.ownerName ?? "") : ""}
+              required
+              maxLength={200}
+              placeholder="เช่น กฟฉ.3 นครราชสีมา, ฝ่ายเทคนิค"
+              className={cn(inputCls, "h-11")}
+            />
           </Field>
         )}
         {owner === "OTHER" && (

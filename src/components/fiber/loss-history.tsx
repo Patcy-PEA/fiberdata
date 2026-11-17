@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus, Trash2, X } from "lucide-react";
+import { Eye, Plus, Trash2, X } from "lucide-react";
 import { useActionState, useEffect, useState } from "react";
 import { addOtdr, deleteLoss, deleteOtdr, type FormState } from "@/app/(app)/fiber/actions";
 import { ConfirmDelete } from "@/components/customers/confirm-delete";
@@ -10,33 +10,19 @@ import { SheetClose } from "@/components/ui/sheet";
 import type { LossRow, OtdrTest } from "@/lib/fiber/load";
 import { formatDmyBE } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { ACCEPT, docUrl, FILE_HINT, FileThumb } from "./file-bits";
+import { ACCEPT, docUrl, FILE_HINT, fileActions, fileIconBtn, FileThumb } from "./file-bits";
+import { FilePreviewModal } from "./file-preview-modal";
 import { keepValues, panelBody, panelFooter, SidePanel } from "./side-panel";
 
 const DATE_HINT = "วว/ดด/ปปปป (พ.ศ.)";
-const delBtn =
-  "inline-flex size-10 shrink-0 items-center justify-center rounded-control text-ink-muted outline-none hover:bg-danger/5 hover:text-danger focus-visible:ring-2 focus-visible:ring-ring";
 
 /**
  * ผลทดสอบ OTDR — 1 ครั้ง = ไฟล์ผล + วันที่ทดสอบ + ค่า Loss ราย core (ถ้ากรอก)
  * ทุกคนเปิดดูได้, บันทึก/ลบได้เฉพาะ กบข./กดส. (REQUIREMENTS §2)
  */
-export function LossHistory({
-  segmentId,
-  route,
-  otdr,
-  loss,
-  totalCores,
-  canRecord,
-}: {
-  segmentId: string;
-  route: string;
-  otdr: OtdrTest[];
-  loss: LossRow[];
-  totalCores: number;
-  canRecord: boolean;
-}) {
+export function LossHistory({ segmentId, route, otdr, loss, totalCores, canRecord }: { segmentId: string; route: string; otdr: OtdrTest[]; loss: LossRow[]; totalCores: number; canRecord: boolean }) {
   const [open, setOpen] = useState(false);
+  const [viewing, setViewing] = useState<OtdrTest | null>(null);
   const count = otdr.length + (loss.length ? 1 : 0);
 
   return (
@@ -77,16 +63,21 @@ export function LossHistory({
                   )}
                 </span>
               </a>
-              {canRecord && (
-                <ConfirmDelete
-                  action={deleteOtdr.bind(null, segmentId, t.documentId)}
-                  title="ลบผล OTDR?"
-                  description={`ลบไฟล์ผลทดสอบวันที่ ${formatDmyBE(t.measuredAt)}${t.losses.length ? ` และค่า Loss ${t.losses.length} core` : ""} — ประวัติการลบจะถูกบันทึกไว้`}
-                  triggerLabel={`ลบผล OTDR วันที่ ${formatDmyBE(t.measuredAt)}`}
-                  triggerClassName={delBtn}
-                  trigger={<Trash2 className="size-4" aria-hidden="true" />}
-                />
-              )}
+              <div className={fileActions}>
+                <button type="button" onClick={() => setViewing(t)} aria-haspopup="dialog" aria-label={`ดูผล OTDR วันที่ ${formatDmyBE(t.measuredAt)}`} title="ดูไฟล์" className={fileIconBtn}>
+                  <Eye className="size-4" aria-hidden="true" />
+                </button>
+                {canRecord && (
+                  <ConfirmDelete
+                    action={deleteOtdr.bind(null, segmentId, t.documentId)}
+                    title="ลบผล OTDR?"
+                    description={`ลบไฟล์ผลทดสอบวันที่ ${formatDmyBE(t.measuredAt)}${t.losses.length ? ` และค่า Loss ${t.losses.length} core` : ""} — ประวัติการลบจะถูกบันทึกไว้`}
+                    triggerLabel={`ลบผล OTDR วันที่ ${formatDmyBE(t.measuredAt)}`}
+                    triggerClassName={fileIconBtn}
+                    trigger={<Trash2 className="size-4" aria-hidden="true" />}
+                  />
+                )}
+              </div>
             </li>
           ))}
           {loss.length > 0 && (
@@ -100,14 +91,16 @@ export function LossHistory({
                       core {l.coreNumber}: <span className="font-semibold text-primary">{l.lossDb} dB</span>
                     </span>
                     {canRecord && (
-                      <ConfirmDelete
-                        action={deleteLoss.bind(null, segmentId, l.id)}
-                        title="ลบค่า Loss?"
-                        description={`ลบค่า Loss core ${l.coreNumber} วันที่ ${formatDmyBE(l.measuredAt)} — ประวัติการลบจะถูกบันทึกไว้`}
-                        triggerLabel={`ลบค่า Loss core ${l.coreNumber} วันที่ ${formatDmyBE(l.measuredAt)}`}
-                        triggerClassName={delBtn}
-                        trigger={<Trash2 className="size-4" aria-hidden="true" />}
-                      />
+                      <div className={fileActions}>
+                        <ConfirmDelete
+                          action={deleteLoss.bind(null, segmentId, l.id)}
+                          title="ลบค่า Loss?"
+                          description={`ลบค่า Loss core ${l.coreNumber} วันที่ ${formatDmyBE(l.measuredAt)} — ประวัติการลบจะถูกบันทึกไว้`}
+                          triggerLabel={`ลบค่า Loss core ${l.coreNumber} วันที่ ${formatDmyBE(l.measuredAt)}`}
+                          triggerClassName={fileIconBtn}
+                          trigger={<Trash2 className="size-4" aria-hidden="true" />}
+                        />
+                      </div>
                     )}
                   </li>
                 ))}
@@ -116,6 +109,14 @@ export function LossHistory({
           )}
         </ul>
       )}
+
+      <FilePreviewModal
+        file={
+          viewing && { id: viewing.documentId, title: `ผล OTDR ทดสอบ ${viewing.measuredAt ? formatDmyBE(viewing.measuredAt) : "ไม่ระบุวันที่"}`, fileName: viewing.fileName, mimeType: viewing.mimeType }
+        }
+        url={docUrl}
+        onClose={() => setViewing(null)}
+      />
 
       {canRecord && (
         <SidePanel open={open} onClose={() => setOpen(false)} eyebrow={route} title="บันทึกผล OTDR">

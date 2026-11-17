@@ -15,6 +15,11 @@ export function formatSize(bytes: number | null): string {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
+/** กลุ่มปุ่มไอคอนท้ายแถวไฟล์ (ดู / แก้ไข / ลบ) — ชิดขวา อยู่ติดกัน ใช้เหมือนกันทุกรายการไฟล์ */
+export const fileActions = "-mr-2.5 flex shrink-0 items-center";
+export const fileIconBtn =
+  "inline-flex size-9 shrink-0 items-center justify-center rounded-control text-ink-muted outline-none hover:bg-brand-purple-soft hover:text-primary focus-visible:ring-2 focus-visible:ring-ring";
+
 /** รูปย่อของไฟล์รูป / ไอคอนเอกสารของไฟล์อื่น */
 export function FileThumb({ id, mimeType, className }: { id: string; mimeType: string | null; className?: string }) {
   if (mimeType?.startsWith("image/")) {

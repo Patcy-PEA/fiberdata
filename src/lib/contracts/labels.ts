@@ -30,7 +30,7 @@ export const REVISION_TYPE_LABEL: Record<RevisionType, string> = {
   ATTACHMENT_CHANGE: "เอกสารแนบท้ายสัญญา (เปลี่ยนแปลง)",
 };
 
-export const GUARANTEE_TYPE_LABEL: Record<GuaranteeType, string> = { E_LG: "e-LG", PAPER: "หนังสือค้ำประกัน (กระดาษ)" };
+export const GUARANTEE_TYPE_LABEL: Record<GuaranteeType, string> = { E_LG: "e-LG", PAPER: "หนังสือค้ำประกัน (กระดาษ)", CASH: "เงินสด" };
 
 export const QUANTITY_UNIT_LABEL: Record<QuantityUnit, string> = {
   CORE: "core",

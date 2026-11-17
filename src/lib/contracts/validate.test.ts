@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { effectivePhaseIndex, planCores } from "./cores";
+import { GUARANTEE_TYPE_LABEL } from "./labels";
 import {
   computeLine,
   computePhase,
@@ -193,6 +194,11 @@ describe("parseRevision", () => {
       ok: false,
       errors: { contractNo: expect.any(String), customerId: expect.any(String), paymentDays: expect.any(String) },
     });
+  });
+  it("หัวสัญญา: หลักประกันเป็นเงินสดได้ และมีชื่อเรียกในรายการประเภท", () => {
+    const cash = parseHeader({ contractNo: "บ.3/2569", customerId: "c", guaranteeType: "CASH", regionId: "", autoRenewYears: "", paymentDays: "", note: "" });
+    expect(cash).toMatchObject({ ok: true, data: { guaranteeType: "CASH" } });
+    expect(GUARANTEE_TYPE_LABEL.CASH).toBe("เงินสด");
   });
 });
 

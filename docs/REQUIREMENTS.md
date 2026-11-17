@@ -39,7 +39,7 @@
 
 - **Customer**: company_name, tax_id, customer_group (ผู้ใช้ไฟฟ้า / ผู้ใช้ไฟฟ้าขนานเครื่อง / หน่วยงานภาครัฐ / Operator / SPP / VSPP), address, status
 - **CustomerContact**: customer_id, name, role (ติดต่อประสานงาน / ปฏิบัติการและบำรุงรักษา / การเงิน / สัญญา), phone, email; ผู้ลงนาม/พยานเก็บเป็น role แยก
-- **Contract**: contract_no (เช่น บ.2/2569), customer_id, signed_date, start_date, end_date, auto_renew_years (ปกติ 3 ปี), guarantee_amount, guarantee_type (e-LG/กระดาษ), status (ใช้งาน/ยกเลิก/หมดอายุ)
+- **Contract**: contract_no (เช่น บ.2/2569), customer_id, signed_date, start_date, end_date, auto_renew_years (ปกติ 3 ปี), guarantee_amount, guarantee_type (e-LG/กระดาษ/เงินสด), status (ใช้งาน/ยกเลิก/หมดอายุ)
 - **ContractRevision**: contract_id, revision_no (**นับต่อเนื่องข้ามประเภท**), revision_type (`AMENDMENT` ข้อตกลงแก้ไขเพิ่มเติม มีหน้าลงนาม | `ATTACHMENT_CHANGE` เอกสารแนบท้ายสัญญา (เปลี่ยนแปลง) ใช้จดหมายขอ+ยืนยัน), signed_date, document_refs, total_contract_value, guarantee_amount
   - ครั้งที่ 0 = สัญญาต้นฉบับ
 - **RevisionPhase**: revision_id, phase_no, effective_start, effective_end, monthly_total — การแก้ไข 1 ครั้งมีได้หลายระยะ (เช่น บ.23/2567 ครั้งที่ 2 มี 2 ระยะ)
@@ -87,7 +87,7 @@ base = 1,100 × Σ(core × km)
 - เริ่มนับจากวันใช้งานจริง; บิลแรกเรียกเก็บย้อนหลังรวมเดือนที่ค้าง (เช่น บ.2/2569: ต.ค.–ธ.ค. 2568 = 282,659.40)
 - ชำระภายใน 45 วันนับจากรับใบแจ้งหนี้ (บางเอกสารเขียน 30 วัน — **เก็บเป็นค่าตั้งได้ต่อสัญญา default 45**)
 - เกินกำหนด ดอกเบี้ย 15% ต่อปี คิดรายวันจากยอดค้าง
-- หลักประกัน 10% ของมูลค่าทั้งสัญญา (e-LG/กระดาษ); revision ใหม่คำนวณหลักประกันใหม่
+- หลักประกัน 10% ของมูลค่าทั้งสัญญา (e-LG/กระดาษ/เงินสด); revision ใหม่คำนวณหลักประกันใหม่
 - กฟภ. ปรับอัตราได้โดยแจ้งล่วงหน้า 30 วัน
 - ยกเลิก: แจ้งล่วงหน้า ≥ 60 วัน; คืนพื้นที่ภายใน 30 วันหลังสิ้นสุด
 - ทดสอบ OTDR/NMS ปีละ 2 ครั้ง แจ้งล่วงหน้า 10 วันทำการ; แจ้งขัดข้องภายใน 1 วันทำการ

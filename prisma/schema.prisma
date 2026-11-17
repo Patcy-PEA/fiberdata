@@ -61,6 +61,7 @@ enum ContractStatus {
 enum GuaranteeType {
   E_LG
   PAPER // กระดาษ
+  CASH // เงินสด
 }
 
 enum RevisionType {

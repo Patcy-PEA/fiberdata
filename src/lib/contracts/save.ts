@@ -265,7 +265,7 @@ export async function createContractTx(tx: TX, h: ParsedHeader, rev: ParsedRevis
   return { id: c.id };
 }
 
-/** การแก้ไขสัญญา = revision ใหม่เสมอ (ไม่แก้ revision เดิม); หัวสัญญาอัปเดตเฉพาะค่าที่สะท้อน revision ล่าสุด */
+/** เพิ่มเอกสารการเปลี่ยนแปลง = revision ใหม่เสมอ (ไม่แก้ revision เดิม); หัวสัญญาอัปเดตเฉพาะค่าที่สะท้อน revision ล่าสุด — แก้ข้อมูลที่กรอกผิดใช้ editRevisionTx */
 export async function reviseContractTx(tx: TX, contractId: string, rev: ParsedRevision, today: string, attachments: DocumentInputBase[] = []): Promise<Out> {
   const k = await tx.contract.findUnique({
     where: { id: contractId },

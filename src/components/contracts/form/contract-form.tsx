@@ -184,9 +184,10 @@ export function ContractForm(props: Props) {
       />
       <FormMessage message={state.message ?? (errorCount ? `ข้อมูลยังไม่ครบหรือไม่ถูกต้อง ${errorCount} จุด — ตรวจช่องที่มีข้อความสีแดง` : undefined)} />
 
-      {/* ซ้าย: ไฟล์สัญญาเปิดค้างไว้ขณะกรอก · ขวา: ฟอร์ม — จอแคบ ไฟล์อยู่บน ฟอร์มอยู่ล่าง */}
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,9fr)_minmax(0,13fr)]">
-        <PdfPane value={attachments} onChange={setAttachments} defaultKind={rev.revisionType === "ATTACHMENT_CHANGE" ? "LETTER" : "CONTRACT"} errors={errors} />
+      {/* ซ้าย: ไฟล์สัญญาเปิดค้างไว้ขณะกรอก · ขวา: ฟอร์ม — จอแคบ ไฟล์อยู่บน ฟอร์มอยู่ล่าง
+          แก้ไขข้อมูลไม่มีช่องอัปโหลด (ไฟล์จัดการที่หน้ารายละเอียดสัญญา) จึงเหลือคอลัมน์เดียว */}
+      <div className={props.mode === "edit" ? "flex min-w-0 flex-col gap-5" : "grid items-start gap-5 xl:grid-cols-[minmax(0,9fr)_minmax(0,13fr)]"}>
+        {props.mode !== "edit" && <PdfPane value={attachments} onChange={setAttachments} defaultKind={rev.revisionType === "ATTACHMENT_CHANGE" ? "LETTER" : "CONTRACT"} errors={errors} />}
         <div className="flex min-w-0 flex-col gap-5">
           {props.mode === "edit" && (
             <section aria-labelledby="e-title" className="rounded-card border border-brand-gold bg-brand-gold/10 px-5 py-4 sm:px-6">

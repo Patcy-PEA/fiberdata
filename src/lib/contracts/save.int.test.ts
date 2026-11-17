@@ -6,7 +6,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { auditedTransaction } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { getStorage, newFileKey } from "@/lib/files/storage";
-import { createContractTx, editRevisionTx, ONLY_LATEST, reviseContractTx } from "./save";
+import { createContractTx, deleteRevisionTx, editRevisionTx, ONLY_LATEST, reviseContractTx } from "./save";
 import { emptyLine, parseHeader, parseRevision, type LineDraft, type RevisionDraft } from "./validate";
 
 class Rollback extends Error {}
@@ -458,6 +458,71 @@ describe.skipIf(!reachable)("สร้าง/แก้ไขสัญญา (DB)
     );
     expect(seen.contractCores).toBe(2);
     expect(seen.reasoned as number).toBeGreaterThan(0);
+
+    expect(await db.contract.count()).toBe(before.contracts);
+    expect(await db.auditLog.count()).toBe(before.audit);
+    expect(await db.coreAssignment.count()).toBe(before.cores);
+  });
+  it("ลบเอกสารการเปลี่ยนแปลงฉบับล่าสุด: ฉบับก่อนหน้ากลับมามีผล core ผูกกลับ หัวสัญญากลับค่าเดิม, ต้นฉบับลบไม่ได้ แล้ว rollback", async () => {
+    const customer = await db.customer.findFirstOrThrow({ select: { id: true } });
+    const seg = await db.fiberSegment.findFirstOrThrow({
+      where: { coreAssignments: { some: { status: "FREE", coreNumber: { in: [1, 2, 3] } } } },
+      select: { id: true, nodeA: true, nodeB: true, distanceKm: true, coreAssignments: { where: { status: "FREE" }, select: { coreNumber: true }, orderBy: { coreNumber: "asc" }, take: 1 } },
+    });
+    const freeNo = seg.coreAssignments[0].coreNumber!;
+    const before = { contracts: await db.contract.count(), audit: await db.auditLog.count(), cores: await db.coreAssignment.count() };
+    const df = (cores: string) =>
+      line({ serviceType: "DARK_FIBER", origin: seg.nodeA, destination: seg.nodeB, distanceKm: seg.distanceKm.toString(), quantity: cores, coreNumbers: String(freeNo), fiberSegmentId: seg.id });
+    const rev0: RevisionDraft = {
+      revisionType: "ORIGINAL",
+      signedDate: "01/10/2569",
+      documentRefs: "",
+      note: "",
+      guaranteeAmount: "",
+      phases: [{ effectiveStart: "01/10/2569", effectiveEnd: "30/09/2572", lines: [df("2")] }],
+    };
+    const h = parseHeader({ contractNo: "บ.9996/2569", customerId: customer.id, guaranteeType: "E_LG", regionId: "", autoRenewYears: "", paymentDays: "", note: "ตัวอย่างสำหรับทดสอบ" });
+    const r0 = parseRevision(rev0);
+    const r1 = parseRevision({ ...rev0, revisionType: "AMENDMENT", phases: [{ effectiveStart: "01/01/2570", effectiveEnd: "31/12/2573", lines: [df("3")] }] });
+    if (!h.ok || !r0.ok || !r1.ok) throw new Error("parse failed");
+
+    let seen: Record<string, unknown> = {};
+    await expect(
+      auditedTransaction(kbt, async (tx) => {
+        const created = await createContractTx(tx, h.data, r0.data, TODAY);
+        if (!("id" in created)) throw new Error(JSON.stringify(created));
+        const header0 = await tx.contract.findUniqueOrThrow({ where: { id: created.id }, select: { endDate: true, guaranteeAmount: true } });
+        await reviseContractTx(tx, created.id, r1.data, TODAY);
+        const original = await deleteRevisionTx(tx, created.id, 0, TODAY);
+        const removed = await deleteRevisionTx(tx, created.id, 1, TODAY);
+        const k = await tx.contract.findUniqueOrThrow({
+          where: { id: created.id },
+          include: { revisions: { include: { phases: { include: { lineItems: { include: { coreAssignments: true } } } } } } },
+        });
+        seen = {
+          original,
+          removed,
+          revisions: k.revisions.map((r) => r.revisionNo),
+          cores: k.revisions[0].phases[0].lineItems[0].coreAssignments.map((c) => [c.coreNumber, c.status]),
+          contractCores: await tx.coreAssignment.count({ where: { serviceLineItem: { phase: { revision: { contractId: created.id } } } } }),
+          header: [k.endDate?.toISOString(), k.guaranteeAmount?.toString()],
+          header0: [header0.endDate?.toISOString(), header0.guaranteeAmount?.toString()],
+        };
+        throw new Rollback();
+      }),
+    ).rejects.toBeInstanceOf(Rollback);
+
+    expect(seen.original).toEqual({ message: ONLY_LATEST });
+    expect(seen.removed).toEqual({ id: expect.any(String), previousNo: 0, fileKeys: [] });
+    expect(seen.revisions).toEqual([0]);
+    expect((seen.cores as [number | null, string][]).sort()).toEqual(
+      [
+        [freeNo, "IN_USE"],
+        [null, "PENDING"],
+      ].sort(),
+    );
+    expect(seen.contractCores).toBe(2);
+    expect(seen.header).toEqual(seen.header0);
 
     expect(await db.contract.count()).toBe(before.contracts);
     expect(await db.auditLog.count()).toBe(before.audit);

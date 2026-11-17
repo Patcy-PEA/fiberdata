@@ -4,7 +4,8 @@ import { redirect } from "next/navigation";
 import { auditedTransaction } from "@/lib/audit";
 import { getCurrentUser } from "@/lib/auth";
 import { DocumentKind } from "@/generated/prisma/enums";
-import { createContractTx, editRevisionTx, reviseContractTx } from "@/lib/contracts/save";
+import { createContractTx, deleteRevisionTx, editRevisionTx, reviseContractTx } from "@/lib/contracts/save";
+import { getStorage } from "@/lib/files/storage";
 import { parseHeader, parseRevision, type AttachmentDraft, type ContractHeaderDraft, type FieldErrors, type RevisionDraft } from "@/lib/contracts/validate";
 import type { DocumentInputBase } from "@/lib/documents/save";
 
@@ -139,4 +140,22 @@ export async function reviseContract(contractId: string, _prev: ContractFormStat
   if ("errors" in out) return { errors: out.errors };
   if ("message" in out) return { message: out.message };
   redirect(`/contracts/${contractId}${out.revisionNo != null ? `?rev=${out.revisionNo}` : ""}`);
+}
+
+/** ลบเอกสารการเปลี่ยนแปลงฉบับล่าสุดที่บันทึกผิด — ฉบับก่อนหน้ากลับมามีผล, ไฟล์ของฉบับนี้ถูกลบด้วย */
+export async function deleteRevision(contractId: string, revisionNo: number): Promise<ContractFormState> {
+  const actor = await kbtActor(`ลบเอกสารการเปลี่ยนแปลงครั้งที่ ${revisionNo} (บันทึกผิด)`);
+  if (!actor) return NO_PERMISSION;
+  const out = await auditedTransaction(actor, (tx) => deleteRevisionTx(tx, contractId, revisionNo, todayIso())).catch((e: unknown) => {
+    console.error("deleteRevision failed", contractId, revisionNo, e);
+    return null;
+  });
+  if (!out) return FAILED;
+  if ("message" in out) return { message: out.message };
+  // แถวถูกลบแล้ว — ลบไฟล์ไม่สำเร็จไม่ทำให้ action ล้ม (ไฟล์ค้างเก็บกวาดภายหลังได้)
+  for (const key of out.fileKeys)
+    await getStorage()
+      .delete(key)
+      .catch((e: unknown) => console.error("deleteRevision: ลบไฟล์ไม่สำเร็จ", key, e));
+  redirect(`/contracts/${contractId}?rev=${out.previousNo}`);
 }

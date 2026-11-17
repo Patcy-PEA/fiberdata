@@ -1,4 +1,4 @@
-import { ChevronLeft, Pencil } from "lucide-react";
+import { ChevronLeft, Pencil, Trash2 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -12,12 +12,14 @@ import { FileViewer } from "@/components/contracts/detail/file-viewer";
 import { ServiceTables } from "@/components/contracts/detail/service-tables";
 import { VersionPicker } from "@/components/contracts/detail/version-picker";
 import { ContractDetailSkeleton } from "@/components/contracts/skeleton";
+import { ConfirmDelete } from "@/components/customers/confirm-delete";
 import { PageHeader } from "@/components/shell/page-header";
 import { buttonVariants } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth";
 import { loadCoreAssignTargets } from "@/lib/contracts/load-cores";
 import { GUARANTEE_TYPE_LABEL } from "@/lib/contracts/labels";
 import { getContract } from "@/lib/contracts/load-detail";
+import { deleteRevision } from "../actions";
 import { changeSummary, currentMonthlyTotal, groupServices, pickView, previousPhase } from "@/lib/contracts/view";
 import { cn } from "@/lib/utils";
 
@@ -61,6 +63,7 @@ async function ContractContent({ params, searchParams }: PageProps<"/contracts/[
   }
   const title = revision ? `${revisionLabel(revision.revisionNo)}${revision.phases.length > 1 && phase ? ` · ระยะที่ ${phase.phaseNo}` : ""}` : "";
   const revisionRefs = c.revisions.map((r) => ({ id: r.id, revisionNo: r.revisionNo }));
+  const revisionFiles = revision ? c.documents.filter((d) => d.revisionId === revision.id).length : 0;
   // กบท. และ กบข./กดส. ระบุเลข core ได้จากหน้านี้ — โหลดตาราง core ของเส้นทางที่รายการยังมี core ผูกอยู่
   const coreLineIds =
     (user.role === "TECH" || user.role === "KBT") && services
@@ -90,9 +93,26 @@ async function ContractContent({ params, searchParams }: PageProps<"/contracts/[
             actions={
               canEdit && c.status !== "CANCELLED" ? (
                 revision.revisionNo === c.revisions[0]?.revisionNo ? (
-                  <Link href={`/contracts/${c.id}/edit?rev=${revision.revisionNo}`} className={buttonVariants({ variant: "outline" })}>
-                    <Pencil aria-hidden="true" /> แก้ไข
-                  </Link>
+                  <>
+                    <Link href={`/contracts/${c.id}/edit?rev=${revision.revisionNo}`} className={buttonVariants({ variant: "outline" })}>
+                      <Pencil aria-hidden="true" /> แก้ไข
+                    </Link>
+                    {revision.revisionNo > 0 && (
+                      <ConfirmDelete
+                        action={deleteRevision.bind(null, c.id, revision.revisionNo)}
+                        title={`ลบเอกสารการเปลี่ยนแปลงครั้งที่ ${revision.revisionNo}?`}
+                        description={`ใช้เมื่อบันทึกเอกสารนี้ผิด — ${revisionLabel(revision.revisionNo - 1)} กลับมามีผล core ผูกกลับกับฉบับนั้น${
+                          revisionFiles ? ` และไฟล์ของครั้งนี้ ${revisionFiles} ไฟล์จะถูกลบด้วย` : ""
+                        } · ลบแล้วกู้คืนไม่ได้ ประวัติการลบบันทึกไว้`}
+                        triggerClassName={cn(buttonVariants({ variant: "outline" }), "text-danger hover:bg-danger/5 hover:text-danger")}
+                        trigger={
+                          <>
+                            <Trash2 aria-hidden="true" /> ลบ
+                          </>
+                        }
+                      />
+                    )}
+                  </>
                 ) : (
                   <span className="text-xs text-ink-subtle">แก้ไขได้เฉพาะฉบับล่าสุด</span>
                 )
@@ -110,14 +130,7 @@ async function ContractContent({ params, searchParams }: PageProps<"/contracts/[
 
         <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
           <div className="flex min-w-0 flex-col gap-5">
-            <FileViewer
-              key={revision?.id ?? "none"}
-              docs={c.documents}
-              contractId={c.id}
-              selectedRevisionId={revision?.id ?? null}
-              canEdit={canEdit}
-              revisions={revisionRefs}
-            />
+            <FileViewer key={revision?.id ?? "none"} docs={c.documents} contractId={c.id} selectedRevisionId={revision?.id ?? null} canEdit={canEdit} revisions={revisionRefs} />
             <AuditPanel rows={c.history} />
           </div>
           {services && services.groups.length > 0 ? (

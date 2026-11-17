@@ -421,3 +421,61 @@ export async function editRevisionTx(
   for (const f of stored.files) await attachToRevision(tx, f, contractId, target.id);
   return { id: contractId, revisionNo };
 }
+
+/**
+ * ลบเอกสารการเปลี่ยนแปลงฉบับล่าสุดที่บันทึกผิด (ครั้งที่ ≥ 1) — ต้นฉบับลบจากที่นี่ไม่ได้
+ * ฉบับก่อนหน้ากลับมามีผล: core ที่สัญญาถืออยู่ผูกกลับกับรายการของฉบับก่อนหน้า (เลขเดิมคงไว้), หัวสัญญากลับเป็นค่าของฉบับก่อนหน้า
+ * ไฟล์ที่แนบกับฉบับนี้ถูกลบด้วย — คืน fileKeys ให้ผู้เรียกลบไฟล์จริงหลัง commit
+ */
+export async function deleteRevisionTx(tx: TX, contractId: string, revisionNo: number, today: string): Promise<{ id: string; previousNo: number; fileKeys: string[] } | { message: string }> {
+  const k = await tx.contract.findUnique({
+    where: { id: contractId },
+    select: {
+      status: true,
+      revisions: {
+        orderBy: { revisionNo: "desc" },
+        select: {
+          id: true,
+          revisionNo: true,
+          guaranteeAmount: true,
+          phases: {
+            orderBy: { phaseNo: "asc" },
+            select: { effectiveStart: true, effectiveEnd: true, lineItems: { select: { id: true, fiberSegmentId: true, quantity: true, quantityUnit: true, coreNumbers: true } } },
+          },
+        },
+      },
+    },
+  });
+  if (!k) return { message: "ไม่พบสัญญานี้ อาจถูกลบไปแล้ว" };
+  if (k.status === "CANCELLED") return { message: "สัญญานี้ถูกยกเลิกแล้ว แก้ไขไม่ได้" };
+  const [target, prev] = k.revisions;
+  if (!target || target.revisionNo !== revisionNo) return { message: k.revisions.some((r) => r.revisionNo === revisionNo) ? ONLY_LATEST : "ไม่พบฉบับนี้ อาจถูกลบไปแล้ว" };
+  if (revisionNo === 0 || !prev) return { message: "ต้นฉบับลบจากที่นี่ไม่ได้" };
+
+  const existing = await contractCores(tx, contractId);
+  const blocked = await clearRevisionContent(tx, target.id);
+  if (blocked) return blocked;
+  const docs = await tx.document.findMany({ where: { revisionId: target.id }, select: { id: true, fileKey: true } });
+  await tx.document.deleteMany({ where: { id: { in: docs.map((d) => d.id) } } });
+  await tx.contractRevision.delete({ where: { id: target.id } });
+
+  // ฉบับก่อนหน้ากลับมาถือ core ตามระยะที่มีผลของฉบับนั้น
+  const phases = prev.phases.map((p) => ({ effectiveStart: iso(p.effectiveStart) ?? "", effectiveEnd: iso(p.effectiveEnd) ?? "", lines: p.lineItems }));
+  const eff = phases[effectivePhaseIndex(phases, today)];
+  const needs: CoreNeed[] = (eff?.lines ?? [])
+    .filter((l) => l.fiberSegmentId && l.quantityUnit === "CORE")
+    .map((l) => ({ key: l.id, segmentId: l.fiberSegmentId!, cores: Math.round(Number(l.quantity)), coreNumbers: l.coreNumbers }));
+  await applyCores(tx, contractId, needs, existing);
+
+  const last = prev.phases.at(-1);
+  const starts = k.revisions
+    .slice(1)
+    .flatMap((r) => r.phases.map((p) => p.effectiveStart))
+    .filter((d): d is Date => !!d)
+    .sort((a, b) => a.getTime() - b.getTime());
+  await tx.contract.update({
+    where: { id: contractId },
+    data: { ...(starts[0] ? { startDate: starts[0] } : {}), ...(last?.effectiveEnd ? { endDate: last.effectiveEnd } : {}), guaranteeAmount: prev.guaranteeAmount },
+  });
+  return { id: contractId, previousNo: prev.revisionNo, fileKeys: docs.map((d) => d.fileKey) };
+}

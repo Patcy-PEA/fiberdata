@@ -6,7 +6,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { auditedTransaction } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { getStorage, newFileKey } from "@/lib/files/storage";
-import { createContractTx, deleteRevisionTx, editRevisionTx, ONLY_LATEST, reviseContractTx } from "./save";
+import { createContractTx, CUSTOMER_IS_PARTNER, deleteRevisionTx, editRevisionTx, ONLY_LATEST, reviseContractTx, updateContractHeaderTx } from "./save";
 import { emptyLine, parseHeader, parseRevision, type LineDraft, type RevisionDraft } from "./validate";
 
 class Rollback extends Error {}
@@ -527,5 +527,58 @@ describe.skipIf(!reachable)("สร้าง/แก้ไขสัญญา (DB)
     expect(await db.contract.count()).toBe(before.contracts);
     expect(await db.auditLog.count()).toBe(before.audit);
     expect(await db.coreAssignment.count()).toBe(before.cores);
+  });
+  it("แก้ข้อมูลหัวสัญญา: เปลี่ยนเลขที่/หมายเหตุได้ ไม่แตะฉบับ, เลขซ้ำ/คู่ใช้ร่วมเป็นคู่สัญญาไม่ได้, บันทึกประวัติ แล้ว rollback", async () => {
+    const [customer, partner] = await db.customer.findMany({ select: { id: true }, take: 2 });
+    const other = await db.contract.findFirstOrThrow({ select: { contractNo: true } });
+    const before = { contracts: await db.contract.count(), audit: await db.auditLog.count() };
+    const rev0: RevisionDraft = {
+      revisionType: "ORIGINAL",
+      signedDate: "01/10/2569",
+      documentRefs: "",
+      note: "",
+      guaranteeAmount: "",
+      phases: [{ effectiveStart: "01/10/2569", effectiveEnd: "30/09/2572", lines: [line({ serviceType: "SITE", origin: "สฟฟ.ทดสอบ", quantity: "1", sharedWith: [partner.id] })] }],
+    };
+    const header = { contractNo: "บ.9995/2569", customerId: customer.id, guaranteeType: "E_LG" as const, regionId: "", autoRenewYears: "", paymentDays: "", note: "ตัวอย่างสำหรับทดสอบ" };
+    const h = parseHeader(header);
+    const r0 = parseRevision(rev0);
+    const renamed = parseHeader({ ...header, contractNo: "บ.9994/2569", guaranteeType: "CASH", note: "แก้หมายเหตุ" });
+    const dup = parseHeader({ ...header, contractNo: other.contractNo });
+    const toPartner = parseHeader({ ...header, customerId: partner.id });
+    if (!h.ok || !r0.ok || !renamed.ok || !dup.ok || !toPartner.ok) throw new Error("parse failed");
+
+    let seen: Record<string, unknown> = {};
+    await expect(
+      auditedTransaction(kbt, async (tx) => {
+        const created = await createContractTx(tx, h.data, r0.data, TODAY);
+        if (!("id" in created)) throw new Error(JSON.stringify(created));
+        const revs = await tx.contractRevision.count({ where: { contractId: created.id } });
+        const audit0 = await tx.auditLog.count();
+        const ok = await updateContractHeaderTx(tx, created.id, renamed.data);
+        const k = await tx.contract.findUniqueOrThrow({ where: { id: created.id }, select: { contractNo: true, guaranteeType: true, note: true } });
+        seen = {
+          ok,
+          k,
+          revs: [revs, await tx.contractRevision.count({ where: { contractId: created.id } })],
+          fields: (await tx.auditLog.findMany({ where: { entity: "Contract", entityId: created.id, field: { not: null } }, select: { field: true } })).map((a) => a.field).sort(),
+          logged: (await tx.auditLog.count()) - audit0,
+          dup: await updateContractHeaderTx(tx, created.id, dup.data),
+          toPartner: await updateContractHeaderTx(tx, created.id, toPartner.data),
+        };
+        throw new Rollback();
+      }),
+    ).rejects.toBeInstanceOf(Rollback);
+
+    expect(seen.ok).toEqual({ id: expect.any(String) });
+    expect(seen.k).toEqual({ contractNo: "บ.9994/2569", guaranteeType: "CASH", note: "แก้หมายเหตุ" });
+    expect(seen.revs).toEqual([1, 1]);
+    expect(seen.fields).toEqual(["contractNo", "guaranteeType", "note"]);
+    expect(seen.logged).toBe(3);
+    expect(seen.dup).toEqual({ errors: { contractNo: "เลขที่สัญญานี้มีในระบบแล้ว" } });
+    expect(seen.toPartner).toEqual({ errors: { customerId: CUSTOMER_IS_PARTNER } });
+
+    expect(await db.contract.count()).toBe(before.contracts);
+    expect(await db.auditLog.count()).toBe(before.audit);
   });
 });

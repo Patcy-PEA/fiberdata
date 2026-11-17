@@ -1,8 +1,7 @@
-import { Pencil } from "lucide-react";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { DisplayStatusBadge } from "@/components/contracts/badges";
 import { RegionBadge } from "@/components/customers/badges";
-import { buttonVariants } from "@/components/ui/button";
 import { formatBaht } from "@/lib/billing";
 import { GUARANTEE_TYPE_LABEL } from "@/lib/contracts/labels";
 import type { ContractDetail } from "@/lib/contracts/load-detail";
@@ -20,28 +19,22 @@ function splitShort(v: string) {
 export function ContractHeader({
   c,
   sharedWith = [],
-  editHref,
+  edit,
 }: {
   c: ContractDetail;
   sharedWith?: { id: string; companyName: string }[];
-  /** ลิงก์แก้ไขข้อมูลหัวสัญญา (กบท., เมื่อต้นฉบับเป็นฉบับล่าสุด) */
-  editHref?: string;
+  /** ปุ่มแก้ไขข้อมูลหัวสัญญา (กบท.) */
+  edit?: ReactNode;
 }) {
   const monthly = c.monthlyTotal ? splitShort(c.monthlyTotal) : null;
-  const guarantee = c.guaranteeAmount
-    ? `หลักประกัน${c.guaranteeType ? ` ${GUARANTEE_TYPE_LABEL[c.guaranteeType]}` : ""} ${formatBaht(c.guaranteeAmount)} บาท`
-    : "";
+  const guarantee = c.guaranteeAmount ? `หลักประกัน${c.guaranteeType ? ` ${GUARANTEE_TYPE_LABEL[c.guaranteeType]}` : ""} ${formatBaht(c.guaranteeAmount)} บาท` : "";
 
   return (
     <section aria-label="ข้อมูลสัญญา" className={cn(card, "flex flex-wrap items-center justify-between gap-x-6 gap-y-4 px-5 py-4 sm:px-6")}>
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <p className="text-2xl leading-tight font-bold text-primary">{c.contractNo}</p>
-          {editHref && (
-            <Link href={editHref} className={buttonVariants({ variant: "outline", size: "sm" })}>
-              <Pencil aria-hidden="true" /> แก้ไข
-            </Link>
-          )}
+          {edit}
         </div>
         <Link
           href={`/customers/${c.customer.id}`}

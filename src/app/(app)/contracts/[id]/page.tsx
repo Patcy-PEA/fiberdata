@@ -8,6 +8,7 @@ import { AuditPanel } from "@/components/contracts/detail/audit-panel";
 import { card, EmptyState, revisionLabel } from "@/components/contracts/detail/bits";
 import { ChangeSummary } from "@/components/contracts/detail/change-summary";
 import { ContractHeader } from "@/components/contracts/detail/contract-header";
+import { HeaderEdit } from "@/components/contracts/detail/header-edit";
 import { FileViewer } from "@/components/contracts/detail/file-viewer";
 import { ServiceTables } from "@/components/contracts/detail/service-tables";
 import { VersionPicker } from "@/components/contracts/detail/version-picker";
@@ -18,7 +19,8 @@ import { buttonVariants } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth";
 import { loadCoreAssignTargets } from "@/lib/contracts/load-cores";
 import { GUARANTEE_TYPE_LABEL } from "@/lib/contracts/labels";
-import { getContract } from "@/lib/contracts/load-detail";
+import { getContract, type ContractDetail } from "@/lib/contracts/load-detail";
+import { db } from "@/lib/db";
 import { deleteRevision } from "../actions";
 import { changeSummary, currentMonthlyTotal, groupServices, pickView, previousPhase } from "@/lib/contracts/view";
 import { cn } from "@/lib/utils";
@@ -27,6 +29,30 @@ export const metadata: Metadata = { title: "สัญญา · Fiber Data" };
 
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) || undefined;
 const todayIso = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date());
+
+/** ค่าตั้งต้นและตัวเลือกของแผงแก้ไขหัวสัญญา */
+async function loadHeaderEdit(c: ContractDetail) {
+  const [k, customers, regions] = await Promise.all([
+    db.contract.findUnique({ where: { id: c.id }, select: { regionId: true } }),
+    db.customer.findMany({ select: { id: true, companyName: true }, orderBy: { companyName: "asc" } }),
+    db.region.findMany({ select: { id: true, code: true, office: true }, orderBy: { code: "asc" } }),
+  ]);
+  const partnerIds = [...new Set(c.revisions.flatMap((r) => [...r.sharedWith.map((x) => x.id), ...r.phases.flatMap((p) => p.lineItems.flatMap((l) => l.sharedWith.map((x) => x.id)))]))];
+  return {
+    initial: {
+      contractNo: c.contractNo,
+      customerId: c.customer.id,
+      guaranteeType: c.guaranteeType ?? ("" as const),
+      regionId: k?.regionId ?? "",
+      autoRenewYears: String(c.autoRenewYears),
+      paymentDays: String(c.paymentDays),
+      note: c.note ?? "",
+    },
+    customers,
+    regions,
+    partnerIds,
+  };
+}
 
 function BackLink() {
   return (
@@ -63,6 +89,8 @@ async function ContractContent({ params, searchParams }: PageProps<"/contracts/[
   }
   const title = revision ? `${revisionLabel(revision.revisionNo)}${revision.phases.length > 1 && phase ? ` · ระยะที่ ${phase.phaseNo}` : ""}` : "";
   const revisionRefs = c.revisions.map((r) => ({ id: r.id, revisionNo: r.revisionNo }));
+  // แผงแก้ไขหัวสัญญา (กบท., ทุกสัญญายกเว้นที่ยกเลิก) — โหลดรายชื่อคู่สัญญา/เขตเฉพาะเมื่อแก้ได้
+  const headerEdit = canEdit && !cancelled ? await loadHeaderEdit(c) : null;
   const revisionFiles = revision ? c.documents.filter((d) => d.revisionId === revision.id).length : 0;
   // กบท. และ กบข./กดส. ระบุเลข core ได้จากหน้านี้ — โหลดตาราง core ของเส้นทางที่รายการยังมี core ผูกอยู่
   const coreLineIds =
@@ -76,9 +104,10 @@ async function ContractContent({ params, searchParams }: PageProps<"/contracts/[
       <BackLink />
       <PageHeader title={c.contractNo} />
       <div className="flex flex-col gap-5">
-        <ContractHeader c={{ ...c, monthlyTotal: currentMonthlyTotal(c.revisions, today, { cancelled }) ?? c.monthlyTotal }} sharedWith={revision?.sharedWith ?? []}
-          // ข้อมูลหัวสัญญาแก้ได้ผ่านการแก้ไขต้นฉบับ — ทำได้เมื่อต้นฉบับยังเป็นฉบับล่าสุด
-          editHref={canEdit && !cancelled && c.revisions.length === 1 && c.revisions[0].revisionNo === 0 ? `/contracts/${c.id}/edit?rev=0` : undefined}
+        <ContractHeader
+          c={{ ...c, monthlyTotal: currentMonthlyTotal(c.revisions, today, { cancelled }) ?? c.monthlyTotal }}
+          sharedWith={revision?.sharedWith ?? []}
+          edit={headerEdit && <HeaderEdit contractId={c.id} {...headerEdit} />}
         />
 
         {revision && effective && (

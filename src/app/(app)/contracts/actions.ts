@@ -1,10 +1,11 @@
 "use server";
 
+import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { auditedTransaction } from "@/lib/audit";
 import { getCurrentUser } from "@/lib/auth";
 import { DocumentKind } from "@/generated/prisma/enums";
-import { createContractTx, deleteRevisionTx, editRevisionTx, reviseContractTx } from "@/lib/contracts/save";
+import { createContractTx, deleteRevisionTx, editRevisionTx, reviseContractTx, updateContractHeaderTx } from "@/lib/contracts/save";
 import { getStorage } from "@/lib/files/storage";
 import { parseHeader, parseRevision, type AttachmentDraft, type ContractHeaderDraft, type FieldErrors, type RevisionDraft } from "@/lib/contracts/validate";
 import type { DocumentInputBase } from "@/lib/documents/save";
@@ -158,4 +159,33 @@ export async function deleteRevision(contractId: string, revisionNo: number): Pr
       .delete(key)
       .catch((e: unknown) => console.error("deleteRevision: ลบไฟล์ไม่สำเร็จ", key, e));
   redirect(`/contracts/${contractId}?rev=${out.previousNo}`);
+}
+
+/** ผลของแผงแก้ไขหัวสัญญา */
+export type HeaderFormState = { ok?: boolean; errors?: FieldErrors; message?: string };
+
+/** แก้ข้อมูลหัวสัญญา (ทุกสัญญา) — ไม่แตะฉบับและรายการบริการ, ไม่ต้องระบุเหตุผล (ประวัติเก็บค่าเดิม/ใหม่) */
+export async function updateContractHeader(contractId: string, _prev: HeaderFormState, fd: FormData): Promise<HeaderFormState> {
+  const actor = await kbtActor("แก้ไขข้อมูลหัวสัญญา");
+  if (!actor) return NO_PERMISSION;
+  const str = (k: string) => String(fd.get(k) ?? "");
+  const h = parseHeader({
+    contractNo: str("contractNo"),
+    customerId: str("customerId"),
+    guaranteeType: str("guaranteeType") as ContractHeaderDraft["guaranteeType"],
+    regionId: str("regionId"),
+    autoRenewYears: str("autoRenewYears"),
+    paymentDays: str("paymentDays"),
+    note: str("note"),
+  });
+  if (!h.ok) return { errors: h.errors };
+  const out = await auditedTransaction(actor, (tx) => updateContractHeaderTx(tx, contractId, h.data)).catch((e: unknown) => {
+    console.error("updateContractHeader failed", contractId, e);
+    return null;
+  });
+  if (!out) return FAILED;
+  if ("errors" in out) return { errors: out.errors };
+  if ("message" in out) return { message: out.message };
+  refresh();
+  return { ok: true };
 }

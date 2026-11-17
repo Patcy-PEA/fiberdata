@@ -479,3 +479,28 @@ export async function deleteRevisionTx(tx: TX, contractId: string, revisionNo: n
   });
   return { id: contractId, previousNo: prev.revisionNo, fileKeys: docs.map((d) => d.fileKey) };
 }
+
+export const CUSTOMER_IS_PARTNER = "บริษัทนี้อยู่ในกลุ่มใช้ร่วมของสัญญานี้ — เอาออกจากกลุ่มใช้ร่วมก่อน";
+
+/**
+ * แก้ข้อมูลหัวสัญญา (เลขที่ คู่สัญญา เขต ประเภทหลักประกัน ต่ออายุ หมายเหตุ) ของทุกสัญญา — ไม่แตะฉบับ/รายการบริการ
+ * ค่าเดิม/ค่าใหม่ทุกช่องบันทึกใน audit log โดย extension
+ */
+export async function updateContractHeaderTx(tx: TX, contractId: string, h: ParsedHeader): Promise<Out> {
+  const k = await tx.contract.findUnique({ where: { id: contractId }, select: { id: true } });
+  if (!k) return { message: "ไม่พบสัญญานี้ อาจถูกลบไปแล้ว" };
+  const errors: FieldErrors = {};
+  const dup = await tx.contract.findUnique({ where: { contractNo: h.contractNo }, select: { id: true } });
+  if (dup && dup.id !== contractId) errors.contractNo = "เลขที่สัญญานี้มีในระบบแล้ว";
+  if (!(await tx.customer.findUnique({ where: { id: h.customerId }, select: { id: true } }))) errors.customerId = "ไม่พบคู่สัญญา";
+  else {
+    const partner =
+      (await tx.revisionSharePartner.count({ where: { customerId: h.customerId, revision: { contractId } } })) +
+      (await tx.lineSharePartner.count({ where: { customerId: h.customerId, lineItem: { phase: { revision: { contractId } } } } }));
+    if (partner) errors.customerId = CUSTOMER_IS_PARTNER;
+  }
+  if (h.regionId && !(await tx.region.findUnique({ where: { id: h.regionId }, select: { id: true } }))) errors.regionId = "เขตไม่ถูกต้อง";
+  if (Object.keys(errors).length) return { errors };
+  await tx.contract.update({ where: { id: contractId }, data: h });
+  return { id: contractId };
+}

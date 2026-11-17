@@ -11,11 +11,28 @@ import { cn } from "@/lib/utils";
 
 type Ref = { id: string; name: string };
 
-const mergeText = (from: string, into: string) =>
-  `ย้ายรายการบริการในสัญญา ทรัพย์สิน และไฟล์ของ “${from}” มาไว้ที่ “${into}” — ชื่อ “${from}” เก็บเป็นชื่ออื่น สัญญาที่พิมพ์ชื่อนี้จะผูกที่นี่ แล้วลบ “${from}” ออกจากรายการ (ย้อนกลับไม่ได้ ประวัติบันทึกไว้)`;
+/** สรุปการรวม: จาก → ไปที่ไหน และอะไรเปลี่ยนบ้าง */
+function MergeSummary({ from, into }: { from: string; into: string }) {
+  return (
+    <span className="flex flex-col gap-2.5">
+      <span className="flex items-center gap-2 rounded-control bg-brand-purple-soft px-3 py-2 text-sm">
+        <span className="min-w-0 flex-1 break-words text-ink-muted line-through decoration-ink-subtle">{from}</span>
+        <span aria-hidden="true" className="shrink-0 text-primary">
+          →
+        </span>
+        <span className="min-w-0 flex-1 font-semibold break-words text-primary">{into}</span>
+      </span>
+      <span className="flex flex-col gap-1 text-sm text-ink-muted">
+        <span>ทรัพย์สิน รายการบริการ และไฟล์ → ย้ายไป “{into}”</span>
+        <span>ชื่อเดิม → เป็นชื่ออื่นของ “{into}”</span>
+        <span className="text-danger">ลบ “{from}” ออก (ย้อนกลับไม่ได้)</span>
+      </span>
+    </span>
+  );
+}
 
 /** ปุ่ม + กล่องยืนยันก่อนทำ (ไม่ใช่การลบ จึงไม่ใช้ปุ่มสีแดง) */
-function ConfirmAction({ action, title, description, label, trigger, triggerClassName }: { action: () => Promise<FormState>; title: string; description: string; label: string; trigger: ReactNode; triggerClassName: string }) {
+function ConfirmAction({ action, title, description, label, trigger, triggerClassName }: { action: () => Promise<FormState>; title: string; description: ReactNode; label: string; trigger: ReactNode; triggerClassName: string }) {
   const [open, setOpen] = useState(false);
   const [state, formAction, pending] = useActionState<FormState>(action, {});
   return (
@@ -73,7 +90,7 @@ export function DuplicatesCard({ siteId, siteName, similar, others }: { siteId: 
                 <ConfirmAction
                   action={mergeSites.bind(null, siteId, o.id)}
                   title="รวมเข้ากับสถานที่นี้?"
-                  description={mergeText(o.name, siteName)}
+                  description={<MergeSummary from={o.name} into={siteName} />}
                   label="รวมสถานที่"
                   trigger={
                     <>
@@ -115,7 +132,7 @@ function MergeOther({ siteId, siteName, others }: { siteId: string; siteName: st
             key={from.id}
             action={mergeSites.bind(null, siteId, from.id)}
             title="รวมเข้ากับสถานที่นี้?"
-            description={mergeText(from.name, siteName)}
+            description={<MergeSummary from={from.name} into={siteName} />}
             label="รวมสถานที่"
             trigger={
               <>

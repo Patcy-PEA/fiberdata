@@ -189,14 +189,26 @@ async function SiteContent({ params }: { params: PageProps<"/sites/[id]">["param
   // สิทธิ์: กบท. และ กบข./กดส. (เจ้าหน้าที่เขต) แก้ไขได้ ผู้บริหารดูอย่างเดียว
   const canEdit = user.role === "KBT" || user.role === "TECH";
   const options = canEdit ? await loadSiteFormOptions() : null;
-  const description = ["สถานที่ติดตั้งอุปกรณ์", s.region ? `${s.region.code} ${s.region.office}` : null, s.province ? `จ.${s.province}` : null].filter(Boolean).join(" · ");
+  // หัวหน้า: เขต · จังหวัด / อำเภอ — เห็นที่ตั้งโดยไม่ต้องเลื่อนไปดูการ์ดข้อมูลสถานที่
+  const place = [s.province, s.district].filter(Boolean).join(" / ");
+  const description = ["สถานที่ติดตั้งอุปกรณ์", s.region ? `${s.region.code} ${s.region.office}` : null, place || null].filter(Boolean).join(" · ");
+  const link = mapLink(s);
 
-  const actions = options && (
-    <SiteFormButton
-      siteId={s.id}
-      options={options}
-      initial={{ name: s.name, regionId: s.region?.id ?? null, province: s.province, district: s.district, map: mapFieldValue(s) }}
-    />
+  const actions = (
+    <>
+      {link && (
+        <a href={link} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "outline", size: "lg" })}>
+          <ExternalLink aria-hidden="true" /> Google Map
+        </a>
+      )}
+      {options && (
+        <SiteFormButton
+          siteId={s.id}
+          options={options}
+          initial={{ name: s.name, regionId: s.region?.id ?? null, province: s.province, district: s.district, map: mapFieldValue(s) }}
+        />
+      )}
+    </>
   );
 
   return (

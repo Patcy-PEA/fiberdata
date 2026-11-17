@@ -61,6 +61,8 @@ const WHERE: Record<string, [string, string]> = {
   SubDuct: ["หน้าท่อร้อยสาย", "ท่อย่อย"],
   DuctBooking: ["หน้าท่อร้อยสาย", "การจองท่อ"],
   SiteEquipment: ["หน้าสถานที่", "อุปกรณ์ในสถานี"],
+  Site: ["หน้าสถานที่", "ข้อมูลสถานที่"],
+  SiteAsset: ["หน้าสถานที่", "ทรัพย์สินและอุปกรณ์"],
   RateTable: ["อัตราค่าบริการ", "ตารางอัตรา"],
 };
 
@@ -71,6 +73,7 @@ function documentPage(r: Rec | null): string {
   if (r.contractId || r.revisionId) return "หน้าสัญญา";
   if (r.customerId) return "หน้าคู่สัญญา";
   if (r.ductBookingId) return "หน้าท่อร้อยสาย";
+  if (r.siteId || r.siteAssetId) return "หน้าสถานที่";
   return "หน้าเอกสาร";
 }
 
@@ -109,6 +112,7 @@ export function fieldValue(entity: string, field: string | null, v: unknown, nam
   if (typeof v === "boolean") return v ? "ใช่" : "ไม่ใช่";
   if (field === "status" && typeof v === "string") return STATUS_LABEL[entity]?.[v] ?? v;
   if (field === "customerGroup" && typeof v === "string") return CUSTOMER_GROUP_LABEL[v] ?? v;
+  if (field === "ownerType" && typeof v === "string") return ({ PEA: "กฟภ.", CUSTOMER: "คู่สัญญา", OTHER: "อื่น ๆ" } as Record<string, string>)[v] ?? v;
   if (field === "serviceType" && typeof v === "string") return SERVICE_TYPE_LABEL[v as keyof typeof SERVICE_TYPE_LABEL] ?? v;
   if (field === "kind" && typeof v === "string") return DOCUMENT_KIND_LABEL[v as keyof typeof DOCUMENT_KIND_LABEL] ?? v;
   if (field === "revisionType" && typeof v === "string") return REVISION_TYPE_LABEL[v as keyof typeof REVISION_TYPE_LABEL] ?? v;

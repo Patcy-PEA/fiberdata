@@ -49,6 +49,8 @@ export const ENTITY_LABEL: Record<string, string> = {
   SubDuct: "ท่อย่อย",
   DuctBooking: "การจองท่อย่อย",
   SiteEquipment: "อุปกรณ์ในสถานี",
+  Site: "สถานที่",
+  SiteAsset: "ทรัพย์สินในสถานที่",
   RateTable: "อัตราค่าบริการ",
   Document: "เอกสาร",
 };
@@ -81,6 +83,21 @@ export const FIELD_LABEL: Record<string, string> = {
   provinceId: "จังหวัด",
   regionId: "เขต",
   customerGroup: "กลุ่มคู่สัญญา",
+  name: "ชื่อ",
+  nameKey: "ชื่อ (สำหรับจับคู่)",
+  province: "จังหวัด",
+  district: "อำเภอ",
+  mapUrl: "ลิงก์แผนที่",
+  latitude: "ละติจูด",
+  longitude: "ลองจิจูด",
+  maintenanceNote: "รายละเอียดการบำรุงรักษา",
+  maintenanceUpdatedAt: "เวลาแก้ไขการบำรุงรักษา",
+  maintenanceUpdatedBy: "ผู้แก้ไขการบำรุงรักษา",
+  detail: "รายละเอียด",
+  ownerType: "เจ้าของทรัพย์สิน",
+  ownerCustomerId: "คู่สัญญาเจ้าของทรัพย์สิน",
+  ownerName: "ชื่อเจ้าของทรัพย์สิน",
+  siteId: "สถานที่",
 };
 
 /** แปลงค่าใน AuditLog (Json) เป็นข้อความสั้น */

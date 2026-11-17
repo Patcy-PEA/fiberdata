@@ -52,3 +52,4 @@ next-env.d.ts
 # ไฟล์แนบที่อัปโหลด + งานของ superpowers
 /storage/
 /.superpowers/
+.superdesign/

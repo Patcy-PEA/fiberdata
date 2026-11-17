@@ -1,6 +1,8 @@
+import { Pencil } from "lucide-react";
 import Link from "next/link";
 import { DisplayStatusBadge } from "@/components/contracts/badges";
 import { RegionBadge } from "@/components/customers/badges";
+import { buttonVariants } from "@/components/ui/button";
 import { formatBaht } from "@/lib/billing";
 import { GUARANTEE_TYPE_LABEL } from "@/lib/contracts/labels";
 import type { ContractDetail } from "@/lib/contracts/load-detail";
@@ -15,7 +17,16 @@ function splitShort(v: string) {
 }
 
 /** หัวสัญญา: เลขสัญญา บริษัท สถานะ เขต ระยะสัญญา + ค่าบริการปัจจุบันและหลักประกัน */
-export function ContractHeader({ c, sharedWith = [] }: { c: ContractDetail; sharedWith?: { id: string; companyName: string }[] }) {
+export function ContractHeader({
+  c,
+  sharedWith = [],
+  editHref,
+}: {
+  c: ContractDetail;
+  sharedWith?: { id: string; companyName: string }[];
+  /** ลิงก์แก้ไขข้อมูลหัวสัญญา (กบท., เมื่อต้นฉบับเป็นฉบับล่าสุด) */
+  editHref?: string;
+}) {
   const monthly = c.monthlyTotal ? splitShort(c.monthlyTotal) : null;
   const guarantee = c.guaranteeAmount
     ? `หลักประกัน${c.guaranteeType ? ` ${GUARANTEE_TYPE_LABEL[c.guaranteeType]}` : ""} ${formatBaht(c.guaranteeAmount)} บาท`
@@ -24,7 +35,14 @@ export function ContractHeader({ c, sharedWith = [] }: { c: ContractDetail; shar
   return (
     <section aria-label="ข้อมูลสัญญา" className={cn(card, "flex flex-wrap items-center justify-between gap-x-6 gap-y-4 px-5 py-4 sm:px-6")}>
       <div className="min-w-0">
-        <p className="text-2xl leading-tight font-bold text-primary">{c.contractNo}</p>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <p className="text-2xl leading-tight font-bold text-primary">{c.contractNo}</p>
+          {editHref && (
+            <Link href={editHref} className={buttonVariants({ variant: "outline", size: "sm" })}>
+              <Pencil aria-hidden="true" /> แก้ไข
+            </Link>
+          )}
+        </div>
         <Link
           href={`/customers/${c.customer.id}`}
           className="text-base break-words text-primary underline decoration-brand-purple/40 decoration-dashed underline-offset-4 outline-none hover:text-brand-purple focus-visible:ring-2 focus-visible:ring-ring"

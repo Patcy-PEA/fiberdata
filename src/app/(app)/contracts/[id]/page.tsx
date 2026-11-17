@@ -76,7 +76,10 @@ async function ContractContent({ params, searchParams }: PageProps<"/contracts/[
       <BackLink />
       <PageHeader title={c.contractNo} />
       <div className="flex flex-col gap-5">
-        <ContractHeader c={{ ...c, monthlyTotal: currentMonthlyTotal(c.revisions, today, { cancelled }) ?? c.monthlyTotal }} sharedWith={revision?.sharedWith ?? []} />
+        <ContractHeader c={{ ...c, monthlyTotal: currentMonthlyTotal(c.revisions, today, { cancelled }) ?? c.monthlyTotal }} sharedWith={revision?.sharedWith ?? []}
+          // ข้อมูลหัวสัญญาแก้ได้ผ่านการแก้ไขต้นฉบับ — ทำได้เมื่อต้นฉบับยังเป็นฉบับล่าสุด
+          editHref={canEdit && !cancelled && c.revisions.length === 1 && c.revisions[0].revisionNo === 0 ? `/contracts/${c.id}/edit?rev=0` : undefined}
+        />
 
         {revision && effective && (
           <VersionPicker

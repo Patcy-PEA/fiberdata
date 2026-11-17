@@ -82,7 +82,8 @@ export async function loadRegions(): Promise<RegionRef[]> {
 export async function listCustomers(query: CustomerQuery, now: Date = new Date()): Promise<{ items: CustomerListItem[]; total: number }> {
   const today = todayIso(now);
   const rows = await db.customer.findMany({
-    orderBy: { companyName: "asc" },
+    // ล่าสุดขึ้นก่อน (แก้ไขล่าสุด) — ชื่อบริษัทเรียงเป็นรอง
+    orderBy: [{ updatedAt: "desc" }, { companyName: "asc" }],
     include: {
       region: true,
       _count: { select: { contacts: { where: COORDINATOR_ROLES } } },

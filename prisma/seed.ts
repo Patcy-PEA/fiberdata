@@ -18,6 +18,7 @@ import {
   type QuantityUnit,
   type ServiceType,
 } from "../src/generated/prisma/client";
+import { isPlaceholderSite, siteKey } from "../src/lib/sites/validate";
 import { seedContractFiles } from "./seed-contracts";
 
 const prisma = new PrismaClient({
@@ -63,6 +64,8 @@ async function clear() {
   await prisma.mainDuct.deleteMany();
   await prisma.conduitRoute.deleteMany();
   await prisma.serviceLineItem.deleteMany();
+  await prisma.siteAlias.deleteMany();
+  await prisma.siteDistinctPair.deleteMany();
   await prisma.site.deleteMany();
   await prisma.revisionPhase.deleteMany();
   await prisma.contractRevision.deleteMany();
@@ -455,8 +458,8 @@ async function linkSites() {
   const ids = new Map<string, string>();
   for (const l of lines) {
     const name = l.origin.trim().replace(/s+/g, " ");
-    if (!name || (name.startsWith("(") && name.endsWith(")"))) continue;
-    const nameKey = name.toLowerCase();
+    if (isPlaceholderSite(name)) continue;
+    const nameKey = siteKey(name);
     let siteId = ids.get(nameKey);
     if (!siteId) {
       siteId = (await prisma.site.create({ data: { name, nameKey, regionId: l.phase.revision.contract.regionId }, select: { id: true } })).id;

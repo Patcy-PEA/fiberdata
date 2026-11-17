@@ -13,7 +13,6 @@ export type Saved<T = object> = ({ ok: true } & T) | { errors: FieldErrors } | {
 const MISSING = { message: "ไม่พบสถานที่นี้" };
 const FILE_MISSING = { message: "ไม่พบไฟล์นี้ อาจถูกลบไปแล้ว" };
 const ASSET_MISSING = { message: "ไม่พบทรัพย์สินรายการนี้ อาจถูกลบไปแล้ว" };
-const DUPLICATE: FieldErrors = { name: "มีสถานที่ชื่อนี้ในระบบแล้ว" };
 
 const exists = (tx: TX, id: string) => tx.site.findUnique({ where: { id }, select: { id: true } });
 
@@ -44,32 +43,160 @@ const siteData = (d: SiteInput, regionId: string | null) => ({
 });
 
 /** รายการบริการ SITE ที่ยังไม่ผูกสถานที่และชื่อตรงกัน → ผูกกับสถานที่นี้ */
-async function linkUnlinkedLines(tx: TX, siteId: string, nameKey: string) {
+async function linkUnlinkedLines(tx: TX, siteId: string, nameKeys: string[]) {
   const lines = await tx.serviceLineItem.findMany({ where: { serviceType: "SITE", siteId: null }, select: { id: true, origin: true } });
-  for (const l of lines) if (siteKey(l.origin) === nameKey) await tx.serviceLineItem.update({ where: { id: l.id }, data: { siteId } });
+  for (const l of lines) if (nameKeys.includes(siteKey(l.origin))) await tx.serviceLineItem.update({ where: { id: l.id }, data: { siteId } });
+}
+
+/** สถานที่ที่ใช้ชื่อนี้ (ชื่อหลักหรือชื่ออื่นจากการรวม) — เทียบแบบไม่สนเว้นวรรค/คำย่อ */
+export async function findSiteIdByKey(tx: Pick<TX, "site" | "siteAlias">, nameKey: string): Promise<string | null> {
+  const main = await tx.site.findUnique({ where: { nameKey }, select: { id: true } });
+  if (main) return main.id;
+  const alias = await tx.siteAlias.findUnique({ where: { nameKey }, select: { siteId: true } });
+  return alias?.siteId ?? null;
+}
+
+const duplicateName = (name: string): FieldErrors => ({ name: `มีสถานที่ชื่อนี้ (หรือชื่อที่ต่างกันแค่เว้นวรรค/คำย่อ) ในระบบแล้ว — ${name}` });
+
+async function duplicateOf(tx: TX, key: string, exceptId?: string): Promise<FieldErrors | null> {
+  const id = await findSiteIdByKey(tx, key);
+  if (!id || id === exceptId) return null;
+  const other = await tx.site.findUniqueOrThrow({ where: { id }, select: { name: true } });
+  return duplicateName(other.name);
 }
 
 export async function createSiteTx(tx: TX, d: SiteInput): Promise<Saved<{ id: string }>> {
   const loc = await resolveLocation(tx, d);
   if ("errors" in loc) return loc;
   const key = siteKey(d.name);
-  if (await tx.site.findUnique({ where: { nameKey: key }, select: { id: true } })) return { errors: DUPLICATE };
+  const dup = await duplicateOf(tx, key);
+  if (dup) return { errors: dup };
   const s = await tx.site.create({ data: siteData(d, loc.regionId), select: { id: true } });
-  await linkUnlinkedLines(tx, s.id, key);
+  await linkUnlinkedLines(tx, s.id, [key]);
   return { ok: true, id: s.id };
 }
 
-/** แก้ข้อมูลสถานที่ — เปลี่ยนชื่อได้ รายการบริการที่ผูกไว้แล้วยังผูกอยู่เหมือนเดิม (ไม่แก้ข้อมูลสัญญา) */
+/**
+ * แก้ข้อมูลสถานที่ — เปลี่ยนชื่อได้ (ชื่อเดิมเก็บเป็นชื่ออื่น ให้สัญญาใหม่ที่พิมพ์ชื่อเดิมยังผูกถูกที่)
+ * รายการบริการที่ผูกไว้แล้วยังผูกอยู่เหมือนเดิม (ไม่แก้ข้อมูลสัญญา)
+ */
 export async function updateSiteTx(tx: TX, id: string, d: SiteInput): Promise<Saved> {
-  if (!(await exists(tx, id))) return MISSING;
+  const cur = await tx.site.findUnique({ where: { id }, select: { name: true, nameKey: true } });
+  if (!cur) return MISSING;
   const loc = await resolveLocation(tx, d);
   if ("errors" in loc) return loc;
   const key = siteKey(d.name);
-  const dup = await tx.site.findUnique({ where: { nameKey: key }, select: { id: true } });
-  if (dup && dup.id !== id) return { errors: DUPLICATE };
+  const dup = await duplicateOf(tx, key, id);
+  if (dup) return { errors: dup };
+  if (key !== cur.nameKey) {
+    const own = await tx.siteAlias.findUnique({ where: { nameKey: key }, select: { id: true } });
+    if (own) await tx.siteAlias.delete({ where: { id: own.id } });
+  }
   await tx.site.update({ where: { id }, data: siteData(d, loc.regionId) });
-  await linkUnlinkedLines(tx, id, key);
+  if (key !== cur.nameKey) await tx.siteAlias.create({ data: { siteId: id, name: cur.name, nameKey: cur.nameKey } });
+  await linkUnlinkedLines(tx, id, [key]);
   return { ok: true };
+}
+
+// ───────────── รวมสถานที่ที่ซ้ำ ─────────────
+
+const pairOf = (a: string, b: string) => (a < b ? { siteAId: a, siteBId: b } : { siteAId: b, siteBId: a });
+
+/** ช่องที่สถานที่หลักยังว่าง เติมจากสถานที่ที่ถูกรวม; รายละเอียดการบำรุงรักษาต่อท้ายกัน */
+function fillFrom(keep: SiteRow, from: SiteRow) {
+  const pick = (k: "regionId" | "province" | "district" | "mapUrl" | "maintenanceNote") => (keep[k] == null && from[k] != null ? { [k]: from[k] } : {});
+  const hasPoint = keep.latitude != null && keep.longitude != null;
+  const note =
+    from.maintenanceNote && keep.maintenanceNote && from.maintenanceNote !== keep.maintenanceNote
+      ? { maintenanceNote: `${keep.maintenanceNote}\n\n(จาก ${from.name})\n${from.maintenanceNote}` }
+      : pick("maintenanceNote");
+  return {
+    ...pick("regionId"),
+    ...pick("province"),
+    ...pick("district"),
+    ...pick("mapUrl"),
+    ...(hasPoint || from.latitude == null || from.longitude == null ? {} : { latitude: from.latitude.toString(), longitude: from.longitude.toString() }),
+    ...note,
+  };
+}
+
+type SiteRow = {
+  id: string;
+  name: string;
+  nameKey: string;
+  regionId: string | null;
+  province: string | null;
+  district: string | null;
+  mapUrl: string | null;
+  latitude: { toString(): string } | null;
+  longitude: { toString(): string } | null;
+  maintenanceNote: string | null;
+};
+
+/**
+ * รวมสถานที่ fromId เข้ากับ keepId: ย้ายรายการบริการ ทรัพย์สิน ไฟล์ ชื่ออื่น มาไว้ที่ keepId
+ * ชื่อของ fromId กลายเป็นชื่ออื่นของ keepId แล้วลบ fromId — บันทึก audit ทุกแถวที่ย้าย
+ */
+export async function mergeSitesTx(tx: TX, keepId: string, fromId: string): Promise<Saved> {
+  if (keepId === fromId) return { message: "เลือกสถานที่อื่นที่จะรวม" };
+  const [keep, from] = await Promise.all([tx.site.findUnique({ where: { id: keepId } }), tx.site.findUnique({ where: { id: fromId } })]);
+  if (!keep || !from) return { message: "ไม่พบสถานที่ที่จะรวม อาจถูกรวมหรือลบไปแล้ว" };
+
+  for (const l of await tx.serviceLineItem.findMany({ where: { siteId: fromId }, select: { id: true } })) await tx.serviceLineItem.update({ where: { id: l.id }, data: { siteId: keepId } });
+  for (const a of await tx.siteAsset.findMany({ where: { siteId: fromId }, select: { id: true } })) await tx.siteAsset.update({ where: { id: a.id }, data: { siteId: keepId } });
+  for (const d of await tx.document.findMany({ where: { siteId: fromId }, select: { id: true } })) await tx.document.update({ where: { id: d.id }, data: { siteId: keepId } });
+  for (const a of await tx.siteAlias.findMany({ where: { siteId: fromId }, select: { id: true } })) await tx.siteAlias.update({ where: { id: a.id }, data: { siteId: keepId } });
+  for (const p of await tx.siteDistinctPair.findMany({ where: { OR: [{ siteAId: fromId }, { siteBId: fromId }] }, select: { id: true } })) await tx.siteDistinctPair.delete({ where: { id: p.id } });
+
+  const fill = fillFrom(keep, from);
+  await tx.site.delete({ where: { id: fromId } });
+  if (Object.keys(fill).length) await tx.site.update({ where: { id: keepId }, data: fill });
+  if (from.nameKey !== keep.nameKey) await tx.siteAlias.create({ data: { siteId: keepId, name: from.name, nameKey: from.nameKey } });
+  return { ok: true };
+}
+
+/** ผู้ใช้ยืนยันว่า 2 สถานที่ "ไม่ใช่ที่เดียวกัน" — ไม่แนะนำให้รวมอีก */
+export async function markDistinctTx(tx: TX, a: string, b: string, actor: string): Promise<Saved> {
+  if (a === b) return { message: "เลือกสถานที่อื่น" };
+  if ((await tx.site.count({ where: { id: { in: [a, b] } } })) !== 2) return MISSING;
+  const pair = pairOf(a, b);
+  if (!(await tx.siteDistinctPair.findUnique({ where: { siteAId_siteBId: pair }, select: { id: true } }))) await tx.siteDistinctPair.create({ data: { ...pair, createdBy: actor } });
+  return { ok: true };
+}
+
+/**
+ * จัดระเบียบชื่อสถานที่ตามกฎ siteKey ปัจจุบัน: สถานที่ที่คีย์ใหม่ตรงกัน (ต่างแค่เว้นวรรค/คำย่อ) รวมเป็นที่เดียว
+ * ที่เก็บไว้ = มีรายการบริการมากสุด (เท่ากัน = สร้างก่อน) แล้วอัปเดต nameKey ทุกแถวเป็นคีย์ใหม่ — รันซ้ำได้
+ */
+export async function dedupeSitesTx(tx: TX): Promise<{ merged: { keep: string; from: string }[]; rekeyed: number }> {
+  const sites = await tx.site.findMany({ orderBy: { createdAt: "asc" }, select: { id: true, name: true, nameKey: true, _count: { select: { lineItems: true } } } });
+  const groups = new Map<string, typeof sites>();
+  for (const s of sites) groups.set(siteKey(s.name), [...(groups.get(siteKey(s.name)) ?? []), s]);
+  const merged: { keep: string; from: string }[] = [];
+  let rekeyed = 0;
+  for (const [key, group] of groups) {
+    const [keep, ...rest] = [...group].sort((a, b) => b._count.lineItems - a._count.lineItems);
+    // ชื่อที่ถูกรวมใช้คีย์เดียวกับที่เก็บไว้ จึงไม่ต้องเก็บเป็นชื่ออื่น — ย้ายแถวเฉย ๆ
+    for (const r of rest) {
+      const res = await mergeSitesTx(tx, keep.id, r.id);
+      if (!("ok" in res)) throw new Error(`รวม ${r.name} ไม่สำเร็จ`);
+      merged.push({ keep: keep.name, from: r.name });
+    }
+    if (keep.nameKey !== key) {
+      const clash = await tx.siteAlias.findUnique({ where: { nameKey: key }, select: { id: true } });
+      if (clash) await tx.siteAlias.delete({ where: { id: clash.id } });
+      await tx.site.update({ where: { id: keep.id }, data: { nameKey: key } });
+      rekeyed++;
+    }
+  }
+  // ชื่ออื่นที่คีย์เปลี่ยน / ซ้ำกับชื่อหลักแล้ว
+  for (const a of await tx.siteAlias.findMany({ select: { id: true, name: true, nameKey: true, siteId: true } })) {
+    const key = siteKey(a.name);
+    const owner = await findSiteIdByKey(tx, key);
+    if (owner && (owner !== a.siteId || key !== a.nameKey)) await tx.siteAlias.delete({ where: { id: a.id } });
+    else if (key !== a.nameKey) await tx.siteAlias.update({ where: { id: a.id }, data: { nameKey: key } });
+  }
+  return { merged, rekeyed };
 }
 
 export async function updateMaintenanceTx(tx: TX, id: string, note: string | null, actor: string, now = new Date()): Promise<Saved> {
@@ -79,14 +206,14 @@ export async function updateMaintenanceTx(tx: TX, id: string, note: string | nul
 }
 
 /**
- * สถานที่ของรายการบริการ SITE ในสัญญา — หาจากชื่อ (ไม่สนช่องว่าง/ตัวพิมพ์) ไม่มีก็สร้างใหม่ใช้เขตของสัญญา
+ * สถานที่ของรายการบริการ SITE ในสัญญา — หาจากชื่อหลัก/ชื่ออื่น (ไม่สนเว้นวรรค/คำย่อ) ไม่มีก็สร้างใหม่ใช้เขตของสัญญา
  * ชื่อในวงเล็บ เช่น "(ยังไม่ได้นำเข้า)" ไม่ผูก
  */
 export async function siteForLineTx(tx: TX, origin: string, regionId: string | null): Promise<string | null> {
   if (isPlaceholderSite(origin)) return null;
   const nameKey = siteKey(origin);
-  const hit = await tx.site.findUnique({ where: { nameKey }, select: { id: true } });
-  if (hit) return hit.id;
+  const hit = await findSiteIdByKey(tx, nameKey);
+  if (hit) return hit;
   const name = origin.trim().replace(/\s+/g, " ");
   const created = await tx.site.create({ data: { name, nameKey, regionId }, select: { id: true } });
   return created.id;

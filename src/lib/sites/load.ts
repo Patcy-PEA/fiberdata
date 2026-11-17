@@ -6,6 +6,20 @@ import type { RegionRef } from "@/lib/customers/compute";
 import { db } from "@/lib/db";
 import { loadProvinceRules, type SegmentFormOptions } from "@/lib/fiber/load";
 import { siteCustomerIds } from "./save";
+import { similarSites, pairKey } from "./validate";
+
+/** สถานที่ที่อาจซ้ำกัน (ชื่อต่างกันที่คำ/เลข) — ให้ผู้ใช้ตัดสินใจรวมเอง */
+async function loadSimilarity() {
+  const [sites, pairs] = await Promise.all([
+    db.site.findMany({ select: { id: true, name: true, nameKey: true, aliases: { select: { nameKey: true } } } }),
+    db.siteDistinctPair.findMany({ select: { siteAId: true, siteBId: true } }),
+  ]);
+  const similar = similarSites(
+    sites.map((x) => ({ id: x.id, name: x.name, keys: [x.nameKey, ...x.aliases.map((a) => a.nameKey)] })),
+    new Set(pairs.map((p) => pairKey(p.siteAId, p.siteBId))),
+  );
+  return { similar, all: sites.map((x) => ({ id: x.id, name: x.name })).sort((a, b) => byThai(a.name, b.name)) };
+}
 
 const regionRef = (r: { code: string; office: string; sortOrder: number }): RegionRef => ({ code: r.code, office: r.office, index: r.sortOrder });
 const byThai = (a: string, b: string) => a.localeCompare(b, "th", { numeric: true });
@@ -109,12 +123,15 @@ export type SiteListItem = {
   assets: number;
   /** แก้ไขล่าสุด: ข้อมูลสถานที่ / ทรัพย์สิน / ไฟล์ */
   updatedAt: Date;
+  /** จำนวนสถานที่อื่นที่อาจเป็นที่เดียวกัน */
+  maybeDuplicates: number;
 };
 
 export type SiteQuery = { q?: string; region?: string; province?: string };
 
 export async function listSites(query: SiteQuery): Promise<{ items: SiteListItem[]; total: number; regions: RegionRef[]; provinces: string[] }> {
   const today = todayBangkok();
+  const { similar } = await loadSimilarity();
   const rows = await db.site.findMany({
     include: {
       region: true,
@@ -137,6 +154,7 @@ export async function listSites(query: SiteQuery): Promise<{ items: SiteListItem
       cabinets: contracts.filter((c) => c.status === "ACTIVE").reduce((n, c) => n + c.cabinets, 0),
       assets: s._count.assets,
       updatedAt: new Date(Math.max(...times.map((d) => d.getTime()))),
+      maybeDuplicates: similar.get(s.id)?.length ?? 0,
     };
   });
 
@@ -188,6 +206,12 @@ export type SiteDetail = {
   maintenanceFiles: SiteFile[];
   /** ตัวเลือกเจ้าของทรัพย์สินแบบคู่สัญญา */
   owners: { id: string; companyName: string; contractNos: string[] }[];
+  /** ชื่ออื่นของสถานที่ (จากการรวม / เปลี่ยนชื่อ) */
+  aliases: string[];
+  /** สถานที่ที่อาจเป็นที่เดียวกัน (แนะนำให้รวม) */
+  similar: { id: string; name: string }[];
+  /** สถานที่อื่นทั้งหมด — เลือกรวมเองกรณีระบบไม่แนะนำ */
+  others: { id: string; name: string }[];
 };
 
 const fileRow = (d: { id: string; title: string | null; fileName: string; mimeType: string | null; sizeBytes: number | null; uploadedAt: Date; uploadedBy: string }): SiteFile => ({
@@ -208,9 +232,11 @@ export async function getSite(id: string): Promise<SiteDetail | null> {
       lineItems: lineOfSite,
       assets: { orderBy: { createdAt: "desc" }, include: { ownerCustomer: { select: { companyName: true } }, documents: { orderBy: { uploadedAt: "desc" } } } },
       documents: { where: { siteAssetId: null }, orderBy: { uploadedAt: "desc" } },
+      aliases: { orderBy: { createdAt: "asc" }, select: { name: true } },
     },
   });
   if (!s) return null;
+  const { similar, all } = await loadSimilarity();
   const contracts = contractsOf(s.lineItems, todayBangkok());
 
   const ownerIds = await siteCustomerIds(db, s.id);
@@ -249,6 +275,9 @@ export async function getSite(id: string): Promise<SiteDetail | null> {
     })),
     maintenanceFiles: s.documents.map(fileRow),
     owners,
+    aliases: s.aliases.map((a) => a.name),
+    similar: similar.get(s.id) ?? [],
+    others: all.filter((x) => x.id !== s.id),
   };
 }
 

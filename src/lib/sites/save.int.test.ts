@@ -3,9 +3,24 @@
  */
 import "dotenv/config";
 import { afterAll, describe, expect, it } from "vitest";
+import { Prisma } from "@/generated/prisma/client";
 import { auditedTransaction } from "@/lib/audit";
 import { db, type TX } from "@/lib/db";
-import { addAssetTx, attachSiteFileTx, createSiteTx, deleteAssetTx, deleteSiteFileTx, siteCustomerIds, siteForLineTx, updateAssetTx, updateMaintenanceTx, updateSiteTx } from "./save";
+import {
+  addAssetTx,
+  attachSiteFileTx,
+  createSiteTx,
+  dedupeSitesTx,
+  deleteAssetTx,
+  deleteSiteFileTx,
+  markDistinctTx,
+  mergeSitesTx,
+  siteCustomerIds,
+  siteForLineTx,
+  updateAssetTx,
+  updateMaintenanceTx,
+  updateSiteTx,
+} from "./save";
 import type { SiteInput } from "./validate";
 
 class Rollback extends Error {}
@@ -50,12 +65,12 @@ describe.skipIf(!reachable)("sites save (DB)", () => {
       expect(created).toBeTruthy();
       expect(await tx.site.count({ where: { id: created! } })).toBe(1);
 
-      // เปลี่ยนชื่อสถานที่เดิม → รายการที่ยังไม่ผูก + ชื่อเดิม ถูกผูกกับสถานที่ใหม่ที่ตั้งชื่อเดิม
-      const renamed = await updateSiteTx(tx, line.siteId!, { ...sample, name: "สถานที่ทดสอบ (ตัวอย่าง) เปลี่ยนชื่อ" });
-      expect(renamed).toEqual({ ok: true });
-      await tx.serviceLineItem.update({ where: { id: line.id }, data: { siteId: null } });
-      const again = await createSiteTx(tx, { ...sample, name: line.origin });
+      // รายการที่ยังไม่ผูก: สร้างสถานที่เองด้วยชื่อที่ตรงกัน (ไม่สนเว้นวรรค) แล้วรายการถูกผูกให้
+      const fresh = await siteForLineTx(tx, "สถานที่ทดสอบ (ตัวอย่าง) ผูกทีหลัง", null);
+      await tx.serviceLineItem.update({ where: { id: line.id }, data: { siteId: null, origin: "สถานที่ทดสอบ (ตัวอย่าง) ผูกภายหลัง" } });
+      const again = await createSiteTx(tx, { ...sample, name: "สถานที่ ทดสอบ (ตัวอย่าง) ผูกภายหลัง" });
       if (!("ok" in again)) throw new Error("สร้างไม่สำเร็จ");
+      expect(again.id).not.toBe(fresh);
       expect((await tx.serviceLineItem.findUniqueOrThrow({ where: { id: line.id } })).siteId).toBe(again.id);
     });
   });
@@ -101,6 +116,56 @@ describe.skipIf(!reachable)("sites save (DB)", () => {
       if (!("ok" in f)) throw new Error("แนบไม่สำเร็จ");
       expect(await deleteSiteFileTx(tx, b.id, f.id)).toMatchObject({ message: expect.any(String) });
       expect(await deleteSiteFileTx(tx, a.id, f.id)).toMatchObject({ ok: true });
+    });
+  });
+
+  it("ชื่อต่างแค่เว้นวรรค/คำย่อ = สถานที่เดิม; เปลี่ยนชื่อแล้วชื่อเดิมยังผูกถูกที่", async () => {
+    await rolledBack(async (tx) => {
+      const r = await createSiteTx(tx, { ...sample, name: "สถานีไฟฟ้าทดสอบ (ตัวอย่าง) 9" });
+      if (!("ok" in r)) throw new Error("สร้างไม่สำเร็จ");
+      expect(await createSiteTx(tx, { ...sample, name: "สฟฟ. ทดสอบ (ตัวอย่าง) 9" })).toMatchObject({ errors: { name: expect.any(String) } });
+      expect(await siteForLineTx(tx, "สฟฟ.ทดสอบ(ตัวอย่าง)9", null)).toBe(r.id);
+
+      expect(await updateSiteTx(tx, r.id, { ...sample, name: "สถานีไฟฟ้าทดสอบชื่อใหม่ (ตัวอย่าง)" })).toEqual({ ok: true });
+      expect(await siteForLineTx(tx, "สถานีไฟฟ้าทดสอบ (ตัวอย่าง) 9", null)).toBe(r.id);
+      // เปลี่ยนกลับเป็นชื่อเดิม: ชื่อเดิมไม่ค้างเป็นชื่ออื่นซ้ำกับชื่อหลัก
+      expect(await updateSiteTx(tx, r.id, { ...sample, name: "สถานีไฟฟ้าทดสอบ (ตัวอย่าง) 9" })).toEqual({ ok: true });
+      expect((await tx.siteAlias.findMany({ where: { siteId: r.id } })).map((a) => a.name)).toEqual(["สถานีไฟฟ้าทดสอบชื่อใหม่ (ตัวอย่าง)"]);
+    });
+  });
+
+  it("รวมสถานที่: ย้ายรายการบริการ/ทรัพย์สิน/ไฟล์ เติมช่องที่ว่าง ชื่อเดิมเป็นชื่ออื่น ลบที่ถูกรวม", async () => {
+    await rolledBack(async (tx) => {
+      const keep = await createSiteTx(tx, { ...sample, name: "สถานีไฟฟ้าทดสอบรวม (ตัวอย่าง)", province: null, district: null, latitude: null, longitude: null });
+      const from = await createSiteTx(tx, { ...sample, name: "สถานีไฟฟ้าทดสอบรวม (ตัวอย่าง) 1" });
+      if (!("ok" in keep) || !("ok" in from)) throw new Error("สร้างไม่สำเร็จ");
+      const asset = await addAssetTx(tx, from.id, { name: "อุปกรณ์ทดสอบ", detail: null, ownerType: "PEA", ownerCustomerId: null, ownerName: null }, [upload(9)], "test-tech");
+      if (!("ok" in asset)) throw new Error("เพิ่มไม่สำเร็จ");
+      await updateMaintenanceTx(tx, from.id, "บันทึกตัวอย่าง", "test-tech");
+      expect(await markDistinctTx(tx, keep.id, from.id, "test-tech")).toEqual({ ok: true });
+
+      expect(await mergeSitesTx(tx, keep.id, from.id)).toEqual({ ok: true });
+      expect(await tx.site.count({ where: { id: from.id } })).toBe(0);
+      expect((await tx.siteAsset.findUniqueOrThrow({ where: { id: asset.id } })).siteId).toBe(keep.id);
+      expect(await tx.document.count({ where: { siteAssetId: asset.id, siteId: keep.id } })).toBe(1);
+      const k = await tx.site.findUniqueOrThrow({ where: { id: keep.id }, include: { aliases: true } });
+      expect([k.province, k.latitude?.toString(), k.maintenanceNote]).toEqual(["ราชบุรี", "13.81", "บันทึกตัวอย่าง"]);
+      expect(k.aliases.map((a) => a.name)).toEqual(["สถานีไฟฟ้าทดสอบรวม (ตัวอย่าง) 1"]);
+      expect(await tx.siteDistinctPair.count({ where: { OR: [{ siteAId: from.id }, { siteBId: from.id }] } })).toBe(0);
+      expect(await siteForLineTx(tx, "สฟฟ.ทดสอบรวม (ตัวอย่าง) 1", null)).toBe(keep.id);
+      expect(await tx.auditLog.count({ where: { actor: "test-tech", entity: "Site", entityId: from.id, field: null, newValue: { equals: Prisma.DbNull } } })).toBeGreaterThan(0);
+    });
+  });
+
+  it("จัดระเบียบชื่อ: รวมสถานที่ที่คีย์ใหม่ตรงกัน รันซ้ำแล้วไม่เปลี่ยนอะไร", async () => {
+    await rolledBack(async (tx) => {
+      // จำลองข้อมูลเดิมที่คีย์แบบเก่า (ไม่ตัดเว้นวรรค) ทำให้ชื่อเว้นวรรคต่างกันกลายเป็น 2 สถานที่
+      const a = await tx.site.create({ data: { name: "สถานีไฟฟ้าทดสอบ (ตัวอย่าง) 7", nameKey: "สถานีไฟฟ้าทดสอบ (ตัวอย่าง) 7" } });
+      const b = await tx.site.create({ data: { name: "สถานีไฟฟ้า ทดสอบ (ตัวอย่าง) 7", nameKey: "สถานีไฟฟ้า ทดสอบ (ตัวอย่าง) 7" } });
+      const r = await dedupeSitesTx(tx);
+      expect(r.merged).toContainEqual({ keep: a.name, from: b.name });
+      expect(await tx.site.count({ where: { id: { in: [a.id, b.id] } } })).toBe(1);
+      expect((await dedupeSitesTx(tx)).merged).toEqual([]);
     });
   });
 });

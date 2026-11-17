@@ -537,8 +537,33 @@ model Site {
   lineItems ServiceLineItem[]
   assets    SiteAsset[]
   documents Document[]
+  aliases   SiteAlias[]
 
   @@index([regionId])
+}
+
+/// ชื่ออื่นของสถานที่ (จากการรวมสถานที่ที่ซ้ำ / เปลี่ยนชื่อ) — รายการบริการ SITE ที่พิมพ์ชื่อนี้ผูกกับสถานที่เดิม
+model SiteAlias {
+  id        String   @id @default(cuid())
+  siteId    String
+  site      Site     @relation(fields: [siteId], references: [id])
+  name      String
+  /// siteKey(name) — ไม่ซ้ำกับ Site.nameKey ใด ๆ (ตรวจในโค้ด)
+  nameKey   String   @unique
+  createdAt DateTime @default(now())
+
+  @@index([siteId])
+}
+
+/// คู่สถานที่ที่ผู้ใช้ยืนยันว่า "ไม่ใช่ที่เดียวกัน" — ไม่แนะนำให้รวมอีก (siteAId < siteBId)
+model SiteDistinctPair {
+  id        String   @id @default(cuid())
+  siteAId   String
+  siteBId   String
+  createdBy String
+  createdAt DateTime @default(now())
+
+  @@unique([siteAId, siteBId])
 }
 
 /// ทรัพย์สิน/อุปกรณ์ที่เขตบันทึกไว้ในสถานที่ — เพิ่มทีละรายการ แนบไฟล์ได้ (Document.siteAssetId)

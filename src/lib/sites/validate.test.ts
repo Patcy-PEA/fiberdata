@@ -1,12 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { isPlaceholderSite, mapFieldValue, mapLink, parseAsset, parseMaintenance, parseMap, parseSite, siteKey } from "./validate";
+import { isPlaceholderSite, mapFieldValue, mapLink, maybeSameSite, pairKey, parseAsset, parseMaintenance, parseMap, parseSite, similarSites, siteKey } from "./validate";
 
 const form = (o: Record<string, string>) => ({ get: (k: string) => o[k] ?? null });
 
 describe("siteKey / isPlaceholderSite", () => {
-  it("ไม่สนช่องว่างซ้อนและตัวพิมพ์", () => {
+  it("ไม่สนช่องว่าง (รวมถึงเว้นวรรคกลางคำ) และตัวพิมพ์", () => {
     expect(siteKey("  สฟฟ.บุรีรัมย์   2 ")).toBe(siteKey("สฟฟ.บุรีรัมย์ 2"));
     expect(siteKey("Site A")).toBe(siteKey("site a"));
+    expect(siteKey("สถานีไฟฟ้า ปิ่นทอง 1")).toBe(siteKey("สถานีไฟฟ้าปิ่นทอง 1"));
+  });
+  it("คำย่อ: สถานีไฟฟ้า/สฟ./สฟฟ., จังหวัด/จ., การไฟฟ้าส่วนภูมิภาค เขต n (ภาค…) = กฟX.n", () => {
+    expect(siteKey("สถานีไฟฟ้าบุรีรัมย์ 2")).toBe(siteKey("สฟฟ.บุรีรัมย์ 2"));
+    expect(siteKey("สฟ.บ้านโป่ง")).toBe(siteKey("สฟฟ. บ้านโป่ง"));
+    expect(siteKey("ศูนย์ควบคุมการจ่ายไฟ การไฟฟ้าส่วนภูมิภาค เขต 1 (ภาคกลาง) จังหวัดพระนครศรีอยุธยา")).toBe(siteKey("ศูนย์ควบคุมการจ่ายไฟ กฟก.1 จ.พระนครศรีอยุธยา"));
+    expect(siteKey("การไฟฟ้าส่วนภูมิภาค เขต 3 (ภาคตะวันออกเฉียงเหนือ)")).toBe("กฟฉ.3");
+    expect(siteKey("สฟฟ.บุรีรัมย์ 1")).not.toBe(siteKey("สฟฟ.บุรีรัมย์ 2"));
   });
   it("ชื่อในวงเล็บ / ว่าง = ยังไม่รู้ชื่อสถานที่", () => {
     expect(isPlaceholderSite("(ยังไม่ได้นำเข้า)")).toBe(true);
@@ -100,5 +108,32 @@ describe("parseAsset", () => {
   });
   it("ต้องมีชื่อและเจ้าของ", () => {
     expect(parseAsset(form({}))).toEqual({ ok: false, errors: { name: "ระบุชื่อทรัพย์สิน", ownerType: "เลือกเจ้าของทรัพย์สิน" } });
+  });
+});
+
+describe("maybeSameSite", () => {
+  const same = (a: string, b: string) => maybeSameSite(siteKey(a), siteKey(b));
+  it("ชื่อหนึ่งมีคำ/เลขเพิ่ม = อาจเป็นที่เดียวกัน", () => {
+    expect(same("สถานีไฟฟ้าบ้านใหม่", "สถานีไฟฟ้าบ้านใหม่ 1")).toBe(true);
+    expect(same("สถานีไฟฟ้ารังสิตใต้ 1", "สถานีไฟฟ้ารังสิตใต้")).toBe(true);
+    expect(same("การไฟฟ้าส่วนภูมิภาค เขต 1 (ภาคกลาง) จังหวัดพระนครศรีอยุธยา", "ศูนย์ควบคุมการจ่ายไฟ กฟก.1 จ.พระนครศรีอยุธยา")).toBe(true);
+  });
+  it("เลขสถานีต่างกัน / ชื่อเดียวกันอยู่แล้ว / ชื่อสั้นเกิน ไม่นับ", () => {
+    expect(same("สถานีไฟฟ้าบ้านใหม่ 1", "สถานีไฟฟ้าบ้านใหม่ 2")).toBe(false);
+    expect(same("สถานีไฟฟ้าบึง 1", "สถานีไฟฟ้าบึง 13")).toBe(false);
+    expect(same("สถานีไฟฟ้า ปิ่นทอง 1", "สถานีไฟฟ้าปิ่นทอง 1")).toBe(false);
+    expect(same("สฟฟ.บึง", "สถานีไฟฟ้าบึงกาฬ")).toBe(false);
+  });
+});
+
+describe("similarSites", () => {
+  const s = (id: string, ...names: string[]) => ({ id, name: names[0], keys: names.map(siteKey) });
+  it("จับคู่ทั้งชื่อหลักและชื่ออื่น ยกเว้นคู่ที่ยืนยันว่าไม่ใช่", () => {
+    const sites = [s("a", "สถานีไฟฟ้าบ้านใหม่"), s("b", "สถานีไฟฟ้าบ้านใหม่ 1"), s("c", "สถานีไฟฟ้าบ้านใหม่ 2"), s("d", "สฟฟ.อื่น", "สถานีไฟฟ้ารังสิตใต้"), s("e", "สถานีไฟฟ้ารังสิตใต้ 1")];
+    const m = similarSites(sites, new Set());
+    expect(m.get("a")?.map((x) => x.id)).toEqual(["b", "c"]);
+    expect(m.get("b")?.map((x) => x.id)).toEqual(["a"]);
+    expect(m.get("e")?.map((x) => x.id)).toEqual(["d"]);
+    expect(similarSites(sites, new Set([pairKey("b", "a")])).get("b")).toBeUndefined();
   });
 });

@@ -19,8 +19,47 @@ const textBlock = (src: Source, name: string) => {
 };
 const orNull = (s: string) => (s === "" ? null : s);
 
-/** คีย์จับคู่ชื่อสถานที่ (ไม่สนช่องว่าง/ตัวพิมพ์) — ใช้ทั้งตอนสร้างสถานที่และผูกรายการบริการ SITE ในสัญญา */
-export const siteKey = (name: string): string => normNode(name);
+const AREA_PREFIX: Record<string, string> = { กลาง: "กฟก", ตะวันออกเฉียงเหนือ: "กฟฉ", ใต้: "กฟต", เหนือ: "กฟน" };
+
+/**
+ * คีย์จับคู่ชื่อสถานที่ — ชื่อที่ต่างกันแค่เว้นวรรค ตัวพิมพ์ หรือคำย่อ ถือเป็นสถานที่เดียวกัน
+ * - ตัดเว้นวรรคทั้งหมด (ภาษาไทยเว้นวรรคไม่แน่นอน เช่น "สถานีไฟฟ้า ปิ่นทอง 1" = "สถานีไฟฟ้าปิ่นทอง 1")
+ * - สถานีไฟฟ้า / สฟ. → สฟฟ., จังหวัด → จ., อำเภอ → อ.
+ * - การไฟฟ้าส่วนภูมิภาค เขต 1 (ภาคกลาง) → กฟก.1 (ฉ/ต/น ตามภาค)
+ * ใช้ทั้งตอนสร้างสถานที่และผูกรายการบริการ SITE ในสัญญา
+ */
+export function siteKey(name: string): string {
+  return normNode(name)
+    .replace(/\s+/g, "")
+    .replace(/(?:การไฟฟ้าส่วนภูมิภาค|กฟภ\.?)เขต(\d+)\(ภาค(ตะวันออกเฉียงเหนือ|กลาง|ใต้|เหนือ)\)/g, (_, n: string, area: string) => `${AREA_PREFIX[area]}.${n}`)
+    .replace(/สถานีไฟฟ้า/g, "สฟฟ.")
+    .replace(/สฟฟ?\./g, "สฟฟ.")
+    .replace(/จังหวัด/g, "จ.")
+    .replace(/อำเภอ/g, "อ.");
+}
+
+/** ส่วนที่ไม่ใช่ชื่อเฉพาะ — ไม่นับตอนเทียบว่าชื่อหนึ่งอยู่ในอีกชื่อ */
+const GENERIC = /^(?:สฟฟ\.|จ\.|อ\.)/;
+
+/**
+ * อาจเป็นสถานที่เดียวกัน (ให้ผู้ใช้ตัดสินใจรวมเอง): คีย์หนึ่งอยู่ในอีกคีย์ เช่น "สฟฟ.บ้านใหม่" กับ "สฟฟ.บ้านใหม่1",
+ * "กฟก.1จ.อยุธยา" กับ "ศูนย์ควบคุมฯกฟก.1จ.อยุธยา" — แต่เลขต่างกัน ("บ้านใหม่1" กับ "บ้านใหม่2", "บึง1" กับ "บึง13") ไม่นับ
+ */
+export function maybeSameSite(a: string, b: string): boolean {
+  if (a === b) return false;
+  const [short, long] = a.length <= b.length ? [a, b] : [b, a];
+  if (short.replace(GENERIC, "").length < 4) return false;
+  let at = long.indexOf(short);
+  while (at >= 0) {
+    const before = long[at - 1];
+    const after = long[at + short.length];
+    // ต่อท้าย/นำหน้าด้วยตัวเลข = เลขสถานีคนละเลข
+    const digitClash = (/\d$/.test(short) && after !== undefined && /\d/.test(after)) || (/^\d/.test(short) && before !== undefined && /\d/.test(before));
+    if (!digitClash) return true;
+    at = long.indexOf(short, at + 1);
+  }
+  return false;
+}
 
 /** ชื่อในวงเล็บ เช่น "(ยังไม่ได้นำเข้า)" = ยังไม่รู้ชื่อสถานที่ ไม่ผูกเป็นสถานที่ */
 export const isPlaceholderSite = (name: string): boolean => {
@@ -164,3 +203,27 @@ export function parseDocTitle(src: Source): Parsed<{ title: string | null }> {
   if (title && title.length > 200) return { ok: false, errors: { title: "คำอธิบายยาวเกิน 200 ตัวอักษร" } };
   return { ok: true, data: { title } };
 }
+
+export type SiteKeys = { id: string; name: string; keys: string[] };
+
+/**
+ * คู่สถานที่ที่อาจเป็นที่เดียวกัน (ชื่อหลัก/ชื่ออื่นเข้าเงื่อนไข maybeSameSite) ยกเว้นคู่ที่ยืนยันแล้วว่าไม่ใช่
+ * คืน id → สถานที่ที่อาจซ้ำ (เรียงตามชื่อ)
+ */
+export function similarSites(sites: SiteKeys[], distinct: Set<string>): Map<string, { id: string; name: string }[]> {
+  const out = new Map<string, { id: string; name: string }[]>();
+  for (let i = 0; i < sites.length; i++) {
+    for (let j = i + 1; j < sites.length; j++) {
+      const a = sites[i];
+      const b = sites[j];
+      if (distinct.has(pairKey(a.id, b.id))) continue;
+      if (!a.keys.some((ka) => b.keys.some((kb) => maybeSameSite(ka, kb)))) continue;
+      out.set(a.id, [...(out.get(a.id) ?? []), { id: b.id, name: b.name }]);
+      out.set(b.id, [...(out.get(b.id) ?? []), { id: a.id, name: a.name }]);
+    }
+  }
+  for (const list of out.values()) list.sort((x, y) => x.name.localeCompare(y.name, "th", { numeric: true }));
+  return out;
+}
+
+export const pairKey = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);

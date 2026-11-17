@@ -7,6 +7,7 @@ import { auditedTransaction } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { getStorage, newFileKey } from "@/lib/files/storage";
 import { createContractTx, CUSTOMER_IS_PARTNER, deleteRevisionTx, editRevisionTx, ONLY_LATEST, reviseContractTx, updateContractHeaderTx } from "./save";
+import { deleteContractsTx } from "./delete";
 import { emptyLine, parseHeader, parseRevision, type LineDraft, type RevisionDraft } from "./validate";
 
 class Rollback extends Error {}
@@ -580,5 +581,70 @@ describe.skipIf(!reachable)("สร้าง/แก้ไขสัญญา (DB)
 
     expect(await db.contract.count()).toBe(before.contracts);
     expect(await db.auditLog.count()).toBe(before.audit);
+  });
+  it("ลบสัญญาที่บันทึกผิด: ลบทุกฉบับ/รายการ, core ที่มีเลขกลับเป็นว่าง, รอระบุถูกลบ แล้ว rollback", async () => {
+    const customer = await db.customer.findFirstOrThrow({ select: { id: true } });
+    const seg = await db.fiberSegment.findFirstOrThrow({
+      where: { coreAssignments: { some: { status: "FREE", coreNumber: { in: [1, 2, 3] } } } },
+      select: { id: true, nodeA: true, nodeB: true, distanceKm: true, coreAssignments: { where: { status: "FREE" }, select: { id: true, coreNumber: true }, orderBy: { coreNumber: "asc" }, take: 1 } },
+    });
+    const free = seg.coreAssignments[0];
+    const before = { contracts: await db.contract.count(), audit: await db.auditLog.count(), cores: await db.coreAssignment.count() };
+    const rev0: RevisionDraft = {
+      revisionType: "ORIGINAL",
+      signedDate: "01/10/2569",
+      documentRefs: "",
+      note: "",
+      guaranteeAmount: "",
+      phases: [
+        {
+          effectiveStart: "01/10/2569",
+          effectiveEnd: "30/09/2572",
+          lines: [
+            line({
+              serviceType: "DARK_FIBER",
+              origin: seg.nodeA,
+              destination: seg.nodeB,
+              distanceKm: seg.distanceKm.toString(),
+              quantity: "2",
+              coreNumbers: String(free.coreNumber),
+              fiberSegmentId: seg.id,
+            }),
+          ],
+        },
+      ],
+    };
+    const h = parseHeader({ contractNo: "บ.9993/2569", customerId: customer.id, guaranteeType: "E_LG", regionId: "", autoRenewYears: "", paymentDays: "", note: "ตัวอย่างสำหรับทดสอบ" });
+    const r0 = parseRevision(rev0);
+    const r1 = parseRevision({ ...rev0, revisionType: "AMENDMENT", phases: [{ ...rev0.phases[0], effectiveStart: "01/01/2570" }] });
+    if (!h.ok || !r0.ok || !r1.ok) throw new Error("parse failed");
+
+    let seen: Record<string, unknown> = {};
+    await expect(
+      auditedTransaction(kbt, async (tx) => {
+        const created = await createContractTx(tx, h.data, r0.data, TODAY);
+        if (!("id" in created)) throw new Error(JSON.stringify(created));
+        await reviseContractTx(tx, created.id, r1.data, TODAY);
+        const coresWithContract = await tx.coreAssignment.count();
+        const out = await deleteContractsTx(tx, [created.id]);
+        seen = {
+          out,
+          gone: await tx.contract.findUnique({ where: { id: created.id } }),
+          freed: await tx.coreAssignment.findUniqueOrThrow({ where: { id: free.id }, select: { status: true, serviceLineItemId: true } }),
+          coresDelta: (await tx.coreAssignment.count()) - coresWithContract,
+        };
+        throw new Rollback();
+      }),
+    ).rejects.toBeInstanceOf(Rollback);
+
+    expect(seen.out).toMatchObject({ contracts: 1, revisions: 2, lineItems: 2, coresReleased: 1, documents: 0, fileKeys: [] });
+    expect(seen.gone).toBeNull();
+    expect(seen.freed).toEqual({ status: "FREE", serviceLineItemId: null });
+    // รอระบุ 1 แถวถูกลบ
+    expect(seen.coresDelta).toBe(-1);
+
+    expect(await db.contract.count()).toBe(before.contracts);
+    expect(await db.auditLog.count()).toBe(before.audit);
+    expect(await db.coreAssignment.count()).toBe(before.cores);
   });
 });

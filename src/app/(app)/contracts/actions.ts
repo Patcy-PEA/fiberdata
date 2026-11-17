@@ -6,6 +6,7 @@ import { auditedTransaction } from "@/lib/audit";
 import { getCurrentUser } from "@/lib/auth";
 import { DocumentKind } from "@/generated/prisma/enums";
 import { createContractTx, deleteRevisionTx, editRevisionTx, reviseContractTx, updateContractHeaderTx } from "@/lib/contracts/save";
+import { deleteContractsTx } from "@/lib/contracts/delete";
 import { getStorage } from "@/lib/files/storage";
 import { parseHeader, parseRevision, type AttachmentDraft, type ContractHeaderDraft, type FieldErrors, type RevisionDraft } from "@/lib/contracts/validate";
 import type { DocumentInputBase } from "@/lib/documents/save";
@@ -188,4 +189,24 @@ export async function updateContractHeader(contractId: string, _prev: HeaderForm
   if ("message" in out) return { message: out.message };
   refresh();
   return { ok: true };
+}
+
+/** ลบสัญญาที่บันทึกผิดทั้งฉบับ (ทุกฉบับ/รายการ/ไฟล์) — core ที่มีเลขคืนเป็นว่าง, ประวัติการลบบันทึกไว้ */
+export async function deleteContract(contractId: string): Promise<ContractFormState> {
+  const actor = await kbtActor("ลบสัญญาที่บันทึกผิด");
+  if (!actor) return NO_PERMISSION;
+  const out = await auditedTransaction(actor, async (tx) => {
+    if (!(await tx.contract.findUnique({ where: { id: contractId }, select: { id: true } }))) return null;
+    return deleteContractsTx(tx, [contractId]);
+  }).catch((e: unknown) => {
+    console.error("deleteContract failed", contractId, e);
+    return undefined;
+  });
+  if (out === undefined) return { message: "ลบไม่สำเร็จ ข้อมูลยังไม่ถูกเปลี่ยน — ลองใหม่อีกครั้ง" };
+  if (out === null) return { message: "ไม่พบสัญญานี้ อาจถูกลบไปแล้ว" };
+  for (const key of out.fileKeys)
+    await getStorage()
+      .delete(key)
+      .catch((e: unknown) => console.error("deleteContract: ลบไฟล์ไม่สำเร็จ", key, e));
+  redirect("/contracts");
 }

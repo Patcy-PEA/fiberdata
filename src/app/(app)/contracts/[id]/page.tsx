@@ -8,6 +8,7 @@ import { AuditPanel } from "@/components/contracts/detail/audit-panel";
 import { card, EmptyState, revisionLabel } from "@/components/contracts/detail/bits";
 import { ChangeSummary } from "@/components/contracts/detail/change-summary";
 import { ContractHeader } from "@/components/contracts/detail/contract-header";
+import { DeleteContract } from "@/components/contracts/detail/delete-contract";
 import { HeaderEdit } from "@/components/contracts/detail/header-edit";
 import { FileViewer } from "@/components/contracts/detail/file-viewer";
 import { ServiceTables } from "@/components/contracts/detail/service-tables";
@@ -21,7 +22,7 @@ import { loadCoreAssignTargets } from "@/lib/contracts/load-cores";
 import { GUARANTEE_TYPE_LABEL } from "@/lib/contracts/labels";
 import { getContract, type ContractDetail } from "@/lib/contracts/load-detail";
 import { db } from "@/lib/db";
-import { deleteRevision } from "../actions";
+import { deleteContract, deleteRevision } from "../actions";
 import { changeSummary, currentMonthlyTotal, groupServices, pickView, previousPhase } from "@/lib/contracts/view";
 import { cn } from "@/lib/utils";
 
@@ -164,6 +165,15 @@ async function ContractContent({ params, searchParams }: PageProps<"/contracts/[
           <div className="flex min-w-0 flex-col gap-5">
             <FileViewer key={revision?.id ?? "none"} docs={c.documents} contractId={c.id} selectedRevisionId={revision?.id ?? null} canEdit={canEdit} revisions={revisionRefs} />
             <AuditPanel rows={c.history} />
+            {canEdit && (
+              <DeleteContract
+                action={deleteContract.bind(null, c.id)}
+                contractNo={c.contractNo}
+                companyName={c.customer.companyName}
+                revisionCount={c.revisions.length}
+                fileCount={c.documents.length}
+              />
+            )}
           </div>
           {services && services.groups.length > 0 ? (
             <ServiceTables groups={services.groups} total={services.total} title={title} assign={assign} />

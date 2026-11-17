@@ -6,6 +6,7 @@ import { formatBaht } from "@/lib/billing";
 import { GUARANTEE_TYPE_LABEL } from "@/lib/contracts/labels";
 import type { ContractDetail } from "@/lib/contracts/load-detail";
 import { fmtShortTh } from "@/lib/dashboard/format";
+import { formatDmyBE } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { card, termLabel } from "./bits";
 
@@ -51,7 +52,7 @@ export function ContractHeader({
           ))}
           <span className="text-sm text-ink-muted tabular-nums">
             {termLabel(c.startDate, c.endDate, "ไม่ระบุระยะสัญญา")}
-            {c.autoRenewYears > 0 && ` · ต่ออายุครั้งละ ${c.autoRenewYears} ปี`}
+            {c.status === "CANCELLED" ? (c.cancelledFrom ? ` · ยกเลิกตั้งแต่ ${formatDmyBE(c.cancelledFrom)}` : "") : c.autoRenewYears > 0 && ` · ต่ออายุครั้งละ ${c.autoRenewYears} ปี`}
           </span>
         </div>
       </div>

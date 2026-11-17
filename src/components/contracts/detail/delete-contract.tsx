@@ -2,7 +2,7 @@
 
 import { Dialog } from "@base-ui/react/dialog";
 import { Trash2 } from "lucide-react";
-import { useActionState, useState } from "react";
+import { useActionState, useState, type ReactNode } from "react";
 import type { ContractFormState } from "@/app/(app)/contracts/actions";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -16,19 +16,23 @@ export function DeleteContract({
   companyName,
   revisionCount,
   fileCount,
+  children,
 }: {
   action: () => Promise<ContractFormState>;
   contractNo: string;
   companyName: string;
   revisionCount: number;
   fileCount: number;
+  /** ปุ่มอื่นในการ์ดเดียวกัน (ยกเลิกสัญญา / กลับมาใช้งาน) แสดงเหนือปุ่มลบ */
+  children?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const [state, formAction, pending] = useActionState(action, {});
   const extras = [revisionCount > 1 ? `ทั้ง ${revisionCount} ฉบับ` : null, fileCount ? `ไฟล์ ${fileCount} ไฟล์` : null].filter(Boolean).join(" · ");
 
   return (
-    <section aria-label="ลบสัญญา" className="rounded-card border border-danger/25 bg-card px-5 py-4 shadow-card">
+    <section aria-label="ลบสัญญา" className="flex flex-col gap-3 rounded-card border border-danger/25 bg-card px-5 py-4 shadow-card">
+      {children}
       <Dialog.Root open={open} onOpenChange={setOpen}>
         <Dialog.Trigger className={cn(buttonVariants({ size: "lg" }), dangerBtn, "w-full")}>
           <Trash2 aria-hidden="true" /> ลบสัญญา

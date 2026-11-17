@@ -504,3 +504,27 @@ export async function updateContractHeaderTx(tx: TX, contractId: string, h: Pars
   await tx.contract.update({ where: { id: contractId }, data: h });
   return { id: contractId };
 }
+
+/**
+ * วางแผน core ใหม่ให้รายการของระยะที่มีผลในฉบับล่าสุด (ใช้เมื่อสัญญาที่ยกเลิกกลับมาใช้งาน)
+ * core ที่สัญญายังถืออยู่ผูกต่อ; ที่คืนไปแล้ว → จองเลขตามสัญญาถ้ายังว่าง ไม่งั้นเป็นรอระบุ
+ */
+export async function replanLatestCoresTx(tx: TX, contractId: string, today: string) {
+  const latest = await tx.contractRevision.findFirst({
+    where: { contractId },
+    orderBy: { revisionNo: "desc" },
+    select: {
+      phases: {
+        orderBy: { phaseNo: "asc" },
+        select: { effectiveStart: true, effectiveEnd: true, lineItems: { select: { id: true, fiberSegmentId: true, quantity: true, quantityUnit: true, coreNumbers: true } } },
+      },
+    },
+  });
+  if (!latest) return;
+  const phases = latest.phases.map((p) => ({ effectiveStart: iso(p.effectiveStart) ?? "", effectiveEnd: iso(p.effectiveEnd) ?? "", lines: p.lineItems }));
+  const eff = phases[effectivePhaseIndex(phases, today)];
+  const needs: CoreNeed[] = (eff?.lines ?? [])
+    .filter((l) => l.fiberSegmentId && l.quantityUnit === "CORE")
+    .map((l) => ({ key: l.id, segmentId: l.fiberSegmentId!, cores: Math.round(Number(l.quantity)), coreNumbers: l.coreNumbers }));
+  await applyCores(tx, contractId, needs, await contractCores(tx, contractId));
+}

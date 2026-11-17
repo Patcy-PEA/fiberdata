@@ -8,6 +8,7 @@ import { AuditPanel } from "@/components/contracts/detail/audit-panel";
 import { card, EmptyState, revisionLabel } from "@/components/contracts/detail/bits";
 import { ChangeSummary } from "@/components/contracts/detail/change-summary";
 import { ContractHeader } from "@/components/contracts/detail/contract-header";
+import { CancelContract } from "@/components/contracts/detail/cancel-contract";
 import { DeleteContract } from "@/components/contracts/detail/delete-contract";
 import { HeaderEdit } from "@/components/contracts/detail/header-edit";
 import { FileViewer } from "@/components/contracts/detail/file-viewer";
@@ -166,13 +167,9 @@ async function ContractContent({ params, searchParams }: PageProps<"/contracts/[
             <FileViewer key={revision?.id ?? "none"} docs={c.documents} contractId={c.id} selectedRevisionId={revision?.id ?? null} canEdit={canEdit} revisions={revisionRefs} />
             <AuditPanel rows={c.history} />
             {canEdit && (
-              <DeleteContract
-                action={deleteContract.bind(null, c.id)}
-                contractNo={c.contractNo}
-                companyName={c.customer.companyName}
-                revisionCount={c.revisions.length}
-                fileCount={c.documents.length}
-              />
+              <DeleteContract action={deleteContract.bind(null, c.id)} contractNo={c.contractNo} companyName={c.customer.companyName} revisionCount={c.revisions.length} fileCount={c.documents.length}>
+                <CancelContract contractId={c.id} contractNo={c.contractNo} cancelledFrom={cancelled ? c.cancelledFrom : null} cancelRef={c.cancelRef} />
+              </DeleteContract>
             )}
           </div>
           {services && services.groups.length > 0 ? (

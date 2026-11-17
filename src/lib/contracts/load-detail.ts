@@ -94,6 +94,9 @@ export type ContractDetail = {
   guaranteeAmount: string | null;
   guaranteeType: GuaranteeType | null;
   status: ContractStatus;
+  /** ยกเลิกมีผลตั้งแต่ (สถานะยกเลิก) */
+  cancelledFrom: string | null;
+  cancelRef: string | null;
   displayStatus: DisplayStatus;
   paymentDays: number;
   lateInterestRate: string;
@@ -235,6 +238,8 @@ export async function getContract(id: string, now: Date = new Date()): Promise<C
     guaranteeAmount: str(k.guaranteeAmount),
     guaranteeType: k.guaranteeType,
     status: k.status,
+    cancelledFrom: iso(k.cancelledFrom),
+    cancelRef: k.cancelRef,
     displayStatus: displayStatus(k.status),
     paymentDays: k.paymentDays,
     lateInterestRate: k.lateInterestRate.toString(),

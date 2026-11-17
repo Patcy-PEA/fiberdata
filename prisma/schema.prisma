@@ -240,6 +240,12 @@ model Contract {
   guaranteeAmount  Decimal?       @db.Decimal(14, 2)
   guaranteeType    GuaranteeType?
   status           ContractStatus @default(ACTIVE)
+  /// ยกเลิกมีผลตั้งแต่วันนี้ (สถานะ CANCELLED) — core ว่างตั้งแต่วันนี้ (ถึงวันแล้วคืนทันที / ยังไม่ถึง งานประจำวันคืนให้)
+  cancelledFrom    DateTime?      @db.Date
+  /// เลขที่หนังสือแจ้งยกเลิก
+  cancelRef        String?
+  /// core ของสัญญาที่ยกเลิกคืนเป็นว่างแล้ว
+  coresReleasedAt  DateTime?
   /// ระยะชำระ (วัน) นับจากรับใบแจ้งหนี้ — ค่าตั้งต่อสัญญา default 45 (REQUIREMENTS §5, §10)
   paymentDays      Int            @default(45)
   /// ดอกเบี้ยค้างชำระต่อปี คิดรายวัน

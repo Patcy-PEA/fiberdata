@@ -6,9 +6,10 @@ import { auditedTransaction } from "@/lib/audit";
 import { getCurrentUser } from "@/lib/auth";
 import { DocumentKind } from "@/generated/prisma/enums";
 import { createContractTx, deleteRevisionTx, editRevisionTx, reviseContractTx, updateContractHeaderTx } from "@/lib/contracts/save";
+import { cancelContractTx, reactivateContractTx } from "@/lib/contracts/cancel";
 import { deleteContractsTx } from "@/lib/contracts/delete";
 import { getStorage } from "@/lib/files/storage";
-import { parseHeader, parseRevision, type AttachmentDraft, type ContractHeaderDraft, type FieldErrors, type RevisionDraft } from "@/lib/contracts/validate";
+import { parseDmyBE, parseHeader, parseRevision, type AttachmentDraft, type ContractHeaderDraft, type FieldErrors, type RevisionDraft } from "@/lib/contracts/validate";
 import type { DocumentInputBase } from "@/lib/documents/save";
 
 /** ผลของ action ที่ใช้กับ useActionState — ฟอร์มเก็บค่าใน state ของตัวเอง จึงไม่ต้องคืนค่าที่กรอก */
@@ -209,4 +210,42 @@ export async function deleteContract(contractId: string): Promise<ContractFormSt
       .delete(key)
       .catch((e: unknown) => console.error("deleteContract: ลบไฟล์ไม่สำเร็จ", key, e));
   redirect("/contracts");
+}
+
+/**
+ * ยกเลิกสัญญา (มีหนังสือแจ้งยกเลิก) — มีผลตั้งแต่วันที่กรอก: ค่าบริการถึงวันก่อนหน้า, core ว่างตั้งแต่วันนั้น
+ * ข้อมูลและประวัติอยู่ครบ (ต่างจากลบสัญญา)
+ */
+export async function cancelContract(contractId: string, _prev: HeaderFormState, fd: FormData): Promise<HeaderFormState> {
+  const ref =
+    String(fd.get("cancelRef") ?? "")
+      .trim()
+      .slice(0, 200) || null;
+  const raw = String(fd.get("cancelledFrom") ?? "").trim();
+  const actor = await kbtActor(`ยกเลิกสัญญา ตั้งแต่ ${raw}${ref ? ` (${ref})` : ""}`);
+  if (!actor) return NO_PERMISSION;
+  const from = raw ? parseDmyBE(raw) : null;
+  if (!from) return { errors: { cancelledFrom: raw ? "วันที่ไม่ถูกต้อง (วว/ดด/ปปปป พ.ศ.)" : "ระบุวันที่ยกเลิกมีผล" } };
+  const out = await auditedTransaction(actor, (tx) => cancelContractTx(tx, contractId, from, ref, todayIso())).catch((e: unknown) => {
+    console.error("cancelContract failed", contractId, e);
+    return null;
+  });
+  if (!out) return FAILED;
+  if ("message" in out) return { message: out.message };
+  refresh();
+  return { ok: true };
+}
+
+/** กลับมาใช้งาน (กรณีกดยกเลิกผิด) */
+export async function reactivateContract(contractId: string): Promise<HeaderFormState> {
+  const actor = await kbtActor("ยกเลิกการยกเลิกสัญญา (กลับมาใช้งาน)");
+  if (!actor) return NO_PERMISSION;
+  const out = await auditedTransaction(actor, (tx) => reactivateContractTx(tx, contractId, todayIso())).catch((e: unknown) => {
+    console.error("reactivateContract failed", contractId, e);
+    return null;
+  });
+  if (!out) return FAILED;
+  if ("message" in out) return { message: out.message };
+  refresh();
+  return { ok: true };
 }

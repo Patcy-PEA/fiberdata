@@ -109,6 +109,13 @@ enum SubDuctStatus {
   IN_USE
 }
 
+/// เจ้าของทรัพย์สินในสถานที่
+enum AssetOwnerType {
+  PEA // กฟภ.
+  CUSTOMER // คู่สัญญา (ownerCustomerId)
+  OTHER // อื่น ๆ — กรอกชื่อเอง (ownerName)
+}
+
 enum DocumentKind {
   CONTRACT // สัญญา
   ANNEX // ผนวก 1-8 (ดู annexNo)
@@ -134,6 +141,7 @@ model Region {
   conduitRoutes     ConduitRoute[]
   contracts         Contract[]
   customers         Customer[]
+  sites             Site[]
 }
 
 /// จังหวัด → เขตปริยาย; ถ้าบางอำเภออยู่คนละเขต (ราชบุรี) ใช้ DistrictRegionOverride
@@ -199,6 +207,7 @@ model Customer {
   documents         Document[]
   sharePartners     RevisionSharePartner[]
   lineSharePartners LineSharePartner[]
+  siteAssets        SiteAsset[]
 }
 
 model CustomerContact {
@@ -320,6 +329,9 @@ model ServiceLineItem {
   shareRatio     Decimal?      @db.Decimal(9, 6)
   fiberSegmentId String?
   fiberSegment   FiberSegment? @relation(fields: [fiberSegmentId], references: [id])
+  /// สถานที่ของรายการบริการประเภท SITE — ผูกจากชื่อสถานที่ (origin) ตอนบันทึกสัญญา
+  siteId         String?
+  site           Site?         @relation(fields: [siteId], references: [id])
   note           String?
 
   coreAssignments CoreAssignment[]
@@ -330,6 +342,7 @@ model ServiceLineItem {
   @@unique([phaseId, lineNo])
   @@index([serviceType])
   @@index([fiberSegmentId])
+  @@index([siteId])
 }
 
 /// บริษัทที่ใช้ร่วมของรายการนี้ (ค่าบริการ = ยอดเต็ม ÷ (1 + จำนวนบริษัทของแถว))
@@ -500,6 +513,55 @@ model SiteEquipment {
   @@index([serviceLineItemId])
 }
 
+/// สถานที่ติดตั้งอุปกรณ์ (1 สถานีไฟฟ้า = 1 สถานที่) — สัญญาหลายฉบับใช้สถานที่เดียวกันได้
+model Site {
+  id                   String    @id @default(cuid())
+  name                 String
+  /// ชื่อที่ normalize แล้ว (normNode) ใช้จับคู่กับ origin ของรายการบริการ SITE
+  nameKey              String    @unique
+  regionId             String?
+  region               Region?   @relation(fields: [regionId], references: [id])
+  province             String?
+  district             String?
+  /// ลิงก์ Google Maps ที่ผู้ใช้วาง (ถ้ามี)
+  mapUrl               String?
+  latitude             Decimal?  @db.Decimal(9, 6)
+  longitude            Decimal?  @db.Decimal(9, 6)
+  /// รายละเอียดการบำรุงรักษาเบื้องต้น
+  maintenanceNote      String?
+  maintenanceUpdatedAt DateTime?
+  maintenanceUpdatedBy String?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  lineItems ServiceLineItem[]
+  assets    SiteAsset[]
+  documents Document[]
+
+  @@index([regionId])
+}
+
+/// ทรัพย์สิน/อุปกรณ์ที่เขตบันทึกไว้ในสถานที่ — เพิ่มทีละรายการ แนบไฟล์ได้ (Document.siteAssetId)
+model SiteAsset {
+  id              String         @id @default(cuid())
+  siteId          String
+  site            Site           @relation(fields: [siteId], references: [id])
+  name            String
+  detail          String?
+  ownerType       AssetOwnerType
+  ownerCustomerId String?
+  ownerCustomer   Customer?      @relation(fields: [ownerCustomerId], references: [id])
+  /// ชื่อเจ้าของที่กรอกเอง (ownerType = OTHER)
+  ownerName       String?
+  createdBy       String
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  documents Document[]
+
+  @@index([siteId, createdAt])
+}
+
 // ───────────────────────── ระบบ ─────────────────────────
 
 /// append-only — UPDATE/DELETE ถูกบล็อกด้วย trigger ในฐานข้อมูล
@@ -560,10 +622,17 @@ model Document {
   ductBooking    DuctBooking?      @relation(fields: [ductBookingId], references: [id])
   fiberSegmentId String?
   fiberSegment   FiberSegment?     @relation(fields: [fiberSegmentId], references: [id])
+  /// ไฟล์ของสถานที่: siteAssetId ว่าง = เอกสารการบำรุงรักษา, มีค่า = ไฟล์ของทรัพย์สินรายการนั้น
+  siteId         String?
+  site           Site?             @relation(fields: [siteId], references: [id])
+  siteAssetId    String?
+  siteAsset      SiteAsset?        @relation(fields: [siteAssetId], references: [id])
 
   lossRecords CoreLossRecord[]
 
   @@index([contractId])
   @@index([revisionId])
   @@index([fiberSegmentId])
+  @@index([siteId])
+  @@index([siteAssetId])
 }

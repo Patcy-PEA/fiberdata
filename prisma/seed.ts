@@ -57,11 +57,13 @@ async function clear() {
   await prisma.routeCostShare.deleteMany();
   await prisma.siteEquipment.deleteMany();
   await prisma.document.deleteMany();
+  await prisma.siteAsset.deleteMany();
   await prisma.ductBooking.deleteMany();
   await prisma.subDuct.deleteMany();
   await prisma.mainDuct.deleteMany();
   await prisma.conduitRoute.deleteMany();
   await prisma.serviceLineItem.deleteMany();
+  await prisma.site.deleteMany();
   await prisma.revisionPhase.deleteMany();
   await prisma.contractRevision.deleteMany();
   await prisma.contract.deleteMany();
@@ -440,6 +442,31 @@ async function verifyPhaseTotals() {
   return phases.length;
 }
 
+/**
+ * ผูกรายการบริการ SITE กับสถานที่ (1 สถานีไฟฟ้า = 1 สถานที่) ตามชื่อที่ normalize แล้ว — กฎเดียวกับ siteForLineTx
+ * ชื่อในวงเล็บ เช่น "(ยังไม่ได้นำเข้า)" ไม่ผูก; เขตเริ่มต้น = เขตของสัญญา
+ */
+async function linkSites() {
+  const lines = await prisma.serviceLineItem.findMany({
+    where: { serviceType: "SITE" },
+    orderBy: { phase: { revision: { revisionNo: "desc" } } },
+    select: { id: true, origin: true, phase: { select: { revision: { select: { contract: { select: { regionId: true } } } } } } },
+  });
+  const ids = new Map<string, string>();
+  for (const l of lines) {
+    const name = l.origin.trim().replace(/s+/g, " ");
+    if (!name || (name.startsWith("(") && name.endsWith(")"))) continue;
+    const nameKey = name.toLowerCase();
+    let siteId = ids.get(nameKey);
+    if (!siteId) {
+      siteId = (await prisma.site.create({ data: { name, nameKey, regionId: l.phase.revision.contract.regionId }, select: { id: true } })).id;
+      ids.set(nameKey, siteId);
+    }
+    await prisma.serviceLineItem.update({ where: { id: l.id }, data: { siteId } });
+  }
+  return ids.size;
+}
+
 async function main() {
   await clear();
   const regionId = await seedRegions();
@@ -451,6 +478,7 @@ async function main() {
   const imported = await seedContractFiles(prisma, regionId, root, today);
   console.log(`นำเข้าสัญญาจาก data/contracts: ${imported} ไฟล์`);
   const n = await verifyPhaseTotals();
+  console.log(`สถานที่จากรายการบริการ SITE: ${await linkSites()} แห่ง`);
 
   const counts = {
     regions: await prisma.region.count(),

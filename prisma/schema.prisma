@@ -585,13 +585,15 @@ model SiteAsset {
   ownerCustomer   Customer?      @relation(fields: [ownerCustomerId], references: [id])
   /// ชื่อเจ้าของที่กรอกเอง (ownerType = OTHER)
   ownerName       String?
+  /// วันที่ติดตั้งอุปกรณ์ (ผู้ใช้กรอก; createdAt คือเวลาที่บันทึกเข้าระบบ)
+  installedAt     DateTime       @db.Date
   createdBy       String
   createdAt       DateTime       @default(now())
   updatedAt       DateTime       @updatedAt
 
   documents Document[]
 
-  @@index([siteId, createdAt])
+  @@index([siteId, installedAt])
 }
 
 // ───────────────────────── ระบบ ─────────────────────────

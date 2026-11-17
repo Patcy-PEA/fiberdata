@@ -184,6 +184,8 @@ export type SiteAssetRow = {
   ownerLabel: string;
   /** กฟภ. = หน่วยงาน, อื่น ๆ = ชื่อที่กรอก (null เมื่อเป็นคู่สัญญา) */
   ownerName: string | null;
+  /** วันที่ติดตั้งอุปกรณ์ "YYYY-MM-DD" (ค.ศ.) */
+  installedAt: string;
   createdAt: Date;
   createdBy: string;
   files: SiteFile[];
@@ -232,7 +234,7 @@ export async function getSite(id: string): Promise<SiteDetail | null> {
     include: {
       region: true,
       lineItems: lineOfSite,
-      assets: { orderBy: { createdAt: "desc" }, include: { ownerCustomer: { select: { companyName: true } }, documents: { orderBy: { uploadedAt: "desc" } } } },
+      assets: { orderBy: [{ installedAt: "desc" }, { createdAt: "desc" }], include: { ownerCustomer: { select: { companyName: true } }, documents: { orderBy: { uploadedAt: "desc" } } } },
       documents: { where: { siteAssetId: null }, orderBy: { uploadedAt: "desc" } },
       aliases: { orderBy: { createdAt: "asc" }, select: { name: true } },
     },
@@ -272,6 +274,7 @@ export async function getSite(id: string): Promise<SiteDetail | null> {
       ownerCustomerId: a.ownerCustomerId,
       ownerLabel: a.ownerType === "PEA" ? "กฟภ." : a.ownerType === "CUSTOMER" ? (a.ownerCustomer?.companyName ?? "คู่สัญญา") : (a.ownerName ?? "อื่น ๆ"),
       ownerName: a.ownerName,
+      installedAt: a.installedAt.toISOString().slice(0, 10),
       createdAt: a.createdAt,
       createdBy: a.createdBy,
       files: a.documents.map(fileRow),

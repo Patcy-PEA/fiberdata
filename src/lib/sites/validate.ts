@@ -3,6 +3,7 @@
  */
 import type { AssetOwnerType } from "@/generated/prisma/enums";
 import { normNode } from "@/lib/contracts/routes";
+import { parseDmyBE } from "@/lib/contracts/validate";
 
 export type FieldErrors = Partial<Record<string, string>>;
 export type Parsed<T> = { ok: true; data: T } | { ok: false; errors: FieldErrors };
@@ -172,6 +173,8 @@ export type AssetInput = {
   ownerCustomerId: string | null;
   /** ownerType = OTHER */
   ownerName: string | null;
+  /** วันที่ติดตั้งอุปกรณ์ "YYYY-MM-DD" (ค.ศ.) */
+  installedAt: string;
 };
 
 export function parseAsset(src: Source): Parsed<AssetInput> {
@@ -181,6 +184,11 @@ export function parseAsset(src: Source): Parsed<AssetInput> {
   else if (name.length > 200) errors.name = "ชื่อทรัพย์สินยาวเกิน 200 ตัวอักษร";
   const detail = textBlock(src, "detail");
   if (detail.length > 1000) errors.detail = "รายละเอียดยาวเกิน 1,000 ตัวอักษร";
+
+  const rawDate = text(src, "installedAt");
+  const installedAt = rawDate ? parseDmyBE(rawDate) : null;
+  if (!rawDate) errors.installedAt = "ระบุวันที่ติดตั้งอุปกรณ์";
+  else if (!installedAt) errors.installedAt = "วันที่ไม่ถูกต้อง (วว/ดด/ปปปป พ.ศ.)";
 
   const owner = text(src, "ownerType") as AssetOwnerType;
   let ownerCustomerId: string | null = null;
@@ -200,7 +208,7 @@ export function parseAsset(src: Source): Parsed<AssetInput> {
     else if (ownerName.length > 200) errors.ownerName = "ชื่อเจ้าของยาวเกิน 200 ตัวอักษร";
   }
   if (Object.keys(errors).length) return { ok: false, errors };
-  return { ok: true, data: { name, detail: orNull(detail), ownerType: owner, ownerCustomerId, ownerName } };
+  return { ok: true, data: { name, detail: orNull(detail), ownerType: owner, ownerCustomerId, ownerName, installedAt: installedAt! } };
 }
 
 export function parseDocTitle(src: Source): Parsed<{ title: string | null }> {

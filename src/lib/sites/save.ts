@@ -236,7 +236,7 @@ async function checkOwner(tx: TX, siteId: string, d: AssetInput): Promise<FieldE
   return ids.includes(d.ownerCustomerId) ? null : { ownerCustomerId: "เลือกได้เฉพาะคู่สัญญาที่ใช้สถานที่นี้" };
 }
 
-const assetData = (d: AssetInput) => ({ name: d.name, detail: d.detail, ownerType: d.ownerType, ownerCustomerId: d.ownerCustomerId, ownerName: d.ownerName });
+const assetData = (d: AssetInput) => ({ name: d.name, detail: d.detail, ownerType: d.ownerType, ownerCustomerId: d.ownerCustomerId, ownerName: d.ownerName, installedAt: new Date(d.installedAt) });
 
 const docData = (siteId: string, assetId: string | null, f: PendingUpload, title: string | null, uploadedBy: string) => ({
   kind: "OTHER" as const,

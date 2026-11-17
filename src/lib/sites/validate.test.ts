@@ -91,24 +91,29 @@ describe("parseMaintenance", () => {
 
 describe("parseAsset", () => {
   it("กฟภ. ไม่ต้องระบุชื่อเจ้าของ", () => {
-    expect(parseAsset(form({ name: "UPS 3 kVA", ownerType: "PEA", ownerName: " กฟฉ.3  นครราชสีมา " }))).toEqual({
+    expect(parseAsset(form({ installedAt: "11/02/2569", name: "UPS 3 kVA", ownerType: "PEA", ownerName: " กฟฉ.3  นครราชสีมา " }))).toEqual({
       ok: true,
-      data: { name: "UPS 3 kVA", detail: null, ownerType: "PEA", ownerCustomerId: null, ownerName: "กฟฉ.3 นครราชสีมา" },
+      data: { name: "UPS 3 kVA", detail: null, ownerType: "PEA", ownerCustomerId: null, ownerName: "กฟฉ.3 นครราชสีมา", installedAt: "2026-02-11" },
     });
-    expect(parseAsset(form({ name: "UPS", ownerType: "PEA" }))).toEqual({ ok: false, errors: { ownerName: "ระบุหน่วยงานของ กฟภ." } });
+    expect(parseAsset(form({ installedAt: "11/02/2569", name: "UPS", ownerType: "PEA" }))).toEqual({ ok: false, errors: { ownerName: "ระบุหน่วยงานของ กฟภ." } });
+  });
+  it("วันที่ติดตั้งต้องกรอกและเป็น วว/ดด/ปปปป พ.ศ.", () => {
+    expect(parseAsset(form({ name: "UPS", ownerType: "PEA", ownerName: "ฝ่ายเทคนิค" }))).toEqual({ ok: false, errors: { installedAt: "ระบุวันที่ติดตั้งอุปกรณ์" } });
+    const bad = parseAsset(form({ name: "UPS", ownerType: "PEA", ownerName: "ฝ่ายเทคนิค", installedAt: "31/02/2569" }));
+    expect(bad.ok === false && bad.errors.installedAt).toBe("วันที่ไม่ถูกต้อง (วว/ดด/ปปปป พ.ศ.)");
   });
   it("คู่สัญญาต้องเลือกบริษัท", () => {
-    expect(parseAsset(form({ name: "Switch", ownerType: "CUSTOMER" }))).toEqual({ ok: false, errors: { ownerCustomerId: "เลือกคู่สัญญาที่เป็นเจ้าของ" } });
-    const r = parseAsset(form({ name: "Switch", ownerType: "CUSTOMER", ownerCustomerId: "c1", ownerName: "x" }));
+    expect(parseAsset(form({ installedAt: "11/02/2569", name: "Switch", ownerType: "CUSTOMER" }))).toEqual({ ok: false, errors: { ownerCustomerId: "เลือกคู่สัญญาที่เป็นเจ้าของ" } });
+    const r = parseAsset(form({ installedAt: "11/02/2569", name: "Switch", ownerType: "CUSTOMER", ownerCustomerId: "c1", ownerName: "x" }));
     expect(r.ok && [r.data.ownerCustomerId, r.data.ownerName]).toEqual(["c1", null]);
   });
   it("อื่น ๆ ต้องกรอกชื่อเจ้าของ", () => {
-    expect(parseAsset(form({ name: "แบตเตอรี่", ownerType: "OTHER" })).ok).toBe(false);
-    const r = parseAsset(form({ name: "แบตเตอรี่", ownerType: "OTHER", ownerName: " หจก. ตัวอย่าง ", ownerCustomerId: "c1" }));
+    expect(parseAsset(form({ installedAt: "11/02/2569", name: "แบตเตอรี่", ownerType: "OTHER" })).ok).toBe(false);
+    const r = parseAsset(form({ installedAt: "11/02/2569", name: "แบตเตอรี่", ownerType: "OTHER", ownerName: " หจก. ตัวอย่าง ", ownerCustomerId: "c1" }));
     expect(r.ok && [r.data.ownerName, r.data.ownerCustomerId]).toEqual(["หจก. ตัวอย่าง", null]);
   });
   it("ต้องมีชื่อและเจ้าของ", () => {
-    expect(parseAsset(form({}))).toEqual({ ok: false, errors: { name: "ระบุชื่อทรัพย์สิน", ownerType: "เลือกเจ้าของทรัพย์สิน" } });
+    expect(parseAsset(form({}))).toEqual({ ok: false, errors: { installedAt: "ระบุวันที่ติดตั้งอุปกรณ์", name: "ระบุชื่อทรัพย์สิน", ownerType: "เลือกเจ้าของทรัพย์สิน" } });
   });
 });
 

@@ -97,6 +97,7 @@ export const FIELD_LABEL: Record<string, string> = {
   ownerType: "เจ้าของทรัพย์สิน",
   ownerCustomerId: "คู่สัญญาเจ้าของทรัพย์สิน",
   ownerName: "ชื่อเจ้าของทรัพย์สิน",
+  installedAt: "วันที่ติดตั้งอุปกรณ์",
   siteId: "สถานที่",
 };
 

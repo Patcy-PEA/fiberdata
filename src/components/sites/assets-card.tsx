@@ -10,7 +10,8 @@ import { keepValues, panelBody, panelFooter, SidePanel } from "@/components/fibe
 import { buttonVariants } from "@/components/ui/button";
 import { SheetClose } from "@/components/ui/sheet";
 import type { AssetOwnerType } from "@/generated/prisma/enums";
-import { formatDateTimeBE } from "@/lib/format";
+import { toDmyBE } from "@/lib/contracts/validate";
+import { formatDmyBE } from "@/lib/format";
 import type { SiteAssetRow, SiteDetail } from "@/lib/sites/load";
 import { cn } from "@/lib/utils";
 import { fileInputCls, MULTI_HINT, SiteFiles } from "./site-files";
@@ -105,7 +106,7 @@ export function AssetsCard({ siteId, siteName, assets, owners, canEdit }: { site
               <thead>
                 <tr className="border-b border-divider text-xs text-ink-muted">
                   <th scope="col" className="py-2.5 pr-3 pl-5 font-semibold">
-                    วันเวลาที่บันทึก
+                    วันที่ติดตั้ง
                   </th>
                   <th scope="col" className="px-3 py-2.5 font-semibold">
                     ชื่อทรัพย์สิน
@@ -128,8 +129,8 @@ export function AssetsCard({ siteId, siteName, assets, owners, canEdit }: { site
                     <Fragment key={a.id}>
                       <tr className={cn(i > 0 && "border-t border-divider", open && "bg-brand-purple-soft")}>
                         <td className="py-3.5 pr-3 pl-5 align-top whitespace-nowrap tabular-nums">
-                          <p>{formatDateTimeBE(a.createdAt)}</p>
-                          <p className="text-xs text-ink-subtle">โดย {a.createdBy}</p>
+                          <p>{formatDmyBE(a.installedAt)}</p>
+                          <p className="text-xs text-ink-subtle">บันทึกโดย {a.createdBy}</p>
                         </td>
                         <td className="px-3 py-3.5 align-top">
                           <p className="text-base font-semibold break-words text-primary">{a.name}</p>
@@ -241,6 +242,9 @@ function AssetForm({ siteId, owners, asset, onDone }: { siteId: string; owners: 
         <Field id="name" label="ชื่อทรัพย์สิน" required error={e.name}>
           <input {...fieldProps("name", e.name)} defaultValue={asset?.name ?? ""} required maxLength={200} placeholder="เช่น ตู้ Rack 42U, ODF 24 core, UPS 3 kVA" className={cn(inputCls, "h-11")} />
         </Field>
+        <Field id="installedAt" label="วันที่ติดตั้งอุปกรณ์" required hint="วว/ดด/ปปปป (พ.ศ.)" error={e.installedAt}>
+          <input {...fieldProps("installedAt", e.installedAt, "วว/ดด/ปปปป (พ.ศ.)")} defaultValue={asset ? toDmyBE(asset.installedAt) : ""} required inputMode="numeric" maxLength={10} placeholder="11/02/2569" className={cn(inputCls, "h-11 tabular-nums")} />
+        </Field>
         <Field id="detail" label="รายละเอียด / ตำแหน่ง" error={e.detail}>
           <textarea {...fieldProps("detail", e.detail)} defaultValue={asset?.detail ?? ""} rows={3} maxLength={1000} placeholder="เช่น ยี่ห้อ รุ่น หมายเลขเครื่อง ตำแหน่งในตู้" className={cn(inputCls, "min-h-20 py-2.5 leading-relaxed")} />
         </Field>
@@ -309,7 +313,6 @@ function AssetForm({ siteId, owners, asset, onDone }: { siteId: string; owners: 
             <input {...fieldProps("files", e.files, MULTI_HINT)} type="file" multiple accept={ACCEPT} className={fileInputCls} />
           </Field>
         )}
-        <p className="rounded-control bg-brand-purple-soft px-3 py-2.5 text-sm text-ink-muted">{asset ? "วันเวลาที่บันทึกและผู้บันทึกไม่เปลี่ยน" : "วันเวลาที่บันทึกและผู้บันทึกจะใส่ให้อัตโนมัติ"}</p>
       </div>
       <div className={panelFooter}>
         <SheetClose className={buttonVariants({ variant: "outline", size: "lg" })}>ยกเลิก</SheetClose>

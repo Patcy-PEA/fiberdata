@@ -82,18 +82,18 @@ describe.skipIf(!reachable)("sites save (DB)", () => {
     const outsider = await db.customer.findFirst({ where: { id: { notIn: owners } }, select: { id: true } });
     await rolledBack(async (tx) => {
       if (outsider) {
-        expect(await addAssetTx(tx, site.id, { name: "อุปกรณ์ทดสอบ", detail: null, ownerType: "CUSTOMER", ownerCustomerId: outsider.id, ownerName: null }, [], "test-tech")).toMatchObject({
+        expect(await addAssetTx(tx, site.id, { name: "อุปกรณ์ทดสอบ", detail: null, ownerType: "CUSTOMER", ownerCustomerId: outsider.id, ownerName: null, installedAt: "2026-11-01" }, [], "test-tech")).toMatchObject({
           errors: { ownerCustomerId: expect.any(String) },
         });
       }
-      const r = await addAssetTx(tx, site.id, { name: "อุปกรณ์ทดสอบ", detail: "ตัวอย่าง", ownerType: owners.length ? "CUSTOMER" : "PEA", ownerCustomerId: owners[0] ?? null, ownerName: null }, [upload(1), upload(2)], "test-tech");
+      const r = await addAssetTx(tx, site.id, { name: "อุปกรณ์ทดสอบ", detail: "ตัวอย่าง", ownerType: owners.length ? "CUSTOMER" : "PEA", ownerCustomerId: owners[0] ?? null, ownerName: null, installedAt: "2026-11-01" }, [upload(1), upload(2)], "test-tech");
       if (!("ok" in r)) throw new Error("เพิ่มไม่สำเร็จ");
       const docs = await tx.document.findMany({ where: { siteAssetId: r.id } });
       expect(docs).toHaveLength(2);
       expect(docs.every((d) => d.siteId === site.id && d.uploadedBy === "test-tech")).toBe(true);
       expect(await tx.auditLog.count({ where: { actor: "test-tech", entity: "Document", entityId: { in: docs.map((d) => d.id) } } })).toBe(2);
 
-      expect(await updateAssetTx(tx, site.id, r.id, { name: "อุปกรณ์ทดสอบ 2", detail: null, ownerType: "OTHER", ownerCustomerId: null, ownerName: "หจก. ตัวอย่าง" })).toEqual({ ok: true });
+      expect(await updateAssetTx(tx, site.id, r.id, { name: "อุปกรณ์ทดสอบ 2", detail: null, ownerType: "OTHER", ownerCustomerId: null, ownerName: "หจก. ตัวอย่าง", installedAt: "2026-11-01" })).toEqual({ ok: true });
       expect((await tx.siteAsset.findUniqueOrThrow({ where: { id: r.id } })).ownerName).toBe("หจก. ตัวอย่าง");
 
       const del = await deleteAssetTx(tx, site.id, r.id);
@@ -139,7 +139,7 @@ describe.skipIf(!reachable)("sites save (DB)", () => {
       const keep = await createSiteTx(tx, { ...sample, name: "สถานีไฟฟ้าทดสอบรวม (ตัวอย่าง)", province: null, district: null, latitude: null, longitude: null });
       const from = await createSiteTx(tx, { ...sample, name: "สถานีไฟฟ้าทดสอบรวม (ตัวอย่าง) 1" });
       if (!("ok" in keep) || !("ok" in from)) throw new Error("สร้างไม่สำเร็จ");
-      const asset = await addAssetTx(tx, from.id, { name: "อุปกรณ์ทดสอบ", detail: null, ownerType: "PEA", ownerCustomerId: null, ownerName: null }, [upload(9)], "test-tech");
+      const asset = await addAssetTx(tx, from.id, { name: "อุปกรณ์ทดสอบ", detail: null, ownerType: "PEA", ownerCustomerId: null, ownerName: null, installedAt: "2026-11-01" }, [upload(9)], "test-tech");
       if (!("ok" in asset)) throw new Error("เพิ่มไม่สำเร็จ");
       await updateMaintenanceTx(tx, from.id, "บันทึกตัวอย่าง", "test-tech");
       expect(await markDistinctTx(tx, keep.id, from.id, "test-tech")).toEqual({ ok: true });

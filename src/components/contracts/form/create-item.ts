@@ -1,4 +1,5 @@
-export type Customer = { id: string; companyName: string };
+/** regionId: เขตที่บันทึกไว้กับคู่สัญญา — ฟอร์มสัญญาใช้เติมช่องเขตให้อัตโนมัติ */
+export type Customer = { id: string; companyName: string; regionId?: string | null };
 
 /** รายการพิเศษท้ายลิสต์ "+ เพิ่มคู่สัญญาใหม่" — id นี้ไม่เคยถูกเลือกเป็นค่า มีไว้เรียก onCreate เท่านั้น */
 export const CREATE_ID = "__create__";

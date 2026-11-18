@@ -45,8 +45,8 @@ type Props = {
 } & (
   | { mode: "create"; initialHeader?: Partial<ContractHeaderDraft> }
   | { mode: "revise"; nextRevisionNo: number; previous: RevisionInput[]; initialPhases: PhaseDraft[]; customerId: string }
-  /** แก้ไขข้อมูลที่กรอกผิดของฉบับเดิม — initialHeader มีเฉพาะต้นฉบับ (ครั้งที่ 0) */
-  | { mode: "edit"; revisionNo: number; previous: RevisionInput[]; initialRevision: RevisionDraft; initialHeader: ContractHeaderDraft | null; customerId: string }
+  /** แก้ไขข้อมูลที่กรอกผิดของฉบับเดิม — ไม่แตะหัวสัญญา (แก้หัวสัญญาที่แผง "แก้ไข" ในหน้ารายละเอียด) */
+  | { mode: "edit"; revisionNo: number; previous: RevisionInput[]; initialRevision: RevisionDraft; customerId: string }
 );
 
 /** ระยะเวลาชำระไม่แสดงในฟอร์ม — ใช้ค่าตั้งต้น 45 วันเสมอ (REQUIREMENTS §5) */
@@ -70,10 +70,12 @@ export function ContractForm(props: Props) {
   const errors = state.errors ?? {};
 
   // ต้นฉบับแสดงส่วนข้อมูลสัญญา (สร้างใหม่ / แก้ไขข้อมูลต้นฉบับ) · ฉบับเปลี่ยนแปลงแสดงส่วนประเภทเอกสาร
-  const showHeader = props.mode === "create" || (props.mode === "edit" && props.initialHeader !== null);
+  const showHeader = props.mode === "create";
+  /** แก้ไขต้นฉบับ (ครั้งที่ 0) — ไม่มีให้เลือกประเภทการแก้ไข */
+  const isOriginal = props.mode === "edit" && props.initialRevision.revisionType === "ORIGINAL";
   const [header, setHeader] = useState<ContractHeaderDraft>(() => ({
     ...EMPTY_HEADER,
-    ...(props.mode === "create" ? props.initialHeader : props.mode === "edit" ? (props.initialHeader ?? {}) : {}),
+    ...(props.mode === "create" ? props.initialHeader : {}),
   }));
   const [reason, setReason] = useState("");
   const [rev, setRev] = useState<RevisionDraft>(() =>
@@ -112,10 +114,10 @@ export function ContractForm(props: Props) {
     ...r,
     phases: r.phases.map((p) => ({ ...p, lines: p.lines.map((l) => (l.sharedWith.includes(id) ? { ...l, sharedWith: l.sharedWith.filter((x) => x !== id) } : l)) })),
   });
-  const onQuickCreated = (c: { id: string; companyName: string }) => {
-    setCustomers((cs) => [...cs.filter((x) => x.id !== c.id), c].sort((a, b) => a.companyName.localeCompare(b.companyName, "th")));
+  const onQuickCreated = (c: { id: string; companyName: string; regionId?: string | null }) => {
+    setCustomers((cs) => [...cs.filter((x) => x.id !== c.id), { ...c, regionId: c.regionId ?? null }].sort((a, b) => a.companyName.localeCompare(b.companyName, "th")));
     if (quick?.target === "customer") {
-      setHeader((h) => ({ ...h, customerId: c.id }));
+      setHeader((h) => ({ ...h, customerId: c.id, regionId: h.regionId || c.regionId || "" }));
       setRev((r) => dropPartner(r, c.id));
     } else if (quick) {
       const { pi, li } = quick;
@@ -215,7 +217,9 @@ export function ContractForm(props: Props) {
                     customers={customers}
                     value={header.customerId}
                     onChange={(customerId) => {
-                      setHeader({ ...header, customerId });
+                      // เติมเขตตามที่บันทึกไว้กับคู่สัญญาเฉพาะเมื่อยังไม่ได้เลือกเขต — ไม่ทับเขตที่ผู้ใช้เลือกเอง
+                      const regionId = customers.find((c) => c.id === customerId)?.regionId;
+                      setHeader({ ...header, customerId, regionId: header.regionId || regionId || "" });
                       // เลือกเป็นคู่สัญญาหลักแล้ว ต้องไม่เป็นคู่ใช้ร่วมของแถวใดด้วย
                       setRev((r) => dropPartner(r, customerId));
                     }}
@@ -267,43 +271,45 @@ export function ContractForm(props: Props) {
           ) : (
             <section aria-labelledby="r-title" className={cn(card, "px-5 py-5 sm:px-6")}>
               <h2 id="r-title" className="mb-1 text-lg font-semibold">
-                {props.mode === "edit" ? `ข้อมูลเอกสารครั้งที่ ${revNo}` : `การแก้ไขครั้งที่ ${revNo}`}
+                {props.mode === "edit" ? (isOriginal ? "ข้อมูลต้นฉบับ" : `ข้อมูลเอกสารครั้งที่ ${revNo}`) : `การแก้ไขครั้งที่ ${revNo}`}
               </h2>
               <p className="mb-4 text-sm text-ink-muted">{props.mode === "edit" ? "แก้ตามเอกสารจริงของครั้งนี้" : "บันทึกเป็นครั้งใหม่ ข้อมูลครั้งก่อนยังอยู่ครบ · ครั้งใหม่มีผลแทนตั้งแต่วันเริ่มของระยะแรก"}</p>
-              <fieldset className="mb-4">
-                <legend className="mb-2 text-sm font-medium">
-                  ประเภท<span className="text-danger"> *</span>
-                </legend>
-                <div className="grid gap-2 sm:grid-cols-2">
-                  {(["AMENDMENT", "ATTACHMENT_CHANGE"] as RevisionType[]).map((t) => (
-                    <label
-                      key={t}
-                      className={cn(
-                        "flex min-h-11 cursor-pointer items-center gap-2.5 rounded-control border px-3.5 py-2.5 text-sm has-focus-visible:ring-2 has-focus-visible:ring-ring",
-                        rev.revisionType === t ? "border-brand-purple bg-brand-purple-soft font-medium text-primary" : "border-input hover:border-brand-purple/40",
-                      )}
-                    >
-                      <input
-                        type="radio"
-                        name="revisionType"
-                        value={t}
-                        checked={rev.revisionType === t}
-                        onChange={() => {
-                          const kindFor = (x: RevisionType) => (x === "ATTACHMENT_CHANGE" ? "LETTER" : "CONTRACT");
-                          // ไฟล์แรกยังเป็นค่าตั้งต้นเดิม (ผู้ใช้ยังไม่เลือกเอง) → เปลี่ยนตามประเภทการแก้ไขใหม่
-                          if (attachments[0]?.kind === kindFor(rev.revisionType)) setAttachments([{ ...attachments[0], kind: kindFor(t) }, ...attachments.slice(1)]);
-                          setRev({ ...rev, revisionType: t });
-                        }}
-                        className="accent-primary"
-                      />
-                      {REVISION_TYPE_LABEL[t]}
-                    </label>
-                  ))}
-                </div>
-                {errors.revisionType && <p className="mt-1.5 text-sm text-danger">{errors.revisionType}</p>}
-              </fieldset>
+              {!isOriginal && (
+                <fieldset className="mb-4">
+                  <legend className="mb-2 text-sm font-medium">
+                    ประเภท<span className="text-danger"> *</span>
+                  </legend>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {(["AMENDMENT", "ATTACHMENT_CHANGE"] as RevisionType[]).map((t) => (
+                      <label
+                        key={t}
+                        className={cn(
+                          "flex min-h-11 cursor-pointer items-center gap-2.5 rounded-control border px-3.5 py-2.5 text-sm has-focus-visible:ring-2 has-focus-visible:ring-ring",
+                          rev.revisionType === t ? "border-brand-purple bg-brand-purple-soft font-medium text-primary" : "border-input hover:border-brand-purple/40",
+                        )}
+                      >
+                        <input
+                          type="radio"
+                          name="revisionType"
+                          value={t}
+                          checked={rev.revisionType === t}
+                          onChange={() => {
+                            const kindFor = (x: RevisionType) => (x === "ATTACHMENT_CHANGE" ? "LETTER" : "CONTRACT");
+                            // ไฟล์แรกยังเป็นค่าตั้งต้นเดิม (ผู้ใช้ยังไม่เลือกเอง) → เปลี่ยนตามประเภทการแก้ไขใหม่
+                            if (attachments[0]?.kind === kindFor(rev.revisionType)) setAttachments([{ ...attachments[0], kind: kindFor(t) }, ...attachments.slice(1)]);
+                            setRev({ ...rev, revisionType: t });
+                          }}
+                          className="accent-primary"
+                        />
+                        {REVISION_TYPE_LABEL[t]}
+                      </label>
+                    ))}
+                  </div>
+                  {errors.revisionType && <p className="mt-1.5 text-sm text-danger">{errors.revisionType}</p>}
+                </fieldset>
+              )}
               <div className="grid gap-4 sm:grid-cols-2">
-                <Field id="signedDate" label={rev.revisionType === "AMENDMENT" ? "วันที่ลงนาม" : "วันที่ยืนยัน"} hint="วว/ดด/ปปปป (พ.ศ.)" error={errors.signedDate}>
+                <Field id="signedDate" label={rev.revisionType === "ATTACHMENT_CHANGE" ? "วันที่ยืนยัน" : "วันที่ลงนาม"} hint="วว/ดด/ปปปป (พ.ศ.)" error={errors.signedDate}>
                   <input
                     {...fp("signedDate", errors)}
                     value={rev.signedDate}
@@ -315,7 +321,13 @@ export function ContractForm(props: Props) {
                 <Field id="documentRefs" label="เอกสารอ้างอิง" hint="เช่น เลขที่หนังสือขอ/ยืนยัน" error={errors.documentRefs}>
                   <input {...fp("documentRefs", errors)} value={rev.documentRefs} onChange={(e) => setRev({ ...rev, documentRefs: e.target.value })} maxLength={500} className={field} />
                 </Field>
-                <Field id="note" label="เหตุผล / รายละเอียดการแก้ไข" hint="บันทึกในประวัติการแก้ไขด้วย" error={errors.note} className="sm:col-span-2">
+                <Field
+                  id="note"
+                  label={isOriginal ? "หมายเหตุของฉบับนี้" : "เหตุผล / รายละเอียดการแก้ไข"}
+                  hint={isOriginal ? undefined : "บันทึกในประวัติการแก้ไขด้วย"}
+                  error={errors.note}
+                  className="sm:col-span-2"
+                >
                   <textarea {...fp("note", errors)} value={rev.note} onChange={(e) => setRev({ ...rev, note: e.target.value })} rows={2} maxLength={1000} className={cn(inputCls, "min-h-20 py-2.5")} />
                 </Field>
               </div>

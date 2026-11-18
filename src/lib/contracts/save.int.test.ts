@@ -464,6 +464,40 @@ describe.skipIf(!reachable)("สร้าง/แก้ไขสัญญา (DB)
     expect(await db.auditLog.count()).toBe(before.audit);
     expect(await db.coreAssignment.count()).toBe(before.cores);
   });
+  it("แก้ไขต้นฉบับโดยไม่ส่งหัวสัญญา: แก้เฉพาะฉบับ หัวสัญญาคงเดิม แล้ว rollback", async () => {
+    const customer = await db.customer.findFirstOrThrow({ select: { id: true } });
+    const rev0: RevisionDraft = {
+      revisionType: "ORIGINAL",
+      signedDate: "01/10/2569",
+      documentRefs: "",
+      note: "",
+      guaranteeAmount: "",
+      phases: [{ effectiveStart: "01/10/2569", effectiveEnd: "30/09/2572", lines: [line({ serviceType: "SITE", origin: "สฟฟ.ทดสอบ", quantity: "1" })] }],
+    };
+    const h = parseHeader({ contractNo: "บ.9996/2569", customerId: customer.id, guaranteeType: "E_LG", regionId: "", autoRenewYears: "", paymentDays: "", note: "ตัวอย่างสำหรับทดสอบ" });
+    const r0 = parseRevision(rev0);
+    const fixed = parseRevision({ ...rev0, note: "แก้ไขหมายเหตุ", documentRefs: "อ้างอิงใหม่" });
+    if (!h.ok || !r0.ok || !fixed.ok) throw new Error("parse failed");
+
+    let seen: Record<string, unknown> = {};
+    await expect(
+      auditedTransaction({ ...kbt, reason: "แก้ไขข้อมูลที่กรอกผิด: ทดสอบ" }, async (tx) => {
+        const created = await createContractTx(tx, h.data, r0.data, TODAY);
+        if (!("id" in created)) throw new Error(JSON.stringify(created));
+        const edited = await editRevisionTx(tx, created.id, 0, null, fixed.data, TODAY);
+        const k = await tx.contract.findUniqueOrThrow({ where: { id: created.id }, include: { revisions: true } });
+        seen = { edited, contractNo: k.contractNo, customerId: k.customerId, revisions: k.revisions.length, note: k.revisions[0].note, refs: k.revisions[0].documentRefs };
+        throw new Rollback();
+      }),
+    ).rejects.toBeInstanceOf(Rollback);
+
+    expect(seen.edited).toEqual(expect.objectContaining({ revisionNo: 0 }));
+    expect(seen.contractNo).toBe("บ.9996/2569");
+    expect(seen.customerId).toBe(customer.id);
+    expect(seen.revisions).toBe(1);
+    expect(seen.note).toBe("แก้ไขหมายเหตุ");
+    expect(seen.refs).toEqual(["อ้างอิงใหม่"]);
+  });
   it("ลบเอกสารการเปลี่ยนแปลงฉบับล่าสุด: ฉบับก่อนหน้ากลับมามีผล core ผูกกลับ หัวสัญญากลับค่าเดิม, ต้นฉบับลบไม่ได้ แล้ว rollback", async () => {
     const customer = await db.customer.findFirstOrThrow({ select: { id: true } });
     const seg = await db.fiberSegment.findFirstOrThrow({

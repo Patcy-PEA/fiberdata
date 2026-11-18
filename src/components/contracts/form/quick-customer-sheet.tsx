@@ -10,7 +10,7 @@ import { CUSTOMER_GROUPS } from "@/lib/customers/labels";
 import type { LocationOptions } from "@/lib/customers/load";
 import { cn } from "@/lib/utils";
 
-type Customer = { id: string; companyName: string };
+type Customer = { id: string; companyName: string; regionId?: string | null };
 type Props = { open: boolean; initialName: string; customers: Customer[]; locations: LocationOptions; onClose: () => void; onCreated: (c: Customer) => void };
 const TAX_HINT = "ตัวเลข 13 หลัก ใส่ขีดหรือไม่ก็ได้";
 const REGION_HINT = "ถ้าไม่ระบุ ระบบใช้เขต/จังหวัดจากเส้นทาง Fiber ในสัญญา";

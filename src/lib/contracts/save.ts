@@ -363,7 +363,8 @@ export async function editRevisionTx(
   const target = k.revisions.find((r) => r.revisionNo === revisionNo);
   if (!target) return { message: "ไม่พบฉบับนี้ อาจถูกลบไปแล้ว" };
   if (revisionNo !== Math.max(...k.revisions.map((r) => r.revisionNo))) return { message: ONLY_LATEST };
-  if ((revisionNo === 0) !== (header !== null)) return { message: "ข้อมูลที่ส่งมาไม่ตรงกับฉบับที่แก้ไข" };
+  // หัวสัญญาแก้ที่ updateContractHeaderTx — ต้นฉบับจึงส่ง header มาหรือไม่ก็ได้ แต่ฉบับเปลี่ยนแปลงห้ามส่ง
+  if (revisionNo > 0 && header !== null) return { message: "ข้อมูลที่ส่งมาไม่ตรงกับฉบับที่แก้ไข" };
 
   const customerId = header?.customerId ?? k.customerId;
   const regionId = header ? header.regionId : k.regionId;

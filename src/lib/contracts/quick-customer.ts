@@ -2,7 +2,7 @@ import type { TX } from "@/lib/db";
 import { parseCustomer, type FieldErrors } from "@/lib/customers/validate";
 
 export type QuickCustomerInput = { companyName: string; taxId: string; customerGroup: string; address?: string; regionId?: string; provinceId?: string };
-export type QuickCustomerResult = { customer: { id: string; companyName: string } } | { errors: FieldErrors };
+export type QuickCustomerResult = { customer: { id: string; companyName: string; regionId: string | null } } | { errors: FieldErrors };
 
 /**
  * เพิ่มคู่สัญญาจากฟอร์มสัญญา — ช่องและกฎตรวจเหมือนหน้าเพิ่มคู่สัญญา (ผู้ประสานงานเพิ่มทีหลังได้ที่หน้าคู่สัญญา)
@@ -30,6 +30,6 @@ export async function quickCreateCustomerTx(tx: TX, input: QuickCustomerInput): 
     const hit = await tx.customer.findFirst({ where: { taxId: parsed.data.taxId }, select: { id: true } });
     if (hit) return { errors: { taxId: "เลขประจำตัวผู้เสียภาษีนี้มีในระบบแล้ว" } };
   }
-  const customer = await tx.customer.create({ data: parsed.data, select: { id: true, companyName: true } });
+  const customer = await tx.customer.create({ data: parsed.data, select: { id: true, companyName: true, regionId: true } });
   return { customer };
 }

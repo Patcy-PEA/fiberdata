@@ -109,7 +109,6 @@ export async function editRevision(contractId: string, revisionNo: number, _prev
   if (!reason) errors.editReason = "ระบุเหตุผลที่แก้ไข เช่น กรอกอัตราผิด";
   else if (reason.length > 500) errors.editReason = "เหตุผลยาวเกิน 500 ตัวอักษร";
   if (revisionNo > 0 && p.revision.revisionType === "ORIGINAL") errors.revisionType = "เลือกประเภทเอกสารการเปลี่ยนแปลง";
-  if (revisionNo === 0 && !p.header) return FAILED;
   const h = revisionNo === 0 && p.header ? parseHeader(p.header) : null;
   const r = parseRevision(revisionNo === 0 ? { ...p.revision, revisionType: "ORIGINAL" } : p.revision);
   const a = parseAttachments(p.attachments);

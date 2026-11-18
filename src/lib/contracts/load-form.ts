@@ -17,7 +17,7 @@ export type SegmentOption = {
 };
 
 export type ContractFormOptions = {
-  customers: { id: string; companyName: string }[];
+  customers: { id: string; companyName: string; regionId: string | null }[];
   regions: (RegionRef & { id: string })[];
   segments: SegmentOption[];
   /** ชื่อจุดที่เคยใช้ (ต้นทาง/ปลายทางของช่วงสายและรายการบริการ) — ใช้เป็นคำแนะนำตอนพิมพ์ */
@@ -28,7 +28,7 @@ export type ContractFormOptions = {
 
 export async function loadContractFormOptions(): Promise<ContractFormOptions> {
   const [customers, regions, segments, lineEnds, locations] = await Promise.all([
-    db.customer.findMany({ orderBy: { companyName: "asc" }, select: { id: true, companyName: true } }),
+    db.customer.findMany({ orderBy: { companyName: "asc" }, select: { id: true, companyName: true, regionId: true } }),
     db.region.findMany({ orderBy: { sortOrder: "asc" } }),
     db.fiberSegment.findMany({
       where: { deletedAt: null },

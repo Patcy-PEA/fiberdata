@@ -9,12 +9,11 @@ import { ReadOnly } from "@/components/contracts/form/read-only";
 import { PageHeader } from "@/components/shell/page-header";
 import { getCurrentUser } from "@/lib/auth";
 import { D, guaranteeAmount } from "@/lib/billing";
-import { db } from "@/lib/db";
 import { phasesToDraft } from "@/lib/contracts/draft";
 import { getContract } from "@/lib/contracts/load-detail";
 import { loadContractFormOptions, loadRevisionInputs } from "@/lib/contracts/load-form";
 import { ONLY_LATEST } from "@/lib/contracts/save";
-import { toDmyBE, type ContractHeaderDraft, type RevisionDraft } from "@/lib/contracts/validate";
+import { toDmyBE, type RevisionDraft } from "@/lib/contracts/validate";
 import { editRevision } from "../../actions";
 
 export const metadata: Metadata = { title: "แก้ไขข้อมูลสัญญา · Fiber Data" };
@@ -46,11 +45,29 @@ async function Edit({ params, searchParams }: PageProps<"/contracts/[id]/edit">)
       <PageHeader title={`แก้ไข ${c.contractNo} · ${label}`} description={`${c.customer.companyName} · แก้ข้อมูลที่กรอกไม่ตรงเอกสาร`} />
     </>
   );
-  if (user.role !== "KBT") return (<>{header}<ReadOnly backHref={back} /></>);
-  if (c.status === "CANCELLED") return (<>{header}<ReadOnly backHref={back} message="สัญญานี้ถูกยกเลิกแล้ว แก้ไขไม่ได้" /></>);
-  if (revisionNo !== latest.revisionNo) return (<>{header}<ReadOnly backHref={back} message={ONLY_LATEST} /></>);
+  if (user.role !== "KBT")
+    return (
+      <>
+        {header}
+        <ReadOnly backHref={back} />
+      </>
+    );
+  if (c.status === "CANCELLED")
+    return (
+      <>
+        {header}
+        <ReadOnly backHref={back} message="สัญญานี้ถูกยกเลิกแล้ว แก้ไขไม่ได้" />
+      </>
+    );
+  if (revisionNo !== latest.revisionNo)
+    return (
+      <>
+        {header}
+        <ReadOnly backHref={back} message={ONLY_LATEST} />
+      </>
+    );
 
-  const [options, inputs, k] = await Promise.all([loadContractFormOptions(), loadRevisionInputs(c.id), db.contract.findUnique({ where: { id: c.id }, select: { regionId: true } })]);
+  const [options, inputs] = await Promise.all([loadContractFormOptions(), loadRevisionInputs(c.id)]);
   // หลักประกันเท่ากับ 10% ที่ระบบคำนวณ → เว้นว่างให้คำนวณใหม่ตามยอดที่แก้; กำหนดเองไว้ → คงค่าเดิม
   const auto = r.totalContractValue ? guaranteeAmount(D(r.totalContractValue)) : null;
   const initialRevision: RevisionDraft = {
@@ -61,19 +78,6 @@ async function Edit({ params, searchParams }: PageProps<"/contracts/[id]/edit">)
     guaranteeAmount: r.guaranteeAmount && !(auto && D(r.guaranteeAmount).eq(auto)) ? D(r.guaranteeAmount).toString() : "",
     phases: phasesToDraft(r),
   };
-  const initialHeader: ContractHeaderDraft | null =
-    revisionNo === 0
-      ? {
-          contractNo: c.contractNo,
-          customerId: c.customer.id,
-          guaranteeType: c.guaranteeType ?? "",
-          regionId: k?.regionId ?? "",
-          autoRenewYears: String(c.autoRenewYears),
-          paymentDays: String(c.paymentDays),
-          note: c.note ?? "",
-        }
-      : null;
-
   return (
     <>
       {header}
@@ -86,7 +90,6 @@ async function Edit({ params, searchParams }: PageProps<"/contracts/[id]/edit">)
         revisionNo={revisionNo}
         previous={inputs.filter((x) => x.revisionNo < revisionNo)}
         initialRevision={initialRevision}
-        initialHeader={initialHeader}
         customerId={c.customer.id}
       />
     </>

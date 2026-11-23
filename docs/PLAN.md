@@ -17,6 +17,7 @@
 | 2026-11-09–17 | หน้าคู่สัญญา `/customers`: รายการ ค้นหา/กรอง, ฟอร์ม, ผู้ประสานงาน, ลบ, แก้ไขเขต/จังหวัด, เรียงแก้ไขล่าสุดก่อน | done | |
 | 2026-11-10–17 | หน้าสัญญา `/contracts`: รายการ, สร้างสัญญา, รายละเอียด, เพิ่มเอกสารการเปลี่ยนแปลง (revision ใหม่), แก้ไข/ลบฉบับล่าสุด, กลุ่มใช้ร่วม, แนบไฟล์ + ดูตัวอย่าง PDF, แก้หัวสัญญา, ยกเลิกสัญญาตั้งแต่วันที่ระบุ + กลับมาใช้งาน, เติมเขตจากคู่สัญญา | done | ไม่เขียนทับสัญญา (REQUIREMENTS §5) |
 | 2026-11-12–16 | หน้า Fiber optic `/fiber`: รายการเส้นทาง, ตาราง core ลงสีตามสถานะ, ระบุเลข core จริง, ผล OTDR/Loss, ไฟล์แนบ, ฟอร์มเส้นทาง | done | ยังไม่ทำ: ประวัติ audit ในหน้ารายละเอียด, แบ่งหน้า |
+| 2026-11-23 | ลิงก์ต้นทาง/ปลายทางในหน้าเส้นทาง Fiber ไปหน้าสถานที่ | doing | branch `feat/fiber-site-links`: tsc ผ่าน; todo: ตรวจลิงก์ในเบราว์เซอร์, เทสต์ `siteIdsByName` |
 | 2026-11-17 | หน้าสถานที่ `/sites`: สถานที่ ทรัพย์สิน/อุปกรณ์ (วันที่ติดตั้ง), ไฟล์บำรุงรักษา, รวมสถานที่ซ้ำ/ชื่ออื่น, ผูกกับรายการ SITE ในสัญญา | done | ผู้ใช้ยืนยันสิทธิ์: กบท.+กบข./กดส. แก้ได้ |
 | 2026-11-23 | หน้า Bandwidth `/bandwidth` (ดูหัวข้อ B) | done | commit 255721b, 15e1832, c658ef6 |
 | – | หน้าท่อร้อยสาย `/ducts`, เอกสาร `/documents`, ผู้ใช้งาน `/users` | todo/ไม่ทราบ | ยังไม่ได้ตรวจสถานะในรอบนี้ (ducts อ้างโดย `serviceHref`) — ตรวจก่อนเริ่ม |
@@ -59,4 +60,4 @@
 - dev server :3000 ต้อง restart หลัง migrate/generate; ตรวจในเบราว์เซอร์ด้วย prod build `fiberdata-prod` (:3005)
 - `audit.int.test.ts` ข้อ "ยกเลิกสัญญา" fail เพราะ dev DB มี Notification CONTRACT_CANCELLED จริงอยู่ (ไม่เกี่ยวกับ Bandwidth)
 - PostgreSQL portable ค้างได้ (error 487): Stop-Process postmaster แล้ว `pg_ctl start`
-- ไฟล์ uncommitted ของ session อื่น: `src/app/(app)/fiber/[id]/page.tsx`, `src/lib/sites/load.ts`, `Group Invoice*`
+- ไฟล์ uncommitted ของ session อื่น: `Group Invoice*` (ไม่ใช่โค้ดโปรเจกต์ ห้าม commit)

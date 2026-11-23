@@ -19,6 +19,7 @@ import { formatKm } from "@/lib/fiber/compute";
 import { CABLE_LABEL } from "@/lib/fiber/labels";
 import { getSegment, type ContractUse, type SegmentDetail } from "@/lib/fiber/load";
 import { formatDateTimeBE } from "@/lib/format";
+import { siteIdsByName } from "@/lib/sites/load";
 import { cn } from "@/lib/utils";
 import { deleteSegment } from "../actions";
 
@@ -74,15 +75,29 @@ function Stats({ s }: { s: SegmentDetail }) {
   );
 }
 
-function SegmentInfo({ s }: { s: SegmentDetail }) {
+/** ต้นทาง/ปลายทางที่เป็นสถานที่ในระบบ → ลิงก์ไปหน้าสถานที่ */
+function NodeLink({ name, siteId }: { name: string; siteId?: string }) {
+  if (!siteId) return <>{name}</>;
+  return (
+    <Link href={`/sites/${siteId}`} className="font-medium text-primary underline decoration-brand-purple/40 decoration-dashed underline-offset-4 outline-none hover:text-brand-purple focus-visible:ring-2 focus-visible:ring-ring">
+      {name}
+    </Link>
+  );
+}
+
+function SegmentInfo({ s, siteIds }: { s: SegmentDetail; siteIds: Map<string, string> }) {
   return (
     <section aria-labelledby="info-title" className={cn(card, "px-5 py-5 sm:px-6")}>
       <h2 id="info-title" className="mb-4 text-lg font-semibold">
         ข้อมูลเส้นทาง
       </h2>
       <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
-        <Info label="ต้นทาง">{s.nodeA}</Info>
-        <Info label="ปลายทาง">{s.nodeB}</Info>
+        <Info label="ต้นทาง">
+          <NodeLink name={s.nodeA} siteId={siteIds.get(s.nodeA)} />
+        </Info>
+        <Info label="ปลายทาง">
+          <NodeLink name={s.nodeB} siteId={siteIds.get(s.nodeB)} />
+        </Info>
         <Info label="ชนิดสาย">{s.cableType ? CABLE_LABEL[s.cableType] : <Empty />}</Info>
         <Info label="มาตรฐานเส้นใย">{s.fiberStandard ?? <Empty />}</Info>
         <Info label="เขต">{s.region ? <RegionBadge region={s.region} /> : <Empty />}</Info>
@@ -159,6 +174,7 @@ async function SegmentContent({ params }: { params: PageProps<"/fiber/[id]">["pa
   const { id } = await params;
   const [s, user] = await Promise.all([getSegment(id), getCurrentUser()]);
   if (!s) notFound();
+  const siteIds = await siteIdsByName([s.nodeA, s.nodeB]);
   // REQUIREMENTS §2: กบท. แก้เส้นทาง + สถานะ core; กบข./กดส. บันทึกผล OTDR; ระบุเลข core ได้ทั้งสองหน่วย
   // เส้นทางที่ลบแล้ว (ซ่อนไว้เป็นประวัติของสัญญาเดิม) ดูได้อย่างเดียว
   const deleted = s.deletedAt !== null;
@@ -206,7 +222,7 @@ async function SegmentContent({ params }: { params: PageProps<"/fiber/[id]">["pa
           </div>
           <div className="flex min-w-0 flex-col gap-5">
             <Contracts rows={s.contracts} />
-            <SegmentInfo s={s} />
+            <SegmentInfo s={s} siteIds={siteIds} />
             {isKbt && (
               <DeleteSegment
                 action={deleteSegment.bind(null, s.id)}

@@ -31,6 +31,7 @@ commit message ภาษาไทย ละเอียดพอให้ sessio
 - บันทึกส่งต่อรายหน้าอยู่ใน shared notes folder: `fiber-page.md`, `sites-page.md`, `bandwidth-page.md`
 
 ### บันทึกการทำงาน (ใหม่สุดอยู่บน)
+- 2026-11-23: แก้ seed ให้ลบข้อมูล Bandwidth ได้ (ก่อนหน้านี้ `db:seed` พังเมื่อมีอุปกรณ์/port) + เขียนขั้นตอนตั้งเครื่องใหม่ใน README; ผู้ใช้ไม่ต้องการข้อมูลตัวอย่างเพิ่ม; ทดสอบบน DB ชั่วคราว ไม่แตะ dev DB — ข้อควรรู้: `db:seed` ล้างทุกตารางยกเว้น AuditLog ห้ามรันบน DB ที่มีข้อมูลจริงที่กรอกแล้ว
 - 2026-11-23: สร้าง repo Private `fiberdata` บน GitHub และ push main (รวม `data/contracts/*.json` ตามที่ผู้ใช้อนุญาต); ต่อไป push ทั้ง `origin` และ `backup`
 - 2026-11-23: เพิ่มการ์ดอุปกรณ์ Bandwidth ในหน้าสถานที่, ตั้ง remote `backup`, สร้าง `docs/PLAN.md` และส่วนนี้
 - 2026-11-23: หน้า Bandwidth เสร็จ (commit 255721b, 15e1832, c658ef6)

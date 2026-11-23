@@ -19,7 +19,7 @@ export function SiteDevicesCard({ devices }: { devices: SiteDevice[] }) {
           {devices.map((d) => (
             <li key={d.id}>
               <Link
-                href={`/bandwidth/${d.id}`}
+                href={`/bandwidth/devices/${d.id}`}
                 className="flex items-center gap-3 px-5 py-4 outline-none transition-colors hover:bg-brand-purple-soft focus-visible:bg-brand-purple-soft focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
               >
                 <div className="flex min-w-0 flex-1 flex-col gap-1">

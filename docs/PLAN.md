@@ -38,6 +38,14 @@
 | GitHub: ล็อกอิน `gh` (portable `%LOCALAPPDATA%\Programs\gh-cli\bin\gh.exe`) | done | ล็อกอินบัญชี Patcy-PEA (2026-11-23) ผ่าน device flow; `gh auth setup-git` แล้ว |
 | สร้าง repo Private + `git push -u origin main` | done | https://github.com/Patcy-PEA/fiberdata (PRIVATE); ต่อไปใช้ `git push` (origin) และ `git push backup main` |
 
+## D. ข้อมูลตั้งต้น / ตั้งระบบบนเครื่องอื่น
+| ขั้น | สถานะ | หมายเหตุ |
+|---|---|---|
+| ผู้ใช้ตัดสิน: ไม่เพิ่มข้อมูลตัวอย่าง แค่ให้ตั้งบนเครื่องอื่นได้ | done | 2026-11-23 |
+| แก้ `prisma/seed.ts` `clear()` ให้ลบ BandwidthPort/BandwidthDevice ก่อน (เดิม seed จะพังด้วย FK เมื่อมีข้อมูล Bandwidth) | done | branch `feat/seed-setup`; ทดสอบบน DB ชั่วคราว: seed → ใส่อุปกรณ์+port → seed ซ้ำผ่าน (ลบ DB ทดสอบแล้ว) |
+| เขียนขั้นตอนตั้งเครื่องใหม่ใน README (clone → .env → migrate deploy → db:seed → dev) | done | README ส่วน "ตั้งระบบบนเครื่องใหม่" |
+| ย้ายข้อมูลที่ผู้ใช้กรอกแล้ว (Bandwidth, ทรัพย์สิน, ไฟล์แนบ) ไปเครื่องอื่น | todo | ยังไม่มีสคริปต์ — ปัจจุบันใช้ `pg_dump`/`pg_restore` + คัดลอก `storage/` (ระบุใน README) |
+
 ## ข้อควรรู้
 - dev server :3000 ต้อง restart หลัง migrate/generate; ตรวจในเบราว์เซอร์ด้วย prod build `fiberdata-prod` (:3005)
 - `audit.int.test.ts` ข้อ "ยกเลิกสัญญา" fail เพราะ dev DB มี Notification CONTRACT_CANCELLED จริงอยู่ (ไม่เกี่ยวกับ Bandwidth)

@@ -53,6 +53,9 @@ const CABLE_MAP: Record<string, CableType> = { ADSS: "ADSS", "Fig-8": "FIG8", OP
 
 async function clear() {
   // ลำดับลูก → แม่; AuditLog ไม่ลบ (append-only, trigger บล็อก)
+  // Bandwidth: port → อุปกรณ์ (อ้างถึง Site/Customer/Contract จึงต้องลบก่อน)
+  await prisma.bandwidthPort.deleteMany();
+  await prisma.bandwidthDevice.deleteMany();
   await prisma.coreLossRecord.deleteMany();
   await prisma.coreAssignment.deleteMany();
   await prisma.routeCostShare.deleteMany();

@@ -7,3 +7,28 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+## Agent notes (บันทึกส่งต่อระหว่าง session — อัปเดตทุกครั้งที่ทำงาน)
+
+**กติกา:** ก่อนเริ่มงานอ่านส่วนนี้และ `docs/PLAN.md`; ก่อนจบทุกครั้ง (และก่อน commit) อัปเดตทั้งสองที่ — สถานะงานใน PLAN.md, ข้อควรรู้/การตัดสินใจใหม่ที่นี่
+commit message ภาษาไทย ละเอียดพอให้ session ถัดไปทำต่อได้ (ทำอะไร/ทำไม/ผู้ใช้ตัดสินอะไร/ข้อควรรู้/ที่ยังไม่ทำ), แยก commit ต่อขั้น, commit เมื่อผู้ใช้สั่งเท่านั้น, ไม่แตะไฟล์ที่ session อื่นแก้ค้างอยู่
+
+### สถานะปัจจุบัน (2026-11-23)
+- Dashboard, คู่สัญญา, สัญญา, Fiber optic, สถานที่, Bandwidth: ใช้งานได้ (รายละเอียดและประวัติใน `docs/PLAN.md`)
+- ยังไม่ได้ตรวจ/ทำ: `/ducts`, `/documents`, `/users`
+- remote: `backup` = `D:\Fiberdata-remote.git` (ใช้ `git push backup main`); GitHub ยัง blocked (gh portable อยู่ที่ `%LOCALAPPDATA%\Programs\gh-cli\bin\gh.exe` ยังไม่ล็อกอิน)
+
+### การตัดสินใจของผู้ใช้ที่ต้องคงไว้
+- Bandwidth: ค่าบริการคงสูตร Mbps จริง (Mbps ÷ 2 × อัตรา) ไม่ปัดเป็นขั้น; อุปกรณ์ผูกกับสถานที่; ชื่อ port ตามมาตรฐาน กฟภ. เป็นคำแนะนำบนหน้าจอเท่านั้น ไม่บันทึกเป็นข้อมูล; port ผูกสัญญาด้วย contractId + ต้นทาง/ปลายทาง (ไม่ใช่ serviceLineItemId)
+- สิทธิ์หน้า สถานที่/Bandwidth: กบท. + กบข./กดส. แก้ไขได้ ผู้บริหารดูอย่างเดียว
+- อนุญาต push `data/contracts/*.json` ขึ้น GitHub เฉพาะ repo Private
+
+### ข้อควรรู้เชิงปฏิบัติ
+- หลัง migrate/generate ต้อง restart dev server :3000; ตรวจใน browser ด้วย prod build `fiberdata-prod` (:3005) ห้ามหยุด :3000
+- PostgreSQL portable ค้างได้ (error 487): `Stop-Process` postmaster แล้ว `pg_ctl start -D C:/Users/508219/AppData/Local/Programs/pgsql-data -l C:/Users/508219/AppData/Local/Programs/pgsql-server.log -o "-p 5432 -c listen_addresses=localhost"`
+- `audit.int.test.ts` ข้อ "ยกเลิกสัญญา" fail เมื่อ dev DB มี Notification CONTRACT_CANCELLED จริง (ไม่ใช่บั๊กของโค้ด)
+- บันทึกส่งต่อรายหน้าอยู่ใน shared notes folder: `fiber-page.md`, `sites-page.md`, `bandwidth-page.md`
+
+### บันทึกการทำงาน (ใหม่สุดอยู่บน)
+- 2026-11-23: เพิ่มการ์ดอุปกรณ์ Bandwidth ในหน้าสถานที่, ตั้ง remote `backup`, สร้าง `docs/PLAN.md` และส่วนนี้
+- 2026-11-23: หน้า Bandwidth เสร็จ (commit 255721b, 15e1832, c658ef6)

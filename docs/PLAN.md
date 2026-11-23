@@ -1,0 +1,43 @@
+# แผนงานและสถานะ (plan with files)
+
+อัปเดตทุกครั้งที่สถานะเปลี่ยน — สถานะ: `todo` · `doing` · `done` · `blocked`
+กติกา commit: ข้อความภาษาไทย ละเอียดพอให้ session ถัดไปทำต่อได้ (ทำอะไร/ทำไม/ผู้ใช้ตัดสินอะไร/ข้อควรรู้/ที่ยังไม่ทำ), แยก commit ต่อขั้น, commit เมื่อผู้ใช้สั่งเท่านั้น
+บันทึกส่งต่อระหว่าง session อยู่ที่ `AGENTS.md` ส่วน "Agent notes" — อัปเดตคู่กับไฟล์นี้ทุกครั้ง
+อ่านก่อนเริ่ม: `CLAUDE.md`, `docs/REQUIREMENTS.md`, `docs/DESIGN.md`; บันทึกส่งต่อของแต่ละหน้าอยู่ใน shared notes folder (`fiber-page.md`, `sites-page.md`, `bandwidth-page.md`)
+
+อัปเดตล่าสุด: 2026-11-23
+
+## A. งานที่ทำแล้ว (ย้อนหลังจาก git — 192 commit ถึง 2026-11-17 ก่อนงาน Bandwidth)
+| ช่วงวันที่ | งาน | สถานะ | หมายเหตุ |
+|---|---|---|---|
+| 2026-11-09 | ขั้น 1–6 ตาม PROMPT.md: scaffold Next.js 16 + Tailwind 4 + shadcn/ui + ฟอนต์ Anuphan, Prisma schema + AuditLog append-only trigger + seed, lib/billing (ADSS ขั้นต่ำ/เพดาน, prorate, ดอกเบี้ย, cost share) พร้อม test, app shell, Dashboard จากฐานข้อมูลจริง, audit log extension + แจ้งเตือน | done | ปรับ Dashboard ต่อเนื่อง (รายได้ตามบริการ, สีประจำ 12 เขต, วันที่ พ.ศ.) |
+| 2026-11-09 | นำเข้าสัญญาตัวอย่างจริง 6 ฉบับ `data/contracts/*.json` | done | ไม่แต่งข้อมูลลูกค้าเพิ่ม |
+| 2026-11-09–17 | หน้าคู่สัญญา `/customers`: รายการ ค้นหา/กรอง, ฟอร์ม, ผู้ประสานงาน, ลบ, แก้ไขเขต/จังหวัด, เรียงแก้ไขล่าสุดก่อน | done | |
+| 2026-11-10–17 | หน้าสัญญา `/contracts`: รายการ, สร้างสัญญา, รายละเอียด, เพิ่มเอกสารการเปลี่ยนแปลง (revision ใหม่), แก้ไข/ลบฉบับล่าสุด, กลุ่มใช้ร่วม, แนบไฟล์ + ดูตัวอย่าง PDF, แก้หัวสัญญา, ยกเลิกสัญญาตั้งแต่วันที่ระบุ + กลับมาใช้งาน, เติมเขตจากคู่สัญญา | done | ไม่เขียนทับสัญญา (REQUIREMENTS §5) |
+| 2026-11-12–16 | หน้า Fiber optic `/fiber`: รายการเส้นทาง, ตาราง core ลงสีตามสถานะ, ระบุเลข core จริง, ผล OTDR/Loss, ไฟล์แนบ, ฟอร์มเส้นทาง | done | ยังไม่ทำ: ประวัติ audit ในหน้ารายละเอียด, แบ่งหน้า |
+| 2026-11-17 | หน้าสถานที่ `/sites`: สถานที่ ทรัพย์สิน/อุปกรณ์ (วันที่ติดตั้ง), ไฟล์บำรุงรักษา, รวมสถานที่ซ้ำ/ชื่ออื่น, ผูกกับรายการ SITE ในสัญญา | done | ผู้ใช้ยืนยันสิทธิ์: กบท.+กบข./กดส. แก้ได้ |
+| 2026-11-23 | หน้า Bandwidth `/bandwidth` (ดูหัวข้อ B) | done | commit 255721b, 15e1832, c658ef6 |
+| – | หน้าท่อร้อยสาย `/ducts`, เอกสาร `/documents`, ผู้ใช้งาน `/users` | todo/ไม่ทราบ | ยังไม่ได้ตรวจสถานะในรอบนี้ (ducts อ้างโดย `serviceHref`) — ตรวจก่อนเริ่ม |
+
+## B. หน้า Bandwidth
+| ขั้น | สถานะ | หมายเหตุ |
+|---|---|---|
+| schema + migration `20261123090000_bandwidth_devices` | done | commit 255721b |
+| lib/bandwidth (standard, validate, save, load) + test | done | commit 15e1832 |
+| UI `/bandwidth`, `/bandwidth/[id]` + ลิงก์ port ในหน้าสัญญา | done | commit c658ef6 |
+| แสดงอุปกรณ์ Bandwidth ในหน้าสถานที่ `/sites/[id]` | done | การ์ด `SiteDevicesCard` + `loadSiteDevices` (ตรวจใน prod build แล้ว; commit แยกต่อจาก docs) |
+| ตรวจ layout มือถือของตาราง port | done | ตรวจที่ความกว้าง 284px: 1 คอลัมน์ ไม่มี overflow แนวนอน (หน้าอุปกรณ์ + หน้าสถานที่) |
+| ออกแบบบน Superdesign canvas | todo | ข้ามในรอบแรก ใช้ layout หน้า Fiber/Sites |
+
+## C. เก็บโค้ดขึ้น remote
+| ขั้น | สถานะ | หมายเหตุ |
+|---|---|---|
+| remote ในเครื่อง (bare repo `D:\Fiberdata-remote.git`, ชื่อ remote `backup`) | done | push `main` แล้ว (c658ef6); ครั้งถัดไปใช้ `git push backup main`; ไม่ชนกับ `origin` ของ GitHub |
+| GitHub: ล็อกอิน `gh` (portable `%LOCALAPPDATA%\Programs\gh-cli\bin\gh.exe`) | blocked | รหัส device flow ยังไม่ได้รับการอนุมัติ — ขอรหัสใหม่เมื่อพร้อม |
+| สร้าง repo Private + `git push -u origin main` | blocked | ผู้ใช้อนุญาต push `data/contracts/*.json` ถ้า repo เป็น Private |
+
+## ข้อควรรู้
+- dev server :3000 ต้อง restart หลัง migrate/generate; ตรวจในเบราว์เซอร์ด้วย prod build `fiberdata-prod` (:3005)
+- `audit.int.test.ts` ข้อ "ยกเลิกสัญญา" fail เพราะ dev DB มี Notification CONTRACT_CANCELLED จริงอยู่ (ไม่เกี่ยวกับ Bandwidth)
+- PostgreSQL portable ค้างได้ (error 487): Stop-Process postmaster แล้ว `pg_ctl start`
+- ไฟล์ uncommitted ของ session อื่น: `src/app/(app)/fiber/[id]/page.tsx`, `src/lib/sites/load.ts`, `Group Invoice*`

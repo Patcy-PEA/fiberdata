@@ -1,5 +1,5 @@
 import "server-only";
-import type { ContractStatus } from "@/generated/prisma/enums";
+import type { BandwidthServiceType, ContractStatus } from "@/generated/prisma/enums";
 import { D, fromDbDate } from "@/lib/billing";
 import { effectivePhaseIndex } from "@/lib/contracts/cores";
 import type { RegionRef } from "@/lib/customers/compute";
@@ -12,6 +12,8 @@ const byThai = (a: string, b: string) => a.localeCompare(b, "th", { numeric: tru
 const todayBangkok = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date());
 
 export type CircuitRow = {
+  /** id รายการในสัญญา → หน้า /bandwidth/circuits/[lineId] */
+  lineId: string;
   contractId: string;
   contractNo: string;
   status: ContractStatus;
@@ -60,7 +62,7 @@ export async function listCircuits(query: CircuitQuery): Promise<CircuitRow[]> {
             select: {
               effectiveStart: true,
               effectiveEnd: true,
-              lineItems: { where: { serviceType: "BANDWIDTH" }, orderBy: { lineNo: "asc" }, select: { origin: true, destination: true, quantity: true, circuitCount: true, monthlyAmount: true } },
+              lineItems: { where: { serviceType: "BANDWIDTH" }, orderBy: { lineNo: "asc" }, select: { id: true, origin: true, destination: true, quantity: true, circuitCount: true, monthlyAmount: true } },
             },
           },
         },
@@ -85,6 +87,7 @@ export async function listCircuits(query: CircuitQuery): Promise<CircuitRow[]> {
     const eff = phases[effectivePhaseIndex(phases, today)];
     for (const l of eff?.lineItems ?? []) {
       rows.push({
+        lineId: l.id,
         contractId: k.id,
         contractNo: k.contractNo,
         status: k.status,
@@ -105,3 +108,70 @@ export async function listCircuits(query: CircuitQuery): Promise<CircuitRow[]> {
     .filter((r) => !q || [r.contractNo, r.companyName, r.origin, r.destination ?? "", ...r.ports.map((p) => `${p.siteName} ${p.deviceName}`)].some((s) => s.toLowerCase().includes(q)))
     .sort((a, b) => byThai(a.contractNo, b.contractNo) || byThai(a.origin, b.origin));
 }
+
+// ───────────── หน้ารายละเอียดวงจร ─────────────
+
+const lineSelect = {
+  origin: true,
+  destination: true,
+  quantity: true,
+  circuitCount: true,
+  monthlyAmount: true,
+  phase: { select: { revision: { select: { revisionNo: true, contract: { select: { id: true, contractNo: true, status: true, customer: { select: { id: true, companyName: true } }, region: { select: { code: true, office: true, sortOrder: true } } } } } } } },
+} as const;
+
+/** วงจร (รายการ BANDWIDTH) ตาม id ของรายการในสัญญา — ใช้กับ server action เพื่อผูก port เข้าวงจรนี้ */
+export async function lineContext(lineId: string) {
+  const l = await db.serviceLineItem.findFirst({ where: { id: lineId, serviceType: "BANDWIDTH" }, select: lineSelect });
+  if (!l) return null;
+  const k = l.phase.revision.contract;
+  return { contractId: k.id, customerId: k.customer.id, origin: l.origin, destination: l.destination };
+}
+
+export type CircuitPort = ContractPort & {
+  portCount: number;
+  serviceType: BandwidthServiceType | null;
+  serviceTypeOther: string | null;
+  note: string | null;
+  updatedBy: string;
+  updatedAt: Date;
+};
+
+export async function getCircuit(lineId: string) {
+  const l = await db.serviceLineItem.findFirst({ where: { id: lineId, serviceType: "BANDWIDTH" }, select: lineSelect });
+  if (!l) return null;
+  const rev = l.phase.revision;
+  const k = rev.contract;
+  const key = circuitKey(l.origin, l.destination);
+  const found = await db.bandwidthPort.findMany({
+    where: { contractId: k.id, lineOrigin: { not: null } },
+    orderBy: [{ device: { site: { name: "asc" } } }, { portNo: "asc" }],
+    select: { portNo: true, lineOrigin: true, lineDestination: true, serviceType: true, serviceTypeOther: true, note: true, updatedBy: true, updatedAt: true, device: { select: { id: true, name: true, portCount: true, site: { select: { name: true } } } } },
+  });
+  const ports: CircuitPort[] = found
+    .filter((p) => circuitKey(p.lineOrigin!, p.lineDestination) === key)
+    .map((p) => ({ deviceId: p.device.id, deviceName: p.device.name, siteName: p.device.site.name, portCount: p.device.portCount, portNo: p.portNo, serviceType: p.serviceType, serviceTypeOther: p.serviceTypeOther, note: p.note, updatedBy: p.updatedBy, updatedAt: p.updatedAt }));
+  const pointId = pointIdFor(await siteKeyMap(db), l.origin, l.destination) ?? null;
+  return {
+    origin: l.origin,
+    destination: l.destination,
+    mbps: l.quantity?.toString() ?? null,
+    circuitCount: l.circuitCount,
+    monthly: D(l.monthlyAmount.toString()).toFixed(2),
+    revisionNo: rev.revisionNo,
+    contract: { id: k.id, contractNo: k.contractNo, status: k.status, customerId: k.customer.id, companyName: k.customer.companyName },
+    region: k.region ? { code: k.region.code, office: k.region.office, index: k.region.sortOrder } : null,
+    pointId,
+    ports,
+  };
+}
+export type CircuitDetail = NonNullable<Awaited<ReturnType<typeof getCircuit>>>;
+
+/** อุปกรณ์ทั้งหมด + port ที่ถูกใช้แล้ว — ให้เลือกอุปกรณ์/port ว่างตอนเพิ่ม port ให้วงจร */
+export async function loadAssignDevices() {
+  const devices = await db.bandwidthDevice.findMany({ select: { id: true, name: true, portCount: true, site: { select: { name: true } }, ports: { select: { portNo: true } } } });
+  return devices
+    .map((d) => ({ id: d.id, name: d.name, siteName: d.site.name, portCount: d.portCount, used: d.ports.map((p) => p.portNo) }))
+    .sort((a, b) => byThai(a.siteName, b.siteName) || byThai(a.name, b.name));
+}
+export type AssignDevice = Awaited<ReturnType<typeof loadAssignDevices>>[number];

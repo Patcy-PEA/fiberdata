@@ -177,7 +177,7 @@ async function PointContent({ params }: { params: PageProps<"/bandwidth/[id]">["
           <Devices p={p} />
           <Contracts p={p} />
         </div>
-        <CircuitList rows={p.circuits} filtered={false} title="วงจรที่ต้นทางหรือปลายทางเป็นจุดนี้" linkRoutes={false} />
+        <CircuitList rows={p.circuits} filtered={false} title="วงจรที่ต้นทางหรือปลายทางเป็นจุดนี้" />
       </div>
     </>
   );

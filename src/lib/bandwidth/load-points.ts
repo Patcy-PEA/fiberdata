@@ -9,7 +9,7 @@ import { listCircuits, type CircuitRow } from "./load-circuits";
 const byThai = (a: string, b: string) => a.localeCompare(b, "th", { numeric: true });
 
 export type PointDevice = { id: string; name: string; kind: BandwidthDeviceKind; counts: PortCounts; contractNos: string[] };
-export type PointContract = { id: string; contractNo: string; status: ContractStatus; companyName: string; circuits: number; ports: number };
+export type PointContract = { id: string; contractNo: string; /** ฉบับแก้ไขล่าสุดของสัญญา (0 = ต้นฉบับ) */ revisionNo: number; status: ContractStatus; companyName: string; circuits: number; ports: number };
 
 /**
  * "จุด" Bandwidth = สถานที่ (/sites) ที่มีอุปกรณ์ Bandwidth ติดตั้ง หรือเป็นต้นทาง/ปลายทางของวงจรในสัญญา
@@ -56,6 +56,10 @@ async function loadAllPoints(contract?: string): Promise<Point[]> {
     listCircuits(contract ? { contract } : {}),
   ]);
 
+  const contractIds = new Set([...circuits.map((c) => c.contractId), ...sites.flatMap((s) => s.bandwidthDevices.flatMap((d) => d.ports.flatMap((p) => (p.contract ? [p.contract.id] : []))))]);
+  const latest = await db.contractRevision.findMany({ where: { contractId: { in: [...contractIds] } }, orderBy: { revisionNo: "desc" }, distinct: ["contractId"], select: { contractId: true, revisionNo: true } });
+  const revisionOf = new Map(latest.map((r) => [r.contractId, r.revisionNo]));
+
   const siteByKey = new Map<string, string>();
   for (const s of sites) for (const k of [s.nameKey, ...s.aliases.map((a) => a.nameKey)]) siteByKey.set(k, s.id);
   const circuitsAt = new Map<string, CircuitRow[]>();
@@ -70,7 +74,7 @@ async function loadAllPoints(contract?: string): Promise<Point[]> {
     if (!s.bandwidthDevices.length && !rows.length) continue;
     const contracts = new Map<string, PointContract>();
     const at = (id: string, contractNo: string, status: ContractStatus, companyName: string) =>
-      contracts.get(id) ?? contracts.set(id, { id, contractNo, status, companyName, circuits: 0, ports: 0 }).get(id)!;
+      contracts.get(id) ?? contracts.set(id, { id, contractNo, revisionNo: revisionOf.get(id) ?? 0, status, companyName, circuits: 0, ports: 0 }).get(id)!;
     for (const c of rows) at(c.contractId, c.contractNo, c.status, c.companyName).circuits++;
     for (const d of s.bandwidthDevices) for (const p of d.ports) if (p.contract) at(p.contract.id, p.contract.contractNo, p.contract.status, p.ownerCustomer?.companyName ?? "").ports++;
     points.push({

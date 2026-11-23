@@ -69,7 +69,7 @@ export function PointList({ items, filtered }: { items: Point[]; filtered: boole
           <span className="text-center">เขต</span>
           <span>อุปกรณ์</span>
           <span>การใช้ port</span>
-          <span>สัญญาที่ใช้</span>
+          <span>สัญญา</span>
           <span />
         </div>
         <ul className="divide-y divide-divider">
@@ -113,15 +113,17 @@ export function PointList({ items, filtered }: { items: Point[]; filtered: boole
                     <span className="text-sm text-ink-subtle">—</span>
                   )}
                 </span>
-                <span className="min-w-0 truncate text-sm text-ink-muted">
+                <p className="min-w-0 text-sm">
                   {p.contracts.length ? (
                     <>
-                      <span className="font-semibold text-ink tabular-nums">{p.contracts.length}</span> ฉบับ · {p.contracts.map((c) => c.contractNo).join(", ")}
+                      <span className="text-ink-muted xl:hidden">สัญญา </span>
+                      <span className="font-medium">{p.contracts.map((c) => c.contractNo).join(", ")}</span>
+                      <span className="block truncate text-ink-muted">{[...new Set(p.contracts.map((c) => c.companyName))].join(", ")}</span>
                     </>
                   ) : (
-                    <span className="text-ink-subtle">—</span>
+                    <span className="text-ink-subtle">ยังไม่มีสัญญา</span>
                   )}
-                </span>
+                </p>
                 <ChevronRight className="hidden size-4 text-ink-subtle xl:block" aria-hidden="true" />
               </Link>
             </li>

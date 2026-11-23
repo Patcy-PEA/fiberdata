@@ -100,9 +100,11 @@ function Contracts({ p }: { p: Point }) {
         <h2 id="contracts-title" className="text-lg font-semibold">
           สัญญาที่ใช้จุดนี้
         </h2>
-        <p className="text-sm text-ink-muted">{p.contracts.length ? `${p.contracts.length} ฉบับ · จากวงจรที่ต้นทาง/ปลายทางเป็นจุดนี้ และ port ที่กำหนดแล้ว` : "ยังไม่มีสัญญาที่ใช้จุดนี้"}</p>
+        <p className="text-sm text-ink-muted">{p.contracts.length ? `${p.contracts.length} ฉบับ${p.contracts.length > 1 ? " · ใช้จุดร่วมกัน" : ""}` : "ยังไม่มีสัญญา"}</p>
       </div>
-      {p.contracts.length > 0 && (
+      {p.contracts.length === 0 ? (
+        <p className="px-5 py-8 text-center text-sm text-ink-muted">ยังไม่มีสัญญาที่ใช้จุดนี้</p>
+      ) : (
         <ul className="divide-y divide-divider">
           {p.contracts.map((k) => (
             <li key={k.id}>
@@ -110,14 +112,30 @@ function Contracts({ p }: { p: Point }) {
                 href={`/contracts/${k.id}`}
                 className="flex flex-wrap items-start gap-x-4 gap-y-2 px-5 py-4 outline-none transition-colors hover:bg-brand-purple-soft focus-visible:bg-brand-purple-soft focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
               >
-                <div className="min-w-0 flex-1 basis-40">
-                  <p className="font-semibold text-primary">{k.contractNo}</p>
+                <div className="min-w-0 flex-1 basis-48">
+                  <p className="font-semibold text-primary">
+                    {k.contractNo}
+                    {k.revisionNo > 0 && <span className="ml-2 text-sm font-normal text-ink-muted">แก้ไขครั้งที่ {k.revisionNo}</span>}
+                  </p>
                   <p className="text-sm break-words text-ink-muted">{k.companyName}</p>
                 </div>
-                <div className="flex flex-col items-end gap-1 text-right">
+                <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:flex-col sm:items-end sm:text-right">
                   <ContractStatusBadge status={k.status} />
-                  <p className="text-sm text-ink-muted tabular-nums">
-                    {k.circuits} วงจร · {k.ports} port
+                  <p className="text-sm tabular-nums">
+                    {k.circuits > 0 && (
+                      <>
+                        <span className="text-ink-muted">วงจร </span>
+                        <span className="font-semibold text-primary">{k.circuits}</span>
+                      </>
+                    )}
+                    {k.circuits > 0 && k.ports > 0 && <span className="text-ink-muted"> · </span>}
+                    {k.ports > 0 && (
+                      <>
+                        <span className="text-ink-muted">port </span>
+                        <span className="font-semibold text-primary">{k.ports}</span>
+                      </>
+                    )}
+                    {k.circuits === 0 && k.ports === 0 && <span className="text-ink-subtle">ไม่มีวงจร/port ที่ผูกอยู่</span>}
                   </p>
                 </div>
               </Link>

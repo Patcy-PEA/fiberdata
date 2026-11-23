@@ -58,6 +58,6 @@
 ## ข้อควรรู้
 - ฟอร์มแผงข้าง (`panelBody` ใน `components/fiber/side-panel.tsx`) ใช้ `*:shrink-0` — ช่องข้างในห้ามหดในกล่องเลื่อน ไม่งั้นข้อความยาวล้นทับช่องถัดไป (แก้ 2026-11-23, branch `fix/form-panel-shrink`)
 - dev server :3000 ต้อง restart หลัง migrate/generate; ตรวจในเบราว์เซอร์ด้วย prod build `fiberdata-prod` (:3005)
-- `audit.int.test.ts` ข้อ "ยกเลิกสัญญา" fail เพราะ dev DB มี Notification CONTRACT_CANCELLED จริงอยู่ (ไม่เกี่ยวกับ Bandwidth)
+- เทสต์ที่ใช้ dev DB ต้องกรองข้อมูลเฉพาะของตัวเอง ไม่นับทั้งตาราง — `audit.int.test.ts` ข้อ "ยกเลิกสัญญา" เคย fail เพราะ dev DB มี Notification CONTRACT_CANCELLED จริงอยู่ แก้แล้วด้วยการกรอง `payload.contractId` (branch `fix/audit-test-own-notifications`)
 - PostgreSQL portable ค้างได้ (error 487): Stop-Process postmaster แล้ว `pg_ctl start`
 - ไฟล์ uncommitted ของ session อื่น: `Group Invoice*` (ไม่ใช่โค้ดโปรเจกต์ ห้าม commit)

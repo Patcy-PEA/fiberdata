@@ -35,3 +35,4 @@ commit message ภาษาไทย ละเอียดพอให้ sessio
 - 2026-11-23: สร้าง repo Private `fiberdata` บน GitHub และ push main (รวม `data/contracts/*.json` ตามที่ผู้ใช้อนุญาต); ต่อไป push ทั้ง `origin` และ `backup`
 - 2026-11-23: เพิ่มการ์ดอุปกรณ์ Bandwidth ในหน้าสถานที่, ตั้ง remote `backup`, สร้าง `docs/PLAN.md` และส่วนนี้
 - 2026-11-23: หน้า Bandwidth เสร็จ (commit 255721b, 15e1832, c658ef6)
+- 2026-11-23: หน้ารายละเอียดเส้นทาง Fiber `/fiber/[id]` — ต้นทาง/ปลายทางที่ชื่อตรงกับสถานที่ในระบบ (รวมชื่ออื่น) เป็นลิงก์ไป `/sites/[id]` ผ่าน `siteIdsByName` ใน `src/lib/sites/load.ts` (จับคู่ด้วย `siteKey` ชื่อที่ไม่มีสถานที่ยังแสดงเป็นข้อความเฉย ๆ); งานนี้ session หน้าสถานที่ทำค้างไว้แล้วถูกเก็บเข้า commit ตามคำสั่งผู้ใช้ "commit working tree" — tsc ผ่าน แต่ยังไม่ได้ตรวจลิงก์ในเบราว์เซอร์และไม่มีเทสต์ของ `siteIdsByName`

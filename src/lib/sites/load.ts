@@ -6,7 +6,7 @@ import type { RegionRef } from "@/lib/customers/compute";
 import { db } from "@/lib/db";
 import { loadProvinceRules, type SegmentFormOptions } from "@/lib/fiber/load";
 import { siteCustomerIds } from "./save";
-import { similarSites, pairKey } from "./validate";
+import { pairKey, similarSites, siteKey } from "./validate";
 
 /** สถานที่ที่อาจซ้ำกัน (ชื่อต่างกันที่คำ/เลข) — ให้ผู้ใช้ตัดสินใจรวมเอง */
 async function loadSimilarity() {
@@ -291,4 +291,21 @@ export async function getSite(id: string): Promise<SiteDetail | null> {
 export async function loadSiteFormOptions(): Promise<SegmentFormOptions> {
   const [regions, provinces] = await Promise.all([db.region.findMany({ orderBy: { sortOrder: "asc" } }), loadProvinceRules()]);
   return { regions: regions.map((r) => ({ id: r.id, ...regionRef(r) })), provinces };
+}
+
+/** ชื่อ (ต้นทาง/ปลายทางของเส้นทาง ฯลฯ) → id สถานที่ที่ชื่อตรงกัน (รวมชื่ออื่น) — ชื่อที่ไม่มีสถานที่ไม่อยู่ใน Map */
+export async function siteIdsByName(names: string[]): Promise<Map<string, string>> {
+  const keyed = names.map((n) => [n, siteKey(n)] as const);
+  const keys = [...new Set(keyed.map(([, k]) => k))];
+  const [sites, aliases] = await Promise.all([
+    db.site.findMany({ where: { nameKey: { in: keys } }, select: { id: true, nameKey: true } }),
+    db.siteAlias.findMany({ where: { nameKey: { in: keys } }, select: { siteId: true, nameKey: true } }),
+  ]);
+  const byKey = new Map([...aliases.map((a) => [a.nameKey, a.siteId] as const), ...sites.map((s) => [s.nameKey, s.id] as const)]);
+  const out = new Map<string, string>();
+  for (const [n, k] of keyed) {
+    const id = byKey.get(k);
+    if (id) out.set(n, id);
+  }
+  return out;
 }

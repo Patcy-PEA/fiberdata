@@ -1,5 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import type { ContractPort } from "@/lib/bandwidth/load";
+import { circuitKey } from "@/lib/bandwidth/validate";
 import { D, formatBaht, sum } from "@/lib/billing";
 import type { CoreAssignTarget } from "@/lib/contracts/load-cores";
 import type { LineItemRow } from "@/lib/contracts/load-detail";
@@ -85,7 +87,20 @@ function RouteName({ l, href }: { l: LineItemRow; href: string }) {
   );
 }
 
-function ServiceCard({ g, assign }: { g: ServiceGroup; assign?: Record<string, CoreAssignTarget> }) {
+/** port ของวงจรบนอุปกรณ์ในหน้า Bandwidth — ลิงก์ไปหน้าอุปกรณ์ */
+function BandwidthPorts({ ports }: { ports: ContractPort[] }) {
+  return (
+    <p className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-ink-muted">
+      {ports.map((p) => (
+        <Link key={`${p.deviceId}-${p.portNo}`} href={`/bandwidth/${p.deviceId}`} className="rounded-sm text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+          {p.siteName} · {p.deviceName} port {p.portNo}
+        </Link>
+      ))}
+    </p>
+  );
+}
+
+function ServiceCard({ g, assign, bwPorts }: { g: ServiceGroup; assign?: Record<string, CoreAssignTarget>; bwPorts?: Record<string, ContractPort[]> }) {
   const spec = COLS[g.kind];
   const span = spec.cols.length + 1;
   return (
@@ -131,6 +146,7 @@ function ServiceCard({ g, assign }: { g: ServiceGroup; assign?: Record<string, C
                   {g.kind === "ROUTE" && (r.line.cores.numbered.length > 0 || r.line.cores.pending > 0) && (
                     <CoreNumbers numbered={r.line.cores.numbered} pending={r.line.cores.pending} href={r.href} target={assign?.[r.line.id]} />
                   )}
+                  {g.kind === "BANDWIDTH" && bwPorts?.[circuitKey(r.line.origin, r.line.destination)] && <BandwidthPorts ports={bwPorts[circuitKey(r.line.origin, r.line.destination)]} />}
                   {r.line.sharedWith.length > 0 && <p className="mt-1 text-xs break-words text-ink-muted">ใช้ร่วมกับ: {r.line.sharedWith.map((x) => x.companyName).join(", ")}</p>}
                   {!g.rateLabel && r.line.rate && <p className="mt-1 text-xs text-ink-muted tabular-nums">อัตรา {formatBaht(r.line.rate)} บาท</p>}
                 </td>
@@ -179,18 +195,21 @@ export function ServiceTables({
   total,
   title,
   assign,
+  bwPorts,
 }: {
   groups: ServiceGroup[];
   total: string;
   title: string;
   /** lineItemId → ข้อมูลแผงระบุเลข core (กบท. และ กบข./กดส.) */
   assign?: Record<string, CoreAssignTarget>;
+  /** circuitKey(ต้นทาง, ปลายทาง) → port ที่ผูกกับวงจรของสัญญานี้ */
+  bwPorts?: Record<string, ContractPort[]>;
 }) {
   const diff = D(total).minus(sum(groups.map((g) => g.subtotal)));
   return (
     <div className="flex min-w-0 flex-col gap-3">
       {groups.map((g) => (
-        <ServiceCard key={g.serviceType} g={g} assign={assign} />
+        <ServiceCard key={g.serviceType} g={g} assign={assign} bwPorts={bwPorts} />
       ))}
       {!diff.isZero() && <p className="px-1 text-sm text-ink-muted tabular-nums">ส่วนต่างตามสัญญา {formatBaht(diff)} บาท</p>}
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-card bg-primary px-5 py-3.5 text-white">

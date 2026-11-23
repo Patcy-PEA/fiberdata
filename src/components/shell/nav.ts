@@ -51,7 +51,7 @@ export const NAV: NavGroup[] = [
         href: "/bandwidth",
         label: "Bandwidth",
         icon: "M3 12h4l2-6 4 12 2-6h6",
-        description: "วงจร Bandwidth ต้นทาง–ปลายทาง",
+        description: "อุปกรณ์ Router / Access Switch และการใช้งาน port ของวงจร Bandwidth",
       },
       {
         href: "/sites",

@@ -19,6 +19,7 @@ import { ConfirmDelete } from "@/components/customers/confirm-delete";
 import { PageHeader } from "@/components/shell/page-header";
 import { buttonVariants } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth";
+import { loadContractPorts } from "@/lib/bandwidth/load";
 import { loadCoreAssignTargets } from "@/lib/contracts/load-cores";
 import { GUARANTEE_TYPE_LABEL } from "@/lib/contracts/labels";
 import { getContract, type ContractDetail } from "@/lib/contracts/load-detail";
@@ -100,6 +101,8 @@ async function ContractContent({ params, searchParams }: PageProps<"/contracts/[
       ? services.groups.flatMap((g) => (g.kind === "ROUTE" ? g.rows.filter((r) => r.line.cores.pending + r.line.cores.numbered.length > 0).map((r) => r.line.id) : []))
       : [];
   const assign = await loadCoreAssignTargets(coreLineIds);
+  // port ของวงจร Bandwidth (หน้า /bandwidth) — จับคู่กับรายการด้วยต้นทาง–ปลายทาง
+  const bwPorts = services?.groups.some((g) => g.kind === "BANDWIDTH") ? await loadContractPorts(c.id) : undefined;
 
   return (
     <>
@@ -173,7 +176,7 @@ async function ContractContent({ params, searchParams }: PageProps<"/contracts/[
             )}
           </div>
           {services && services.groups.length > 0 ? (
-            <ServiceTables groups={services.groups} total={services.total} title={title} assign={assign} />
+            <ServiceTables groups={services.groups} total={services.total} title={title} assign={assign} bwPorts={bwPorts} />
           ) : (
             <div className={cn(card, "min-w-0")}>
               <EmptyState>ยังไม่มีรายการบริการในฉบับนี้</EmptyState>

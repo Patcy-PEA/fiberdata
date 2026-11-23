@@ -6,8 +6,6 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { selectTrigger } from "@/components/dashboard/filters";
 import { regionBg } from "@/components/dashboard/tone";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import type { BandwidthDeviceKind } from "@/generated/prisma/enums";
-import { DEVICE_KIND_LABEL } from "@/lib/bandwidth/standard";
 import type { RegionRef } from "@/lib/customers/compute";
 import { cn } from "@/lib/utils";
 
@@ -15,7 +13,7 @@ const FILTER_W = "w-[170px] max-sm:w-auto max-sm:flex-1 max-sm:basis-[40%]";
 const optCls = (on: boolean) => cn("rounded-lg px-3 py-2 text-sm", on && "bg-brand-purple-tint font-semibold text-primary");
 const menuCls = "max-h-[min(340px,var(--available-height))] rounded-xl p-1.5 shadow-menu ring-border";
 
-/** ตัวกรองหน้า Bandwidth เก็บใน URL (?q=&r=&k=&contract=) เหมือนหน้า Fiber optic */
+/** ตัวกรองหน้า Bandwidth เก็บใน URL (?q=&r=&contract=) เหมือนหน้า Fiber optic */
 export function DeviceFilters({ regions }: { regions: RegionRef[] }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -42,8 +40,7 @@ export function DeviceFilters({ regions }: { regions: RegionRef[] }) {
   };
 
   const region = regions.find((r) => r.code === params.get("r"));
-  const kind = (Object.keys(DEVICE_KIND_LABEL) as BandwidthDeviceKind[]).find((k) => k === params.get("k"));
-  const any = !!(params.get("q") || region || kind || params.get("contract"));
+  const any = !!(params.get("q") || region || params.get("contract"));
 
   return (
     <div className={cn("flex flex-wrap items-center gap-2", pending && "opacity-70")} aria-busy={pending}>
@@ -65,7 +62,7 @@ export function DeviceFilters({ regions }: { regions: RegionRef[] }) {
             type="button"
             onClick={() => {
               setQ("");
-              set({ q: null, r: null, k: null, contract: null });
+              set({ q: null, r: null, contract: null });
             }}
             className="absolute right-1 flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-primary outline-none hover:bg-brand-purple-soft focus-visible:ring-2 focus-visible:ring-ring"
           >
@@ -87,22 +84,6 @@ export function DeviceFilters({ regions }: { regions: RegionRef[] }) {
             <DropdownMenuItem key={r.code} className={cn(optCls(r.code === region?.code), "gap-2.5")} onClick={() => set({ r: r.code })}>
               <span aria-hidden="true" className={cn("size-2.5 shrink-0 rounded-full", regionBg(r.index))} />
               {r.code} {r.office}
-            </DropdownMenuItem>
-          ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
-
-      <DropdownMenu modal={false}>
-        <DropdownMenuTrigger aria-label={`ชนิดอุปกรณ์: ${kind ? DEVICE_KIND_LABEL[kind] : "ทุกชนิด"}`} className={cn(selectTrigger, "w-[230px] max-sm:w-auto max-sm:flex-1 max-sm:basis-[40%]")}>
-          <span className="truncate">{kind ? DEVICE_KIND_LABEL[kind] : "ทุกชนิดอุปกรณ์"}</span> <ChevronDown className="ml-auto size-3.5 shrink-0" aria-hidden="true" />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className={cn(menuCls, "w-[240px]")}>
-          <DropdownMenuItem className={optCls(!kind)} onClick={() => set({ k: null })}>
-            ทุกชนิดอุปกรณ์
-          </DropdownMenuItem>
-          {(Object.keys(DEVICE_KIND_LABEL) as BandwidthDeviceKind[]).map((k) => (
-            <DropdownMenuItem key={k} className={optCls(k === kind)} onClick={() => set({ k })}>
-              {DEVICE_KIND_LABEL[k]}
             </DropdownMenuItem>
           ))}
         </DropdownMenuContent>

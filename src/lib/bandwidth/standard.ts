@@ -73,3 +73,12 @@ export function portHint(device: { kind: BandwidthDeviceKind; standard: boolean;
   const row = SWITCH.find(([a, b]) => a <= portNo && portNo <= b);
   return row ? { label: row[2], alt: portNo > 32 ? portNo - 32 : null, surge: row[3] } : null;
 }
+
+/** สรุปชนิดอุปกรณ์ เช่น "Router 1 · Access Switch 2" */
+export function deviceSummary(devices: { kind: BandwidthDeviceKind }[]) {
+  const n = (k: BandwidthDeviceKind) => devices.filter((d) => d.kind === k).length;
+  return (["ROUTER", "ACCESS_SWITCH"] as const)
+    .filter(n)
+    .map((k) => `${DEVICE_KIND_LABEL[k].replace(" (OT Switch)", "")} ${n(k)}`)
+    .join(" · ");
+}

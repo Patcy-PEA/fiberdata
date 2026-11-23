@@ -6,7 +6,6 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { CircuitList } from "@/components/bandwidth/circuit-list";
 import { DeviceFormButton } from "@/components/bandwidth/device-form";
-import { deviceSummary } from "@/components/bandwidth/point-list";
 import { PortBar } from "@/components/bandwidth/port-tone";
 import { ContractStatusBadge } from "@/components/customers/badges";
 import { DetailSkeleton } from "@/components/fiber/skeleton";
@@ -15,7 +14,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth";
 import { loadDeviceFormOptions } from "@/lib/bandwidth/load";
 import { getPoint, type Point } from "@/lib/bandwidth/load-points";
-import { DEVICE_KIND_LABEL } from "@/lib/bandwidth/standard";
+import { DEVICE_KIND_LABEL, deviceSummary } from "@/lib/bandwidth/standard";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "จุด Bandwidth · Fiber Data" };
@@ -178,7 +177,7 @@ async function PointContent({ params }: { params: PageProps<"/bandwidth/[id]">["
           <Devices p={p} />
           <Contracts p={p} />
         </div>
-        <CircuitList rows={p.circuits} filtered={false} title="วงจรที่ต้นทางหรือปลายทางเป็นจุดนี้" />
+        <CircuitList rows={p.circuits} filtered={false} title="วงจรที่ต้นทางหรือปลายทางเป็นจุดนี้" linkRoutes={false} />
       </div>
     </>
   );

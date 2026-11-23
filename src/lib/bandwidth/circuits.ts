@@ -1,6 +1,7 @@
 import { fromDbDate } from "@/lib/billing";
 import { effectivePhaseIndex } from "@/lib/contracts/cores";
 import type { DB, TX } from "@/lib/db";
+import { siteKey } from "@/lib/sites/validate";
 import { circuitKey } from "./validate";
 
 export type Circuit = { key: string; origin: string; destination: string | null; mbps: string | null; circuitCount: number | null };
@@ -45,3 +46,12 @@ export async function contractCircuits(client: TX | DB, contractIds: string[], t
   }
   return out;
 }
+
+/** siteKey ของชื่อหลัก/ชื่ออื่นของสถานที่ → id สถานที่ */
+export async function siteKeyMap(client: TX | DB): Promise<Map<string, string>> {
+  const sites = await client.site.findMany({ select: { id: true, nameKey: true, aliases: { select: { nameKey: true } } } });
+  return new Map(sites.flatMap((s) => [s.nameKey, ...s.aliases.map((a) => a.nameKey)].map((k) => [k, s.id] as const)));
+}
+
+/** จุด (สถานที่) ของวงจร: ต้นทาง ถ้าไม่ตรงสถานที่ใดใช้ปลายทาง; ไม่ตรงเลย = undefined */
+export const pointIdFor = (m: Map<string, string>, origin: string, destination: string | null) => m.get(siteKey(origin)) ?? (destination ? m.get(siteKey(destination)) : undefined);

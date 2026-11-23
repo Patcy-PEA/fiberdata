@@ -4,6 +4,7 @@ import { D, fromDbDate } from "@/lib/billing";
 import { effectivePhaseIndex } from "@/lib/contracts/cores";
 import type { RegionRef } from "@/lib/customers/compute";
 import { db } from "@/lib/db";
+import { pointIdFor, siteKeyMap } from "./circuits";
 import type { ContractPort } from "./load";
 import { circuitKey } from "./validate";
 
@@ -25,6 +26,8 @@ export type CircuitRow = {
   monthly: string;
   /** port ที่กำหนดให้วงจรนี้แล้ว (จากหน้าอุปกรณ์) */
   ports: ContractPort[];
+  /** จุด (สถานที่) ของวงจรสำหรับลิงก์ไป /bandwidth/[id] — null = ไม่ตรงสถานที่ใดในระบบ */
+  pointId: string | null;
 };
 
 export type CircuitQuery = { q?: string; region?: string; contract?: string };
@@ -75,6 +78,7 @@ export async function listCircuits(query: CircuitQuery): Promise<CircuitRow[]> {
     portsOf.set(k, [...(portsOf.get(k) ?? []), { deviceId: p.device.id, deviceName: p.device.name, siteName: p.device.site.name, portNo: p.portNo }]);
   }
 
+  const siteMap = await siteKeyMap(db);
   const rows: CircuitRow[] = [];
   for (const k of contracts) {
     const phases = (k.revisions[0]?.phases ?? []).map((p) => ({ ...p, effectiveStart: p.effectiveStart ? fromDbDate(p.effectiveStart) : "0000-01-01", effectiveEnd: p.effectiveEnd ? fromDbDate(p.effectiveEnd) : "9999-12-31" }));
@@ -92,6 +96,7 @@ export async function listCircuits(query: CircuitQuery): Promise<CircuitRow[]> {
         circuitCount: l.circuitCount,
         monthly: D(l.monthlyAmount.toString()).toFixed(2),
         ports: portsOf.get(`${k.id}|${circuitKey(l.origin, l.destination)}`) ?? [],
+        pointId: pointIdFor(siteMap, l.origin, l.destination) ?? null,
       });
     }
   }

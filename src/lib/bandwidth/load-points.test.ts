@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deviceSummary } from "@/components/bandwidth/point-list";
+import { deviceSummary } from "./standard";
 
 describe("deviceSummary", () => {
   it("นับตามชนิดอุปกรณ์", () => {

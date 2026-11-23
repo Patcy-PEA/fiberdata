@@ -28,8 +28,6 @@ export type Point = {
   circuits: CircuitRow[];
 };
 
-export type PointQuery = { q?: string; region?: string; kind?: string; contract?: string };
-
 async function loadAllPoints(contract?: string): Promise<Point[]> {
   const [sites, circuits] = await Promise.all([
     db.site.findMany({
@@ -99,25 +97,6 @@ async function loadAllPoints(contract?: string): Promise<Point[]> {
     });
   }
   return points.sort((a, b) => (a.region?.index ?? 99) - (b.region?.index ?? 99) || byThai(a.name, b.name));
-}
-
-export async function listPoints(query: PointQuery) {
-  const [all, regions, contract] = await Promise.all([
-    loadAllPoints(query.contract),
-    db.region.findMany({ orderBy: { sortOrder: "asc" }, select: { code: true, office: true, sortOrder: true } }),
-    query.contract ? db.contract.findUnique({ where: { id: query.contract }, select: { id: true, contractNo: true } }) : null,
-  ]);
-  const q = query.q?.trim().toLowerCase();
-  const items = all
-    .filter((p) => !query.region || p.region?.code === query.region)
-    .filter((p) => !query.kind || p.devices.some((d) => d.kind === query.kind))
-    .filter((p) => !query.contract || p.contracts.some((c) => c.id === query.contract))
-    .filter(
-      (p) =>
-        !q ||
-        [p.name, p.province ?? "", ...p.devices.map((d) => d.name), ...p.contracts.flatMap((c) => [c.contractNo, c.companyName])].some((s) => s.toLowerCase().includes(q)),
-    );
-  return { items, regions: regions.map((r) => ({ code: r.code, office: r.office, index: r.sortOrder })), contract };
 }
 
 export async function getPoint(id: string): Promise<Point | null> {

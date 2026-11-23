@@ -58,7 +58,7 @@ function DeviceForm({ deviceId, initial, options, onDone }: { deviceId?: string;
 
   return (
     <form onSubmit={keepValues(formAction)} noValidate className="flex min-h-0 flex-1 flex-col">
-      <div className={panelBody}>
+      <div className={cn(panelBody, "[&>*]:shrink-0")}>
         <FormMessage message={state.message} />
         <Field id="siteId" label="สถานที่ติดตั้ง" required error={e.siteId}>
           <select {...fieldProps("siteId", e.siteId)} defaultValue={initial?.siteId ?? ""} required className={cn(inputCls, "h-11 pr-8")}>
@@ -77,7 +77,7 @@ function DeviceForm({ deviceId, initial, options, onDone }: { deviceId?: string;
           <legend className="mb-2 text-sm font-medium">
             ชนิดอุปกรณ์ <span className="text-danger" aria-hidden="true">*</span>
           </legend>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid gap-2">
             {(Object.keys(DEVICE_KIND_LABEL) as BandwidthDeviceKind[]).map((k) => (
               <label key={k} className={choice}>
                 <input type="radio" name="kind" value={k} checked={kind === k} onChange={() => pickKind(k)} className="accent-primary" />

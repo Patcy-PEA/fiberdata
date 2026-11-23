@@ -29,6 +29,8 @@
 | UI `/bandwidth`, `/bandwidth/[id]` + ลิงก์ port ในหน้าสัญญา | done | commit c658ef6 |
 | แสดงอุปกรณ์ Bandwidth ในหน้าสถานที่ `/sites/[id]` | done | การ์ด `SiteDevicesCard` + `loadSiteDevices` (ตรวจใน prod build แล้ว; commit แยกต่อจาก docs) |
 | ตรวจ layout มือถือของตาราง port | done | ตรวจที่ความกว้าง 284px: 1 คอลัมน์ ไม่มี overflow แนวนอน (หน้าอุปกรณ์ + หน้าสถานที่) |
+| รายการ "วงจรตามสัญญา" ในหน้า `/bandwidth` (ต้นทาง–ปลายทาง/จุดเดียว, Mbps, บาท/เดือน, port ที่กำหนดแล้ว) | done | ผู้ใช้แจ้งว่าหน้า Bandwidth ไม่เห็นรายละเอียดเส้นทางในสัญญา; `listCircuits` + `CircuitList`; branch `feat/bandwidth-circuits-form`; ตรวจแล้ว 27 วงจรจากสัญญาจริง |
+| แก้ฟอร์ม "เพิ่มอุปกรณ์" ข้อความซ้อนกัน | done | สาเหตุ: ลูกของแผงเลื่อน (flex-col + overflow) ถูกบีบความสูง; แก้ด้วย `[&>*]:shrink-0` ในฟอร์มอุปกรณ์และแผง port; ชนิดอุปกรณ์เรียง 1 คอลัมน์ |
 | ออกแบบบน Superdesign canvas | todo | ข้ามในรอบแรก ใช้ layout หน้า Fiber/Sites |
 
 ## C. เก็บโค้ดขึ้น remote

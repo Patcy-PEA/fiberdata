@@ -12,6 +12,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 **กติกา:** ก่อนเริ่มงานอ่านส่วนนี้และ `docs/PLAN.md`; ก่อนจบทุกครั้ง (และก่อน commit) อัปเดตทั้งสองที่ — สถานะงานใน PLAN.md, ข้อควรรู้/การตัดสินใจใหม่ที่นี่
 commit message ภาษาไทย ละเอียดพอให้ session ถัดไปทำต่อได้ (ทำอะไร/ทำไม/ผู้ใช้ตัดสินอะไร/ข้อควรรู้/ที่ยังไม่ทำ), แยก commit ต่อขั้น, commit เมื่อผู้ใช้สั่งเท่านั้น, ไม่แตะไฟล์ที่ session อื่นแก้ค้างอยู่
+**Branch:** ทุกครั้งที่แก้ฟีเจอร์ให้แตก branch ใหม่จาก `main` (`feat/<หน้า>-<เรื่อง>`, `fix/…`, `docs/…`) commit/push บน branch แล้วเปิด PR เข้า `main` ห้าม commit ฟีเจอร์ตรงบน `main`; โฟลเดอร์ใช้ร่วมหลาย session ห้าม `git switch` ในโฟลเดอร์หลัก ให้ใช้ `git worktree add ../Fiberdata-<ชื่อ> -b <branch> main` (รายละเอียดใน `docs/PLAN.md`)
 
 ### สถานะปัจจุบัน (2026-11-23)
 - Dashboard, คู่สัญญา, สัญญา, Fiber optic, สถานที่, Bandwidth: ใช้งานได้ (รายละเอียดและประวัติใน `docs/PLAN.md`)

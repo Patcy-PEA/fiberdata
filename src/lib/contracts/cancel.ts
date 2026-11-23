@@ -1,5 +1,6 @@
 import { fromDbDate } from "@/lib/billing";
 import type { TX } from "@/lib/db";
+import { releaseDuctsTx } from "@/lib/ducts/contract";
 import { replanLatestCoresTx } from "./save";
 
 /**
@@ -20,6 +21,7 @@ async function releaseCoresTx(tx: TX, contractId: string) {
   await tx.coreLossRecord.deleteMany({ where: { coreAssignmentId: { in: placeholders } } });
   await tx.coreAssignment.deleteMany({ where: { id: { in: placeholders } } });
   const freed = await tx.coreAssignment.updateMany({ where: owned, data: { serviceLineItemId: null, status: "FREE" } });
+  await releaseDuctsTx(tx, contractId);
   await tx.contract.update({ where: { id: contractId }, data: { coresReleasedAt: new Date() } });
   return freed.count + placeholders.length;
 }

@@ -387,6 +387,7 @@ export function ContractForm(props: Props) {
                     pathPrefix={`phases.${pi}.lines`}
                     errors={phaseErrors(pi)}
                     segments={options.segments}
+                    ductRoutes={options.ductRoutes}
                     points={options.points}
                     customers={customers}
                     mainCustomerId={mainCustomerId}

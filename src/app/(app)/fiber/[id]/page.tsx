@@ -21,7 +21,7 @@ import { getSegment, type ContractUse, type SegmentDetail } from "@/lib/fiber/lo
 import { formatDateTimeBE } from "@/lib/format";
 import { siteIdsByName } from "@/lib/sites/load";
 import { cn } from "@/lib/utils";
-import { deleteSegment } from "../actions";
+import { attachSegmentFile, deleteSegment, deleteSegmentFile, updateSegmentFile } from "../actions";
 
 export const metadata: Metadata = { title: "เส้นทาง · Fiber Data" };
 
@@ -217,7 +217,12 @@ async function SegmentContent({ params }: { params: PageProps<"/fiber/[id]">["pa
                 <LineCoresPanel segmentId={s.id} lines={s.lines} cells={s.cells} canAssign={isTech || isKbt} />
               </div>
             </section>
-            <SegmentFiles segmentId={s.id} route={route} files={s.files} canEdit={isKbt} />
+            <SegmentFiles
+              route={route}
+              files={s.files}
+              canEdit={isKbt}
+              actions={{ attach: attachSegmentFile.bind(null, s.id), update: updateSegmentFile.bind(null, s.id), remove: deleteSegmentFile.bind(null, s.id) }}
+            />
             <LossHistory segmentId={s.id} route={route} otdr={s.otdr} loss={s.loss} totalCores={s.totalCores} canRecord={isTech || isKbt} />
           </div>
           <div className="flex min-w-0 flex-col gap-5">

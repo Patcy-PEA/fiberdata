@@ -28,6 +28,8 @@ export type LineDraft = {
   /** เก็บไว้แสดงข้อมูลเก่าเท่านั้น — ไม่ใช้คำนวณแล้ว */
   shareRatio: string;
   fiberSegmentId: string;
+  /** จุดท่อของรายการ CONDUIT (ว่าง = จับคู่/สร้างตามชื่อตอนบันทึก) */
+  conduitRouteId: string;
   note: string;
 };
 
@@ -71,6 +73,7 @@ export const emptyLine = (serviceType: ServiceType | "" = ""): LineDraft => ({
   sharedWith: [],
   shareRatio: "",
   fiberSegmentId: "",
+  conduitRouteId: "",
   note: "",
 });
 
@@ -228,6 +231,7 @@ export type ParsedLine = {
   sharedWith: string[];
   shareRatio: string | null;
   fiberSegmentId: string | null;
+  conduitRouteId: string | null;
   note: string | null;
 };
 
@@ -276,7 +280,9 @@ function parseLine(l: LineDraft, i: number, path: string, errors: FieldErrors): 
   else if (NEEDS_KM.includes(t) && !km) err("distanceKm", "ระบุระยะทาง (km)");
   const rate = parseNum(l.rate);
   if (rate === undefined || (rate && rate.lt(0))) err("rate", "อัตราไม่ถูกต้อง");
-  if (ROUTE_TYPES.includes(t) && !l.destination.trim()) err("destination", "ระบุปลายทาง");
+  // ท่อร้อยสายเป็นจุดเดียวได้ (ปลายทางไม่บังคับ)
+  if (ROUTE_TYPES.includes(t) && t !== "CONDUIT" && !l.destination.trim()) err("destination", "ระบุปลายทาง");
+  if (t === "CONDUIT" && qty && !errors[`${path}.quantity`] && (!qty.isInteger() || qty.lt(1))) err("quantity", "จำนวนท่อย่อยเป็นจำนวนเต็ม ≥ 1");
   const circuits = parseNum(l.circuitCount);
   if (circuits === undefined || (circuits && (!circuits.isInteger() || circuits.lt(1)))) err("circuitCount", "จำนวนวงจรเป็นจำนวนเต็ม ≥ 1");
   const cores = parseCoreNumbers(l.coreNumbers);
@@ -309,6 +315,7 @@ function parseLine(l: LineDraft, i: number, path: string, errors: FieldErrors): 
     sharedWith,
     shareRatio: n > 1 ? D(1).dividedBy(n).toDecimalPlaces(6).toString() : null,
     fiberSegmentId: txt(l.fiberSegmentId),
+    conduitRouteId: t === "CONDUIT" ? txt(l.conduitRouteId) : null,
     note: txt(l.note),
   };
 }

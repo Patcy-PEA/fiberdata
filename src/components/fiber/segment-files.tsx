@@ -2,7 +2,7 @@
 
 import { Eye, Paperclip, Pencil, Trash2 } from "lucide-react";
 import { useActionState, useEffect, useState } from "react";
-import { attachSegmentFile, deleteSegmentFile, type FormState, updateSegmentFile } from "@/app/(app)/fiber/actions";
+import type { FormState } from "@/app/(app)/fiber/actions";
 import { ConfirmDelete } from "@/components/customers/confirm-delete";
 import { Field, fieldProps, FormMessage, inputCls } from "@/components/customers/form-bits";
 import { buttonVariants } from "@/components/ui/button";
@@ -14,9 +14,17 @@ import { ACCEPT, docUrl, FILE_HINT, fileActions, fileIconBtn, FileThumb, formatS
 import { FilePreviewModal } from "./file-preview-modal";
 import { keepValues, panelBody, panelFooter, SidePanel } from "./side-panel";
 
-/** ไฟล์เอกสาร/รูปที่เกี่ยวข้องกับเส้นทาง — ทุกคนเปิดดูได้, แนบ/ลบได้เฉพาะ กบท. */
+/**
+ * ไฟล์เอกสาร/รูปที่เกี่ยวข้องกับเส้นทาง/จุด — ทุกคนเปิดดูได้, แนบ/แก้/ลบเฉพาะผู้มีสิทธิ์ (canEdit)
+ * ใช้ร่วมกับหน้า Fiber และท่อร้อยสาย: ส่ง server action ที่ผูกกับรายการนั้นมาทางพร็อพ
+ */
+export type FileActions = {
+  attach: (prev: FormState, fd: FormData) => Promise<FormState>;
+  update: (documentId: string, prev: FormState, fd: FormData) => Promise<FormState>;
+  remove: (documentId: string) => Promise<FormState>;
+};
 
-export function SegmentFiles({ segmentId, route, files, canEdit }: { segmentId: string; route: string; files: SegmentFile[]; canEdit: boolean }) {
+export function SegmentFiles({ route, files, canEdit, actions, subject = "เส้นทาง" }: { route: string; files: SegmentFile[]; canEdit: boolean; actions: FileActions; subject?: string }) {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<SegmentFile | null>(null);
   const [viewing, setViewing] = useState<SegmentFile | null>(null);
@@ -28,7 +36,7 @@ export function SegmentFiles({ segmentId, route, files, canEdit }: { segmentId: 
           <h2 id="files-title" className="text-lg font-semibold">
             ไฟล์แนบ
           </h2>
-          <p className="text-sm text-ink-muted">{files.length ? `${files.length} ไฟล์ · เอกสารและรูปที่เกี่ยวข้อง` : "เอกสารและรูปที่เกี่ยวข้องกับเส้นทาง"}</p>
+          <p className="text-sm text-ink-muted">{files.length ? `${files.length} ไฟล์ · เอกสารและรูปที่เกี่ยวข้อง` : `เอกสารและรูปที่เกี่ยวข้องกับ${subject}`}</p>
         </div>
         {canEdit && (
           <button type="button" onClick={() => setOpen(true)} className={buttonVariants({ variant: "outline" })}>
@@ -60,9 +68,9 @@ export function SegmentFiles({ segmentId, route, files, canEdit }: { segmentId: 
                       <Pencil className="size-4" aria-hidden="true" />
                     </button>
                     <ConfirmDelete
-                      action={deleteSegmentFile.bind(null, segmentId, f.id)}
+                      action={actions.remove.bind(null, f.id)}
                       title="ลบไฟล์แนบ?"
-                      description={`ลบ ${f.title ?? f.fileName} ออกจากเส้นทางนี้ — ประวัติการลบจะถูกบันทึกไว้`}
+                      description={`ลบ ${f.title ?? f.fileName} ออกจาก${subject}นี้ — ประวัติการลบจะถูกบันทึกไว้`}
                       triggerLabel={`ลบไฟล์ ${f.title ?? f.fileName}`}
                       triggerClassName={fileIconBtn}
                       trigger={<Trash2 className="size-4" aria-hidden="true" />}
@@ -89,10 +97,10 @@ export function SegmentFiles({ segmentId, route, files, canEdit }: { segmentId: 
       {canEdit && (
         <>
           <SidePanel open={open} onClose={() => setOpen(false)} eyebrow={route} title="แนบไฟล์">
-            {open && <AttachForm segmentId={segmentId} onDone={() => setOpen(false)} />}
+            {open && <AttachForm attach={actions.attach} onDone={() => setOpen(false)} />}
           </SidePanel>
           <SidePanel open={editing !== null} onClose={() => setEditing(null)} eyebrow={route} title="แก้ไขคำอธิบายไฟล์">
-            {editing && <EditForm key={editing.id} segmentId={segmentId} file={editing} onDone={() => setEditing(null)} />}
+            {editing && <EditForm key={editing.id} update={actions.update} file={editing} onDone={() => setEditing(null)} />}
           </SidePanel>
         </>
       )}
@@ -100,8 +108,8 @@ export function SegmentFiles({ segmentId, route, files, canEdit }: { segmentId: 
   );
 }
 
-function EditForm({ segmentId, file, onDone }: { segmentId: string; file: SegmentFile; onDone: () => void }) {
-  const [state, formAction, pending] = useActionState<FormState, FormData>(updateSegmentFile.bind(null, segmentId, file.id), {});
+function EditForm({ update, file, onDone }: { update: FileActions["update"]; file: SegmentFile; onDone: () => void }) {
+  const [state, formAction, pending] = useActionState<FormState, FormData>(update.bind(null, file.id), {});
   const [title, setTitle] = useState(file.title ?? "");
   const e = state.errors ?? {};
 
@@ -128,10 +136,10 @@ function EditForm({ segmentId, file, onDone }: { segmentId: string; file: Segmen
   );
 }
 
-function AttachForm({ segmentId, onDone }: { segmentId: string; onDone: () => void }) {
+function AttachForm({ attach, onDone }: { attach: FileActions["attach"]; onDone: () => void }) {
   const [state, formAction, pending] = useActionState<FormState, FormData>(async (prev, fd) => {
     try {
-      return await attachSegmentFile(segmentId, prev, fd);
+      return await attach(prev, fd);
     } catch {
       return { message: "อัปโหลดไม่สำเร็จ — ไฟล์อาจใหญ่เกินไป หรือการเชื่อมต่อขัดข้อง" };
     }

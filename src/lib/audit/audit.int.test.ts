@@ -62,7 +62,8 @@ describe.skipIf(!reachable)("audit extension (DB)", () => {
     const c = await db.contract.findFirstOrThrow({ where: { status: "ACTIVE" } });
     const notis = await inRollback(async (tx) => {
       await tx.contract.update({ where: { id: c.id }, data: { status: "CANCELLED" } });
-      return tx.notification.findMany({ where: { type: "CONTRACT_CANCELLED" } });
+      // เฉพาะแจ้งเตือนของสัญญาที่ทดสอบ — ฐานข้อมูล dev อาจมีแจ้งเตือน CONTRACT_CANCELLED จากการใช้งานจริงอยู่แล้ว
+      return tx.notification.findMany({ where: { type: "CONTRACT_CANCELLED", payload: { path: ["contractId"], equals: c.id } } });
     });
     expect(notis).toHaveLength(1);
     expect(notis[0]).toMatchObject({ recipientUnit: "KPR", sendEmail: true });

@@ -88,7 +88,7 @@ export async function listCustomers(query: CustomerQuery, now: Date = new Date()
       region: true,
       _count: { select: { contacts: { where: COORDINATOR_ROLES } } },
       contracts: { include: { region: true, revisions: latestRevisionInclude } },
-      ductBookings: { select: { subDuct: { select: { mainDuct: { select: { route: { select: { region: true } } } } } } } },
+      ductBookings: { select: { route: { select: { region: true } } } },
     },
   });
 
@@ -107,7 +107,7 @@ export async function listCustomers(query: CustomerQuery, now: Date = new Date()
       if (m) monthly.push(m);
     }
     for (const b of c.ductBookings) {
-      const r = b.subDuct.mainDuct.route.region;
+      const r = b.route.region;
       if (r) regions.set(r.code, regionRef(r));
     }
     return {

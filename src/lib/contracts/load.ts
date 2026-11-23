@@ -27,7 +27,7 @@ export async function listContracts(query: ContractQuery, now: Date = new Date()
           },
         },
       },
-      ductBookings: { select: { subDuct: { select: { mainDuct: { select: { route: { select: { region: true } } } } } } } },
+      ductBookings: { select: { route: { select: { region: true } } } },
     },
   });
 
@@ -42,7 +42,7 @@ export async function listContracts(query: ContractQuery, now: Date = new Date()
         if (li.fiberSegment?.region) regions.set(li.fiberSegment.region.code, regionRef(li.fiberSegment.region));
       }
     for (const b of k.ductBookings) {
-      const r = b.subDuct.mainDuct.route.region;
+      const r = b.route.region;
       if (r) regions.set(r.code, regionRef(r));
     }
     const endDate = k.endDate ? fromDbDate(k.endDate) : null;

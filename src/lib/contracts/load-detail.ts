@@ -23,6 +23,8 @@ export type LineItemRow = {
   /** บริษัทที่ใช้ร่วมของแถวนี้ (เรียงตามชื่อ) */
   sharedWith: { id: string; companyName: string }[];
   fiberSegmentId: string | null;
+  /** จุดท่อของรายการ CONDUIT */
+  conduitRouteId?: string | null;
   /** สถานที่ของรายการบริการ SITE (ผูกจากชื่อสถานที่ตอนบันทึกสัญญา) */
   siteId?: string | null;
   note: string | null;
@@ -151,7 +153,7 @@ export async function getContract(id: string, now: Date = new Date()): Promise<C
         },
       },
       documents: { orderBy: { uploadedAt: "desc" }, include: { revision: { select: { revisionNo: true } } } },
-      ductBookings: { select: { subDuct: { select: { mainDuct: { select: { route: { select: { region: true } } } } } } } },
+      ductBookings: { select: { route: { select: { region: true } } } },
     },
   });
   if (!k) return null;
@@ -159,7 +161,7 @@ export async function getContract(id: string, now: Date = new Date()): Promise<C
   const regions = new Map<string, RegionRef>();
   if (k.region) regions.set(k.region.code, regionRef(k.region));
   for (const b of k.ductBookings) {
-    const r = b.subDuct.mainDuct.route.region;
+    const r = b.route.region;
     if (r) regions.set(r.code, regionRef(r));
   }
 
@@ -281,6 +283,7 @@ export async function getContract(id: string, now: Date = new Date()): Promise<C
           shareRatio: str(l.shareRatio),
           sharedWith: l.sharePartners.map((x) => x.customer).sort((a, b) => a.companyName.localeCompare(b.companyName, "th")),
           fiberSegmentId: l.fiberSegmentId,
+          conduitRouteId: l.conduitRouteId,
           siteId: l.siteId,
           note: l.note,
           cores: {

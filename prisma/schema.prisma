@@ -352,6 +352,9 @@ model ServiceLineItem {
   shareRatio     Decimal?      @db.Decimal(9, 6)
   fiberSegmentId String?
   fiberSegment   FiberSegment? @relation(fields: [fiberSegmentId], references: [id])
+  /// จุดท่อของรายการ CONDUIT
+  conduitRouteId String?
+  conduitRoute   ConduitRoute? @relation(fields: [conduitRouteId], references: [id])
   /// สถานที่ของรายการบริการประเภท SITE — ผูกจากชื่อสถานที่ (origin) ตอนบันทึกสัญญา
   siteId         String?
   site           Site?         @relation(fields: [siteId], references: [id])
@@ -361,10 +364,12 @@ model ServiceLineItem {
   costShares      RouteCostShare[]
   siteEquipment   SiteEquipment[]
   sharePartners   LineSharePartner[]
+  ductBookings    DuctBooking[]
 
   @@unique([phaseId, lineNo])
   @@index([serviceType])
   @@index([fiberSegmentId])
+  @@index([conduitRouteId])
   @@index([siteId])
 }
 
@@ -462,18 +467,26 @@ model RouteCostShare {
 
 // ───────────────────────── ท่อร้อยสาย: Route → MainDuct (1-2) → SubDuct (3) → Booking ─────────────────────────
 
+/// จุด/เส้นทางท่อ — destination ว่าง = จุดเดียว
 model ConduitRoute {
-  id          String   @id @default(cuid())
+  id          String    @id @default(cuid())
   origin      String
-  destination String
-  distanceKm  Decimal  @db.Decimal(10, 3)
+  destination String?
+  distanceKm  Decimal   @db.Decimal(10, 3)
   regionId    String?
-  region      Region?  @relation(fields: [regionId], references: [id])
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  region      Region?   @relation(fields: [regionId], references: [id])
+  province    String?
+  district    String?
+  note        String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  /// ลบแล้ว (ซ่อน) — ใช้เมื่อสัญญา/การจองเก่ายังอ้างถึง
+  deletedAt   DateTime?
 
   mainDucts  MainDuct[]
   costShares RouteCostShare[]
+  bookings   DuctBooking[]
+  lineItems  ServiceLineItem[]
 }
 
 model MainDuct {
@@ -499,22 +512,28 @@ model SubDuct {
   @@unique([mainDuctId, subductNo])
 }
 
-/// ท่อย่อยใช้ร่วมกันได้หลายราย (หารเท่ากัน)
+/// ท่อย่อยใช้ร่วมกันได้หลายราย (หารเท่ากัน); subductId ว่าง = รอระบุ (สัญญาขอแล้ว ยังไม่ระบุท่อย่อย)
 model DuctBooking {
-  id         String    @id @default(cuid())
-  subductId  String
-  subDuct    SubDuct   @relation(fields: [subductId], references: [id])
-  customerId String
-  customer   Customer  @relation(fields: [customerId], references: [id])
-  contractId String?
-  contract   Contract? @relation(fields: [contractId], references: [id])
-  startDate  DateTime  @db.Date
-  endDate    DateTime? @db.Date
-  createdAt  DateTime  @default(now())
+  id                String           @id @default(cuid())
+  routeId           String
+  route             ConduitRoute     @relation(fields: [routeId], references: [id])
+  subductId         String?
+  subDuct           SubDuct?         @relation(fields: [subductId], references: [id], onDelete: Restrict)
+  serviceLineItemId String?
+  serviceLineItem   ServiceLineItem? @relation(fields: [serviceLineItemId], references: [id], onDelete: SetNull)
+  customerId        String
+  customer          Customer         @relation(fields: [customerId], references: [id])
+  contractId        String?
+  contract          Contract?        @relation(fields: [contractId], references: [id])
+  startDate         DateTime         @db.Date
+  endDate           DateTime?        @db.Date
+  createdAt         DateTime         @default(now())
 
   documents Document[]
 
   @@index([subductId])
+  @@index([routeId])
+  @@index([serviceLineItemId])
 }
 
 // ───────────────────────── พื้นที่ติดตั้งอุปกรณ์ ─────────────────────────

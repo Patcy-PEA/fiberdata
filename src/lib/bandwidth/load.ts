@@ -1,8 +1,8 @@
 import "server-only";
-import type { AssetOwnerType, BandwidthDeviceKind, BandwidthServiceType, ContractStatus } from "@/generated/prisma/enums";
+import type { AssetOwnerType, BandwidthServiceType, ContractStatus } from "@/generated/prisma/enums";
 import type { RegionRef } from "@/lib/customers/compute";
 import { db } from "@/lib/db";
-import { contractCircuits, type Circuit } from "./circuits";
+import { contractCircuits, pointIdFor, siteKeyMap, type Circuit } from "./circuits";
 import { circuitKey } from "./validate";
 
 const regionRef = (r: { code: string; office: string; sortOrder: number }): RegionRef => ({ code: r.code, office: r.office, index: r.sortOrder });
@@ -10,72 +10,9 @@ const byThai = (a: string, b: string) => a.localeCompare(b, "th", { numeric: tru
 
 export type PortCounts = { total: number; customer: number; pea: number; other: number; free: number };
 
-function countPorts(total: number, ports: { ownerType: AssetOwnerType }[]): PortCounts {
+export function countPorts(total: number, ports: { ownerType: AssetOwnerType }[]): PortCounts {
   const n = (t: AssetOwnerType) => ports.filter((p) => p.ownerType === t).length;
   return { total, customer: n("CUSTOMER"), pea: n("PEA"), other: n("OTHER"), free: Math.max(0, total - ports.length) };
-}
-
-// ───────────── รายการ ─────────────
-
-export type DeviceListItem = {
-  id: string;
-  name: string;
-  kind: BandwidthDeviceKind;
-  site: { id: string; name: string };
-  region: RegionRef | null;
-  province: string | null;
-  counts: PortCounts;
-  customers: string[];
-  contractNos: string[];
-  updatedAt: Date;
-};
-
-export type DeviceQuery = { q?: string; region?: string; kind?: string; contract?: string };
-
-export async function listDevices(query: DeviceQuery) {
-  const [devices, regions, contract] = await Promise.all([
-    db.bandwidthDevice.findMany({
-      select: {
-        id: true,
-        name: true,
-        kind: true,
-        portCount: true,
-        updatedAt: true,
-        site: { select: { id: true, name: true, province: true, region: { select: { code: true, office: true, sortOrder: true } } } },
-        ports: {
-          select: { ownerType: true, ownerName: true, ownerCustomer: { select: { companyName: true } }, contract: { select: { id: true, contractNo: true } }, updatedAt: true },
-        },
-      },
-    }),
-    db.region.findMany({ orderBy: { sortOrder: "asc" }, select: { code: true, office: true, sortOrder: true } }),
-    query.contract ? db.contract.findUnique({ where: { id: query.contract }, select: { id: true, contractNo: true } }) : null,
-  ]);
-  const q = query.q?.trim().toLowerCase();
-  const items: DeviceListItem[] = devices
-    .filter((d) => !query.region || d.site.region?.code === query.region)
-    .filter((d) => !query.kind || d.kind === query.kind)
-    .filter((d) => !query.contract || d.ports.some((p) => p.contract?.id === query.contract))
-    .filter(
-      (d) =>
-        !q ||
-        [d.name, d.site.name, d.site.province ?? "", ...d.ports.flatMap((p) => [p.ownerName ?? "", p.ownerCustomer?.companyName ?? "", p.contract?.contractNo ?? ""])].some((s) =>
-          s.toLowerCase().includes(q),
-        ),
-    )
-    .map((d) => ({
-      id: d.id,
-      name: d.name,
-      kind: d.kind,
-      site: { id: d.site.id, name: d.site.name },
-      region: d.site.region ? regionRef(d.site.region) : null,
-      province: d.site.province,
-      counts: countPorts(d.portCount, d.ports),
-      customers: [...new Set(d.ports.flatMap((p) => (p.ownerCustomer ? [p.ownerCustomer.companyName] : [])))].sort(byThai),
-      contractNos: [...new Set(d.ports.flatMap((p) => (p.contract ? [p.contract.contractNo] : [])))].sort(byThai),
-      updatedAt: new Date(Math.max(d.updatedAt.getTime(), ...d.ports.map((p) => p.updatedAt.getTime()))),
-    }))
-    .sort((a, b) => (a.region?.index ?? 99) - (b.region?.index ?? 99) || byThai(a.site.name, b.site.name) || byThai(a.name, b.name));
-  return { items, regions: regions.map(regionRef), contract };
 }
 
 // ───────────── รายละเอียด ─────────────
@@ -201,3 +138,29 @@ export async function loadSiteDevices(siteId: string) {
   return devices.map((d) => ({ id: d.id, name: d.name, kind: d.kind, counts: countPorts(d.portCount, d.ports) }));
 }
 export type SiteDevice = Awaited<ReturnType<typeof loadSiteDevices>>[number];
+
+// ───────────── ลิงก์จากหน้าสัญญาไปหน้าจุด ─────────────
+
+/** รายการ Bandwidth → id จุด (สถานที่) ของต้นทาง ถ้าไม่ตรงใช้ปลายทาง; ไม่ตรงสถานที่ใด = ไม่มีในผลลัพธ์ */
+export async function loadLinePoints(lines: { id: string; origin: string; destination: string | null }[]): Promise<Record<string, string>> {
+  if (!lines.length) return {};
+  const m = await siteKeyMap(db);
+  return Object.fromEntries(lines.flatMap((l) => { const id = pointIdFor(m, l.origin, l.destination); return id ? [[l.id, id]] : []; }));
+}
+
+// ───────────── หน้ารายการ ─────────────
+
+/** ตัวเลือกตัวกรองเขต + สัญญาที่กรอง (?contract=) */
+export async function loadFilterOptions(contractId?: string) {
+  const [regions, contract] = await Promise.all([
+    db.region.findMany({ orderBy: { sortOrder: "asc" }, select: { code: true, office: true, sortOrder: true } }),
+    contractId ? db.contract.findUnique({ where: { id: contractId }, select: { id: true, contractNo: true } }) : null,
+  ]);
+  return { regions: regions.map(regionRef), contract };
+}
+
+/** จำนวนอุปกรณ์ทั้งระบบ และ port ทั้งหมด/ที่มีผู้ใช้ */
+export async function loadDeviceTotals() {
+  const [devices, ports, used] = await Promise.all([db.bandwidthDevice.count(), db.bandwidthDevice.aggregate({ _sum: { portCount: true } }), db.bandwidthPort.count()]);
+  return { devices, ports: ports._sum.portCount ?? 0, used };
+}

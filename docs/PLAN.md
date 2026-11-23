@@ -55,6 +55,7 @@
 | ย้ายข้อมูลที่ผู้ใช้กรอกแล้ว (Bandwidth, ทรัพย์สิน, ไฟล์แนบ) ไปเครื่องอื่น | todo | ยังไม่มีสคริปต์ — ปัจจุบันใช้ `pg_dump`/`pg_restore` + คัดลอก `storage/` (ระบุใน README) |
 
 ## ข้อควรรู้
+- ฟอร์มแผงข้าง (`panelBody` ใน `components/fiber/side-panel.tsx`) ใช้ `*:shrink-0` — ช่องข้างในห้ามหดในกล่องเลื่อน ไม่งั้นข้อความยาวล้นทับช่องถัดไป (แก้ 2026-11-23, branch `fix/form-panel-shrink`)
 - dev server :3000 ต้อง restart หลัง migrate/generate; ตรวจในเบราว์เซอร์ด้วย prod build `fiberdata-prod` (:3005)
 - `audit.int.test.ts` ข้อ "ยกเลิกสัญญา" fail เพราะ dev DB มี Notification CONTRACT_CANCELLED จริงอยู่ (ไม่เกี่ยวกับ Bandwidth)
 - PostgreSQL portable ค้างได้ (error 487): Stop-Process postmaster แล้ว `pg_ctl start`

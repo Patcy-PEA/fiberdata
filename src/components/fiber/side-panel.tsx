@@ -31,7 +31,8 @@ export function SidePanel({ open, onClose, eyebrow, title, children }: { open: b
   );
 }
 
-export const panelBody = "flex flex-1 flex-col gap-5 overflow-y-auto px-6 py-5";
+// *:shrink-0 — กล่องนี้เลื่อนได้ ช่องข้างในต้องไม่ถูกบีบจนข้อความล้นทับช่องถัดไป
+export const panelBody = "flex flex-1 flex-col gap-5 overflow-y-auto px-6 py-5 *:shrink-0";
 export const panelFooter = "flex justify-end gap-2 border-t border-divider px-6 py-4";
 
 /**

@@ -19,7 +19,8 @@
 | 2026-11-12–16 | หน้า Fiber optic `/fiber`: รายการเส้นทาง, ตาราง core ลงสีตามสถานะ, ระบุเลข core จริง, ผล OTDR/Loss, ไฟล์แนบ, ฟอร์มเส้นทาง | done | ยังไม่ทำ: ประวัติ audit ในหน้ารายละเอียด, แบ่งหน้า |
 | 2026-11-17 | หน้าสถานที่ `/sites`: สถานที่ ทรัพย์สิน/อุปกรณ์ (วันที่ติดตั้ง), ไฟล์บำรุงรักษา, รวมสถานที่ซ้ำ/ชื่ออื่น, ผูกกับรายการ SITE ในสัญญา | done | ผู้ใช้ยืนยันสิทธิ์: กบท.+กบข./กดส. แก้ได้ |
 | 2026-11-23 | หน้า Bandwidth `/bandwidth` (ดูหัวข้อ B) | done | commit 255721b, 15e1832, c658ef6 |
-| – | หน้าท่อร้อยสาย `/ducts`, เอกสาร `/documents`, ผู้ใช้งาน `/users` | todo/ไม่ทราบ | ยังไม่ได้ตรวจสถานะในรอบนี้ (ducts อ้างโดย `serviceHref`) — ตรวจก่อนเริ่ม |
+| 2026-11-23 | หน้าท่อร้อยสาย `/ducts` ระยะที่ 1 (ดูหัวข้อ D) | doing | branch `claude/ducts-page-2a1744` ยังไม่ commit/PR (รอผู้ใช้สั่ง) |
+| – | เอกสาร `/documents`, ผู้ใช้งาน `/users` | todo/ไม่ทราบ | ยังไม่ได้ตรวจสถานะ |
 
 ## B. หน้า Bandwidth
 | ขั้น | สถานะ | หมายเหตุ |
@@ -30,6 +31,16 @@
 | แสดงอุปกรณ์ Bandwidth ในหน้าสถานที่ `/sites/[id]` | done | การ์ด `SiteDevicesCard` + `loadSiteDevices` (ตรวจใน prod build แล้ว; commit แยกต่อจาก docs) |
 | ตรวจ layout มือถือของตาราง port | done | ตรวจที่ความกว้าง 284px: 1 คอลัมน์ ไม่มี overflow แนวนอน (หน้าอุปกรณ์ + หน้าสถานที่) |
 | ออกแบบบน Superdesign canvas | todo | ข้ามในรอบแรก ใช้ layout หน้า Fiber/Sites |
+
+## D. หน้าท่อร้อยสาย (design: `docs/superpowers/specs/2026-11-23-ducts-page-design.md`, plan: `docs/superpowers/plans/2026-11-23-ducts-page.md`)
+| ขั้น | สถานะ | หมายเหตุ |
+|---|---|---|
+| schema + migration `20261123120000_ducts_registry`, `20261123120100_ducts_subduct_fk` | done | ปลายทางไม่บังคับ, `DuctBooking.subductId` null = รอระบุ, `ServiceLineItem.conduitRouteId`, ซ่อนจุดด้วย `deletedAt` |
+| lib/ducts (validate, compute, save, load, contract) + test | done | unit + int (DB จริง rollback) |
+| สัญญา: จับคู่/สร้างจุด, แถวเช่าตามจำนวนท่อย่อย, คืนตอนยกเลิก/ลบ, ฟอร์ม CONDUIT, ลิงก์จากหน้าสัญญา | done | `syncDuctsTx` เรียกหลังบันทึก/แก้ไข/ลบฉบับ/กลับมาใช้งาน; `releaseDuctsTx` ตอนยกเลิก |
+| UI `/ducts`, `/ducts/new`, `/ducts/[id]`, `/ducts/[id]/edit` | done | ตรวจ prod build ผ่าน SSR (curl) — แผง Browser ซ่อนอยู่ จึงยังไม่ได้ดูภาพ/มือถือจริง |
+| **ผู้ใช้ตัดสินใหม่ (หลังทำเสร็จ):** ท่อย่อยไม่มีเลขให้ระบุ — แสดงแค่ เช่าไปกี่ท่อ คงเหลือกี่ท่อ (ตัดคำว่า "รอระบุ" และช่องท่อย่อยรายตัวออกจาก UI) | done | ตาราง SubDuct/MainDuct ยังสร้างอยู่แต่ UI ไม่ใช้เลขท่อย่อย |
+| ระยะถัดไป: จองจากฝั่งเขต, ระยะเวลาจอง, แนบไฟล์ของการจอง (`Document.ductBookingId` มีแล้ว) | todo | schema รองรับแล้ว |
 
 ## C. เก็บโค้ดขึ้น remote
 | ขั้น | สถานะ | หมายเหตุ |

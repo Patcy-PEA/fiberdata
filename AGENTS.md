@@ -16,13 +16,15 @@ commit message ภาษาไทย ละเอียดพอให้ sessio
 
 ### สถานะปัจจุบัน (2026-11-23)
 - Dashboard, คู่สัญญา, สัญญา, Fiber optic, สถานที่, Bandwidth: ใช้งานได้ (รายละเอียดและประวัติใน `docs/PLAN.md`)
-- ยังไม่ได้ตรวจ/ทำ: `/ducts`, `/documents`, `/users`
+- `/ducts` ระยะที่ 1 ทำแล้วบน branch `claude/ducts-page-2a1744` (ยังไม่ commit/PR); ยังไม่ได้ตรวจ/ทำ: `/documents`, `/users`
 - remote: `backup` = `D:\Fiberdata-remote.git` (ใช้ `git push backup main`); `origin` = https://github.com/Patcy-PEA/fiberdata (Private, บัญชี Patcy-PEA) ใช้ `git push`; gh portable อยู่ที่ `%LOCALAPPDATA%\Programs\gh-cli\bin\gh.exe` (ล็อกอินแล้ว)
 
 ### การตัดสินใจของผู้ใช้ที่ต้องคงไว้
 - Bandwidth: ค่าบริการคงสูตร Mbps จริง (Mbps ÷ 2 × อัตรา) ไม่ปัดเป็นขั้น; อุปกรณ์ผูกกับสถานที่; ชื่อ port ตามมาตรฐาน กฟภ. เป็นคำแนะนำบนหน้าจอเท่านั้น ไม่บันทึกเป็นข้อมูล; port ผูกสัญญาด้วย contractId + ต้นทาง/ปลายทาง (ไม่ใช่ serviceLineItemId)
 - สิทธิ์หน้า สถานที่/Bandwidth: กบท. + กบข./กดส. แก้ไขได้ ผู้บริหารดูอย่างเดียว
 - อนุญาต push `data/contracts/*.json` ขึ้น GitHub เฉพาะ repo Private
+
+- ท่อร้อยสาย: ทะเบียนจุดเป็นข้อมูลแยก (ปลายทางว่าง = จุดเดียว, ท่อใหญ่ 1–2, ท่อย่อยละ 3); ระยะ km เก็บที่จุด; เริ่มจากฝั่งสัญญา — รายการ CONDUIT ผูกจุดแล้วสร้างแถวเช่า (`DuctBooking` ไม่มี subductId) ตามจำนวนท่อย่อย; **ท่อย่อยไม่มีเลขให้ระบุ แสดงแค่เช่า/คงเหลือ (ผู้ใช้ตัดสิน)**; ระยะถัดไปจองจากเขต; สิทธิ์ กบท.+กบข./กดส. แก้ได้ ผู้บริหารดูอย่างเดียว
 
 ### ข้อควรรู้เชิงปฏิบัติ
 - หลัง migrate/generate ต้อง restart dev server :3000; ตรวจใน browser ด้วย prod build `fiberdata-prod` (:3005) ห้ามหยุด :3000
@@ -31,6 +33,7 @@ commit message ภาษาไทย ละเอียดพอให้ sessio
 - บันทึกส่งต่อรายหน้าอยู่ใน shared notes folder: `fiber-page.md`, `sites-page.md`, `bandwidth-page.md`
 
 ### บันทึกการทำงาน (ใหม่สุดอยู่บน)
+- 2026-11-23: หน้าท่อร้อยสายระยะที่ 1 (branch `claude/ducts-page-2a1744`, ยังไม่ commit) — schema 2 migration (deploy กับ dev DB ที่ใช้ร่วมแล้ว), `src/lib/ducts/*`, `src/components/ducts/*`, `src/app/(app)/ducts/*`, แก้ `lib/contracts` (validate/save/cancel/load*/view/draft) + ฟอร์มสัญญา; ตัดสินใจเอง: สร้างจุดใหม่จากสัญญาอัตโนมัติ (1 ท่อใหญ่), จำนวนท่อย่อยเกินที่จุดมี = error, เก็บรายการต้องวางแผนผ่าน `syncDuctsTx` (อ่านจาก DB) แทนส่ง needs ผ่านทุกจุดเรียก; ข้อควรรู้: `getCurrentUser` ยังคืน KBT เสมอ จึงทดสอบ UI สิทธิ์ EXEC ในเบราว์เซอร์ไม่ได้ (ตรวจที่ action/หน้าในโค้ด); ค้างตรวจภาพจริง/มือถือเพราะแผง Browser ซ่อน
 - 2026-11-23: แก้ seed ให้ลบข้อมูล Bandwidth ได้ (ก่อนหน้านี้ `db:seed` พังเมื่อมีอุปกรณ์/port) + เขียนขั้นตอนตั้งเครื่องใหม่ใน README; ผู้ใช้ไม่ต้องการข้อมูลตัวอย่างเพิ่ม; ทดสอบบน DB ชั่วคราว ไม่แตะ dev DB — ข้อควรรู้: `db:seed` ล้างทุกตารางยกเว้น AuditLog ห้ามรันบน DB ที่มีข้อมูลจริงที่กรอกแล้ว
 - 2026-11-23: สร้าง repo Private `fiberdata` บน GitHub และ push main (รวม `data/contracts/*.json` ตามที่ผู้ใช้อนุญาต); ต่อไป push ทั้ง `origin` และ `backup`
 - 2026-11-23: เพิ่มการ์ดอุปกรณ์ Bandwidth ในหน้าสถานที่, ตั้ง remote `backup`, สร้าง `docs/PLAN.md` และส่วนนี้

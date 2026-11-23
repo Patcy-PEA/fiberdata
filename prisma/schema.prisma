@@ -117,6 +117,20 @@ enum AssetOwnerType {
   OTHER // อื่น ๆ — กรอกชื่อเอง (ownerName)
 }
 
+/// อุปกรณ์ Bandwidth
+enum BandwidthDeviceKind {
+  ROUTER
+  ACCESS_SWITCH // Access Switch (OT Switch)
+}
+
+/// ประเภทบริการของ port
+enum BandwidthServiceType {
+  L3VPN
+  L2VPN_P2P // L2VPN Point-to-Point
+  L2VPN_MP // L2VPN Multi-Point
+  OTHER // อื่น ๆ (serviceTypeOther)
+}
+
 enum DocumentKind {
   CONTRACT // สัญญา
   ANNEX // ผนวก 1-8 (ดู annexNo)
@@ -209,6 +223,7 @@ model Customer {
   sharePartners     RevisionSharePartner[]
   lineSharePartners LineSharePartner[]
   siteAssets        SiteAsset[]
+  bandwidthPorts    BandwidthPort[]
 }
 
 model CustomerContact {
@@ -257,9 +272,10 @@ model Contract {
   createdAt        DateTime       @default(now())
   updatedAt        DateTime       @updatedAt
 
-  revisions    ContractRevision[]
-  ductBookings DuctBooking[]
-  documents    Document[]
+  revisions      ContractRevision[]
+  ductBookings   DuctBooking[]
+  documents      Document[]
+  bandwidthPorts BandwidthPort[]
 
   @@index([customerId])
   @@index([status, endDate])
@@ -541,10 +557,11 @@ model Site {
   createdAt            DateTime  @default(now())
   updatedAt            DateTime  @updatedAt
 
-  lineItems ServiceLineItem[]
-  assets    SiteAsset[]
-  documents Document[]
-  aliases   SiteAlias[]
+  lineItems        ServiceLineItem[]
+  assets           SiteAsset[]
+  documents        Document[]
+  aliases          SiteAlias[]
+  bandwidthDevices BandwidthDevice[]
 
   @@index([regionId])
 }
@@ -594,6 +611,58 @@ model SiteAsset {
   documents Document[]
 
   @@index([siteId, installedAt])
+}
+
+// ───────────────────────── Bandwidth: อุปกรณ์ → port ─────────────────────────
+
+/// Router / Access Switch ที่ติดตั้งในสถานที่ — port ที่ไม่มีแถว BandwidthPort = ว่าง
+model BandwidthDevice {
+  id        String              @id @default(cuid())
+  siteId    String
+  site      Site                @relation(fields: [siteId], references: [id])
+  kind      BandwidthDeviceKind
+  name      String
+  /// แสดงชื่อการใช้งานแนะนำตามมาตรฐาน กฟภ. (คำแนะนำเท่านั้น ไม่บันทึกเป็นข้อมูล port)
+  standard  Boolean             @default(true)
+  /// Router ที่สำนักงานการไฟฟ้า (ชื่อแนะนำคอลัมน์ขวา) — false = สถานีไฟฟ้า
+  atOffice  Boolean             @default(false)
+  portCount Int
+  note      String?
+  createdBy String
+  createdAt DateTime            @default(now())
+  updatedAt DateTime            @updatedAt
+
+  ports BandwidthPort[]
+
+  @@index([siteId])
+}
+
+/// การใช้งาน port — ผูกสัญญาด้วย contractId + ต้นทาง/ปลายทางของรายการ BANDWIDTH (จับคู่ด้วยชื่อ จึงไม่ต้องย้ายเมื่อมีฉบับแก้ไขใหม่)
+model BandwidthPort {
+  id               String                @id @default(cuid())
+  deviceId         String
+  device           BandwidthDevice       @relation(fields: [deviceId], references: [id])
+  portNo           Int
+  /// PEA = ระบบงานภายใน กฟภ. (ownerName), CUSTOMER = คู่สัญญา (ownerCustomerId, contractId ไม่บังคับ), OTHER = กรอกชื่อเอง
+  ownerType        AssetOwnerType
+  ownerCustomerId  String?
+  ownerCustomer    Customer?             @relation(fields: [ownerCustomerId], references: [id])
+  ownerName        String?
+  contractId       String?
+  contract         Contract?             @relation(fields: [contractId], references: [id])
+  /// วงจรในสัญญา: ต้นทาง / ปลายทาง (จุดเดียว = ไม่มีปลายทาง)
+  lineOrigin       String?
+  lineDestination  String?
+  serviceType      BandwidthServiceType?
+  serviceTypeOther String?
+  note             String?
+  updatedBy        String
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
+
+  @@unique([deviceId, portNo])
+  @@index([contractId])
+  @@index([ownerCustomerId])
 }
 
 // ───────────────────────── ระบบ ─────────────────────────

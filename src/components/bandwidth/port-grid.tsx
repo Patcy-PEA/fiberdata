@@ -172,7 +172,7 @@ function PortPanel({ device, cell, options, freePorts, onDone }: { device: Devic
     );
   }
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto [&>*]:shrink-0">
       {p && (
         <div className="flex flex-col gap-4 border-b border-divider px-6 py-5">
           <PortInfo p={p} />
@@ -245,7 +245,7 @@ function PortForm({ device, cell, options, onDone }: { device: Device; cell: Cel
 
   return (
     <form onSubmit={keepValues(formAction)} noValidate className="flex flex-1 flex-col">
-      <div className="flex flex-col gap-5 px-6 py-5">
+      <div className="flex flex-col gap-5 px-6 py-5 [&>*]:shrink-0">
         <FormMessage message={state.message} />
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-2 text-sm font-medium">

@@ -5,7 +5,8 @@ import { redirect } from "next/navigation";
 import { auditedTransaction } from "@/lib/audit";
 import { getCurrentUser } from "@/lib/auth";
 import { clearPortTx, createDeviceTx, deleteDeviceTx, movePortTx, setPortTx, updateDeviceTx, type Saved } from "@/lib/bandwidth/save";
-import { parseDevice, parsePort, type FieldErrors } from "@/lib/bandwidth/validate";
+import { lineContext } from "@/lib/bandwidth/load-circuits";
+import { parseDevice, parsePort, circuitValue, type FieldErrors } from "@/lib/bandwidth/validate";
 
 /** ผลของ action ที่ใช้กับ useActionState */
 export type FormState = { ok?: boolean; errors?: FieldErrors; message?: string };
@@ -39,7 +40,7 @@ export async function createDevice(_prev: FormState, fd: FormData): Promise<Form
   if (!parsed.ok) return { errors: parsed.errors };
   const result = await auditedTransaction({ ...actor, reason: "เพิ่มอุปกรณ์ Bandwidth" }, (tx) => createDeviceTx(tx, parsed.data, actor.actor)).catch(logged("createDevice"));
   if (!result || !("ok" in result)) return stateOf(result);
-  redirect(`/bandwidth/${result.id}`);
+  redirect(`/bandwidth/devices/${result.id}`);
 }
 
 export async function updateDevice(id: string, _prev: FormState, fd: FormData): Promise<FormState> {
@@ -57,7 +58,7 @@ export async function deleteDevice(id: string): Promise<FormState> {
   if (!actor) return READ_ONLY;
   const result = await auditedTransaction({ ...actor, reason: "ลบอุปกรณ์ Bandwidth" }, (tx) => deleteDeviceTx(tx, id)).catch(logged("deleteDevice"));
   if (!result || !("ok" in result)) return stateOf(result);
-  redirect("/bandwidth");
+  redirect(`/bandwidth/${result.siteId}`);
 }
 
 export async function setPort(deviceId: string, portNo: number, _prev: FormState, fd: FormData): Promise<FormState> {
@@ -83,6 +84,33 @@ export async function movePort(deviceId: string, from: number, _prev: FormState,
   if (!actor) return READ_ONLY;
   const to = Number(fd.get("to"));
   const result = await auditedTransaction({ ...actor, reason: `ย้ายการใช้งาน port ${from} → ${to}` }, (tx) => movePortTx(tx, deviceId, from, to)).catch(logged("movePort"));
+  if (result && "ok" in result) refresh();
+  return stateOf(result);
+}
+
+/**
+ * เพิ่ม/แก้ไข port ของวงจรหนึ่ง ๆ (หน้า /bandwidth/circuits/[lineId]) — ผู้ใช้งานเป็นคู่สัญญาของสัญญานั้น ผูกวงจรนี้เสมอ
+ * isNew = เพิ่มใหม่ (ห้ามทับ port ที่มีผู้ใช้แล้ว)
+ */
+export async function saveCircuitPort(lineId: string, isNew: boolean, _prev: FormState, fd: FormData): Promise<FormState> {
+  const actor = await editor();
+  if (!actor) return READ_ONLY;
+  const line = await lineContext(lineId);
+  if (!line) return { message: "ไม่พบวงจรนี้ อาจถูกแก้ไขสัญญาไปแล้ว" };
+  const deviceId = String(fd.get("deviceId") ?? "");
+  const portNo = Number(fd.get("portNo"));
+  if (!deviceId) return { errors: { deviceId: "เลือกอุปกรณ์" } };
+  if (!Number.isInteger(portNo) || portNo < 1) return { errors: { portNo: "เลือก port" } };
+  fd.set("ownerType", "CUSTOMER");
+  fd.set("ownerCustomerId", line.customerId);
+  fd.set("contractId", line.contractId);
+  fd.set("circuit", circuitValue(line.origin, line.destination));
+  const parsed = parsePort(fd);
+  if (!parsed.ok) return { errors: parsed.errors };
+  const result = await auditedTransaction({ ...actor, reason: `${isNew ? "เพิ่ม" : "แก้ไข"} port ${portNo} ของวงจร` }, async (tx) => {
+    if (isNew && (await tx.bandwidthPort.findUnique({ where: { deviceId_portNo: { deviceId, portNo } }, select: { id: true } }))) return { errors: { portNo: `port ${portNo} มีผู้ใช้งานแล้ว` } };
+    return setPortTx(tx, deviceId, portNo, parsed.data, actor.actor);
+  }).catch(logged("saveCircuitPort"));
   if (result && "ok" in result) refresh();
   return stateOf(result);
 }

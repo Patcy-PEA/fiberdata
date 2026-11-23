@@ -5,7 +5,7 @@ import "dotenv/config";
 import { afterAll, describe, expect, it } from "vitest";
 import { auditedTransaction } from "@/lib/audit";
 import { db, type TX } from "@/lib/db";
-import { createRouteTx, deleteRouteTx, updateRouteTx } from "./save";
+import { attachRouteFileTx, createRouteTx, deleteRouteFileTx, deleteRouteTx, updateRouteFileTx, updateRouteTx } from "./save";
 import type { RouteInput } from "./validate";
 
 class Rollback extends Error {}
@@ -93,6 +93,31 @@ describe.skipIf(!reachable)("ducts save (DB)", () => {
       expect((await tx.conduitRoute.findUniqueOrThrow({ where: { id } })).deletedAt).not.toBeNull();
       expect(await updateRouteTx(tx, id, sample)).toMatchObject({ message: expect.any(String) });
       expect(await deleteRouteTx(tx, id)).toMatchObject({ message: expect.any(String) });
+    });
+  });
+
+  it("ไฟล์แนบ: แนบ/แก้คำอธิบาย/ลบได้; ไฟล์ของจุดอื่นแตะไม่ได้; จุดที่มีไฟล์ถูกซ่อนแทนการลบจริง", async () => {
+    const file = { key: "test/ducts-file.pdf", fileName: "แบบแนวท่อ (ตัวอย่าง).pdf", mimeType: "application/pdf", sizeBytes: 1234 };
+    await rolledBack(async (tx) => {
+      const id = await mk(tx);
+      const other = await mk(tx, { ...sample, origin: "จุดทดสอบ (ตัวอย่าง) อื่น" });
+      const attached = await attachRouteFileTx(tx, id, file, "แบบแนวท่อ", "test-kbt");
+      if (!("ok" in attached)) throw new Error("แนบไม่สำเร็จ");
+      expect(await updateRouteFileTx(tx, id, attached.id, "แบบแนวท่อ ฉบับแก้")).toEqual({ ok: true });
+      expect((await tx.document.findUniqueOrThrow({ where: { id: attached.id } })).title).toBe("แบบแนวท่อ ฉบับแก้");
+      expect(await tx.auditLog.count({ where: { entity: "Document", entityId: attached.id, field: "title" } })).toBe(1);
+      expect(await updateRouteFileTx(tx, other, attached.id, "x")).toMatchObject({ message: expect.any(String) });
+      expect(await deleteRouteFileTx(tx, other, attached.id)).toMatchObject({ message: expect.any(String) });
+
+      expect(await deleteRouteTx(tx, id)).toEqual({ ok: true, hidden: true }); // มีไฟล์แนบ → ซ่อน
+      expect(await attachRouteFileTx(tx, id, { ...file, key: "test/x.pdf" }, null, "test-kbt")).toMatchObject({ message: expect.any(String) }); // จุดที่ซ่อนแล้วแนบไม่ได้
+    });
+    await rolledBack(async (tx) => {
+      const id = await mk(tx);
+      const attached = await attachRouteFileTx(tx, id, file, null, "test-kbt");
+      if (!("ok" in attached)) throw new Error("แนบไม่สำเร็จ");
+      expect(await deleteRouteFileTx(tx, id, attached.id)).toEqual({ ok: true, fileKey: file.key });
+      expect(await deleteRouteTx(tx, id)).toEqual({ ok: true, hidden: false }); // ไฟล์ถูกลบแล้ว ไม่มีอะไรอ้าง → ลบจริง
     });
   });
 });

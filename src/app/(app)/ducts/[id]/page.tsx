@@ -6,6 +6,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { RegionBadge } from "@/components/customers/badges";
 import { DeleteRoute } from "@/components/ducts/delete-route";
+import { SegmentFiles } from "@/components/fiber/segment-files";
 import { RentersList } from "@/components/ducts/renters-list";
 import { SubductBar } from "@/components/ducts/subduct-bar";
 import { CORE_DOT } from "@/components/fiber/core-tone";
@@ -17,7 +18,7 @@ import { countSubducts } from "@/lib/ducts/compute";
 import { loadRoute, type RouteDetail } from "@/lib/ducts/load";
 import { formatKm } from "@/lib/fiber/compute";
 import { cn } from "@/lib/utils";
-import { deleteRoute } from "../actions";
+import { attachRouteFile, deleteRoute, deleteRouteFile, updateRouteFile } from "../actions";
 
 export const metadata: Metadata = { title: "จุดท่อร้อยสาย · Fiber Data" };
 
@@ -117,18 +118,27 @@ async function RouteContent({ params }: { params: PageProps<"/ducts/[id]">["para
       <div className="flex flex-col gap-5">
         <Stats r={r} />
         <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-          <section aria-labelledby="renters-title" className={cn(card, "flex min-w-0 flex-col gap-4 px-5 py-5 sm:px-6")}>
-            <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
-              <div>
-                <h2 id="renters-title" className="text-lg font-semibold">
-                  ผู้เช่าท่อย่อย
-                </h2>
-                <p className="text-sm text-ink-muted">ท่อย่อยไม่มีเลขให้ระบุ — บอกแค่ว่าใครเช่ากี่ท่อย่อย ท่อย่อยใช้ร่วมกันได้หลายราย</p>
+          <div className="flex min-w-0 flex-col gap-5">
+            <section aria-labelledby="renters-title" className={cn(card, "flex min-w-0 flex-col gap-4 px-5 py-5 sm:px-6")}>
+              <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+                <div>
+                  <h2 id="renters-title" className="text-lg font-semibold">
+                    ผู้เช่าท่อย่อย
+                  </h2>
+                  <p className="text-sm text-ink-muted">ท่อย่อยไม่มีเลขให้ระบุ — บอกแค่ว่าใครเช่ากี่ท่อย่อย ท่อย่อยใช้ร่วมกันได้หลายราย</p>
+                </div>
+                <SubductBar counts={counts} className="w-full max-w-48" />
               </div>
-              <SubductBar counts={counts} className="w-full max-w-48" />
-            </div>
-            <RentersList renters={r.renters} />
-          </section>
+              <RentersList renters={r.renters} />
+            </section>
+            <SegmentFiles
+              route={title}
+              files={r.files}
+              canEdit={canEdit}
+              subject="จุดท่อ"
+              actions={{ attach: attachRouteFile.bind(null, r.id), update: updateRouteFile.bind(null, r.id), remove: deleteRouteFile.bind(null, r.id) }}
+            />
+          </div>
           <div className="flex min-w-0 flex-col gap-5">
             <Info r={r} />
             {canEdit && <DeleteRoute action={deleteRoute.bind(null, r.id)} route={title} keepsHistory={r.lineItemCount > 0 || r.bookingCount > 0} />}

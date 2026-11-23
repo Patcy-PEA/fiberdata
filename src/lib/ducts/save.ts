@@ -1,4 +1,5 @@
 import type { TX } from "@/lib/db";
+import type { PendingUpload } from "@/lib/documents/save";
 import { resolveRegionId } from "@/lib/fiber/compute";
 import { ductRouteKey } from "./compute";
 import { SUBDUCTS_PER_MAIN } from "./labels";
@@ -91,7 +92,7 @@ export async function deleteRouteTx(tx: TX, id: string): Promise<Saved<{ hidden:
   const r = await tx.conduitRoute.findFirst({
     where: { id, deletedAt: null },
     select: {
-      _count: { select: { lineItems: true, bookings: true, costShares: true } },
+      _count: { select: { lineItems: true, bookings: true, costShares: true, documents: true } },
       lineItems: {
         select: { phase: { select: { revision: { select: { id: true, contract: { select: { contractNo: true, status: true, revisions: { orderBy: { revisionNo: "desc" }, take: 1, select: { id: true } } } } } } } } },
       },
@@ -103,7 +104,7 @@ export async function deleteRouteTx(tx: TX, id: string): Promise<Saved<{ hidden:
   const active = [...new Set(revs.filter((x) => x.contract.status === "ACTIVE" && x.contract.revisions[0]?.id === x.id).map((x) => x.contract.contractNo))];
   if (active.length) return { message: `ลบไม่ได้ — สัญญาที่ใช้งานอยู่ยังใช้จุดนี้ (${active.join(", ")}) แก้ไขสัญญาให้ไม่ใช้จุดนี้ก่อน` };
 
-  if (r._count.lineItems || r._count.bookings || r._count.costShares) {
+  if (r._count.lineItems || r._count.bookings || r._count.costShares || r._count.documents) {
     await tx.conduitRoute.update({ where: { id }, data: { deletedAt: new Date() } });
     return { ok: true, hidden: true };
   }
@@ -113,4 +114,34 @@ export async function deleteRouteTx(tx: TX, id: string): Promise<Saved<{ hidden:
   }
   await tx.conduitRoute.delete({ where: { id } });
   return { ok: true, hidden: false };
+}
+
+const FILE_MISSING = { message: "ไม่พบไฟล์นี้ อาจถูกลบไปแล้ว" };
+
+/** แนบไฟล์เอกสาร/รูปที่เกี่ยวข้องกับจุดท่อ */
+export async function attachRouteFileTx(tx: TX, routeId: string, file: PendingUpload, title: string | null, uploadedBy: string): Promise<Saved<{ id: string }>> {
+  if (!(await live(tx, routeId))) return MISSING;
+  const doc = await tx.document.create({
+    data: { kind: "OTHER", title, fileKey: file.key, fileName: file.fileName, mimeType: file.mimeType, sizeBytes: file.sizeBytes, uploadedBy, conduitRouteId: routeId },
+    select: { id: true },
+  });
+  return { ok: true, id: doc.id };
+}
+
+/** ลบไฟล์แนบของจุดท่อ — คืน fileKey ให้ผู้เรียกลบไฟล์จริงหลัง commit */
+export async function deleteRouteFileTx(tx: TX, routeId: string, documentId: string): Promise<Saved<{ fileKey: string }>> {
+  if (!(await live(tx, routeId))) return MISSING;
+  const doc = await tx.document.findUnique({ where: { id: documentId }, select: { conduitRouteId: true, fileKey: true } });
+  if (!doc || doc.conduitRouteId !== routeId) return FILE_MISSING;
+  await tx.document.delete({ where: { id: documentId } });
+  return { ok: true, fileKey: doc.fileKey };
+}
+
+/** แก้คำอธิบายของไฟล์แนบ (ไฟล์เองไม่เปลี่ยน) */
+export async function updateRouteFileTx(tx: TX, routeId: string, documentId: string, title: string | null): Promise<Saved> {
+  if (!(await live(tx, routeId))) return MISSING;
+  const doc = await tx.document.findUnique({ where: { id: documentId }, select: { conduitRouteId: true } });
+  if (!doc || doc.conduitRouteId !== routeId) return FILE_MISSING;
+  await tx.document.update({ where: { id: documentId }, data: { title } });
+  return { ok: true };
 }

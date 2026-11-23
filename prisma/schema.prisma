@@ -487,6 +487,7 @@ model ConduitRoute {
   costShares RouteCostShare[]
   bookings   DuctBooking[]
   lineItems  ServiceLineItem[]
+  documents  Document[]
 }
 
 model MainDuct {
@@ -742,6 +743,9 @@ model Document {
   revision       ContractRevision? @relation(fields: [revisionId], references: [id])
   ductBookingId  String?
   ductBooking    DuctBooking?      @relation(fields: [ductBookingId], references: [id])
+  /// ไฟล์แนบของจุดท่อร้อยสาย
+  conduitRouteId String?
+  conduitRoute   ConduitRoute?     @relation(fields: [conduitRouteId], references: [id])
   fiberSegmentId String?
   fiberSegment   FiberSegment?     @relation(fields: [fiberSegmentId], references: [id])
   /// ไฟล์ของสถานที่: siteAssetId ว่าง = เอกสารการบำรุงรักษา, มีค่า = ไฟล์ของทรัพย์สินรายการนั้น
@@ -755,6 +759,7 @@ model Document {
   @@index([contractId])
   @@index([revisionId])
   @@index([fiberSegmentId])
+  @@index([conduitRouteId])
   @@index([siteId])
   @@index([siteAssetId])
 }

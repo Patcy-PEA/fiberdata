@@ -50,6 +50,8 @@ export async function listRoutes(query: DuctQuery): Promise<{ items: RouteListIt
 /** ผู้เช่าของจุด (รวมจำนวนท่อย่อยต่อสัญญา) — ท่อย่อยไม่มีเลขให้ระบุ นับแค่จำนวน */
 export type Renter = { customerId: string; customerName: string; contractId: string | null; contractNo: string | null; count: number };
 
+export type RouteFile = { id: string; title: string | null; fileName: string; mimeType: string | null; sizeBytes: number | null; uploadedAt: Date };
+
 export type RouteDetail = {
   id: string;
   origin: string;
@@ -63,6 +65,7 @@ export type RouteDetail = {
   /** จำนวนท่อใหญ่ (1–2) */
   mainDucts: number;
   renters: Renter[];
+  files: RouteFile[];
   /** รายการบริการในสัญญา (ทุกฉบับ) ที่อ้างถึงจุดนี้ — มี = ลบแล้วซ่อนแทนลบจริง */
   lineItemCount: number;
   bookingCount: number;
@@ -74,6 +77,7 @@ export async function loadRoute(id: string): Promise<RouteDetail | null> {
     include: {
       region: true,
       _count: { select: { lineItems: true, mainDucts: true } },
+      documents: { orderBy: { uploadedAt: "desc" } },
       bookings: { include: { customer: { select: { companyName: true } }, contract: { select: { contractNo: true } } } },
     },
   });
@@ -96,9 +100,10 @@ export async function loadRoute(id: string): Promise<RouteDetail | null> {
     district: r.district,
     note: r.note,
     mainDucts: r._count.mainDucts,
+    files: r.documents.map((d) => ({ id: d.id, title: d.title, fileName: d.fileName, mimeType: d.mimeType, sizeBytes: d.sizeBytes, uploadedAt: d.uploadedAt })),
     renters: [...renters.values()].sort((a, b) => byThai(a.customerName, b.customerName)),
     lineItemCount: r._count.lineItems,
-    bookingCount: r.bookings.length,
+    bookingCount: r.bookings.length + r.documents.length,
   };
 }
 

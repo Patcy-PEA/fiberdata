@@ -18,7 +18,7 @@ const choice =
   "flex min-h-11 cursor-pointer items-center gap-2.5 rounded-control border border-input bg-surface px-3.5 text-sm has-checked:border-brand-purple has-checked:bg-brand-purple-soft has-checked:font-semibold has-checked:text-primary has-focus-visible:ring-2 has-focus-visible:ring-ring";
 
 /** ปุ่ม + แผงฟอร์มอุปกรณ์: ไม่มี deviceId = เพิ่มอุปกรณ์ใหม่ */
-export function DeviceFormButton({ deviceId, initial, options }: { deviceId?: string; initial?: DeviceFormValues; options: DeviceFormOptions }) {
+export function DeviceFormButton({ deviceId, initial, options, defaultSiteId }: { deviceId?: string; initial?: DeviceFormValues; options: DeviceFormOptions; /** เพิ่มอุปกรณ์จากหน้าจุด — เลือกสถานที่ให้ล่วงหน้า */ defaultSiteId?: string }) {
   const [open, setOpen] = useState(false);
   const editing = !!deviceId;
   return (
@@ -27,13 +27,13 @@ export function DeviceFormButton({ deviceId, initial, options }: { deviceId?: st
         {editing ? <Pencil aria-hidden="true" /> : <Plus aria-hidden="true" />} {editing ? "แก้ไขอุปกรณ์" : "เพิ่มอุปกรณ์"}
       </button>
       <SidePanel open={open} onClose={() => setOpen(false)} eyebrow={initial?.name} title={editing ? "แก้ไขอุปกรณ์" : "เพิ่มอุปกรณ์ Bandwidth"}>
-        {open && <DeviceForm deviceId={deviceId} initial={initial} options={options} onDone={() => setOpen(false)} />}
+        {open && <DeviceForm deviceId={deviceId} initial={initial} options={options} defaultSiteId={defaultSiteId} onDone={() => setOpen(false)} />}
       </SidePanel>
     </>
   );
 }
 
-function DeviceForm({ deviceId, initial, options, onDone }: { deviceId?: string; initial?: DeviceFormValues; options: DeviceFormOptions; onDone: () => void }) {
+function DeviceForm({ deviceId, initial, options, defaultSiteId, onDone }: { deviceId?: string; initial?: DeviceFormValues; options: DeviceFormOptions; defaultSiteId?: string; onDone: () => void }) {
   const [state, formAction, pending] = useActionState<FormState, FormData>(deviceId ? updateDevice.bind(null, deviceId) : createDevice, {});
   const e = state.errors ?? {};
   const [kind, setKind] = useState<BandwidthDeviceKind>(initial?.kind ?? "ROUTER");
@@ -61,7 +61,7 @@ function DeviceForm({ deviceId, initial, options, onDone }: { deviceId?: string;
       <div className={cn(panelBody, "[&>*]:shrink-0")}>
         <FormMessage message={state.message} />
         <Field id="siteId" label="สถานที่ติดตั้ง" required error={e.siteId}>
-          <select {...fieldProps("siteId", e.siteId)} defaultValue={initial?.siteId ?? ""} required className={cn(inputCls, "h-11 pr-8")}>
+          <select {...fieldProps("siteId", e.siteId)} defaultValue={initial?.siteId ?? defaultSiteId ?? ""} required className={cn(inputCls, "h-11 pr-8")}>
             <option value="" disabled>
               — เลือกสถานที่ —
             </option>

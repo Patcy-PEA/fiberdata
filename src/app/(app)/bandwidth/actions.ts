@@ -39,7 +39,7 @@ export async function createDevice(_prev: FormState, fd: FormData): Promise<Form
   if (!parsed.ok) return { errors: parsed.errors };
   const result = await auditedTransaction({ ...actor, reason: "เพิ่มอุปกรณ์ Bandwidth" }, (tx) => createDeviceTx(tx, parsed.data, actor.actor)).catch(logged("createDevice"));
   if (!result || !("ok" in result)) return stateOf(result);
-  redirect(`/bandwidth/${result.id}`);
+  redirect(`/bandwidth/devices/${result.id}`);
 }
 
 export async function updateDevice(id: string, _prev: FormState, fd: FormData): Promise<FormState> {
@@ -57,7 +57,7 @@ export async function deleteDevice(id: string): Promise<FormState> {
   if (!actor) return READ_ONLY;
   const result = await auditedTransaction({ ...actor, reason: "ลบอุปกรณ์ Bandwidth" }, (tx) => deleteDeviceTx(tx, id)).catch(logged("deleteDevice"));
   if (!result || !("ok" in result)) return stateOf(result);
-  redirect("/bandwidth");
+  redirect(`/bandwidth/${result.siteId}`);
 }
 
 export async function setPort(deviceId: string, portNo: number, _prev: FormState, fd: FormData): Promise<FormState> {

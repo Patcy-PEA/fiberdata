@@ -92,7 +92,7 @@ function BandwidthPorts({ ports }: { ports: ContractPort[] }) {
   return (
     <p className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-ink-muted">
       {ports.map((p) => (
-        <Link key={`${p.deviceId}-${p.portNo}`} href={`/bandwidth/${p.deviceId}`} className="rounded-sm text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+        <Link key={`${p.deviceId}-${p.portNo}`} href={`/bandwidth/devices/${p.deviceId}`} className="rounded-sm text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
           {p.siteName} · {p.deviceName} port {p.portNo}
         </Link>
       ))}

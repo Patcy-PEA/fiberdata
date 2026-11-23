@@ -10,13 +10,13 @@ const mbpsText = (r: CircuitRow) =>
   r.mbps ? `${Number(r.mbps).toLocaleString("en-US", { maximumFractionDigits: 2 })} Mbps${(r.circuitCount ?? 1) > 1 ? ` × ${r.circuitCount}` : ""}` : "—";
 
 /** วงจร Bandwidth ตามสัญญา (ต้นทาง–ปลายทาง / จุดเดียว) พร้อม port ที่กำหนดแล้ว — วงจรที่ยังไม่มี port มีป้ายเตือน */
-export function CircuitList({ rows, filtered }: { rows: CircuitRow[]; filtered: boolean }) {
+export function CircuitList({ rows, filtered, title = "วงจรตามสัญญา" }: { rows: CircuitRow[]; filtered: boolean; title?: string }) {
   const unassigned = rows.filter((r) => r.ports.length === 0).length;
   return (
     <section aria-labelledby="circuits-title" className={cn(card, "overflow-hidden")}>
       <div className="border-b border-divider px-5 py-4">
         <h2 id="circuits-title" className="text-lg font-semibold">
-          วงจรตามสัญญา
+          {title}
         </h2>
         <p className="text-sm text-ink-muted">
           {rows.length ? `${rows.length} วงจร · ยังไม่กำหนด port ${unassigned} วงจร · จากรายการ Bandwidth ในสัญญา (ระยะที่มีผลปัจจุบัน)` : filtered ? "ไม่พบวงจรตามตัวกรอง" : "ยังไม่มีสัญญาที่มีรายการ Bandwidth"}
@@ -62,7 +62,7 @@ export function CircuitList({ rows, filtered }: { rows: CircuitRow[]; filtered: 
                   {r.ports.length ? (
                     <span className="flex flex-col gap-0.5 text-sm">
                       {r.ports.map((p) => (
-                        <Link key={`${p.deviceId}-${p.portNo}`} href={`/bandwidth/${p.deviceId}`} className="w-fit break-words text-primary underline-offset-4 hover:underline">
+                        <Link key={`${p.deviceId}-${p.portNo}`} href={`/bandwidth/devices/${p.deviceId}`} className="w-fit break-words text-primary underline-offset-4 hover:underline">
                           {p.siteName} · {p.deviceName} port {p.portNo}
                         </Link>
                       ))}

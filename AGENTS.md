@@ -16,7 +16,7 @@ commit message ภาษาไทย ละเอียดพอให้ sessio
 ### สถานะปัจจุบัน (2026-11-23)
 - Dashboard, คู่สัญญา, สัญญา, Fiber optic, สถานที่, Bandwidth: ใช้งานได้ (รายละเอียดและประวัติใน `docs/PLAN.md`)
 - ยังไม่ได้ตรวจ/ทำ: `/ducts`, `/documents`, `/users`
-- remote: `backup` = `D:\Fiberdata-remote.git` (ใช้ `git push backup main`); GitHub ยัง blocked (gh portable อยู่ที่ `%LOCALAPPDATA%\Programs\gh-cli\bin\gh.exe` ยังไม่ล็อกอิน)
+- remote: `backup` = `D:\Fiberdata-remote.git` (ใช้ `git push backup main`); `origin` = https://github.com/Patcy-PEA/fiberdata (Private, บัญชี Patcy-PEA) ใช้ `git push`; gh portable อยู่ที่ `%LOCALAPPDATA%\Programs\gh-cli\bin\gh.exe` (ล็อกอินแล้ว)
 
 ### การตัดสินใจของผู้ใช้ที่ต้องคงไว้
 - Bandwidth: ค่าบริการคงสูตร Mbps จริง (Mbps ÷ 2 × อัตรา) ไม่ปัดเป็นขั้น; อุปกรณ์ผูกกับสถานที่; ชื่อ port ตามมาตรฐาน กฟภ. เป็นคำแนะนำบนหน้าจอเท่านั้น ไม่บันทึกเป็นข้อมูล; port ผูกสัญญาด้วย contractId + ต้นทาง/ปลายทาง (ไม่ใช่ serviceLineItemId)
@@ -30,5 +30,6 @@ commit message ภาษาไทย ละเอียดพอให้ sessio
 - บันทึกส่งต่อรายหน้าอยู่ใน shared notes folder: `fiber-page.md`, `sites-page.md`, `bandwidth-page.md`
 
 ### บันทึกการทำงาน (ใหม่สุดอยู่บน)
+- 2026-11-23: สร้าง repo Private `fiberdata` บน GitHub และ push main (รวม `data/contracts/*.json` ตามที่ผู้ใช้อนุญาต); ต่อไป push ทั้ง `origin` และ `backup`
 - 2026-11-23: เพิ่มการ์ดอุปกรณ์ Bandwidth ในหน้าสถานที่, ตั้ง remote `backup`, สร้าง `docs/PLAN.md` และส่วนนี้
 - 2026-11-23: หน้า Bandwidth เสร็จ (commit 255721b, 15e1832, c658ef6)

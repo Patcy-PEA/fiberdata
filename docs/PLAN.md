@@ -5,7 +5,7 @@
 บันทึกส่งต่อระหว่าง session อยู่ที่ `AGENTS.md` ส่วน "Agent notes" — อัปเดตคู่กับไฟล์นี้ทุกครั้ง
 อ่านก่อนเริ่ม: `CLAUDE.md`, `docs/REQUIREMENTS.md`, `docs/DESIGN.md`; บันทึกส่งต่อของแต่ละหน้าอยู่ใน shared notes folder (`fiber-page.md`, `sites-page.md`, `bandwidth-page.md`)
 
-อัปเดตล่าสุด: 2026-11-23
+อัปเดตล่าสุด: 2026-11-23 (push GitHub แล้ว)
 
 ## A. งานที่ทำแล้ว (ย้อนหลังจาก git — 192 commit ถึง 2026-11-17 ก่อนงาน Bandwidth)
 | ช่วงวันที่ | งาน | สถานะ | หมายเหตุ |
@@ -33,8 +33,8 @@
 | ขั้น | สถานะ | หมายเหตุ |
 |---|---|---|
 | remote ในเครื่อง (bare repo `D:\Fiberdata-remote.git`, ชื่อ remote `backup`) | done | push `main` แล้ว (c658ef6); ครั้งถัดไปใช้ `git push backup main`; ไม่ชนกับ `origin` ของ GitHub |
-| GitHub: ล็อกอิน `gh` (portable `%LOCALAPPDATA%\Programs\gh-cli\bin\gh.exe`) | blocked | รหัส device flow ยังไม่ได้รับการอนุมัติ — ขอรหัสใหม่เมื่อพร้อม |
-| สร้าง repo Private + `git push -u origin main` | blocked | ผู้ใช้อนุญาต push `data/contracts/*.json` ถ้า repo เป็น Private |
+| GitHub: ล็อกอิน `gh` (portable `%LOCALAPPDATA%\Programs\gh-cli\bin\gh.exe`) | done | ล็อกอินบัญชี Patcy-PEA (2026-11-23) ผ่าน device flow; `gh auth setup-git` แล้ว |
+| สร้าง repo Private + `git push -u origin main` | done | https://github.com/Patcy-PEA/fiberdata (PRIVATE); ต่อไปใช้ `git push` (origin) และ `git push backup main` |
 
 ## ข้อควรรู้
 - dev server :3000 ต้อง restart หลัง migrate/generate; ตรวจในเบราว์เซอร์ด้วย prod build `fiberdata-prod` (:3005)

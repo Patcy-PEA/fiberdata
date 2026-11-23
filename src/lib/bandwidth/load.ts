@@ -188,3 +188,16 @@ export async function loadContractPorts(contractId: string): Promise<Record<stri
   for (const p of ports) (out[circuitKey(p.lineOrigin!, p.lineDestination)] ??= []).push({ deviceId: p.device.id, deviceName: p.device.name, siteName: p.device.site.name, portNo: p.portNo });
   return out;
 }
+
+// ───────────── หน้าสถานที่ ─────────────
+
+/** อุปกรณ์ Bandwidth ที่ติดตั้งในสถานที่ + สรุปการใช้ port */
+export async function loadSiteDevices(siteId: string) {
+  const devices = await db.bandwidthDevice.findMany({
+    where: { siteId },
+    orderBy: { createdAt: "asc" },
+    select: { id: true, name: true, kind: true, portCount: true, ports: { select: { ownerType: true } } },
+  });
+  return devices.map((d) => ({ id: d.id, name: d.name, kind: d.kind, counts: countPorts(d.portCount, d.ports) }));
+}
+export type SiteDevice = Awaited<ReturnType<typeof loadSiteDevices>>[number];

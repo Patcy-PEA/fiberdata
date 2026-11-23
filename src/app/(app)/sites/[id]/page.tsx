@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { SiteDevicesCard } from "@/components/bandwidth/site-devices-card";
 import { ContractStatusBadge, RegionBadge } from "@/components/customers/badges";
 import { DetailSkeleton } from "@/components/fiber/skeleton";
 import { PageHeader } from "@/components/shell/page-header";
@@ -13,6 +14,7 @@ import { MaintenanceCard } from "@/components/sites/maintenance-card";
 import { SiteFormButton } from "@/components/sites/site-form";
 import { buttonVariants } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth";
+import { loadSiteDevices } from "@/lib/bandwidth/load";
 import { formatBaht } from "@/lib/billing";
 import { formatDateTimeBE } from "@/lib/format";
 import { getSite, loadSiteFormOptions, type SiteContract, type SiteDetail } from "@/lib/sites/load";
@@ -184,7 +186,7 @@ function SiteInfo({ s }: { s: SiteDetail }) {
 async function SiteContent({ params }: { params: PageProps<"/sites/[id]">["params"] }) {
   await connection();
   const { id } = await params;
-  const [s, user] = await Promise.all([getSite(id), getCurrentUser()]);
+  const [s, user, devices] = await Promise.all([getSite(id), getCurrentUser(), loadSiteDevices(id)]);
   if (!s) notFound();
   // สิทธิ์: กบท. และ กบข./กดส. (เจ้าหน้าที่เขต) แก้ไขได้ ผู้บริหารดูอย่างเดียว
   const canEdit = user.role === "KBT" || user.role === "TECH";
@@ -232,6 +234,7 @@ async function SiteContent({ params }: { params: PageProps<"/sites/[id]">["param
           </div>
           <div className="flex min-w-0 flex-col gap-5">
             <Contracts rows={s.contracts} />
+            <SiteDevicesCard devices={devices} />
             <SiteInfo s={s} />
             {canEdit && <DuplicatesCard siteId={s.id} siteName={s.name} similar={s.similar} others={s.others} />}
           </div>

@@ -62,6 +62,10 @@ export async function deleteContractsTx(tx: TX, contractIds: string[], customerI
     if (freed.length) await tx.subDuct.updateMany({ where: { id: { in: freed } }, data: { status: "FREE" } });
   }
 
+  // port Bandwidth: ลบคู่สัญญาด้วย → port ของคู่สัญญานั้นกลับเป็นว่าง; ลบแค่สัญญา → port ยังเป็นของคู่สัญญา แต่ตัดสัญญา/วงจรออก
+  if (customerId) await tx.bandwidthPort.deleteMany({ where: { ownerCustomerId: customerId } });
+  await tx.bandwidthPort.updateMany({ where: { contractId: { in: contractIds } }, data: { contractId: null, lineOrigin: null, lineDestination: null } });
+
   await tx.revisionSharePartner.deleteMany({ where: { OR: [{ revisionId: { in: revisionIds } }, ...byCustomer({ customerId })] } });
   await tx.lineSharePartner.deleteMany({ where: { OR: [{ lineItemId: { in: lineItemIds } }, ...byCustomer({ customerId })] } });
   await tx.serviceLineItem.deleteMany({ where: { id: { in: lineItemIds } } });

@@ -1,6 +1,5 @@
 "use client";
 
-import { Pencil, Plus } from "lucide-react";
 import Link from "next/link";
 import { useActionState, useEffect, useState } from "react";
 import { clearPort, saveCircuitPort, type FormState } from "@/app/(app)/bandwidth/actions";
@@ -10,124 +9,182 @@ import { keepValues, panelFooter, SidePanel } from "@/components/fiber/side-pane
 import { buttonVariants } from "@/components/ui/button";
 import { SheetClose } from "@/components/ui/sheet";
 import type { BandwidthServiceType } from "@/generated/prisma/enums";
-import type { AssignDevice, CircuitPort } from "@/lib/bandwidth/load-circuits";
-import { SERVICE_TYPE_LABEL, SERVICE_TYPES } from "@/lib/bandwidth/standard";
+import type { AssignDevice, CircuitEnd, CircuitPort } from "@/lib/bandwidth/load-circuits";
+import { DEVICE_KIND_LABEL, SERVICE_TYPE_LABEL, SERVICE_TYPES } from "@/lib/bandwidth/standard";
 import { formatDateTimeBE } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { PORT_CELL, PORT_DOT } from "./port-tone";
 
 const card = "rounded-card border border-border bg-card shadow-card";
 const serviceText = (p: CircuitPort) => (p.serviceType ? (p.serviceType === "OTHER" ? (p.serviceTypeOther ?? "อื่น ๆ") : SERVICE_TYPE_LABEL[p.serviceType]) : null);
 
-type Panel = { mode: "new" } | { mode: "edit"; port: CircuitPort };
+/**
+ * ตาราง port ของอุปกรณ์ (แบบเดียวกับตาราง core ของ Fiber) ในหน้าวงจร:
+ * ช่องเข้ม = วงจรนี้ใช้, ช่องม่วงอ่อน = ผู้ใช้อื่น, ช่องว่าง = ยังว่าง — กดช่องว่างเพื่อกำหนดให้วงจรนี้ กดช่องของวงจรนี้เพื่อแก้ไข/ลบ
+ * อุปกรณ์เริ่มต้น: ที่วงจรนี้ใช้อยู่ → Access Switch ที่จุดของวงจร → Access Switch ตัวแรก (วงจรของคู่สัญญาใช้ Access Switch เป็นหลัก)
+ */
+export function CircuitPorts({ lineId, ends, ports, devices: all, canEdit }: { lineId: string; ends: CircuitEnd[]; ports: CircuitPort[]; devices: AssignDevice[]; canEdit: boolean }) {
+  // อุปกรณ์ที่อยู่ที่ปลายของวงจรนี้เท่านั้น เรียงต้นทางก่อนปลายทาง
+  const devices = ends
+    .flatMap((e) => (e.siteId ? all.filter((d) => d.siteId === e.siteId).map((d) => ({ ...d, role: e.role })) : []))
+    .filter((d, i, a) => a.findIndex((x) => x.id === d.id) === i);
+  const first = devices.find((d) => d.id === ports[0]?.deviceId) ?? devices.find((d) => d.kind === "ACCESS_SWITCH") ?? devices[0];
+  const [deviceId, setDeviceId] = useState(first?.id ?? "");
+  const [openNo, setOpenNo] = useState<number | null>(null);
+  const device = devices.find((d) => d.id === deviceId);
+  const mine = new Map(ports.filter((p) => p.deviceId === deviceId).map((p) => [p.portNo, p]));
+  const others = new Map((device?.ports ?? []).filter((p) => !mine.has(p.portNo)).map((p) => [p.portNo, p]));
+  const cells = device ? Array.from({ length: device.portCount }, (_, i) => i + 1) : [];
+  const free = cells.length - mine.size - others.size;
+  const legend = [
+    ["CUSTOMER", "วงจรนี้", mine.size],
+    ["OTHER", "ผู้ใช้อื่น", others.size],
+    ["FREE", "ว่าง", free],
+  ] as const;
+  const mineOpen = openNo ? mine.get(openNo) : undefined;
+  const otherOpen = openNo ? others.get(openNo) : undefined;
 
-/** port บนอุปกรณ์ที่กำหนดให้วงจรนี้ — เพิ่ม/แก้ไข/ลบ (กบท. และ กบข./กดส.) */
-export function CircuitPorts({ lineId, ports, devices, canEdit }: { lineId: string; ports: CircuitPort[]; devices: AssignDevice[]; canEdit: boolean }) {
-  const [panel, setPanel] = useState<Panel | null>(null);
-  const close = () => setPanel(null);
   return (
-    <section aria-labelledby="ports-title" className={card}>
-      <div className="flex flex-wrap items-center gap-3 border-b border-divider px-5 py-4">
-        <div className="min-w-0 flex-1 basis-56">
-          <h2 id="ports-title" className="text-lg font-semibold">
-            port บนอุปกรณ์ที่ใช้วงจรนี้
-          </h2>
-          <p className="text-sm text-ink-muted">{ports.length ? `${ports.length} port` : "ยังไม่ได้กำหนด port"}</p>
-        </div>
-        {canEdit && (
-          <button type="button" onClick={() => setPanel({ mode: "new" })} disabled={!devices.length} className={buttonVariants({ size: "lg" })}>
-            <Plus aria-hidden="true" /> เพิ่ม port
-          </button>
-        )}
-      </div>
-      {ports.length === 0 ? (
-        <p className="px-5 py-8 text-center text-sm text-ink-muted">
-          {!canEdit || devices.length ? "ยังไม่มี port ที่กำหนดให้วงจรนี้" : "ยังไม่มีอุปกรณ์ในระบบ — กด “เพิ่มอุปกรณ์” ด้านบนก่อน แล้วจึงกำหนด port"}
+    <section aria-labelledby="ports-title" className={cn(card, "min-w-0 px-5 py-5 sm:px-6")}>
+      <h2 id="ports-title" className="text-lg font-semibold">
+        port บนอุปกรณ์
+      </h2>
+      <p className="mb-4 text-sm text-ink-muted">
+        {!device ? "ยังไม่มีอุปกรณ์ที่ปลายของวงจรนี้" : canEdit ? "กด port ว่างเพื่อกำหนดให้วงจรนี้ · กด port ของวงจรนี้เพื่อแก้ไขหรือลบ" : "กด port เพื่อดูผู้ใช้งาน"}
+      </p>
+
+      {!device ? (
+        <p className="rounded-control border border-dashed border-border px-4 py-8 text-center text-sm text-ink-muted">
+          {canEdit ? "กด “เพิ่มอุปกรณ์” ด้านบนก่อน (เลือกติดตั้งที่ต้นทางหรือปลายทาง · ค่าเริ่มต้น Access Switch 48 port) แล้วจึงกำหนด port ให้วงจรนี้" : "ยังไม่มีอุปกรณ์ที่ใช้วงจรนี้"}
         </p>
       ) : (
-        <ul className="divide-y divide-divider">
-          {ports.map((p) => (
-            <li key={`${p.deviceId}-${p.portNo}`} className="flex flex-wrap items-start gap-x-4 gap-y-2 px-5 py-4">
-              <div className="min-w-0 flex-1 basis-56">
-                <Link href={`/bandwidth/devices/${p.deviceId}`} className="font-semibold break-words text-primary underline-offset-4 hover:underline">
-                  {p.siteName} · {p.deviceName} port {p.portNo}
-                </Link>
-                <p className="text-sm text-ink-muted">{[serviceText(p), p.note].filter(Boolean).join(" · ") || "ไม่ระบุ service type"}</p>
-                <p className="text-sm text-ink-subtle">
-                  แก้ไขล่าสุด {formatDateTimeBE(p.updatedAt)} · {p.updatedBy}
-                </p>
-              </div>
-              {canEdit && (
-                <div className="flex gap-2">
-                  <button type="button" onClick={() => setPanel({ mode: "edit", port: p })} className={buttonVariants({ variant: "outline" })}>
-                    <Pencil aria-hidden="true" /> แก้ไข
+        <>
+          <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+            <label htmlFor="device" className="sr-only">
+              อุปกรณ์
+            </label>
+            <select id="device" value={deviceId} onChange={(e) => setDeviceId(e.target.value)} className={cn(inputCls, "h-10 w-auto max-w-full pr-8 text-sm")}>
+              {devices.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.role}: {d.siteName} · {d.name} ({DEVICE_KIND_LABEL[d.kind]})
+                </option>
+              ))}
+            </select>
+            <Link href={`/bandwidth/devices/${device.id}`} className="text-sm font-medium text-primary underline-offset-4 hover:underline">
+              ดูอุปกรณ์นี้
+            </Link>
+            <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-muted">
+              {legend.map(([k, label, n]) => (
+                <li key={k} className="flex items-center gap-1.5">
+                  <span aria-hidden="true" className={cn("size-3 rounded-[4px]", PORT_DOT[k])} />
+                  {label} <span className="font-semibold text-ink tabular-nums">{n}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <ul className="grid grid-cols-[repeat(auto-fill,minmax(56px,1fr))] gap-2" aria-label={`port ทั้ง ${device.portCount} port`}>
+            {cells.map((n) => {
+              const m = mine.get(n);
+              const o = others.get(n);
+              const tone = PORT_CELL[m ? "CUSTOMER" : o ? "OTHER" : "FREE"];
+              const label = m ? `port ${n} — วงจรนี้` : o ? `port ${n} — ${o.owner}${o.contractNo ? ` (${o.contractNo})` : ""}` : `port ${n} — ว่าง`;
+              return (
+                <li key={n}>
+                  <button
+                    type="button"
+                    onClick={() => setOpenNo(n)}
+                    aria-label={label}
+                    title={label}
+                    disabled={!canEdit && !m && !o}
+                    className={cn("flex h-14 w-full items-center justify-center rounded-control border text-base font-semibold tabular-nums outline-none transition-shadow hover:shadow-card-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2", tone)}
+                  >
+                    {n}
                   </button>
-                  <ConfirmDelete
-                    action={() => clearPort(p.deviceId, p.portNo)}
-                    title={`ลบ port ${p.portNo} ออกจากวงจรนี้?`}
-                    description="port จะกลับเป็นว่าง — ประวัติการแก้ไขยังอยู่ใน audit log"
-                    trigger="ลบ"
-                    triggerClassName={buttonVariants({ variant: "outline" })}
-                  />
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
+                </li>
+              );
+            })}
+          </ul>
+        </>
       )}
-      <SidePanel open={panel !== null} onClose={close} eyebrow="port ของวงจร" title={panel?.mode === "edit" ? `แก้ไข port ${panel.port.portNo}` : "เพิ่ม port"}>
-        {panel && <PortForm key={panel.mode === "edit" ? `${panel.port.deviceId}-${panel.port.portNo}` : "new"} lineId={lineId} panel={panel} devices={devices} onDone={close} />}
+
+      {ports.length > 0 && (
+        <div className="mt-5 border-t border-divider pt-4">
+          <p className="mb-2 text-sm font-medium">port ที่วงจรนี้ใช้ ({ports.length})</p>
+          <ul className="flex flex-col gap-1 text-sm">
+            {ports.map((p) => (
+              <li key={`${p.deviceId}-${p.portNo}`}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDeviceId(p.deviceId);
+                    setOpenNo(p.portNo);
+                  }}
+                  className="text-left break-words text-primary underline-offset-4 hover:underline"
+                >
+                  {p.siteName} · {p.deviceName} port {p.portNo}
+                </button>
+                <span className="text-ink-muted">{[serviceText(p), p.note].filter(Boolean).length ? ` — ${[serviceText(p), p.note].filter(Boolean).join(" · ")}` : ""}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <SidePanel open={openNo !== null && !!device} onClose={() => setOpenNo(null)} eyebrow={device ? `${device.siteName} · ${device.name}` : undefined} title={openNo ? `port ${openNo}` : "port"}>
+        {openNo && device && otherOpen && (
+          <div className="flex flex-1 flex-col">
+            <div className="flex flex-col gap-2 px-6 py-5">
+              <p className="text-sm text-ink-muted">port นี้มีผู้ใช้งานอื่น</p>
+              <p className="font-medium break-words">{otherOpen.owner}</p>
+              {otherOpen.contractNo && <p className="text-sm text-ink-muted">สัญญา {otherOpen.contractNo}</p>}
+              <Link href={`/bandwidth/devices/${device.id}`} className="mt-2 w-fit text-sm font-medium text-primary underline-offset-4 hover:underline">
+                จัดการที่หน้าอุปกรณ์
+              </Link>
+            </div>
+            <div className={cn(panelFooter, "mt-auto")}>
+              <SheetClose className={buttonVariants({ variant: "outline", size: "lg" })}>ปิด</SheetClose>
+            </div>
+          </div>
+        )}
+        {openNo && device && !otherOpen && (
+          <PortForm key={`${device.id}-${openNo}`} lineId={lineId} device={device} portNo={openNo} port={mineOpen ?? null} canEdit={canEdit} onDone={() => setOpenNo(null)} />
+        )}
       </SidePanel>
     </section>
   );
 }
 
-function PortForm({ lineId, panel, devices, onDone }: { lineId: string; panel: Panel; devices: AssignDevice[]; onDone: () => void }) {
-  const p = panel.mode === "edit" ? panel.port : null;
+function PortForm({ lineId, device, portNo, port: p, canEdit, onDone }: { lineId: string; device: AssignDevice; portNo: number; port: CircuitPort | null; canEdit: boolean; onDone: () => void }) {
   const [state, formAction, pending] = useActionState<FormState, FormData>(saveCircuitPort.bind(null, lineId, !p), {});
   const e = state.errors ?? {};
-  const [deviceId, setDeviceId] = useState(p?.deviceId ?? devices[0]?.id ?? "");
   const [serviceType, setServiceType] = useState<BandwidthServiceType | "">(p?.serviceType ?? "");
-  const device = devices.find((d) => d.id === deviceId);
-  const free = device ? Array.from({ length: device.portCount }, (_, i) => i + 1).filter((n) => !device.used.includes(n)) : [];
 
   useEffect(() => {
     if (state.ok) onDone();
   }, [state, onDone]);
 
+  if (!canEdit) {
+    return (
+      <div className="flex flex-1 flex-col">
+        <div className="flex flex-col gap-2 px-6 py-5">
+          <p className="text-sm text-ink-muted">{p ? "วงจรนี้ใช้ port นี้" : "port ว่าง"}</p>
+          {p && <p>{[serviceText(p), p.note].filter(Boolean).join(" · ") || "ไม่ระบุ service type"}</p>}
+        </div>
+        <div className={cn(panelFooter, "mt-auto")}>
+          <SheetClose className={buttonVariants({ variant: "outline", size: "lg" })}>ปิด</SheetClose>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <form onSubmit={keepValues(formAction)} noValidate className="flex min-h-0 flex-1 flex-col overflow-y-auto">
       <div className="flex flex-col gap-5 px-6 py-5 [&>*]:shrink-0">
         <FormMessage message={state.message} />
-        {p ? (
-          <>
-            <input type="hidden" name="deviceId" value={p.deviceId} />
-            <input type="hidden" name="portNo" value={p.portNo} />
-            <p className="font-medium break-words">
-              {p.siteName} · {p.deviceName} port {p.portNo}
-            </p>
-          </>
-        ) : (
-          <>
-            <Field id="deviceId" label="อุปกรณ์" required error={e.deviceId}>
-              <select {...fieldProps("deviceId", e.deviceId)} value={deviceId} onChange={(x) => setDeviceId(x.target.value)} className={cn(inputCls, "h-11 pr-8")}>
-                {devices.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.siteName} · {d.name}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field id="portNo" label="port" required hint={free.length ? `ว่าง ${free.length} port` : "อุปกรณ์นี้ไม่มี port ว่าง"} error={e.portNo}>
-              <select {...fieldProps("portNo", e.portNo)} key={deviceId} defaultValue={free[0]} disabled={!free.length} className={cn(inputCls, "h-11 pr-8 disabled:opacity-60")}>
-                {free.map((n) => (
-                  <option key={n} value={n}>
-                    port {n}
-                  </option>
-                ))}
-              </select>
-            </Field>
-          </>
-        )}
+        <input type="hidden" name="deviceId" value={device.id} />
+        <input type="hidden" name="portNo" value={portNo} />
+        <p className="text-sm text-ink-muted">{p ? "แก้ไขการใช้งาน port นี้ของวงจร" : "กำหนด port นี้ให้วงจรนี้ (ผู้ใช้งาน = คู่สัญญาของสัญญา)"}</p>
+        {e.portNo && <p className="text-sm text-danger">{e.portNo}</p>}
         <Field id="serviceType" label="Service type" error={e.serviceType}>
           <select {...fieldProps("serviceType", e.serviceType)} value={serviceType} onChange={(x) => setServiceType(x.target.value as BandwidthServiceType | "")} className={cn(inputCls, "h-11 pr-8")}>
             <option value="">— ไม่ระบุ —</option>
@@ -146,10 +203,24 @@ function PortForm({ lineId, panel, devices, onDone }: { lineId: string; panel: P
         <Field id="note" label="หมายเหตุ" error={e.note}>
           <textarea {...fieldProps("note", e.note)} defaultValue={p?.note ?? ""} rows={2} maxLength={500} className={cn(inputCls, "min-h-20 py-2.5 leading-relaxed")} />
         </Field>
+        {p && <p className="text-sm text-ink-subtle">แก้ไขล่าสุด {formatDateTimeBE(p.updatedAt)} · {p.updatedBy}</p>}
       </div>
       <div className={cn(panelFooter, "mt-auto")}>
+        {p && (
+          <ConfirmDelete
+            action={async () => {
+              const r = await clearPort(device.id, portNo);
+              if (r.ok) onDone();
+              return r;
+            }}
+            title={`ลบ port ${portNo} ออกจากวงจรนี้?`}
+            description="port จะกลับเป็นว่าง — ประวัติการแก้ไขยังอยู่ใน audit log"
+            trigger="ลบ"
+            triggerClassName={buttonVariants({ variant: "outline", size: "lg" })}
+          />
+        )}
         <SheetClose className={buttonVariants({ variant: "outline", size: "lg" })}>ยกเลิก</SheetClose>
-        <button type="submit" disabled={pending || (!p && !free.length)} className={buttonVariants({ size: "lg" })}>
+        <button type="submit" disabled={pending} className={buttonVariants({ size: "lg" })}>
           {pending ? "กำลังบันทึก…" : "บันทึก"}
         </button>
       </div>

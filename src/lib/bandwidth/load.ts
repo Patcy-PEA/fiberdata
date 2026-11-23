@@ -3,6 +3,7 @@ import type { AssetOwnerType, BandwidthServiceType, ContractStatus } from "@/gen
 import type { RegionRef } from "@/lib/customers/compute";
 import { db } from "@/lib/db";
 import { contractCircuits, type Circuit } from "./circuits";
+import { siteKey } from "@/lib/sites/validate";
 import { circuitKey } from "./validate";
 
 const regionRef = (r: { code: string; office: string; sortOrder: number }): RegionRef => ({ code: r.code, office: r.office, index: r.sortOrder });
@@ -138,3 +139,18 @@ export async function loadSiteDevices(siteId: string) {
   return devices.map((d) => ({ id: d.id, name: d.name, kind: d.kind, counts: countPorts(d.portCount, d.ports) }));
 }
 export type SiteDevice = Awaited<ReturnType<typeof loadSiteDevices>>[number];
+
+// ───────────── ลิงก์จากหน้าสัญญาไปหน้าจุด ─────────────
+
+/** รายการ Bandwidth → id จุด (สถานที่) ของต้นทาง ถ้าไม่ตรงใช้ปลายทาง; ไม่ตรงสถานที่ใด = ไม่มีในผลลัพธ์ */
+export async function loadLinePoints(lines: { id: string; origin: string; destination: string | null }[]): Promise<Record<string, string>> {
+  if (!lines.length) return {};
+  const sites = await db.site.findMany({ select: { id: true, nameKey: true, aliases: { select: { nameKey: true } } } });
+  const siteByKey = new Map(sites.flatMap((s) => [s.nameKey, ...s.aliases.map((a) => a.nameKey)].map((k) => [k, s.id] as const)));
+  const out: Record<string, string> = {};
+  for (const l of lines) {
+    const id = siteByKey.get(siteKey(l.origin)) ?? (l.destination ? siteByKey.get(siteKey(l.destination)) : undefined);
+    if (id) out[l.id] = id;
+  }
+  return out;
+}

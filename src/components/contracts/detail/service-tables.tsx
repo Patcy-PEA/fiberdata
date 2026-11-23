@@ -100,7 +100,7 @@ function BandwidthPorts({ ports }: { ports: ContractPort[] }) {
   );
 }
 
-function ServiceCard({ g, assign, bwPorts }: { g: ServiceGroup; assign?: Record<string, CoreAssignTarget>; bwPorts?: Record<string, ContractPort[]> }) {
+function ServiceCard({ g, assign, bwPorts, bwPoints }: { g: ServiceGroup; assign?: Record<string, CoreAssignTarget>; bwPorts?: Record<string, ContractPort[]>; bwPoints?: Record<string, string> }) {
   const spec = COLS[g.kind];
   const span = spec.cols.length + 1;
   return (
@@ -140,7 +140,7 @@ function ServiceCard({ g, assign, bwPorts }: { g: ServiceGroup; assign?: Record<
                 <td className={cn(td, "pl-4 text-ink-subtle tabular-nums")}>{i + 1}</td>
                 <td className={td}>
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <RouteName l={r.line} href={r.href} />
+                    <RouteName l={r.line} href={g.kind === "BANDWIDTH" && bwPoints?.[r.line.id] ? `/bandwidth/${bwPoints[r.line.id]}` : r.href} />
                     {r.isNew && <span className={cn(pill, "h-5 bg-success/10 px-2 text-success")}>ใหม่</span>}
                   </div>
                   {g.kind === "ROUTE" && (r.line.cores.numbered.length > 0 || r.line.cores.pending > 0) && (
@@ -196,6 +196,7 @@ export function ServiceTables({
   title,
   assign,
   bwPorts,
+  bwPoints,
 }: {
   groups: ServiceGroup[];
   total: string;
@@ -204,12 +205,14 @@ export function ServiceTables({
   assign?: Record<string, CoreAssignTarget>;
   /** circuitKey(ต้นทาง, ปลายทาง) → port ที่ผูกกับวงจรของสัญญานี้ */
   bwPorts?: Record<string, ContractPort[]>;
+  /** lineItemId → id จุด Bandwidth (สถานที่) ของต้นทาง/ปลายทาง */
+  bwPoints?: Record<string, string>;
 }) {
   const diff = D(total).minus(sum(groups.map((g) => g.subtotal)));
   return (
     <div className="flex min-w-0 flex-col gap-3">
       {groups.map((g) => (
-        <ServiceCard key={g.serviceType} g={g} assign={assign} bwPorts={bwPorts} />
+        <ServiceCard key={g.serviceType} g={g} assign={assign} bwPorts={bwPorts} bwPoints={bwPoints} />
       ))}
       {!diff.isZero() && <p className="px-1 text-sm text-ink-muted tabular-nums">ส่วนต่างตามสัญญา {formatBaht(diff)} บาท</p>}
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-card bg-primary px-5 py-3.5 text-white">

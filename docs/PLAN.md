@@ -2,6 +2,8 @@
 
 อัปเดตทุกครั้งที่สถานะเปลี่ยน — สถานะ: `todo` · `doing` · `done` · `blocked`
 กติกา commit: ข้อความภาษาไทย ละเอียดพอให้ session ถัดไปทำต่อได้ (ทำอะไร/ทำไม/ผู้ใช้ตัดสินอะไร/ข้อควรรู้/ที่ยังไม่ทำ), แยก commit ต่อขั้น, commit เมื่อผู้ใช้สั่งเท่านั้น
+กติกา branch: **ทุกครั้งที่แก้ฟีเจอร์ ให้แตก branch ใหม่เสมอ** ชื่อ `feat/<หน้า>-<เรื่อง>` (แก้บั๊ก `fix/…`, เอกสาร `docs/…`) แยกจาก `main` ล่าสุด, commit บน branch นั้น, push `git push -u origin <branch>` + `backup`, แล้วเปิด PR เข้า `main` — ห้าม commit ฟีเจอร์ตรงบน `main`
+ข้อควรระวัง: โฟลเดอร์ `D:\Fiberdata` ใช้ร่วมกันหลาย session — การ `git switch` เปลี่ยน branch ของทุก session และพา working tree ที่แก้ค้างไปด้วย จึงให้สร้าง branch ผ่าน worktree แยก (`git worktree add ../Fiberdata-<ชื่อ> -b <branch> main`) หรือทำเมื่อไม่มี session อื่นแก้ค้างอยู่เท่านั้น
 บันทึกส่งต่อระหว่าง session อยู่ที่ `AGENTS.md` ส่วน "Agent notes" — อัปเดตคู่กับไฟล์นี้ทุกครั้ง
 อ่านก่อนเริ่ม: `CLAUDE.md`, `docs/REQUIREMENTS.md`, `docs/DESIGN.md`; บันทึกส่งต่อของแต่ละหน้าอยู่ใน shared notes folder (`fiber-page.md`, `sites-page.md`, `bandwidth-page.md`)
 

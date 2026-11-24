@@ -1,7 +1,7 @@
 import type { TX } from "@/lib/db";
 import type { PendingUpload } from "@/lib/documents/save";
 import { resolveRegionId } from "@/lib/fiber/compute";
-import { ductRouteKey } from "./compute";
+import { ductRouteKey, subductCapacity } from "./compute";
 import { SUBDUCTS_PER_MAIN } from "./labels";
 import type { FieldErrors, RouteInput } from "./validate";
 
@@ -71,9 +71,11 @@ export async function updateRouteTx(tx: TX, id: string, d: RouteInput): Promise<
   if ("errors" in loc) return loc;
   if (await duplicateRoute(tx, d, id)) return { errors: duplicateError(d) };
 
-  const mains = await tx.mainDuct.findMany({ where: { routeId: id }, orderBy: { ductNo: "asc" }, select: { id: true, ductNo: true, subDucts: { select: { id: true, _count: { select: { bookings: true } } } } } });
+  // การเช่าไม่ผูกกับท่อย่อยเฉพาะตัว (subductId ว่างเสมอ) จึงนับต่อจุดและเทียบกับความจุใหม่
+  const rented = await tx.ductBooking.count({ where: { routeId: id } });
+  if (rented > subductCapacity(d.mainDucts)) return { errors: { mainDucts: `ลดไม่ได้ — มีการเช่าอยู่ ${rented} ท่อย่อย (จุดนี้เหลือได้ ${subductCapacity(d.mainDucts)})` } };
+  const mains = await tx.mainDuct.findMany({ where: { routeId: id }, orderBy: { ductNo: "asc" }, select: { id: true, ductNo: true, subDucts: { select: { id: true } } } });
   const removing = mains.filter((m) => m.ductNo > d.mainDucts);
-  if (removing.some((m) => m.subDucts.some((s) => s._count.bookings > 0))) return { errors: { mainDucts: "ลดจำนวนท่อใหญ่ไม่ได้ — ท่อใหญ่ที่จะลบมีท่อย่อยที่ระบุผู้ใช้/จองอยู่" } };
 
   await tx.conduitRoute.update({ where: { id }, data: routeData(d, loc.regionId) });
   for (const m of removing) {

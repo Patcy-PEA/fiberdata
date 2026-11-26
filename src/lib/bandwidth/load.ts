@@ -14,6 +14,7 @@ export { countPorts, type PortCounts } from "./count";
 // ───────────── รายละเอียด ─────────────
 
 export type PortRow = {
+  id: string;
   portNo: number;
   ownerType: AssetOwnerType;
   ownerCustomer: { id: string; companyName: string } | null;
@@ -50,6 +51,7 @@ export async function getDevice(id: string) {
       ports: {
         orderBy: { portNo: "asc" },
         select: {
+          id: true,
           portNo: true,
           ownerType: true,
           ownerName: true,

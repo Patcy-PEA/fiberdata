@@ -15,6 +15,7 @@ import { loadDeviceFormOptions } from "@/lib/bandwidth/load";
 import { getCircuit, loadAssignDevices, type CircuitDetail } from "@/lib/bandwidth/load-circuits";
 import { formatBaht } from "@/lib/billing";
 import { formatDmyBE } from "@/lib/format";
+import { loadOpenReservedPorts } from "@/lib/reservations/load";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "วงจร Bandwidth · Fiber Data" };
@@ -80,7 +81,7 @@ async function CircuitContent({ params }: { params: PageProps<"/bandwidth/circui
   if (!c) notFound();
   // สิทธิ์ (ผู้ใช้ยืนยัน): กบท. และ กบข./กดส. แก้ไขได้ ผู้บริหารดูอย่างเดียว
   const canEdit = user.role === "KBT" || user.role === "TECH";
-  const [devices, formOptions] = canEdit ? await Promise.all([loadAssignDevices(), loadDeviceFormOptions()]) : [[], null];
+  const [devices, formOptions, reserved] = canEdit ? await Promise.all([loadAssignDevices(), loadDeviceFormOptions(), loadOpenReservedPorts()]) : [[], null, []];
   const route = c.destination ? `${c.origin} → ${c.destination}` : `${c.origin} (จุดเดียว)`;
   const mbps = c.mbps ? `${Number(c.mbps).toLocaleString("en-US", { maximumFractionDigits: 2 })} Mbps${(c.circuitCount ?? 1) > 1 ? ` × ${c.circuitCount} วงจร` : ""}` : "—";
   const info = [
@@ -126,7 +127,7 @@ async function CircuitContent({ params }: { params: PageProps<"/bandwidth/circui
           </div>
         </dl>
         <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-          <CircuitPorts lineId={id} ends={c.ends} ports={c.ports} devices={devices} canEdit={canEdit} />
+          <CircuitPorts lineId={id} customerId={c.contract.customerId} ends={c.ends} ports={c.ports} devices={devices} reserved={reserved} canEdit={canEdit} />
           <ContractCard c={c} />
         </div>
         <p className="text-sm text-ink-muted">ต้นทาง/ปลายทาง ขนาด และค่าบริการมาจากสัญญา — แก้ไขที่หน้าสัญญา (เปลี่ยนแปลงเป็นฉบับแก้ไขใหม่) หน้านี้จัดการเฉพาะ port บนอุปกรณ์</p>

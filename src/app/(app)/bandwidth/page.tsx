@@ -6,6 +6,7 @@ import { CircuitList, CircuitTotals } from "@/components/bandwidth/circuit-list"
 import { DeviceFilters } from "@/components/bandwidth/device-filters";
 import { DeviceFormButton } from "@/components/bandwidth/device-form";
 import { ListSkeleton } from "@/components/fiber/skeleton";
+import { ReservationsButton } from "@/components/reservations/reservations-button";
 import { navItem } from "@/components/shell/nav";
 import { PageHeader } from "@/components/shell/page-header";
 import { getCurrentUser } from "@/lib/auth";
@@ -54,9 +55,14 @@ export default function BandwidthPage({ searchParams }: PageProps<"/bandwidth">)
         title={item.label}
         description={item.description}
         actions={
-          <Suspense fallback={null}>
-            <AddButton />
-          </Suspense>
+          <>
+            <Suspense fallback={null}>
+              <ReservationsButton kind="BANDWIDTH" />
+            </Suspense>
+            <Suspense fallback={null}>
+              <AddButton />
+            </Suspense>
+          </>
         }
       />
       <Suspense fallback={<ListSkeleton />}>

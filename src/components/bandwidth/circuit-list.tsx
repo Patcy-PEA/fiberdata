@@ -12,16 +12,17 @@ const COLS = "xl:grid xl:grid-cols-[minmax(0,2.2fr)_72px_104px_120px_minmax(0,1.
 const mbpsText = (r: CircuitRow) =>
   r.mbps ? `${Number(r.mbps).toLocaleString("en-US", { maximumFractionDigits: 2 })} Mbps${(r.circuitCount ?? 1) > 1 ? ` × ${r.circuitCount}` : ""}` : "—";
 
-/** ยอดรวมหน้า Bandwidth: วงจรตามสัญญา / ยังไม่กำหนด port / อุปกรณ์ / port ที่ใช้ */
-export function CircuitTotals({ rows, devices }: { rows: CircuitRow[]; devices: { devices: number; ports: number; used: number } }) {
+/** ยอดรวมหน้า Bandwidth: วงจรตามสัญญา / ยังไม่กำหนด port / อุปกรณ์ / port ที่ใช้ / port ที่จอง (แยกจากที่ใช้) */
+export function CircuitTotals({ rows, devices }: { rows: CircuitRow[]; devices: { devices: number; ports: number; used: number; reserved: number } }) {
   const stats = [
     { label: "วงจรตามสัญญา", value: rows.length.toLocaleString("en-US"), unit: "วงจร", dot: "bg-svc-bw" },
     { label: "ยังไม่กำหนด port", value: rows.filter((r) => !r.ports.length).length.toLocaleString("en-US"), unit: "วงจร", dot: "bg-brand-gold" },
     { label: "อุปกรณ์", value: devices.devices.toLocaleString("en-US"), unit: "ตัว", dot: null },
     { label: "port ที่ใช้งาน", value: devices.used.toLocaleString("en-US"), unit: `จาก ${devices.ports.toLocaleString("en-US")} port`, dot: "bg-primary" },
+    { label: "port ที่จองไว้", value: devices.reserved.toLocaleString("en-US"), unit: "port", dot: "bg-brand-purple" },
   ];
   return (
-    <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <dl className="grid grid-cols-2 gap-3 lg:grid-cols-5">
       {stats.map((s) => (
         <div key={s.label} className={cn(card, "px-5 py-4")}>
           <dt className="mb-1 flex items-center gap-2 text-sm text-ink-muted">

@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useEffect, useState, useTransition, type ReactNode } from "react";
 import { clearPort, saveCircuitPort, type FormState } from "@/app/(app)/bandwidth/actions";
+import { bindReservedPort } from "@/app/(app)/reservations/actions";
 import { ConfirmDelete } from "@/components/customers/confirm-delete";
 import { Field, fieldProps, FormMessage, inputCls } from "@/components/customers/form-bits";
 import { keepValues, panelFooter, SidePanel } from "@/components/fiber/side-panel";
@@ -12,6 +13,7 @@ import type { BandwidthServiceType } from "@/generated/prisma/enums";
 import type { AssignDevice, CircuitEnd, CircuitPort } from "@/lib/bandwidth/load-circuits";
 import { DEVICE_KIND_LABEL, SERVICE_TYPE_LABEL, SERVICE_TYPES } from "@/lib/bandwidth/standard";
 import { formatDateTimeBE } from "@/lib/format";
+import type { ReservedPort } from "@/lib/reservations/load";
 import { cn } from "@/lib/utils";
 import { PORT_CELL, PORT_DOT } from "./port-tone";
 
@@ -23,7 +25,25 @@ const serviceText = (p: CircuitPort) => (p.serviceType ? (p.serviceType === "OTH
  * ช่องเข้ม = วงจรนี้ใช้, ช่องม่วงอ่อน = ผู้ใช้อื่น, ช่องว่าง = ยังว่าง — กดช่องว่างเพื่อกำหนดให้วงจรนี้ กดช่องของวงจรนี้เพื่อแก้ไข/ลบ
  * อุปกรณ์เริ่มต้น: ที่วงจรนี้ใช้อยู่ → Access Switch ที่จุดของวงจร → Access Switch ตัวแรก (วงจรของคู่สัญญาใช้ Access Switch เป็นหลัก)
  */
-export function CircuitPorts({ lineId, ends, ports, devices: all, canEdit }: { lineId: string; ends: CircuitEnd[]; ports: CircuitPort[]; devices: AssignDevice[]; canEdit: boolean }) {
+export function CircuitPorts({
+  lineId,
+  customerId,
+  ends,
+  ports,
+  devices: all,
+  reserved,
+  canEdit,
+}: {
+  lineId: string;
+  /** คู่สัญญาของวงจร — การจองของหน่วยงานนี้ขึ้นก่อนและเน้น */
+  customerId: string;
+  ends: CircuitEnd[];
+  ports: CircuitPort[];
+  devices: AssignDevice[];
+  /** port ที่จองไว้และยังไม่ผูกสัญญา (ทุกอุปกรณ์) */
+  reserved: ReservedPort[];
+  canEdit: boolean;
+}) {
   // อุปกรณ์ที่อยู่ที่ปลายของวงจรนี้เท่านั้น เรียงต้นทางก่อนปลายทาง
   const devices = ends
     .flatMap((e) => (e.siteId ? all.filter((d) => d.siteId === e.siteId).map((d) => ({ ...d, role: e.role })) : []))
@@ -34,15 +54,18 @@ export function CircuitPorts({ lineId, ends, ports, devices: all, canEdit }: { l
   const device = devices.find((d) => d.id === deviceId);
   const mine = new Map(ports.filter((p) => p.deviceId === deviceId).map((p) => [p.portNo, p]));
   const others = new Map((device?.ports ?? []).filter((p) => !mine.has(p.portNo)).map((p) => [p.portNo, p]));
+  const held = new Map(reserved.filter((r) => r.deviceId === deviceId).map((r) => [r.portNo, r]));
   const cells = device ? Array.from({ length: device.portCount }, (_, i) => i + 1) : [];
   const free = cells.length - mine.size - others.size;
   const legend = [
     ["CUSTOMER", "วงจรนี้", mine.size],
-    ["OTHER", "ผู้ใช้อื่น", others.size],
+    ["OTHER", "ผู้ใช้อื่น", others.size - held.size],
+    ["RESERVED", "จอง", held.size],
     ["FREE", "ว่าง", free],
   ] as const;
   const mineOpen = openNo ? mine.get(openNo) : undefined;
   const otherOpen = openNo ? others.get(openNo) : undefined;
+  const heldOpen = openNo ? held.get(openNo) : undefined;
 
   return (
     <section aria-labelledby="ports-title" className={cn(card, "min-w-0 px-5 py-5 sm:px-6")}>
@@ -86,8 +109,9 @@ export function CircuitPorts({ lineId, ends, ports, devices: all, canEdit }: { l
             {cells.map((n) => {
               const m = mine.get(n);
               const o = others.get(n);
-              const tone = PORT_CELL[m ? "CUSTOMER" : o ? "OTHER" : "FREE"];
-              const label = m ? `port ${n} — วงจรนี้` : o ? `port ${n} — ${o.owner}${o.contractNo ? ` (${o.contractNo})` : ""}` : `port ${n} — ว่าง`;
+              const h = !m ? held.get(n) : undefined;
+              const tone = PORT_CELL[m ? "CUSTOMER" : h ? "RESERVED" : o ? "OTHER" : "FREE"];
+              const label = m ? `port ${n} — วงจรนี้` : h ? `port ${n} — จอง: ${h.orgName}` : o ? `port ${n} — ${o.owner}${o.contractNo ? ` (${o.contractNo})` : ""}` : `port ${n} — ว่าง`;
               return (
                 <li key={n}>
                   <button
@@ -134,12 +158,13 @@ export function CircuitPorts({ lineId, ends, ports, devices: all, canEdit }: { l
         {openNo && device && otherOpen && (
           <div className="flex flex-1 flex-col">
             <div className="flex flex-col gap-2 px-6 py-5">
-              <p className="text-sm text-ink-muted">port นี้มีผู้ใช้งานอื่น</p>
-              <p className="font-medium break-words">{otherOpen.owner}</p>
+              <p className="text-sm text-ink-muted">{heldOpen ? "port นี้จองไว้ให้" : "port นี้มีผู้ใช้งานอื่น"}</p>
+              <p className="font-medium break-words">{heldOpen ? heldOpen.orgName : otherOpen.owner}</p>
               {otherOpen.contractNo && <p className="text-sm text-ink-muted">สัญญา {otherOpen.contractNo}</p>}
               <Link href={`/bandwidth/devices/${device.id}`} className="mt-2 w-fit text-sm font-medium text-primary underline-offset-4 hover:underline">
                 จัดการที่หน้าอุปกรณ์
               </Link>
+              {heldOpen && canEdit && <ReservedPicker lineId={lineId} customerId={customerId} rows={[heldOpen]} onDone={() => setOpenNo(null)} />}
             </div>
             <div className={cn(panelFooter, "mt-auto")}>
               <SheetClose className={buttonVariants({ variant: "outline", size: "lg" })}>ปิด</SheetClose>
@@ -147,14 +172,92 @@ export function CircuitPorts({ lineId, ends, ports, devices: all, canEdit }: { l
           </div>
         )}
         {openNo && device && !otherOpen && (
-          <PortForm key={`${device.id}-${openNo}`} lineId={lineId} device={device} portNo={openNo} port={mineOpen ?? null} canEdit={canEdit} onDone={() => setOpenNo(null)} />
+          <PortForm
+            key={`${device.id}-${openNo}`}
+            lineId={lineId}
+            device={device}
+            portNo={openNo}
+            port={mineOpen ?? null}
+            canEdit={canEdit}
+            onDone={() => setOpenNo(null)}
+            reserved={!mineOpen && canEdit && reserved.length > 0 ? <ReservedPicker lineId={lineId} customerId={customerId} rows={reserved} onDone={() => setOpenNo(null)} /> : null}
+          />
         )}
       </SidePanel>
     </section>
   );
 }
 
-function PortForm({ lineId, device, portNo, port: p, canEdit, onDone }: { lineId: string; device: AssignDevice; portNo: number; port: CircuitPort | null; canEdit: boolean; onDone: () => void }) {
+/**
+ * "ใช้ port ที่จองไว้" — ผูก port ที่จองกับวงจรนี้ (การจองเป็น "ผูกสัญญาแล้ว")
+ * การจองของคู่สัญญาวงจรนี้ขึ้นก่อนและเน้น; ของหน่วยงานอื่นเตือนแต่ยังผูกได้ (เช่น จองในนามหน่วยงานย่อย/ชื่อสะกดต่างกัน)
+ */
+function ReservedPicker({ lineId, customerId, rows, onDone }: { lineId: string; customerId: string; rows: ReservedPort[]; onDone: () => void }) {
+  const [pending, start] = useTransition();
+  const [message, setMessage] = useState<string>();
+  const sorted = [...rows].sort((a, b) => Number(b.customerId === customerId) - Number(a.customerId === customerId));
+  const bind = (r: ReservedPort) =>
+    start(async () => {
+      const res = await bindReservedPort(lineId, r.deviceId, r.portNo);
+      if (res.ok) onDone();
+      else setMessage(res.message ?? Object.values(res.errors ?? {}).find(Boolean) ?? "ผูกไม่สำเร็จ — ลองใหม่อีกครั้ง");
+    });
+
+  return (
+    <section aria-labelledby="reserved-title" className="flex flex-col gap-2 border-t border-divider pt-5">
+      <h3 id="reserved-title" className="text-sm font-medium">
+        ใช้ port ที่จองไว้
+      </h3>
+      <FormMessage message={message} />
+      <ul className="flex flex-col gap-2">
+        {sorted.map((r) => {
+          const match = r.customerId === customerId;
+          return (
+            <li key={`${r.deviceId}-${r.portNo}`}>
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() => bind(r)}
+                className={cn(
+                  "flex min-h-11 w-full flex-col gap-0.5 rounded-control border px-3.5 py-2.5 text-left text-sm outline-none transition-shadow hover:shadow-card-hover focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60",
+                  match ? "border-brand-purple bg-brand-purple-soft" : "border-input bg-surface",
+                )}
+              >
+                <span className="font-medium break-words">
+                  {r.siteName} · {r.deviceName} port {r.portNo}
+                </span>
+                <span className={cn("break-words", match ? "text-primary" : "text-ink-muted")}>
+                  จองโดย {r.orgName}
+                  {match && " · คู่สัญญาของวงจรนี้"}
+                </span>
+                {!match && <span className="text-ink">ไม่ใช่คู่สัญญาของวงจรนี้ — ตรวจสอบให้แน่ใจก่อนผูก (ผูกได้)</span>}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+function PortForm({
+  lineId,
+  device,
+  portNo,
+  port: p,
+  canEdit,
+  onDone,
+  reserved,
+}: {
+  lineId: string;
+  device: AssignDevice;
+  portNo: number;
+  port: CircuitPort | null;
+  canEdit: boolean;
+  onDone: () => void;
+  /** ส่วน "ใช้ port ที่จองไว้" (เฉพาะตอนเพิ่ม port) */
+  reserved?: ReactNode;
+}) {
   const [state, formAction, pending] = useActionState<FormState, FormData>(saveCircuitPort.bind(null, lineId, !p), {});
   const e = state.errors ?? {};
   const [serviceType, setServiceType] = useState<BandwidthServiceType | "">(p?.serviceType ?? "");
@@ -204,6 +307,7 @@ function PortForm({ lineId, device, portNo, port: p, canEdit, onDone }: { lineId
           <textarea {...fieldProps("note", e.note)} defaultValue={p?.note ?? ""} rows={2} maxLength={500} className={cn(inputCls, "min-h-20 py-2.5 leading-relaxed")} />
         </Field>
         {p && <p className="text-sm text-ink-subtle">แก้ไขล่าสุด {formatDateTimeBE(p.updatedAt)} · {p.updatedBy}</p>}
+        {reserved}
       </div>
       <div className={cn(panelFooter, "mt-auto")}>
         {p && (

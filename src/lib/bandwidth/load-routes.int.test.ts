@@ -55,11 +55,11 @@ describe.skipIf(!reachable)("listRoutes (DB)", () => {
 
   it("listRoutes นับสัญญาที่ไม่ยกเลิก/ฉบับล่าสุดเท่านั้น และไม่รวมเส้นทางที่ซ่อน", async () => {
     await rolledBack(async (tx, customerId) => {
-      const k1 = await create(tx, customerId, "บ.9981/2569", [bw({}), bw({ origin: Y, destination: "" })]);
+      const k1 = await create(tx, customerId, "บ.9961/2569", [bw({}), bw({ origin: Y, destination: "" })]);
       // ฉบับแก้ไขของ k1 เหลือเส้น X1→X2 เส้นเดียว → จุดเดียว Y ไม่มีสัญญาที่ใช้แล้ว
       expect(await reviseContractTx(tx, k1, rev("AMENDMENT", "01/01/2570", [bw({ quantity: "200" })]), TODAY)).toMatchObject({ revisionNo: 1 });
-      await create(tx, customerId, "บ.9982/2569", [bw({ origin: X2, destination: X1 })]); // B→A = เส้นทางเดียวกัน
-      const k3 = await create(tx, customerId, "บ.9983/2569", [bw({ origin: Z, destination: "" })]);
+      await create(tx, customerId, "บ.9962/2569", [bw({ origin: X2, destination: X1 })]); // B→A = เส้นทางเดียวกัน
+      const k3 = await create(tx, customerId, "บ.9963/2569", [bw({ origin: Z, destination: "" })]);
       await tx.contract.update({ where: { id: k3 }, data: { status: "CANCELLED" } });
       const hidden = await createRouteTx(tx, routeInput(`${TAG} ซ่อน (ตัวอย่าง)`, null), "t");
       if (!("id" in hidden)) throw new Error("create failed");
@@ -69,7 +69,7 @@ describe.skipIf(!reachable)("listRoutes (DB)", () => {
       expect(rows.map((r) => r.origin)).toEqual([X1, Z, Y]); // เรียงต้นทาง (ก, ค, จ); ไม่มีเส้นที่ซ่อน
       const [x, z, y] = rows;
       expect(x.destination).toBe(X2);
-      expect(x.contracts.map((c) => c.contractNo)).toEqual(["บ.9981/2569", "บ.9982/2569"]);
+      expect(x.contracts.map((c) => c.contractNo)).toEqual(["บ.9961/2569", "บ.9962/2569"]);
       expect(x.contracts[0]).toHaveProperty("companyName");
       expect(y.destination).toBeNull();
       expect(y.contracts).toEqual([]); // ฉบับล่าสุดไม่มีรายการนี้แล้ว
@@ -100,8 +100,8 @@ describe.skipIf(!reachable)("listRoutes (DB)", () => {
     await rolledBack(async (tx, customerId) => {
       const company = (await tx.customer.findUniqueOrThrow({ where: { id: customerId }, select: { companyName: true } })).companyName;
       const region = await tx.region.findFirstOrThrow({ orderBy: { sortOrder: "asc" } });
-      const k1 = await create(tx, customerId, "บ.9981/2569", [bw({})]);
-      await create(tx, customerId, "บ.9982/2569", [bw({ origin: Z, destination: "" })]);
+      const k1 = await create(tx, customerId, "บ.9961/2569", [bw({})]);
+      await create(tx, customerId, "บ.9962/2569", [bw({ origin: Z, destination: "" })]);
       const reg = await createRouteTx(tx, routeInput(`${TAG} เขต (ตัวอย่าง)`, null, { regionId: region.id }), "t");
       if (!("id" in reg)) throw new Error("create failed");
 
@@ -109,7 +109,7 @@ describe.skipIf(!reachable)("listRoutes (DB)", () => {
       expect(await origins({ q: TAG })).toHaveLength(3);
       expect(await origins({ q: X2.toUpperCase() })).toEqual([X1]); // ปลายทาง (ไม่สนตัวพิมพ์)
       expect(await origins({ q: Z })).toEqual([Z]); // ต้นทาง
-      expect(await origins({ q: "บ.9981/2569" })).toEqual([X1]); // เลขสัญญา
+      expect(await origins({ q: "บ.9961/2569" })).toEqual([X1]); // เลขสัญญา
       expect(await origins({ q: company })).toEqual(expect.arrayContaining([X1, Z])); // ชื่อบริษัท
       expect(await origins({ q: TAG, region: region.code })).toEqual([`${TAG} เขต (ตัวอย่าง)`]);
       expect(await origins({ q: TAG, contract: k1 })).toEqual([X1]);

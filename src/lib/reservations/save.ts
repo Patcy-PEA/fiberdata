@@ -15,6 +15,12 @@ const MISSING_SEGMENT = { message: "ไม่พบเส้นทางนี�
 const MISSING_RESERVATION = { message: "ไม่พบการจองนี้ อาจถูกลบไปแล้ว" };
 const NOT_OPEN = { message: "แก้ไขได้เฉพาะการจองที่ยังเปิดอยู่" };
 
+/** core/port ถูกคนอื่นแย่งไประหว่างอ่านกับเขียน — โยนเพื่อให้ทั้ง transaction ย้อนกลับ (action แปลงเป็นข้อความ) */
+export class ReservationConflict extends Error {}
+
+/** core ที่จองได้ต้องยังว่างจริง ณ ตอนเขียน (ไม่ใช่แค่ตอนอ่าน) */
+const CLAIMABLE = { status: "FREE", serviceLineItemId: null, reservationId: null } as const;
+
 /** คืน core เป็นว่าง (ใช้ทุกที่ที่ปล่อยการจอง) */
 export const FREED_CORE = { status: "FREE", serviceLineItemId: null, statusReason: null, usedBy: null, reservationId: null } as const;
 
@@ -44,8 +50,10 @@ export async function createCoreReservationTx(tx: TX, segmentId: string, numbers
   if (!planned.ok) return { errors: { cores: planned.error } };
 
   const r = await tx.reservation.create({ data: { kind: "FIBER", ...reservationData(input, org.orgName), createdBy: actor }, select: { id: true } });
-  for (const id of planned.plan.ids)
-    await tx.coreAssignment.update({ where: { id }, data: { status: "RESERVED", reservationId: r.id, statusReason: input.reason, usedBy: org.orgName } });
+  for (const [i, id] of planned.plan.ids.entries()) {
+    const claimed = await tx.coreAssignment.updateMany({ where: { id, ...CLAIMABLE }, data: { status: "RESERVED", reservationId: r.id, statusReason: input.reason, usedBy: org.orgName } });
+    if (claimed.count !== 1) throw new ReservationConflict(`core ${numbers[i]} ไม่ว่าง`);
+  }
   return { ok: true, id: r.id };
 }
 
@@ -62,7 +70,12 @@ export async function createPortReservationTx(tx: TX, deviceId: string, numbers:
 
   const r = await tx.reservation.create({ data: { kind: "BANDWIDTH", ...reservationData(input, org.orgName), createdBy: actor }, select: { id: true } });
   for (const portNo of planned.plan.numbers)
-    await tx.bandwidthPort.create({ data: { deviceId, portNo, reservationId: r.id, ...portOwnerOf({ ...input, orgName: org.orgName }), note: input.reason, updatedBy: actor } });
+    await tx.bandwidthPort
+      .create({ data: { deviceId, portNo, reservationId: r.id, ...portOwnerOf({ ...input, orgName: org.orgName }), note: input.reason, updatedBy: actor } })
+      .catch((e: unknown) => {
+        // unique [deviceId, portNo]: tx อื่นใช้ port นี้ไประหว่างอ่านกับเขียน
+        throw (e as { code?: string }).code === "P2002" ? new ReservationConflict(`port ${portNo} ไม่ว่าง`) : e;
+      });
   return { ok: true, id: r.id };
 }
 
@@ -127,8 +140,10 @@ export async function moveReservedCoreTx(tx: TX, segmentId: string, from: number
   const dst = await tx.coreAssignment.findFirst({ where: { segmentId, coreNumber: to }, select: { id: true, status: true, serviceLineItemId: true, reservationId: true } });
   if (!dst || dst.status !== "FREE" || dst.serviceLineItemId || dst.reservationId) return { message: `core ${to} ไม่ว่าง` };
 
-  await tx.coreAssignment.update({ where: { id: dst.id }, data: { status: "RESERVED", reservationId: src.reservationId, statusReason: src.statusReason, usedBy: src.usedBy } });
-  await tx.coreAssignment.update({ where: { id: src.id }, data: FREED_CORE });
+  const claimed = await tx.coreAssignment.updateMany({ where: { id: dst.id, ...CLAIMABLE }, data: { status: "RESERVED", reservationId: src.reservationId, statusReason: src.statusReason, usedBy: src.usedBy } });
+  if (claimed.count !== 1) throw new ReservationConflict(`core ${to} ไม่ว่าง`);
+  const released = await tx.coreAssignment.updateMany({ where: { id: src.id, status: "RESERVED", reservationId: src.reservationId }, data: FREED_CORE });
+  if (released.count !== 1) throw new ReservationConflict(`core ${from} ไม่ได้ถูกจองไว้`);
   return { ok: true };
 }
 
@@ -153,8 +168,9 @@ export async function syncReservationsTx(tx: TX, ids: string[]): Promise<void> {
       ...r.ports.filter((p) => p.contractId).map((p) => p.contractId),
     ];
     const open = r.cores.filter((c) => c.status === "RESERVED").length + r.ports.filter((p) => !p.contractId).length;
-    const status = reservationStatus(open, bound.length);
-    const contractId = bound.find((c) => c) ?? null;
+    const status = reservationStatus(open, bound.length, r.status);
+    // LINKED ที่สัญญาจบแล้ว (ไม่เหลือรายการ) คงสัญญาเดิมไว้เป็นประวัติ
+    const contractId = bound.length || status !== "LINKED" ? (bound.find((c) => c) ?? null) : r.contractId;
     if (status !== r.status || contractId !== r.contractId) await tx.reservation.update({ where: { id }, data: { status, contractId } });
   }
 }

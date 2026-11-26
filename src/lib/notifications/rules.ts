@@ -140,8 +140,9 @@ export function notificationsForChange(e: ChangeEvent, actor: AuditActor, now: D
     }
 
     case "CoreAssignment": {
-      // core ที่อยู่ในการจอง (เข้า/ออก) แจ้งรวมที่ Reservation ครั้งเดียว — ไม่แจ้งราย core
-      if (e.before?.reservationId || row.reservationId) return [];
+      // core ที่ถูกจองไว้ (เข้า/ออก/ย้าย/ผูกสัญญา) แจ้งรวมที่ Reservation ครั้งเดียว — ไม่แจ้งราย core
+      // core ที่ผูกสัญญาแล้วยังเก็บ reservationId ไว้เป็นประวัติ → สัญญาคืน core นั้นยังแจ้งตามปกติ
+      if ((e.before?.status === "RESERVED" && e.before?.reservationId) || (row.status === "RESERVED" && row.reservationId)) return [];
       // กบท. กำหนดสถานะ core → แจ้งฝ่ายเทคนิค (ฝ่ายเทคนิคแก้เองไม่ต้องแจ้งตัวเอง)
       if (actor.role !== "KBT" || !changed(e, new Set(["status", "coreNumber", "serviceLineItemId"]))) return [];
       // สร้าง/ลบ core ว่าง (FREE) หรือ core รอระบุ (PENDING) = โครงสร้างของช่วงสายหรือรายการบริการ

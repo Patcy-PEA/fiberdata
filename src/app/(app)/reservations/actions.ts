@@ -8,7 +8,7 @@ import type { TX } from "@/lib/db";
 import type { Saved } from "@/lib/fiber/save";
 import { parseCoreNumbers } from "@/lib/fiber/validate";
 import { canReserve } from "@/lib/reservations/compute";
-import { bindPortTx, cancelReservationTx, createCoreReservationTx, createPortReservationTx, moveReservedCoreTx, releaseItemTx, updateReservationTx } from "@/lib/reservations/save";
+import { ReservationConflict, bindPortTx, cancelReservationTx, createCoreReservationTx, createPortReservationTx, moveReservedCoreTx, releaseItemTx, updateReservationTx } from "@/lib/reservations/save";
 import { parseReservation, type FieldErrors } from "@/lib/reservations/validate";
 
 /** ผลของ action ที่ใช้กับ useActionState */
@@ -43,7 +43,9 @@ const text = (fd: FormData, name: string) => String(fd.get(name) ?? "");
 
 /** รัน tx ในฐานะผู้จอง — สำเร็จแล้ว refresh หน้า */
 async function run(actor: Actor, what: string, reason: string, fn: (tx: TX, actor: string) => Promise<Saved>): Promise<FormState> {
-  const result = await auditedTransaction({ ...actor, reason }, (tx) => fn(tx, actor.actor)).catch(logged(what));
+  const result = await auditedTransaction({ ...actor, reason }, (tx) => fn(tx, actor.actor)).catch((e: unknown) =>
+    e instanceof ReservationConflict ? { message: e.message } : logged(what)(e),
+  );
   if (result && "ok" in result) refresh();
   return stateOf(result);
 }

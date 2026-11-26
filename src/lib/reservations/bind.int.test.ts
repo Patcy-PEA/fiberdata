@@ -130,7 +130,7 @@ describe.skipIf(!reachable)("ผูกสัญญากับ core ที่จ
     });
   });
 
-  it("(c) ยกเลิกสัญญา (ถึงวันมีผล) ที่ถือ core จากการจอง → core ว่าง ตัด reservationId การจองเป็น CANCELLED", async () => {
+  it("(c) ยกเลิกสัญญา (ถึงวันมีผล) ที่ถือ core จากการจอง → core ว่าง ตัด reservationId การจองยัง LINKED กับสัญญาเดิม", async () => {
     await rolledBack(async (tx) => {
       const t = await setup(tx);
       const rid = await t.reserveForA([5]);
@@ -138,19 +138,19 @@ describe.skipIf(!reachable)("ผูกสัญญากับ core ที่จ
       expect(await t.reservation(rid)).toEqual({ status: "LINKED", contractId });
       expect(await cancelContractTx(tx, contractId, "2026-11-01", null, TODAY)).toEqual({ ok: true, released: true });
       expect(await t.core(5)).toEqual({ status: "FREE", serviceLineItemId: null, reservationId: null, statusReason: null, usedBy: null });
-      expect(await t.reservation(rid)).toEqual({ status: "CANCELLED", contractId: null });
+      expect(await t.reservation(rid)).toEqual({ status: "LINKED", contractId });
     });
   });
 
-  it("(d) ฝ่ายเทคนิคเอาเลข core ที่ผูกจากการจองออก → core ว่าง ตัด reservationId การจองเป็น CANCELLED", async () => {
+  it("(d) ฝ่ายเทคนิคเอาเลข core ที่ผูกจากการจองออก → core ว่าง ตัด reservationId การจองยัง LINKED กับสัญญาเดิม", async () => {
     await rolledBack(async (tx) => {
       const t = await setup(tx);
       const rid = await t.reserveForA([5]);
-      const { lineItemId } = await t.createContract();
+      const { contractId, lineItemId } = await t.createContract();
       expect(await assignLineCoresTx(tx, t.segmentId, lineItemId, [5])).toEqual({ ok: true });
       expect(await assignLineCoresTx(tx, t.segmentId, lineItemId, [])).toEqual({ ok: true });
       expect(await t.core(5)).toEqual({ status: "FREE", serviceLineItemId: null, reservationId: null, statusReason: null, usedBy: null });
-      expect(await t.reservation(rid)).toEqual({ status: "CANCELLED", contractId: null });
+      expect(await t.reservation(rid)).toEqual({ status: "LINKED", contractId });
     });
   });
 });

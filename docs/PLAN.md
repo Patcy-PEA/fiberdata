@@ -60,7 +60,7 @@ branch `feat/reservations` (worktree `D:\Fiberdata-reservations`) — **ยั�
 | ขั้น | สถานะ | หมายเหตุ |
 |---|---|---|
 | 1. schema + migration `20261126090000_reservations` (`Reservation`, `reservationId` ที่ `CoreAssignment`/`BandwidthPort`) + labels | done | migration ใช้กับ dev DB ร่วมแล้ว; ต้อง `prisma generate` + restart dev server |
-| 2. `lib/reservations` validate + compute (แผนจอง/ย้าย core/port, สถานะการจอง — pure) + unit test | done | `validate.ts`, `compute.ts` |
+| 2. `lib/reservations` validate + compute (แผนจอง core/port, สถานะการจอง — pure; การย้าย core อยู่ใน `save.ts`) + unit test | done | `validate.ts`, `compute.ts` |
 | 3. save ฝั่ง core: จอง/แก้/ย้าย/ปล่อย/ยกเลิก + `syncReservationsTx` (สถานะการจองคำนวณจากรายการ) + `FREED_CORE` | done | `lib/reservations/save.ts`; int test (DB จริง rollback) |
 | 4. ผูกสัญญา/คืน core: `planLineCores`/`applyCores` ผูก core `RESERVED` (คง reservationId), ทุกจุดที่คืน core ใช้ `FREED_CORE` + sync (`assignLineCoresTx`, `applyCores`, `cancel.ts`, `delete.ts`), เอา `RESERVED` ออกจากฟอร์มสถานะ core, `setCoreStatusTx` ปฏิเสธ core ที่ถูกจอง | done | org ไม่ตรง = เตือนแต่ผูกได้; RESERVED แบบเดิมไม่มี reservationId ยังผูกได้ |
 | 5. ฝั่ง port: `createPortReservationTx`/`bindPortTx`, `setPortTx`/`clearPortTx`/`movePortTx` คำนวณสถานะการจองใหม่, ตัวนับ port "จอง" แยกจาก "ใช้อยู่" | done | `portErrors` ย้ายไป `lib/bandwidth/port-check.ts` |
@@ -70,7 +70,8 @@ branch `feat/reservations` (worktree `D:\Fiberdata-reservations`) — **ยั�
 | 9. UI Fiber: โหมดเลือกหลาย core, ย้าย/ปล่อย, การ์ด "จองรอผูกสัญญา", ผูกจากแผงระบุเลข, ปุ่มการจอง | done | ตรวจในเบราว์เซอร์ (KBT) แล้ว — ดูรายการใน Agent notes |
 | 10. UI Bandwidth: โหมดเลือก port, แผง port ที่จอง, "ใช้ port ที่จองไว้" ในหน้าวงจร (จำกัดอุปกรณ์ที่ปลายวงจร), ปุ่มการจอง | done | ตรวจในเบราว์เซอร์ (KBT) แล้ว — ดูรายการใน Agent notes |
 | 11. เอกสาร (REQUIREMENTS §2/§3/§7/§9, PLAN, Agent notes) + ตรวจรวม | done | tsc/eslint/vitest/build — ผลใน Agent notes |
-| ที่ยังไม่ทำ: หมดอายุ/แจ้งเตือนจองค้างนาน, มุมมองรวม Fiber+Bandwidth, backfill core `RESERVED` แบบเดิมเป็นการจอง, race hardening ของการจอง core (ดู Agent notes), งานเก็บกวาด UI เล็กน้อย | todo | รายละเอียดใน `AGENTS.md` |
+| 12. แก้ตาม final review: race การจอง core/port (เขียนแบบมีเงื่อนไข + `ReservationConflict` ย้อนกลับทั้ง tx), `CORE_CHANGED` งดเฉพาะ core ที่ถูกจองอยู่, การจอง `LINKED` คง `LINKED` เมื่อสัญญาจบ, href กระดิ่งกัน `/\`, เบอร์โทรต้องมีตัวเลข | done | int test จำลอง race |
+| ที่ยังไม่ทำ: หมดอายุ/แจ้งเตือนจองค้างนาน, มุมมองรวม Fiber+Bandwidth, backfill core `RESERVED` แบบเดิมเป็นการจอง, งานเก็บกวาด UI เล็กน้อย | todo | รายละเอียดใน `AGENTS.md` |
 
 ## C. เก็บโค้ดขึ้น remote
 | ขั้น | สถานะ | หมายเหตุ |

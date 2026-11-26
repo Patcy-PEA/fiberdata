@@ -33,7 +33,7 @@ export function parseReservation(src: Source): Parsed<ReservationInput> {
   else if (requesterName.length > 200) errors.requesterName = "ชื่อผู้ขอจองยาวเกิน 200 ตัวอักษร";
 
   const phone = orNull(text(src, "phone"));
-  if (phone && !/^[0-9 +\-()]{1,30}$/.test(phone)) errors.phone = "เบอร์ติดต่อไม่ถูกต้อง";
+  if (phone && !/^(?=.*\d)[0-9 +\-()]{1,30}$/.test(phone)) errors.phone = "เบอร์ติดต่อไม่ถูกต้อง";
 
   const orgKindRaw = text(src, "orgKind");
   const orgKind = orgKindRaw === "INTERNAL" || orgKindRaw === "EXTERNAL" ? orgKindRaw : null;

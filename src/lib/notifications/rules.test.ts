@@ -119,6 +119,17 @@ describe("notificationsForChange", () => {
       expect(notificationsForChange(leave, kbt, now)).toEqual([]);
       const plain = ev({ model: "CoreAssignment", op: "update", before: { ...base, status: "FREE", reservationId: null }, after: { ...base, status: "RESERVED", reservationId: null } });
       expect(notificationsForChange(plain, kbt, now)).toHaveLength(2);
+      // ย้ายการจอง: core ปลายทางรับการจอง / ต้นทางคืนว่าง → ไม่แจ้งทั้งคู่
+      const moveIn = ev({ model: "CoreAssignment", op: "update", before: { ...base, coreNumber: 9, status: "FREE", reservationId: null }, after: { ...base, coreNumber: 9, status: "RESERVED", reservationId: "r1" } });
+      expect(notificationsForChange(moveIn, kbt, now)).toEqual([]);
+    });
+
+    it("core ใช้งานที่ผูกจากการจอง (คง reservationId) ถูกสัญญาคืนว่าง → แจ้ง กบข. และ กดส. ตามปกติ", () => {
+      const base = { segmentId: "s", coreNumber: 5 };
+      const freed = ev({ model: "CoreAssignment", op: "update", before: { ...base, status: "IN_USE", serviceLineItemId: "L", reservationId: "r1" }, after: { ...base, status: "FREE", serviceLineItemId: null, reservationId: null } });
+      expect(notificationsForChange(freed, kbt, now).map((n) => n.recipientUnit)).toEqual(["KBK", "KDS"]);
+      const kept = ev({ model: "CoreAssignment", op: "update", before: { ...base, status: "IN_USE", serviceLineItemId: "L", reservationId: "r1" }, after: { ...base, status: "FREE", serviceLineItemId: null, reservationId: "r1" } });
+      expect(notificationsForChange(kept, kbt, now)).toHaveLength(2);
     });
   });
 

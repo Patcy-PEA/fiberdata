@@ -8,8 +8,9 @@ import type { ReservationInput } from "./validate";
 /** เฉพาะ กบท. และ กบข./กดส. จองได้ */
 export const canReserve = (role: string) => role === "KBT" || role === "TECH";
 
-/** สถานะใบจองจากจำนวนรายการที่ยังจองอยู่ (open) และที่ผูกสัญญาแล้ว (bound) */
-export const reservationStatus = (open: number, bound: number): ReservationStatus => (open > 0 ? "OPEN" : bound > 0 ? "LINKED" : "CANCELLED");
+/** สถานะใบจองจากจำนวนรายการที่ยังจองอยู่ (open) และที่ผูกสัญญาแล้ว (bound) — เคย LINKED แล้วสัญญาจบ (ไม่เหลือรายการ) ยังเป็น LINKED */
+export const reservationStatus = (open: number, bound: number, current?: ReservationStatus): ReservationStatus =>
+  open > 0 ? "OPEN" : bound > 0 || current === "LINKED" ? "LINKED" : "CANCELLED";
 
 /** เลขที่ขอต้องไม่ว่าง ไม่ซ้ำ และเป็นจำนวนเต็ม 1–max; คืน error หรือ null */
 function checkNumbers(numbers: number[], max: number, rangeError: string): string | null {

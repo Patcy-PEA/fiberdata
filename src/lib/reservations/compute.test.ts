@@ -20,6 +20,11 @@ describe("reservationStatus", () => {
     expect(reservationStatus(0, 2)).toBe("LINKED");
     expect(reservationStatus(0, 0)).toBe("CANCELLED");
   });
+  it("เคย LINKED แล้วสัญญาจบ (ไม่เหลือรายการ) → ยัง LINKED; ไม่เคยผูก → CANCELLED", () => {
+    expect(reservationStatus(0, 0, "LINKED")).toBe("LINKED");
+    expect(reservationStatus(0, 0, "OPEN")).toBe("CANCELLED");
+    expect(reservationStatus(1, 0, "LINKED")).toBe("OPEN");
+  });
 });
 
 describe("planReserveCores", () => {

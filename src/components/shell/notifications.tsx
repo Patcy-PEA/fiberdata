@@ -19,8 +19,8 @@ export async function Notifications() {
 
   const items: BellItem[] = rows.map((n) => {
     const payload = (n.payload ?? {}) as { text?: string; href?: unknown };
-    // ลิงก์เฉพาะเส้นทางภายใน (ขึ้นต้น "/" และไม่ใช่ "//")
-    const href = typeof payload.href === "string" && /^\/(?!\/)/.test(payload.href) ? payload.href : undefined;
+    // ลิงก์เฉพาะเส้นทางภายใน (ขึ้นต้น "/" และไม่ใช่ "//" หรือ "/\" ที่เบราว์เซอร์ตีความเป็นโดเมนอื่น)
+    const href = typeof payload.href === "string" && /^\/(?![/\\])/.test(payload.href) ? payload.href : undefined;
     return {
       id: n.id,
       href,

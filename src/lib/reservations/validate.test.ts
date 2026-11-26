@@ -23,7 +23,7 @@ describe("parseReservation", () => {
   });
 
   it("เบอร์ที่กรอกแต่ผิดรูปแบบ/ยาวเกิน 30 → error", () => {
-    for (const phone of ["abc", "1".repeat(31)]) {
+    for (const phone of ["abc", "1".repeat(31), "---", "()", "+ - ()"]) {
       expect(parseReservation(src({ ...base, phone }))).toEqual({ ok: false, errors: { phone: "เบอร์ติดต่อไม่ถูกต้อง" } });
     }
     expect(parseReservation(src({ ...base, phone: "+66 (2) 123-4567" })).ok).toBe(true);

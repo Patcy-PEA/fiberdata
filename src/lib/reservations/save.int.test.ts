@@ -9,7 +9,7 @@ import { createSegmentTx } from "@/lib/fiber/save";
 import type { SegmentInput } from "@/lib/fiber/validate";
 import { clearPortTx, movePortTx, setPortTx } from "@/lib/bandwidth/save";
 import { deleteContractsTx } from "@/lib/contracts/delete";
-import { bindPortTx, cancelReservationTx, createCoreReservationTx, createPortReservationTx, moveReservedCoreTx, releaseItemTx, reservationIdsOfCoresTx, reservationIdsOfPortsTx, syncReservationsTx, updateReservationTx } from "./save";
+import { ReservationConflict, bindPortTx, cancelReservationTx, createCoreReservationTx, createPortReservationTx, moveReservedCoreTx, releaseItemTx, reservationIdsOfCoresTx, reservationIdsOfPortsTx, syncReservationsTx, updateReservationTx } from "./save";
 import type { ReservationInput } from "./validate";
 
 class Rollback extends Error {}
@@ -105,6 +105,72 @@ describe.skipIf(!reachable)("reservations save (DB)", () => {
       expect(await core(9)).toMatchObject({ status: "RESERVED", reservationId: id });
       expect(await core(6)).toMatchObject({ status: "RESERVED", reservationId: id });
       expect(await core(2)).toMatchObject({ status: "FREE" });
+    });
+  });
+
+  /** tx ที่ <model>.<method> คืนค่าที่อ่านไว้ก่อน (จำลอง tx อื่นแย่ง core/port ไประหว่างอ่านกับเขียน) */
+  const staleTx = (
+    tx: TX,
+    model: "coreAssignment" | "bandwidthPort",
+    method: "findMany" | "findFirst",
+    fake: (args: { where: { coreNumber?: number } }, real: () => Promise<unknown>) => Promise<unknown>,
+  ) => {
+    const bind = (o: object, k: string | symbol) => {
+      const v = Reflect.get(o, k);
+      return typeof v === "function" ? v.bind(o) : v;
+    };
+    const delegate = new Proxy(tx[model], { get: (c, k) => (k === method ? (args: never) => fake(args, () => bind(c, k)(args)) : bind(c, k)) });
+    return new Proxy(tx, { get: (t, k) => (k === model ? delegate : bind(t, k)) }) as TX;
+  };
+  /** รัน fn ภายใน savepoint แล้วย้อนกลับเฉพาะส่วนนั้น — ตรวจว่าการโยน error ทิ้งงานที่เขียนไปแล้วทั้งหมด */
+  async function inSavepoint(tx: TX, fn: () => Promise<unknown>) {
+    await tx.$executeRawUnsafe("SAVEPOINT race");
+    const err = await fn().then(() => null, (e: unknown) => e);
+    await tx.$executeRawUnsafe("ROLLBACK TO SAVEPOINT race");
+    return err;
+  }
+
+  it("race: จอง core ที่ tx อื่นเพิ่งแย่งไป (อ่านได้ค่าเก่าว่าง) → ReservationConflict 'core N ไม่ว่าง' ไม่เขียนทับ", async () => {
+    await rolledBack(async (tx) => {
+      const { segmentId, core, reserve } = await setup(tx);
+      const winner = await reserve([5]);
+      const snapshot = (await tx.coreAssignment.findMany({ where: { segmentId }, select: { id: true, coreNumber: true, status: true, serviceLineItemId: true } })).map((r) =>
+        r.coreNumber === 5 ? { ...r, status: "FREE" as const } : r,
+      );
+      const before = await tx.reservation.count();
+      const stale = staleTx(tx, "coreAssignment", "findMany", async () => snapshot);
+      // core 4 ถูกเขียนก่อน แล้ว core 5 แพ้ → ต้องโยน (ไม่ใช่ return) เพื่อให้ทั้ง tx ย้อนกลับ
+      const err = await inSavepoint(tx, () => createCoreReservationTx(stale, segmentId, [4, 5], input, "test-kbt"));
+      expect(err).toBeInstanceOf(ReservationConflict);
+      expect((err as Error).message).toBe("core 5 ไม่ว่าง");
+      expect(await core(5)).toMatchObject({ status: "RESERVED", reservationId: winner });
+      expect(await core(4)).toMatchObject({ status: "FREE", reservationId: null });
+      expect(await tx.reservation.count()).toBe(before);
+    });
+  });
+
+  it("race: ย้ายการจองไป core ที่ tx อื่นเพิ่งแย่งไป / ต้นทางถูกปล่อยไปแล้ว → ReservationConflict ไม่เขียนทับ", async () => {
+    await rolledBack(async (tx) => {
+      const { segmentId, core, reserve } = await setup(tx);
+      const mine = await reserve([5]);
+      const other = await reserve([9]);
+      const dst = staleTx(tx, "coreAssignment", "findFirst", async (args, real) =>
+        args.where.coreNumber === 9 ? { ...((await real()) as object), status: "FREE", serviceLineItemId: null, reservationId: null } : real(),
+      );
+      const err = await inSavepoint(tx, () => moveReservedCoreTx(dst, segmentId, 5, 9));
+      expect(err).toBeInstanceOf(ReservationConflict);
+      expect((err as Error).message).toBe("core 9 ไม่ว่าง");
+      expect(await core(9)).toMatchObject({ status: "RESERVED", reservationId: other });
+      expect(await core(5)).toMatchObject({ status: "RESERVED", reservationId: mine });
+
+      // ต้นทางถูกปล่อยระหว่างทาง: อ่านได้ว่ายังจองอยู่ แต่จริงว่างแล้ว → ปลายทางที่ยึดไปแล้วต้องย้อนกลับ
+      const c5 = await core(5);
+      expect(await releaseItemTx(tx, mine, c5.id)).toEqual({ ok: true });
+      const src = staleTx(tx, "coreAssignment", "findFirst", async (args, real) => (args.where.coreNumber === 5 ? c5 : real()));
+      const err2 = await inSavepoint(tx, () => moveReservedCoreTx(src, segmentId, 5, 7));
+      expect(err2).toBeInstanceOf(ReservationConflict);
+      expect((err2 as Error).message).toBe("core 5 ไม่ได้ถูกจองไว้");
+      expect(await core(7)).toMatchObject({ status: "FREE", reservationId: null });
     });
   });
 
@@ -223,6 +289,21 @@ describe.skipIf(!reachable)("reservations save (DB)", () => {
     });
   });
 
+  it("race: จอง port ที่ tx อื่นเพิ่งจองไป (อ่านได้ว่ายังว่าง) → ReservationConflict 'port N ไม่ว่าง'", async () => {
+    await rolledBack(async (tx) => {
+      const f = await portSetup(tx);
+      const winner = await f.reserve([3]);
+      const before = await tx.reservation.count();
+      const stale = staleTx(tx, "bandwidthPort", "findMany", async () => []);
+      const err = await inSavepoint(tx, () => createPortReservationTx(stale, f.dev, [2, 3], input, "test-kbt"));
+      expect(err).toBeInstanceOf(ReservationConflict);
+      expect((err as Error).message).toBe("port 3 ไม่ว่าง");
+      expect(await f.port(3)).toMatchObject({ reservationId: winner });
+      expect(await tx.bandwidthPort.count({ where: { deviceId: f.dev } })).toBe(1);
+      expect(await tx.reservation.count()).toBe(before);
+    });
+  });
+
   it("movePortTx ย้าย port ที่จอง: reservationId ติดไปด้วย", async () => {
     await rolledBack(async (tx) => {
       const f = await portSetup(tx);
@@ -313,14 +394,14 @@ describe.skipIf(!reachable)("reservations save (DB)", () => {
     });
   });
 
-  it("ลบคู่สัญญา: port ของคู่สัญญาถูกลบ → การจองไม่เหลือรายการ = CANCELLED", async () => {
+  it("ลบคู่สัญญา: port ของคู่สัญญาถูกลบ → การจองที่เคยผูกแล้วยัง LINKED (สัญญาถูกลบ → contractId ว่างตาม FK)", async () => {
     await rolledBack(async (tx) => {
       const f = await portSetup(tx);
       const id = await f.reserve([3]);
       await bindPortTx(tx, f.dev, 3, line(f), "test-kbt");
       await deleteContractsTx(tx, [f.contract.id], f.customer.id);
       expect(await tx.bandwidthPort.count({ where: { deviceId: f.dev } })).toBe(0);
-      expect(await f.status(id)).toBe("CANCELLED");
+      expect(await tx.reservation.findUniqueOrThrow({ where: { id } })).toMatchObject({ status: "LINKED", contractId: null });
       expect(await reservationIdsOfPortsTx(tx, { deviceId: f.dev })).toEqual([]);
     });
   });

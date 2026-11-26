@@ -25,7 +25,7 @@
 | สร้าง/แก้ไข/ลบสัญญาและการแก้ไขเพิ่มเติม | ✓ | ดู | ดู |
 | เพิ่ม/แก้ไข/ลบเส้นทาง Fiber, วงจร Bandwidth, ตู้, ท่อ | ✓ | ดู | ดู |
 | กำหนดสถานะ core รายแกน (ว่าง/กฟภ.ใช้เอง/ชำรุด) | ✓ | ดู | ดู |
-| จอง/ย้าย/ยกเลิกการจอง core และ port | ✓ | ✓ | ดู |
+| จอง/ย้าย/ยกเลิกการจอง core และ port, แก้รายละเอียด/ปล่อยรายการ | ✓ | ✓ | ดู |
 | ระบุหมายเลข core ที่ใช้งานจริงต่อสัญญา | ✓ | ✓ | ดู |
 | บันทึกผลทดสอบ OTDR/NMS และแจ้งขัดข้อง | ✓ | ✓ | ดู |
 | ตั้งค่าตารางอัตราค่าบริการ | ✓ | – | ดู |
@@ -53,7 +53,9 @@
 - **Reservation** (การจอง core/port ก่อนมีสัญญา): kind (`FIBER` | `BANDWIDTH`), requester_name, phone?, org_kind (`INTERNAL` ภายใน กฟภ. | `EXTERNAL` ภายนอก), org_name, customer_id? (เลือกจากคู่สัญญาเดิม), reason, status (`OPEN` | `LINKED` | `CANCELLED` — **คำนวณจากรายการ core/port ที่ผูกอยู่** ไม่ได้ตั้งเอง), contract_id? (เมื่อผูกสัญญา), created_by, created_at
   - 1 การจอง = core (kind FIBER) **หรือ** port (kind BANDWIDTH) อย่างใดอย่างหนึ่ง; ลูกค้าขอทั้งสองอย่าง = จอง 2 รายการ
   - `CoreAssignment.reservation_id` / `BandwidthPort.reservation_id` (ไม่บังคับ): core ที่จอง = `RESERVED` + reservation_id; port ที่จอง = มี reservation_id และ `contract_id` ว่าง (ไม่นับเป็น "ใช้อยู่" — มีตัวนับ "จอง" แยก)
-  - ผูกสัญญา: core → `IN_USE` ด้วยเลขเดิม (คง reservation_id), port → ได้ contract_id/วงจร; ผูกครบ = `LINKED`, ผูกบางส่วน = ยัง `OPEN`; ปล่อยรายการสุดท้าย = `CANCELLED`; core/port ที่ถูกปล่อยกลับเป็นว่างล้าง reservation_id
+  - ผูกสัญญา: core → `IN_USE` ด้วยเลขเดิม (คง reservation_id), port → ได้ contract_id/วงจร; ผูกครบ = `LINKED`, ผูกบางส่วน = ยัง `OPEN`; ปล่อยรายการสุดท้ายของการจองที่ยังไม่เคยผูก = `CANCELLED`; core/port ที่ถูกปล่อยกลับเป็นว่างล้าง reservation_id
+  - การจองที่ `LINKED` แล้วยังเป็น `LINKED` (และคง contract_id เดิม) เมื่อสัญญาจบ — ยกเลิก เปลี่ยนเลข หรือคืน core ไม่ทำให้กลายเป็น "ยกเลิก"
+  - ลบสัญญาที่บันทึกผิด: Fiber คืน core เป็นว่าง (การจองที่เคยผูกยังเป็น `LINKED`); Bandwidth port ยังเป็นของคู่สัญญาและคง reservation_id ไว้ แค่ตัดสัญญาออก การจองจึงกลับเป็น `OPEN` รอผูกสัญญาใหม่
 - **RouteCostShare**: segment_id/route, service_line_item_id, share_ratio — เส้นทางร่วม 2-3 ราย **หารเท่ากันตามจำนวนผู้ใช้** (2 ราย = 50%, 3 ราย = 33.33%)
 - **ConduitRoute**: origin, destination (ไม่บังคับ — ว่าง = จุดเดียว), distance_km, region_code, province, district
 - **MainDuct**: route_id, duct_no (1-2) — 1 เส้นทางมีท่อใหญ่ 1 หรือ 2 ท่อ

@@ -10,3 +10,6 @@ export function findBandwidthRoute<T extends { origin: string; destination: stri
   const key = bandwidthRouteKey(origin, destination);
   return routes.find((r) => bandwidthRouteKey(r.origin, r.destination) === key) ?? null;
 }
+
+/** เส้นทางในทะเบียนแบบย่อ (ไว้จับคู่รายการ BANDWIDTH ในฟอร์มสัญญา) */
+export type RouteLite = { id: string; origin: string; destination: string | null; regionCode: string | null };

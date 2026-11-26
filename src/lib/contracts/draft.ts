@@ -27,6 +27,7 @@ export function phasesToDraft(r: RevisionRow): PhaseDraft[] {
           shareRatio: l.shareRatio ? D(l.shareRatio).times(100).toDecimalPlaces(4).toString() : "",
           fiberSegmentId: s(l.fiberSegmentId),
           conduitRouteId: s(l.conduitRouteId),
+          bandwidthRouteId: s(l.bandwidthRouteId),
           note: s(l.note),
         };
         // ยอดเดิมไม่ตรงสูตร (เช่น ข้อมูลนำเข้าที่มีแต่ยอด) → คงไว้เป็นยอดกำหนดเอง

@@ -28,13 +28,16 @@ const header = (customerId: string, contractNo: string) => {
   return h.data;
 };
 
-/** สร้างสัญญา (ฉบับแรก) แล้วเคลียร์ bandwidthRouteId ให้เหมือนข้อมูลก่อน migrate */
+/** สร้างสัญญา (ฉบับแรก) แล้วเคลียร์ bandwidthRouteId (และเส้นทางที่การบันทึกสัญญาสร้างให้) ให้เหมือนข้อมูลก่อน migrate */
 async function create(tx: TX, customerId: string, contractNo: string, lines: LineDraft[]) {
   const out = await createContractTx(tx, header(customerId, contractNo), rev("ORIGINAL", "01/10/2569", lines), TODAY);
   if (!("id" in out)) throw new Error(JSON.stringify(out));
   return out.id;
 }
-const clearRoutes = (tx: TX, ...contractIds: string[]) => tx.serviceLineItem.updateMany({ where: { serviceType: "BANDWIDTH", phase: { revision: { contractId: { in: contractIds } } } }, data: { bandwidthRouteId: null } });
+async function clearRoutes(tx: TX, ...contractIds: string[]) {
+  await tx.serviceLineItem.updateMany({ where: { serviceType: "BANDWIDTH", phase: { revision: { contractId: { in: contractIds } } } }, data: { bandwidthRouteId: null } });
+  await tx.bandwidthRoute.deleteMany({ where: { note: { startsWith: "สร้างจากสัญญา บ.99" }, lineItems: { none: {} }, ports: { none: {} } } });
+}
 const linesOf = (tx: TX, contractId: string) => tx.serviceLineItem.findMany({ where: { phase: { revision: { contractId } } }, orderBy: [{ phase: { revision: { revisionNo: "asc" } } }, { lineNo: "asc" }] });
 
 /** backfill ข้อมูลจริงที่มีอยู่ก่อน (ใน tx ที่ rollback) เพื่อให้ตัวเลขของกรณีทดสอบนับเฉพาะที่สร้างเอง */
@@ -54,8 +57,8 @@ describe.skipIf(!reachable)("backfill เส้นทาง Bandwidth (DB)", () 
 
   it("สร้างเส้นทางหนึ่งเส้นต่อ key ที่ไม่ซ้ำ และผูก bandwidthRouteId ให้ทุกรายการ", async () => {
     await rolledBack(async (tx, customerId) => {
-      const a = await create(tx, customerId, "บ.9994/2569", [bw({})]);
-      const b = await create(tx, customerId, "บ.9995/2569", [bw({ origin: "ทดสอบ BW ข (ตัวอย่าง)", destination: "ทดสอบ BW ก (ตัวอย่าง)" }), bw({ origin: "ทดสอบ BW จุดเดียว (ตัวอย่าง)", destination: "" })]);
+      const a = await create(tx, customerId, "บ.9974/2569", [bw({})]);
+      const b = await create(tx, customerId, "บ.9975/2569", [bw({ origin: "ทดสอบ BW ข (ตัวอย่าง)", destination: "ทดสอบ BW ก (ตัวอย่าง)" }), bw({ origin: "ทดสอบ BW จุดเดียว (ตัวอย่าง)", destination: "" })]);
       await clearRoutes(tx, a, b);
       const before = await tx.bandwidthRoute.count();
       const r = await backfillBandwidthRoutesTx(tx);
@@ -72,8 +75,8 @@ describe.skipIf(!reachable)("backfill เส้นทาง Bandwidth (DB)", () 
   it("ย้าย port ด้วย contractId + key ไม่สนทิศทาง และ port ที่จับไม่ได้คง routeId = null", async () => {
     await rolledBack(async (tx, customerId) => {
       const base = await backfillBandwidthRoutesTx(tx); // ข้อมูลจริงในฐาน dev ถูกจัดให้เสร็จก่อน → วัดเฉพาะส่วนต่างของข้อมูลทดสอบ
-      const a = await create(tx, customerId, "บ.9994/2569", [bw({})]);
-      const other = await create(tx, customerId, "บ.9995/2569", [bw({ origin: "ทดสอบ BW อื่น (ตัวอย่าง)", destination: "" })]);
+      const a = await create(tx, customerId, "บ.9974/2569", [bw({})]);
+      const other = await create(tx, customerId, "บ.9975/2569", [bw({ origin: "ทดสอบ BW อื่น (ตัวอย่าง)", destination: "" })]);
       await clearRoutes(tx, a, other);
       const site = await tx.site.findFirstOrThrow({ select: { id: true } });
       const dev = await tx.bandwidthDevice.create({ data: { siteId: site.id, kind: "ROUTER", name: "อุปกรณ์ทดสอบ (ตัวอย่าง)", portCount: 8, createdBy: "test" } });
@@ -98,7 +101,7 @@ describe.skipIf(!reachable)("backfill เส้นทาง Bandwidth (DB)", () 
 
   it("รันซ้ำไม่สร้างเส้นทางหรือเปลี่ยนผลเพิ่ม", async () => {
     await rolledBack(async (tx, customerId) => {
-      const a = await create(tx, customerId, "บ.9994/2569", [bw({})]);
+      const a = await create(tx, customerId, "บ.9974/2569", [bw({})]);
       await clearRoutes(tx, a);
       const first = await backfillBandwidthRoutesTx(tx);
       expect(first).toMatchObject({ routes: 1, lines: 1 });
@@ -112,8 +115,9 @@ describe.skipIf(!reachable)("backfill เส้นทาง Bandwidth (DB)", () 
     await rolledBack(async (tx, customerId) => {
       const live = await tx.bandwidthRoute.create({ data: { origin: "ทดสอบ BW ก (ตัวอย่าง)", destination: "ทดสอบ BW ข (ตัวอย่าง)" } });
       const hidden = await tx.bandwidthRoute.create({ data: { origin: "ทดสอบ BW ซ่อน (ตัวอย่าง)", destination: null, deletedAt: new Date() } });
-      const a = await create(tx, customerId, "บ.9994/2569", [bw({ origin: "ทดสอบ BW ข (ตัวอย่าง)", destination: "ทดสอบ BW ก (ตัวอย่าง)" }), bw({ origin: "ทดสอบ BW ซ่อน (ตัวอย่าง)", destination: "" })]);
+      const a = await create(tx, customerId, "บ.9974/2569", [bw({ origin: "ทดสอบ BW ข (ตัวอย่าง)", destination: "ทดสอบ BW ก (ตัวอย่าง)" }), bw({ origin: "ทดสอบ BW ซ่อน (ตัวอย่าง)", destination: "" })]);
       await clearRoutes(tx, a);
+      await tx.bandwidthRoute.update({ where: { id: hidden.id }, data: { deletedAt: new Date() } }); // การบันทึกสัญญากู้เส้นที่ซ่อนไปแล้ว — ซ่อนกลับให้เหมือนก่อน migrate
       const r = await backfillBandwidthRoutesTx(tx);
       expect(r).toMatchObject({ routes: 0, lines: 2 });
       const [l1, l2] = await linesOf(tx, a);
@@ -127,7 +131,7 @@ describe.skipIf(!reachable)("backfill เส้นทาง Bandwidth (DB)", () 
     await rolledBack(async (tx, customerId) => {
       const region = await tx.region.findFirstOrThrow({ select: { id: true } });
       const site = await tx.site.create({ data: { name: "สถานีไฟฟ้า ทดสอบ BW (ตัวอย่าง)", nameKey: siteKey("สถานีไฟฟ้า ทดสอบ BW (ตัวอย่าง)") } });
-      const id = await create(tx, customerId, "บ.9994/2569", [bw({ origin: "สฟฟ.ทดสอบ BW (ตัวอย่าง)", destination: "ทดสอบ BW ปลาย (ตัวอย่าง)" })]);
+      const id = await create(tx, customerId, "บ.9974/2569", [bw({ origin: "สฟฟ.ทดสอบ BW (ตัวอย่าง)", destination: "ทดสอบ BW ปลาย (ตัวอย่าง)" })]);
       await tx.contract.update({ where: { id }, data: { regionId: region.id } });
       // ฉบับแก้ไขเขียนชื่อต่างและกลับทิศ — ต้องไม่ถูกใช้เป็นชื่อเส้นทาง
       expect(await reviseContractTx(tx, id, rev("AMENDMENT", "01/01/2570", [bw({ origin: "ทดสอบ BW ปลาย (ตัวอย่าง)", destination: "สฟฟ.ทดสอบ  BW (ตัวอย่าง)" })]), TODAY)).toMatchObject({ revisionNo: 1 });
@@ -137,7 +141,7 @@ describe.skipIf(!reachable)("backfill เส้นทาง Bandwidth (DB)", () 
       expect(l1.bandwidthRouteId).toBe(l0.bandwidthRouteId);
       const route = await tx.bandwidthRoute.findUniqueOrThrow({ where: { id: l0.bandwidthRouteId! } });
       expect(route).toMatchObject({ origin: "สฟฟ.ทดสอบ BW (ตัวอย่าง)", destination: "ทดสอบ BW ปลาย (ตัวอย่าง)", originSiteId: site.id, destinationSiteId: null, regionId: region.id, deletedAt: null });
-      expect(route.note).toBe("สร้างจากสัญญา บ.9994/2569 (ย้ายข้อมูลเดิม)");
+      expect(route.note).toBe("สร้างจากสัญญา บ.9974/2569 (ย้ายข้อมูลเดิม)");
     });
   });
 });

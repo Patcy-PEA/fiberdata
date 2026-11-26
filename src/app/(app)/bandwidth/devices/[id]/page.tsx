@@ -180,7 +180,7 @@ async function DeviceContent({ params }: { params: PageProps<"/bandwidth/devices
         title={blockedText ? "ลบอุปกรณ์นี้ไม่ได้" : `ลบ ${d.name}?`}
         description={
           blockedText
-            ? `ยังมี${blockedText} — ${[used ? "ล้างการใช้งาน port" : "", held ? "ปล่อยการจอง" : ""].filter(Boolean).join(" และ ")}ก่อนลบ`
+            ? `ยังมี ${blockedText} — ${[used ? "ล้างการใช้งาน port" : "", held ? "ปล่อยการจอง" : ""].filter(Boolean).join(" และ ")} ก่อนลบ`
             : "ลบอุปกรณ์ออกจากสถานที่ (port ทั้งหมดว่างอยู่)"
         }
         blocked={!!blockedText}

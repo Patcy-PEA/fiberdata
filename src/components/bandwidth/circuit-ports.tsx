@@ -180,7 +180,8 @@ export function CircuitPorts({
             port={mineOpen ?? null}
             canEdit={canEdit}
             onDone={() => setOpenNo(null)}
-            reserved={!mineOpen && canEdit && reserved.length > 0 ? <ReservedPicker lineId={lineId} customerId={customerId} rows={reserved} onDone={() => setOpenNo(null)} /> : null}
+            // ผูกได้เฉพาะ port บนอุปกรณ์ที่ปลายวงจร (แบบเดียวกับการเพิ่ม port) — ที่อื่นหน้านี้เปิดแก้/ลบไม่ได้
+            reserved={!mineOpen && canEdit ? <ReservedPicker lineId={lineId} customerId={customerId} rows={reserved.filter((r) => devices.some((d) => d.id === r.deviceId))} onDone={() => setOpenNo(null)} /> : null}
           />
         )}
       </SidePanel>
@@ -209,7 +210,8 @@ function ReservedPicker({ lineId, customerId, rows, onDone }: { lineId: string; 
         ใช้ port ที่จองไว้
       </h3>
       <FormMessage message={message} />
-      <ul className="flex flex-col gap-2">
+      {!sorted.length && <p className="text-sm text-ink-muted">ไม่มี port ที่จองไว้ในอุปกรณ์ปลายวงจรนี้</p>}
+      <ul className="flex flex-col gap-2 empty:hidden">
         {sorted.map((r) => {
           const match = r.customerId === customerId;
           return (

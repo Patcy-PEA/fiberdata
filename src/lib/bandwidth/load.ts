@@ -2,18 +2,14 @@ import "server-only";
 import type { AssetOwnerType, BandwidthServiceType, ContractStatus } from "@/generated/prisma/enums";
 import type { RegionRef } from "@/lib/customers/compute";
 import { db } from "@/lib/db";
+import { countPorts } from "./count";
 import { contractCircuits, pointIdFor, siteKeyMap, type Circuit } from "./circuits";
 import { circuitKey } from "./validate";
 
 const regionRef = (r: { code: string; office: string; sortOrder: number }): RegionRef => ({ code: r.code, office: r.office, index: r.sortOrder });
 const byThai = (a: string, b: string) => a.localeCompare(b, "th", { numeric: true });
 
-export type PortCounts = { total: number; customer: number; pea: number; other: number; free: number };
-
-export function countPorts(total: number, ports: { ownerType: AssetOwnerType }[]): PortCounts {
-  const n = (t: AssetOwnerType) => ports.filter((p) => p.ownerType === t).length;
-  return { total, customer: n("CUSTOMER"), pea: n("PEA"), other: n("OTHER"), free: Math.max(0, total - ports.length) };
-}
+export { countPorts, type PortCounts } from "./count";
 
 // ───────────── รายละเอียด ─────────────
 
@@ -30,6 +26,8 @@ export type PortRow = {
   serviceType: BandwidthServiceType | null;
   serviceTypeOther: string | null;
   note: string | null;
+  /** การจองที่ port นี้อยู่ — null = ไม่ได้มาจากการจอง (ยังจองไว้อยู่ = มีการจองและยังไม่ผูกสัญญา) */
+  reservation: { id: string; orgName: string; requesterName: string; phone: string | null; reason: string } | null;
   updatedBy: string;
   updatedAt: Date;
 };
@@ -62,6 +60,9 @@ export async function getDevice(id: string) {
           serviceType: true,
           serviceTypeOther: true,
           note: true,
+          reservationId: true,
+          contractId: true,
+          reservation: { select: { id: true, orgName: true, requesterName: true, phone: true, reason: true } },
           updatedBy: true,
           updatedAt: true,
         },
@@ -133,7 +134,7 @@ export async function loadSiteDevices(siteId: string) {
   const devices = await db.bandwidthDevice.findMany({
     where: { siteId },
     orderBy: { createdAt: "asc" },
-    select: { id: true, name: true, kind: true, portCount: true, ports: { select: { ownerType: true } } },
+    select: { id: true, name: true, kind: true, portCount: true, ports: { select: { ownerType: true, reservationId: true, contractId: true } } },
   });
   return devices.map((d) => ({ id: d.id, name: d.name, kind: d.kind, counts: countPorts(d.portCount, d.ports) }));
 }
@@ -161,6 +162,12 @@ export async function loadFilterOptions(contractId?: string) {
 
 /** จำนวนอุปกรณ์ทั้งระบบ และ port ทั้งหมด/ที่มีผู้ใช้ */
 export async function loadDeviceTotals() {
-  const [devices, ports, used] = await Promise.all([db.bandwidthDevice.count(), db.bandwidthDevice.aggregate({ _sum: { portCount: true } }), db.bandwidthPort.count()]);
-  return { devices, ports: ports._sum.portCount ?? 0, used };
+  const [devices, ports, all, reserved] = await Promise.all([
+    db.bandwidthDevice.count(),
+    db.bandwidthDevice.aggregate({ _sum: { portCount: true } }),
+    db.bandwidthPort.count(),
+    db.bandwidthPort.count({ where: { reservationId: { not: null }, contractId: null } }),
+  ]);
+  // used ไม่รวมที่จองไว้
+  return { devices, ports: ports._sum.portCount ?? 0, used: all - reserved, reserved };
 }

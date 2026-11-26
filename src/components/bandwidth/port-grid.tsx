@@ -44,6 +44,7 @@ export function PortGrid({ device, ports, counts, options }: { device: Device; p
     ["CUSTOMER", "คู่สัญญา", counts.customer],
     ["PEA", "ระบบงาน กฟภ.", counts.pea],
     ["OTHER", "อื่น ๆ", counts.other],
+    ["RESERVED", "จอง", counts.reserved],
     ["FREE", "ว่าง", counts.free],
   ] as const;
 
@@ -51,8 +52,9 @@ export function PortGrid({ device, ports, counts, options }: { device: Device; p
     <>
       <ul className="grid grid-cols-[repeat(auto-fill,minmax(176px,1fr))] gap-2" aria-label={`port ทั้ง ${device.portCount} port`}>
         {cells.map((c) => {
-          const tone = PORT_CELL[c.port?.ownerType ?? "FREE"];
-          const dark = c.port && c.port.ownerType !== "OTHER";
+          const held = !!c.port?.reservation && !c.port.contract;
+          const tone = PORT_CELL[held ? "RESERVED" : (c.port?.ownerType ?? "FREE")];
+          const dark = c.port && !held && c.port.ownerType !== "OTHER";
           return (
             <li key={c.no}>
               <button

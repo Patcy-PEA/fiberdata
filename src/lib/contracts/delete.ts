@@ -1,5 +1,5 @@
 import type { TX } from "@/lib/db";
-import { FREED_CORE, reservationIdsOfCoresTx, syncReservationsTx } from "@/lib/reservations/save";
+import { FREED_CORE, reservationIdsOfCoresTx, reservationIdsOfPortsTx, syncReservationsTx } from "@/lib/reservations/save";
 
 export type ContractsDeleted = {
   contracts: number;
@@ -64,8 +64,11 @@ export async function deleteContractsTx(tx: TX, contractIds: string[], customerI
   }
 
   // port Bandwidth: ลบคู่สัญญาด้วย → port ของคู่สัญญานั้นกลับเป็นว่าง; ลบแค่สัญญา → port ยังเป็นของคู่สัญญา แต่ตัดสัญญา/วงจรออก
+  // port ที่จองไว้: เก็บ reservationId ก่อนเขียน แล้ว sync สถานะการจองหลังเขียน
+  const portReservations = await reservationIdsOfPortsTx(tx, { OR: [...byCustomer({ ownerCustomerId: customerId }), { contractId: { in: contractIds } }] });
   if (customerId) await tx.bandwidthPort.deleteMany({ where: { ownerCustomerId: customerId } });
   await tx.bandwidthPort.updateMany({ where: { contractId: { in: contractIds } }, data: { contractId: null, lineOrigin: null, lineDestination: null } });
+  await syncReservationsTx(tx, portReservations);
 
   await tx.revisionSharePartner.deleteMany({ where: { OR: [{ revisionId: { in: revisionIds } }, ...byCustomer({ customerId })] } });
   await tx.lineSharePartner.deleteMany({ where: { OR: [{ lineItemId: { in: lineItemIds } }, ...byCustomer({ customerId })] } });

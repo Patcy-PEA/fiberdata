@@ -25,7 +25,7 @@ export function SiteDevicesCard({ devices }: { devices: SiteDevice[] }) {
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
                   <p className="font-semibold break-words text-primary">{d.name}</p>
                   <p className="text-sm text-ink-muted tabular-nums">
-                    {DEVICE_KIND_LABEL[d.kind]} · ใช้ {d.counts.total - d.counts.free}/{d.counts.total} port
+                    {DEVICE_KIND_LABEL[d.kind]} · ใช้ {d.counts.total - d.counts.free - d.counts.reserved}/{d.counts.total} port
                   </p>
                   <PortBar counts={d.counts} />
                 </div>

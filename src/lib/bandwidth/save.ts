@@ -44,7 +44,7 @@ export async function deleteDeviceTx(tx: TX, id: string): Promise<Saved<{ siteId
 }
 
 /** ตรวจคู่สัญญา / สัญญา / วงจร: สัญญาต้องเป็นของคู่สัญญานั้น และวงจรต้องอยู่ในฉบับล่าสุดของสัญญา */
-async function portErrors(tx: TX, d: PortInput) {
+export async function portErrors(tx: TX, d: PortInput) {
   if (d.ownerType !== "CUSTOMER") return null;
   if (!(await tx.customer.findUnique({ where: { id: d.ownerCustomerId! }, select: { id: true } }))) return { ownerCustomerId: "ไม่พบคู่สัญญานี้" };
   if (!d.contractId) return null;

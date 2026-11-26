@@ -2,7 +2,8 @@ import type { Prisma } from "@/generated/prisma/client";
 import type { TX } from "@/lib/db";
 import type { Saved } from "@/lib/fiber/save";
 import type { FieldErrors } from "@/lib/fiber/validate";
-import { planReserveCores, portOwnerOf, reservationStatus } from "./compute";
+import { portErrors } from "@/lib/bandwidth/save";
+import { planReserveCores, planReservePorts, portOwnerOf, reservationStatus } from "./compute";
 import type { ReservationInput } from "./validate";
 
 /**
@@ -46,6 +47,37 @@ export async function createCoreReservationTx(tx: TX, segmentId: string, numbers
   for (const id of planned.plan.ids)
     await tx.coreAssignment.update({ where: { id }, data: { status: "RESERVED", reservationId: r.id, statusReason: input.reason, usedBy: org.orgName } });
   return { ok: true, id: r.id };
+}
+
+const MISSING_DEVICE = { message: "ไม่พบอุปกรณ์นี้ อาจถูกลบไปแล้ว" };
+
+export async function createPortReservationTx(tx: TX, deviceId: string, numbers: number[], input: ReservationInput, actor: string): Promise<Saved<{ id: string }>> {
+  const dev = await tx.bandwidthDevice.findUnique({ where: { id: deviceId }, select: { portCount: true } });
+  if (!dev) return MISSING_DEVICE;
+  const org = await resolveOrgName(tx, input);
+  if ("errors" in org) return org;
+  const used = (await tx.bandwidthPort.findMany({ where: { deviceId }, select: { portNo: true } })).map((p) => p.portNo);
+  const planned = planReservePorts(dev.portCount, used, numbers);
+  if (!planned.ok) return { errors: { ports: planned.error } };
+
+  const r = await tx.reservation.create({ data: { kind: "BANDWIDTH", ...reservationData(input, org.orgName), createdBy: actor }, select: { id: true } });
+  for (const portNo of planned.plan.numbers)
+    await tx.bandwidthPort.create({ data: { deviceId, portNo, reservationId: r.id, ...portOwnerOf({ ...input, orgName: org.orgName }), note: input.reason, updatedBy: actor } });
+  return { ok: true, id: r.id };
+}
+
+type PortLine = { customerId: string; contractId: string; origin: string; destination: string | null };
+
+/** ผูก port ที่จองไว้กับวงจรของสัญญา — เจ้าของเป็นคู่สัญญา; การจองคำนวณสถานะใหม่ */
+export async function bindPortTx(tx: TX, deviceId: string, portNo: number, line: PortLine, actor: string): Promise<Saved> {
+  const p = await tx.bandwidthPort.findUnique({ where: { deviceId_portNo: { deviceId, portNo } }, select: { id: true, reservationId: true, contractId: true } });
+  if (!p?.reservationId || p.contractId) return { message: "port นี้ไม่ได้จองไว้" };
+  const owner = { ownerType: "CUSTOMER", ownerCustomerId: line.customerId, ownerName: null, contractId: line.contractId, lineOrigin: line.origin, lineDestination: line.destination } as const;
+  const bad = await portErrors(tx, { ...owner, serviceType: null, serviceTypeOther: null, note: null });
+  if (bad) return { errors: bad };
+  await tx.bandwidthPort.update({ where: { id: p.id }, data: { ...owner, updatedBy: actor } });
+  await syncReservationsTx(tx, [p.reservationId]);
+  return { ok: true };
 }
 
 /** แก้ข้อมูลการจองที่ยังเปิด — core/port ที่ยังเปิดตามไปด้วย; รายการที่ผูกสัญญาแล้วไม่แตะ */
@@ -125,6 +157,12 @@ export async function syncReservationsTx(tx: TX, ids: string[]): Promise<void> {
     const contractId = bound.find((c) => c) ?? null;
     if (status !== r.status || contractId !== r.contractId) await tx.reservation.update({ where: { id }, data: { status, contractId } });
   }
+}
+
+/** reservationId (ไม่ซ้ำ ไม่รวมว่าง) ของ port ที่ตรงเงื่อนไข — เรียกก่อนแก้/ลบ port เพื่อ sync หลังเขียน */
+export async function reservationIdsOfPortsTx(tx: TX, where: Prisma.BandwidthPortWhereInput): Promise<string[]> {
+  const rows = await tx.bandwidthPort.findMany({ where: { ...where, reservationId: { not: null } }, select: { reservationId: true }, distinct: ["reservationId"] });
+  return rows.map((r) => r.reservationId!);
 }
 
 /** reservationId (ไม่ซ้ำ ไม่รวมว่าง) ของ core ที่ตรงเงื่อนไข — เรียกก่อนอัปเดตเพื่อ sync หลังอัปเดต */

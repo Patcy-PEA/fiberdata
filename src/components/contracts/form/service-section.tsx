@@ -8,6 +8,7 @@ import { formatBaht } from "@/lib/billing";
 import { SERVICE_TYPE_LABEL } from "@/lib/contracts/labels";
 import type { SegmentOption } from "@/lib/contracts/load-form";
 import { findSegment, pairedEnds, type SegmentLite } from "@/lib/contracts/routes";
+import { findDuctRoute, subductCapacity, type RouteLite } from "@/lib/ducts/compute";
 import { computeLine, computePhase, emptyLine, FIBER_TYPES, parseNum, UNIT_OF, type LineDraft } from "@/lib/contracts/validate";
 import { cn } from "@/lib/utils";
 import { SERVICE_DOT } from "../badges";
@@ -56,7 +57,7 @@ const ADD_LABEL: Record<ServiceType, string> = {
 };
 
 /** ช่องของแถวที่แสดงข้อความ error ใต้แถว (rate แสดงที่หัวหมวด) — ข้อความของ quantity รวมข้อความ core เกินเส้นทางด้วย */
-const ROW_ERROR_FIELDS = ["serviceType", "origin", "destination", "quantity", "distanceKm", "circuitCount", "fiberSegmentId", "cableType", "coreNumbers", "sharedWith", "shareRatio", "monthlyAmount", "note"] as const;
+const ROW_ERROR_FIELDS = ["serviceType", "origin", "destination", "quantity", "distanceKm", "circuitCount", "fiberSegmentId", "conduitRouteId", "cableType", "coreNumbers", "sharedWith", "shareRatio", "monthlyAmount", "note"] as const;
 
 const LIGHT_CIRCLE: ServiceType[] = ["BANDWIDTH", "CONDUIT"];
 
@@ -147,6 +148,7 @@ export function ServiceSection({
   pathPrefix,
   errors,
   segments,
+  ductRoutes,
   points,
   customers,
   mainCustomerId,
@@ -162,6 +164,8 @@ export function ServiceSection({
   pathPrefix: string;
   errors: Record<string, string>;
   segments: SegmentOption[];
+  /** จุดท่อร้อยสายในทะเบียน — ใช้กับรายการ CONDUIT */
+  ductRoutes: RouteLite[];
   points: string[];
   /** รายชื่อบริษัททั้งหมด (ใช้เลือกคู่ใช้ร่วมของแถวและแสดงชื่อ) */
   customers: Customer[];
@@ -175,6 +179,7 @@ export function ServiceSection({
   const label = SERVICE_TYPE_LABEL[type];
   const isFiber = FIBER_TYPES.includes(type);
   const isSite = type === "SITE";
+  const isDuct = type === "CONDUIT";
   const isCore = UNIT_OF[type] === "CORE";
   const qcols = QCOLS[type];
   const path = (k: number) => `${pathPrefix}.${startIndex + k}`;
@@ -188,6 +193,12 @@ export function ServiceSection({
 
   /** เปลี่ยนต้นทาง/ปลายทาง/ชนิดสาย → ปลดช่วงสายที่ผูกไว้ (ให้ระบบจับคู่ใหม่ตอนบันทึก) และเติม km จากช่วงสายที่เจอถ้ายังว่าง */
   const applyRoute = (prev: LineDraft, next: LineDraft): LineDraft => {
+    if (isDuct && (prev.origin !== next.origin || prev.destination !== next.destination)) {
+      const out = { ...next, conduitRouteId: "" };
+      const hit = out.origin.trim() ? findDuctRoute(ductRoutes, out.origin, out.destination.trim() || null) : null;
+      if (hit && !out.distanceKm.trim()) out.distanceKm = hit.distanceKm;
+      return out;
+    }
     if (!isFiber || (prev.origin === next.origin && prev.destination === next.destination && prev.cableType === next.cableType)) return next;
     const out = { ...next, fiberSegmentId: "" };
     if (out.origin.trim() && out.destination.trim() && !out.distanceKm.trim()) {
@@ -341,6 +352,7 @@ export function ServiceSection({
               const partnerNames = l.sharedWith.map((id) => customers.find((c) => c.id === id)?.companyName).filter((x): x is string => !!x);
               const seg = isFiber ? (l.fiberSegmentId ? segments.find((s) => s.id === l.fiberSegmentId) : findSegment(segments as SegmentLite[], type, l.cableType || null, l.origin, l.destination)) : null;
               const bothEnds = !!l.origin.trim() && !!l.destination.trim();
+              const duct = isDuct ? (l.conduitRouteId ? ductRoutes.find((r) => r.id === l.conduitRouteId) : findDuctRoute(ductRoutes, l.origin, l.destination.trim() || null)) : null;
               // ยึดต้นทางก่อน: ปลายทางที่เชื่อมกับต้นทางนี้อยู่แล้วในระบบ → แนะนำเป็นคู่เส้นทาง
               const pairs = isFiber ? pairedEnds(segments as SegmentLite[], type, l.cableType || null, l.origin) : [];
               const kmDiffers = !!seg && !!l.distanceKm.trim() && Number(l.distanceKm) !== Number(seg.distanceKm);
@@ -370,7 +382,7 @@ export function ServiceSection({
                             onChange={(v) => setRow(k, { destination: v })}
                             points={points}
                             suggested={pairs.map((x) => ({ name: x.name, hint: `มีในระบบ · ${kmText(x.distanceKm)} km` }))}
-                            placeholder={type === "BANDWIDTH" ? "ปลายทาง (ถ้ามี)" : "ปลายทาง"}
+                            placeholder={type === "BANDWIDTH" ? "ปลายทาง (ถ้ามี)" : isDuct ? "ปลายทาง (จุดเดียวเว้นว่าง)" : "ปลายทาง"}
                             invalid={!!err("destination")}
                             describedBy={err("destination") ? `${p}.destination-error` : undefined}
                           />
@@ -378,6 +390,15 @@ export function ServiceSection({
                         </div>
                       )}
                       {partnerNames.length > 0 && <p className="mt-1 text-xs break-words whitespace-normal text-ink-muted">ใช้ร่วมกับ: {partnerNames.join(", ")}</p>}
+                      {isDuct && !!l.origin.trim() && (
+                        <div className="mt-1 flex flex-wrap items-center gap-1">
+                          {duct ? (
+                            <span className="inline-flex h-5 items-center rounded-full bg-success/10 px-2 text-xs text-success">✓ มีในทะเบียนท่อ · {subductCapacity(duct.mainDucts)} ท่อย่อย</span>
+                          ) : (
+                            <span className="inline-flex h-5 items-center rounded-full bg-brand-gold/15 px-2 text-xs text-primary ring-1 ring-brand-gold ring-inset">ใหม่ · จะสร้างจุดนี้ในทะเบียนท่อ (1 ท่อใหญ่ · 3 ท่อย่อย)</span>
+                          )}
+                        </div>
+                      )}
                       {isFiber && bothEnds && (
                         <div className="mt-1 flex flex-wrap items-center gap-1">
                           {seg ? (

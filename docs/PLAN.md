@@ -17,9 +17,11 @@
 | 2026-11-09–17 | หน้าคู่สัญญา `/customers`: รายการ ค้นหา/กรอง, ฟอร์ม, ผู้ประสานงาน, ลบ, แก้ไขเขต/จังหวัด, เรียงแก้ไขล่าสุดก่อน | done | |
 | 2026-11-10–17 | หน้าสัญญา `/contracts`: รายการ, สร้างสัญญา, รายละเอียด, เพิ่มเอกสารการเปลี่ยนแปลง (revision ใหม่), แก้ไข/ลบฉบับล่าสุด, กลุ่มใช้ร่วม, แนบไฟล์ + ดูตัวอย่าง PDF, แก้หัวสัญญา, ยกเลิกสัญญาตั้งแต่วันที่ระบุ + กลับมาใช้งาน, เติมเขตจากคู่สัญญา | done | ไม่เขียนทับสัญญา (REQUIREMENTS §5) |
 | 2026-11-12–16 | หน้า Fiber optic `/fiber`: รายการเส้นทาง, ตาราง core ลงสีตามสถานะ, ระบุเลข core จริง, ผล OTDR/Loss, ไฟล์แนบ, ฟอร์มเส้นทาง | done | ยังไม่ทำ: ประวัติ audit ในหน้ารายละเอียด, แบ่งหน้า |
+| 2026-11-23 | ลิงก์ต้นทาง/ปลายทางในหน้าเส้นทาง Fiber ไปหน้าสถานที่ | doing | branch `feat/fiber-site-links`: tsc ผ่าน; todo: ตรวจลิงก์ในเบราว์เซอร์, เทสต์ `siteIdsByName` |
 | 2026-11-17 | หน้าสถานที่ `/sites`: สถานที่ ทรัพย์สิน/อุปกรณ์ (วันที่ติดตั้ง), ไฟล์บำรุงรักษา, รวมสถานที่ซ้ำ/ชื่ออื่น, ผูกกับรายการ SITE ในสัญญา | done | ผู้ใช้ยืนยันสิทธิ์: กบท.+กบข./กดส. แก้ได้ |
 | 2026-11-23 | หน้า Bandwidth `/bandwidth` (ดูหัวข้อ B) | done | commit 255721b, 15e1832, c658ef6 |
-| – | หน้าท่อร้อยสาย `/ducts`, เอกสาร `/documents`, ผู้ใช้งาน `/users` | todo/ไม่ทราบ | ยังไม่ได้ตรวจสถานะในรอบนี้ (ducts อ้างโดย `serviceHref`) — ตรวจก่อนเริ่ม |
+| 2026-11-23 | หน้าท่อร้อยสาย `/ducts` ระยะที่ 1 (ดูหัวข้อ D) | doing | branch `claude/ducts-page-2a1744` ยังไม่ commit/PR (รอผู้ใช้สั่ง) |
+| – | เอกสาร `/documents`, ผู้ใช้งาน `/users` | todo/ไม่ทราบ | ยังไม่ได้ตรวจสถานะ |
 
 ## B. หน้า Bandwidth
 | ขั้น | สถานะ | หมายเหตุ |
@@ -43,6 +45,16 @@
 | อุปกรณ์ที่ยังไม่มีวงจรผูกจุด ไม่ปรากฏในรายการ `/bandwidth` | todo | เข้าได้จากหน้าสถานที่ (การ์ดอุปกรณ์) หรือหลังเพิ่มอุปกรณ์ (ไปหน้าอุปกรณ์เลย); ถ้าผู้ใช้อยากเห็นในรายการ ให้เพิ่มเป็นแถวแยก/แท็บ |
 | ออกแบบบน Superdesign canvas | todo | ข้ามในรอบแรก ใช้ layout หน้า Fiber/Sites |
 
+## D. หน้าท่อร้อยสาย (design: `docs/superpowers/specs/2026-11-23-ducts-page-design.md`, plan: `docs/superpowers/plans/2026-11-23-ducts-page.md`)
+| ขั้น | สถานะ | หมายเหตุ |
+|---|---|---|
+| schema + migration `20261123120000_ducts_registry`, `20261123120100_ducts_subduct_fk` | done | ปลายทางไม่บังคับ, `DuctBooking.subductId` null = รอระบุ, `ServiceLineItem.conduitRouteId`, ซ่อนจุดด้วย `deletedAt` |
+| lib/ducts (validate, compute, save, load, contract) + test | done | unit + int (DB จริง rollback) |
+| สัญญา: จับคู่/สร้างจุด, แถวเช่าตามจำนวนท่อย่อย, คืนตอนยกเลิก/ลบ, ฟอร์ม CONDUIT, ลิงก์จากหน้าสัญญา | done | `syncDuctsTx` เรียกหลังบันทึก/แก้ไข/ลบฉบับ/กลับมาใช้งาน; `releaseDuctsTx` ตอนยกเลิก |
+| UI `/ducts`, `/ducts/new`, `/ducts/[id]`, `/ducts/[id]/edit` | done | ตรวจ prod build ผ่าน SSR (curl) — แผง Browser ซ่อนอยู่ จึงยังไม่ได้ดูภาพ/มือถือจริง |
+| **ผู้ใช้ตัดสินใหม่ (หลังทำเสร็จ):** ท่อย่อยไม่มีเลขให้ระบุ — แสดงแค่ เช่าไปกี่ท่อ คงเหลือกี่ท่อ (ตัดคำว่า "รอระบุ" และช่องท่อย่อยรายตัวออกจาก UI) | done | ตาราง SubDuct/MainDuct ยังสร้างอยู่แต่ UI ไม่ใช้เลขท่อย่อย |
+| ระยะถัดไป: จองจากฝั่งเขต, ระยะเวลาจอง, แนบไฟล์ของการจอง (`Document.ductBookingId` มีแล้ว) | todo | schema รองรับแล้ว |
+
 ## C. เก็บโค้ดขึ้น remote
 | ขั้น | สถานะ | หมายเหตุ |
 |---|---|---|
@@ -59,7 +71,8 @@
 | ย้ายข้อมูลที่ผู้ใช้กรอกแล้ว (Bandwidth, ทรัพย์สิน, ไฟล์แนบ) ไปเครื่องอื่น | todo | ยังไม่มีสคริปต์ — ปัจจุบันใช้ `pg_dump`/`pg_restore` + คัดลอก `storage/` (ระบุใน README) |
 
 ## ข้อควรรู้
+- ฟอร์มแผงข้าง (`panelBody` ใน `components/fiber/side-panel.tsx`) ใช้ `*:shrink-0` — ช่องข้างในห้ามหดในกล่องเลื่อน ไม่งั้นข้อความยาวล้นทับช่องถัดไป (แก้ 2026-11-23, branch `fix/form-panel-shrink`)
 - dev server :3000 ต้อง restart หลัง migrate/generate; ตรวจในเบราว์เซอร์ด้วย prod build `fiberdata-prod` (:3005)
-- `audit.int.test.ts` ข้อ "ยกเลิกสัญญา" fail เพราะ dev DB มี Notification CONTRACT_CANCELLED จริงอยู่ (ไม่เกี่ยวกับ Bandwidth)
+- เทสต์ที่ใช้ dev DB ต้องกรองข้อมูลเฉพาะของตัวเอง ไม่นับทั้งตาราง — `audit.int.test.ts` ข้อ "ยกเลิกสัญญา" เคย fail เพราะ dev DB มี Notification CONTRACT_CANCELLED จริงอยู่ แก้แล้วด้วยการกรอง `payload.contractId` (branch `fix/audit-test-own-notifications`)
 - PostgreSQL portable ค้างได้ (error 487): Stop-Process postmaster แล้ว `pg_ctl start`
-- ไฟล์ uncommitted ของ session อื่น: `src/app/(app)/fiber/[id]/page.tsx`, `src/lib/sites/load.ts`, `Group Invoice*`
+- ไฟล์ uncommitted ของ session อื่น: `Group Invoice*` (ไม่ใช่โค้ดโปรเจกต์ ห้าม commit)

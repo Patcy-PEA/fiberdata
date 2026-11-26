@@ -7,6 +7,7 @@ import { effectivePhaseIndex, planCores, type CoreNeed, type ExistingCore } from
 import { findSegment, NEW_SEGMENT_CORES, newSegmentCable, routeCoreOverflow, type SegmentLite } from "./routes";
 import { contractValueWith, FIBER_TYPES, ROUTE_TYPES, type FieldErrors, type ParsedHeader, type ParsedLine, type ParsedRevision } from "./validate";
 import { siteForLineTx } from "@/lib/sites/save";
+import { ductRouteErrors, resolveDuctRoutesTx, syncDuctsTx } from "@/lib/ducts/contract";
 
 /**
  * เขียนสัญญา/การแก้ไขสัญญาใน transaction เดียว (เรียกภายใน auditedTransaction)
@@ -243,9 +244,10 @@ export async function createContractTx(tx: TX, h: ParsedHeader, rev: ParsedRevis
   if (await tx.contract.findUnique({ where: { contractNo: h.contractNo }, select: { id: true } })) errors.contractNo = "เลขที่สัญญานี้มีในระบบแล้ว";
   if (!(await tx.customer.findUnique({ where: { id: h.customerId }, select: { id: true } }))) errors.customerId = "ไม่พบคู่สัญญา";
   if (h.regionId && !(await tx.region.findUnique({ where: { id: h.regionId }, select: { id: true } }))) errors.regionId = "เขตไม่ถูกต้อง";
-  Object.assign(errors, await segmentErrors(tx, rev), await partnerErrors(tx, h.customerId, rev));
+  Object.assign(errors, await segmentErrors(tx, rev), await ductRouteErrors(tx, rev), await partnerErrors(tx, h.customerId, rev));
   if (Object.keys(errors).length) return { errors };
   rev = await resolveSegmentsTx(tx, rev, { regionId: h.regionId, contractNo: h.contractNo });
+  rev = await resolveDuctRoutesTx(tx, rev, { regionId: h.regionId, contractNo: h.contractNo });
 
   const total = contractValueWith([], asInput(0, rev));
   const guarantee = rev.guaranteeAmount ?? (total ? guaranteeAmount(total).toFixed(2) : null);
@@ -261,6 +263,7 @@ export async function createContractTx(tx: TX, h: ParsedHeader, rev: ParsedRevis
   });
   const { revisionId, needs } = await writeRevision(tx, c.id, 0, { ...rev, revisionType: "ORIGINAL" }, total?.toFixed(2) ?? null, guarantee, today, h.regionId);
   await applyCores(tx, c.id, needs);
+  await syncDuctsTx(tx, c.id, today);
   for (const f of files) await attachToRevision(tx, f, c.id, revisionId);
   return { id: c.id };
 }
@@ -281,9 +284,10 @@ export async function reviseContractTx(tx: TX, contractId: string, rev: ParsedRe
   if (!k) return { message: "ไม่พบสัญญานี้ อาจถูกลบไปแล้ว" };
   if (k.status === "CANCELLED") return { message: "สัญญานี้ถูกยกเลิกแล้ว แก้ไขไม่ได้" };
   const stored = await storedAttachments(attachments);
-  const errors = { ...(await segmentErrors(tx, rev)), ...(await partnerErrors(tx, k.customerId, rev)), ...stored.errors };
+  const errors = { ...(await segmentErrors(tx, rev)), ...(await ductRouteErrors(tx, rev)), ...(await partnerErrors(tx, k.customerId, rev)), ...stored.errors };
   if (Object.keys(errors).length) return { errors };
   rev = await resolveSegmentsTx(tx, rev, { regionId: k.regionId, contractNo: k.contractNo });
+  rev = await resolveDuctRoutesTx(tx, rev, { regionId: k.regionId, contractNo: k.contractNo });
 
   const revisionNo = Math.max(-1, ...k.revisions.map((r) => r.revisionNo)) + 1;
   const previous: RevisionInput[] = k.revisions.map((r) => ({
@@ -307,6 +311,7 @@ export async function reviseContractTx(tx: TX, contractId: string, rev: ParsedRe
     },
   });
   await applyCores(tx, contractId, needs);
+  await syncDuctsTx(tx, contractId, today);
   for (const f of stored.files) await attachToRevision(tx, f, contractId, revisionId);
   return { id: contractId, revisionNo };
 }
@@ -377,9 +382,10 @@ export async function editRevisionTx(
     if (!(await tx.customer.findUnique({ where: { id: header.customerId }, select: { id: true } }))) errors.customerId = "ไม่พบคู่สัญญา";
     if (header.regionId && !(await tx.region.findUnique({ where: { id: header.regionId }, select: { id: true } }))) errors.regionId = "เขตไม่ถูกต้อง";
   }
-  Object.assign(errors, await segmentErrors(tx, rev), await partnerErrors(tx, customerId, rev));
+  Object.assign(errors, await segmentErrors(tx, rev), await ductRouteErrors(tx, rev), await partnerErrors(tx, customerId, rev));
   if (Object.keys(errors).length) return { errors };
   rev = await resolveSegmentsTx(tx, rev, { regionId, contractNo });
+  rev = await resolveDuctRoutesTx(tx, rev, { regionId, contractNo });
 
   const previous: RevisionInput[] = k.revisions
     .filter((r) => r.revisionNo < revisionNo)
@@ -407,6 +413,7 @@ export async function editRevisionTx(
   });
   const needs = await writeRevisionContent(tx, target.id, rev, today, regionId);
   await applyCores(tx, contractId, needs, existing);
+  await syncDuctsTx(tx, contractId, today);
 
   const starts = [...previous.flatMap((r) => r.phases.map((p) => p.effectiveStart)), rev.phases[0].effectiveStart].filter((d): d is string => !!d).sort();
   await tx.contract.update({
@@ -467,6 +474,7 @@ export async function deleteRevisionTx(tx: TX, contractId: string, revisionNo: n
     .filter((l) => l.fiberSegmentId && l.quantityUnit === "CORE")
     .map((l) => ({ key: l.id, segmentId: l.fiberSegmentId!, cores: Math.round(Number(l.quantity)), coreNumbers: l.coreNumbers }));
   await applyCores(tx, contractId, needs, existing);
+  await syncDuctsTx(tx, contractId, today);
 
   const last = prev.phases.at(-1);
   const starts = k.revisions
@@ -528,4 +536,5 @@ export async function replanLatestCoresTx(tx: TX, contractId: string, today: str
     .filter((l) => l.fiberSegmentId && l.quantityUnit === "CORE")
     .map((l) => ({ key: l.id, segmentId: l.fiberSegmentId!, cores: Math.round(Number(l.quantity)), coreNumbers: l.coreNumbers }));
   await applyCores(tx, contractId, needs, await contractCores(tx, contractId));
+  await syncDuctsTx(tx, contractId, today);
 }

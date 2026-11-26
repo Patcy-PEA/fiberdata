@@ -3,6 +3,8 @@ import { fromDbDate, type RevisionInput } from "@/lib/billing";
 import type { RegionRef } from "@/lib/customers/compute";
 import { loadLocationOptions, type LocationOptions } from "@/lib/customers/load";
 import { db } from "@/lib/db";
+import type { RouteLite } from "@/lib/ducts/compute";
+import { loadRouteLites } from "@/lib/ducts/load";
 
 export type SegmentOption = {
   id: string;
@@ -17,6 +19,8 @@ export type SegmentOption = {
 };
 
 export type ContractFormOptions = {
+  /** จุดท่อร้อยสายในทะเบียน (ไว้จับคู่รายการ CONDUIT) */
+  ductRoutes: RouteLite[];
   customers: { id: string; companyName: string; regionId: string | null }[];
   regions: (RegionRef & { id: string })[];
   segments: SegmentOption[];
@@ -27,7 +31,7 @@ export type ContractFormOptions = {
 };
 
 export async function loadContractFormOptions(): Promise<ContractFormOptions> {
-  const [customers, regions, segments, lineEnds, locations] = await Promise.all([
+  const [customers, regions, segments, lineEnds, locations, ductRoutes] = await Promise.all([
     db.customer.findMany({ orderBy: { companyName: "asc" }, select: { id: true, companyName: true, regionId: true } }),
     db.region.findMany({ orderBy: { sortOrder: "asc" } }),
     db.fiberSegment.findMany({
@@ -37,6 +41,7 @@ export async function loadContractFormOptions(): Promise<ContractFormOptions> {
     }),
     db.serviceLineItem.findMany({ select: { origin: true, destination: true } }),
     loadLocationOptions(),
+    loadRouteLites(),
   ]);
   const points = new Set<string>();
   const add = (v: string | null) => {
@@ -47,11 +52,16 @@ export async function loadContractFormOptions(): Promise<ContractFormOptions> {
     add(s.nodeA);
     add(s.nodeB);
   }
+  for (const r of ductRoutes) {
+    add(r.origin);
+    add(r.destination);
+  }
   for (const l of lineEnds) {
     add(l.origin);
     add(l.destination);
   }
   return {
+    ductRoutes,
     customers,
     regions: regions.map((r) => ({ id: r.id, code: r.code, office: r.office, index: r.sortOrder })),
     segments: segments.map((s) => ({

@@ -55,7 +55,7 @@ export async function deleteContractsTx(tx: TX, contractIds: string[], customerI
   await tx.document.deleteMany({ where: { id: { in: documentIds } } });
 
   await tx.ductBooking.deleteMany({ where: { id: { in: bookingIds } } });
-  const subductIds = [...new Set(bookings.map((b) => b.subductId))];
+  const subductIds = [...new Set(bookings.map((b) => b.subductId).filter((x): x is string => !!x))];
   if (subductIds.length) {
     const stillBooked = new Set((await tx.ductBooking.findMany({ where: { subductId: { in: subductIds } }, select: { subductId: true } })).map((b) => b.subductId));
     const freed = subductIds.filter((id) => !stillBooked.has(id));

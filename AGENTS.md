@@ -16,7 +16,7 @@ commit message ภาษาไทย ละเอียดพอให้ sessio
 
 ### สถานะปัจจุบัน (2026-11-23)
 - Dashboard, คู่สัญญา, สัญญา, Fiber optic, สถานที่, Bandwidth: ใช้งานได้ (รายละเอียดและประวัติใน `docs/PLAN.md`)
-- ยังไม่ได้ตรวจ/ทำ: `/ducts`, `/documents`, `/users`
+- `/ducts` ระยะที่ 1 ทำแล้วบน branch `claude/ducts-page-2a1744` (ยังไม่ commit/PR); ยังไม่ได้ตรวจ/ทำ: `/documents`, `/users`
 - remote: `backup` = `D:\Fiberdata-remote.git` (ใช้ `git push backup main`); `origin` = https://github.com/Patcy-PEA/fiberdata (Private, บัญชี Patcy-PEA) ใช้ `git push`; gh portable อยู่ที่ `%LOCALAPPDATA%\Programs\gh-cli\bin\gh.exe` (ล็อกอินแล้ว)
 
 ### การตัดสินใจของผู้ใช้ที่ต้องคงไว้
@@ -24,16 +24,21 @@ commit message ภาษาไทย ละเอียดพอให้ sessio
 - สิทธิ์หน้า สถานที่/Bandwidth: กบท. + กบข./กดส. แก้ไขได้ ผู้บริหารดูอย่างเดียว
 - อนุญาต push `data/contracts/*.json` ขึ้น GitHub เฉพาะ repo Private
 
+- ท่อร้อยสาย: ทะเบียนจุดเป็นข้อมูลแยก (ปลายทางว่าง = จุดเดียว, ท่อใหญ่ 1–2, ท่อย่อยละ 3); ระยะ km เก็บที่จุด; เริ่มจากฝั่งสัญญา — รายการ CONDUIT ผูกจุดแล้วสร้างแถวเช่า (`DuctBooking` ไม่มี subductId) ตามจำนวนท่อย่อย; **ท่อย่อยไม่มีเลขให้ระบุ แสดงแค่เช่า/คงเหลือ (ผู้ใช้ตัดสิน)**; ระยะถัดไปจองจากเขต; สิทธิ์ กบท.+กบข./กดส. แก้ได้ ผู้บริหารดูอย่างเดียว
+
 ### ข้อควรรู้เชิงปฏิบัติ
 - หลัง migrate/generate ต้อง restart dev server :3000; ตรวจใน browser ด้วย prod build `fiberdata-prod` (:3005) ห้ามหยุด :3000
 - PostgreSQL portable ค้างได้ (error 487): `Stop-Process` postmaster แล้ว `pg_ctl start -D C:/Users/508219/AppData/Local/Programs/pgsql-data -l C:/Users/508219/AppData/Local/Programs/pgsql-server.log -o "-p 5432 -c listen_addresses=localhost"`
-- `audit.int.test.ts` ข้อ "ยกเลิกสัญญา" fail เมื่อ dev DB มี Notification CONTRACT_CANCELLED จริง (ไม่ใช่บั๊กของโค้ด)
+- เทสต์ที่ใช้ dev DB ต้องกรองข้อมูลเฉพาะของตัวเอง (เช่น `payload.contractId`) ไม่นับทั้งตาราง เพราะ dev DB มีแจ้งเตือนจริงปนอยู่ (`audit.int.test.ts` แก้แล้ว)
 - บันทึกส่งต่อรายหน้าอยู่ใน shared notes folder: `fiber-page.md`, `sites-page.md`, `bandwidth-page.md`
 
 ### บันทึกการทำงาน (ใหม่สุดอยู่บน)
 - 2026-11-23: เพิ่มอุปกรณ์จากหน้าวงจรเลือกสถานที่ได้เฉพาะต้นทาง/ปลายทางของวงจร (`CircuitDetail.ends`, `siteChoices`) — ข้อควรรู้: ใช้ `siteKey` จับคู่ชื่อวงจรกับสถานที่/ชื่ออื่น; ปลายที่ไม่ตรงจะกดไม่ได้ ต้องเพิ่มสถานที่หรือชื่ออื่นในหน้า /sites ก่อน
 - 2026-11-23: หน้าวงจร Bandwidth มีการ์ดรายละเอียดสัญญา (`ContractCard`) — ข้อมูลมาจาก `getCircuit` (lib/bandwidth/load-circuits.ts) เป็นของฉบับล่าสุด; ถ้าจะเพิ่มช่อง (เช่น หลักประกัน/มูลค่าสัญญา) ให้เพิ่มใน `lineSelect`
 - 2026-11-23: วงจรของคู่สัญญาใช้ Access Switch เป็นค่าเริ่มต้น (ปุ่มเพิ่มอุปกรณ์ในหน้าวงจร + ตัวเลือกอุปกรณ์ตอนเพิ่ม port) — ข้อควรรู้: เป็นแค่ค่าเริ่มต้น เปลี่ยนเป็น Router ได้; port ของ กฟภ./อื่น ๆ (ตั้งจากหน้าอุปกรณ์) ไม่ผูกกับค่านี้; สถานที่ในฟอร์มเลือกให้เองเฉพาะเมื่อต้นทาง/ปลายทางตรงกับสถานที่ในระบบ
+- 2026-11-23: หน้าท่อร้อยสาย `/ducts` ระยะที่ 1 (branch `feat/ducts-page-registry`, PR #4) — ทะเบียนจุด/เส้นทาง (ปลายทางไม่บังคับ, ท่อใหญ่ 1–2, ท่อย่อยละ 3), สัญญา CONDUIT ผูกจุด + แถวเช่าท่อย่อย (`DuctBooking` ไม่มี subductId), ไฟล์แนบของจุด (ใช้ `SegmentFiles` ร่วมกับ Fiber ผ่านพร็อพ `actions`); ผู้ใช้ตัดสิน: ท่อย่อยไม่มีเลข แสดงแค่เช่า/คงเหลือ (ไม่มี "รอระบุ"); ข้อควรรู้: `getCurrentUser` คืน KBT เสมอ จึงทดสอบสิทธิ์ EXEC ไม่ได้ในเบราว์เซอร์; migration `20261123120000`, `20261123120100`, `20261123140000` ตามหลัง `20261123090000_bandwidth_devices`
+- 2026-11-23: แก้เทสต์ `audit.int.test.ts` ข้อ "ยกเลิกสัญญา → แจ้ง กปร." ที่ fail (นับได้ 2 ไม่ใช่ 1) — ต้นเหตุคือเทสต์ดึง Notification `CONTRACT_CANCELLED` ทั้งตาราง แต่ dev DB มีของจริงค้างอยู่ 1 รายการ จึงกรองด้วย `payload.contractId` ของสัญญาที่ทดสอบ (เหมือนข้อ core ที่กรองด้วย `coreAssignmentId`); ไม่แตะข้อมูลจริง; รันทั้งชุดผ่าน 317/317 และ eslint ผ่าน
+- 2026-11-23: แก้ฟอร์มแผงข้าง (แผง "เพิ่มอุปกรณ์ Bandwidth" ฯลฯ) ที่ข้อความซ้อนทับช่องถัดไป — `panelBody` ใน `src/components/fiber/side-panel.tsx` เป็นคอลัมน์ flex ที่เลื่อนได้ ช่องที่มี `min-h-11` ถูกบีบเหลือความสูงขั้นต่ำเมื่อเนื้อหายาว จึงเพิ่ม `*:shrink-0` ที่กล่องกลาง (ใช้ร่วมกับฟอร์มเส้นทาง Fiber/สถานที่/Bandwidth); ตรวจแล้วเฉพาะแผงเพิ่มอุปกรณ์ Bandwidth — ฟอร์มอื่นยังไม่ได้เปิดดู
 - 2026-11-23: เพิ่มหน้า `/bandwidth/circuits/[lineId]` (รายละเอียดวงจร: เพิ่ม/แก้ไข/ลบ port ของวงจร) และแถวในตารางกดได้ทั้งแถวเหมือน Fiber (ห้ามใส่ `<a>` ซ้อนในแถว — ลิงก์อุปกรณ์/สัญญาอยู่ในหน้าวงจร) ลิงก์มาที่นี่แทนหน้าจุด — ข้อควรรู้: เขียนผ่าน `saveCircuitPort` ใน `bandwidth/actions.ts` (ผูกสัญญา/วงจร/คู่สัญญาจาก lineId ฝั่ง server); `lineId` = id รายการในฉบับล่าสุดตอนที่ลิงก์ถูกสร้าง ถ้าสัญญาออกฉบับใหม่ลิงก์เก่าจะชี้รายการเก่า (port ยังผูกด้วยคีย์ต้นทาง–ปลายทาง จึงไม่หาย); ยังไม่ได้ทดสอบเขียนข้อมูลในเบราว์เซอร์เพราะ dev DB ยังไม่มีอุปกรณ์
 - 2026-11-23: หน้า `/bandwidth` ยุบเป็นตารางเดียว (`CircuitList`: 1 แถว = 1 วงจรตามสัญญา) ตามที่ผู้ใช้สั่ง — ข้อควรรู้: ชื่อวงจรลิงก์ไป `/bandwidth/[siteId]` ผ่าน `CircuitRow.pointId` (`siteKeyMap`/`pointIdFor` ใน `lib/bandwidth/circuits.ts`, ใช้ร่วมกับ `loadLinePoints` ของหน้าสัญญา); `listPoints`/`PointList`/ตัวกรองชนิดอุปกรณ์ถูกลบ; `getPoint` ยังใช้กับหน้ารายละเอียดจุด; `deviceSummary` ย้ายไป `lib/bandwidth/standard.ts`
 - 2026-11-23: คอลัมน์สัญญาในตารางจุด Bandwidth และการ์ดสัญญาในหน้าจุด ปรับให้เหมือน Fiber optic (`PointContract.revisionNo` จาก `load-points.ts`) — ข้อควรรู้: แบบอย่างอยู่ที่ `components/fiber/segment-list.tsx` และ `app/(app)/fiber/[id]/page.tsx` (`Contracts`) ถ้าแก้ที่นั่นให้แก้ฝั่ง Bandwidth ตามด้วย
@@ -44,3 +49,4 @@ commit message ภาษาไทย ละเอียดพอให้ sessio
 - 2026-11-23: สร้าง repo Private `fiberdata` บน GitHub และ push main (รวม `data/contracts/*.json` ตามที่ผู้ใช้อนุญาต); ต่อไป push ทั้ง `origin` และ `backup`
 - 2026-11-23: เพิ่มการ์ดอุปกรณ์ Bandwidth ในหน้าสถานที่, ตั้ง remote `backup`, สร้าง `docs/PLAN.md` และส่วนนี้
 - 2026-11-23: หน้า Bandwidth เสร็จ (commit 255721b, 15e1832, c658ef6)
+- 2026-11-23: หน้ารายละเอียดเส้นทาง Fiber `/fiber/[id]` — ต้นทาง/ปลายทางที่ชื่อตรงกับสถานที่ในระบบ (รวมชื่ออื่น) เป็นลิงก์ไป `/sites/[id]` ผ่าน `siteIdsByName` ใน `src/lib/sites/load.ts` (จับคู่ด้วย `siteKey` ชื่อที่ไม่มีสถานที่ยังแสดงเป็นข้อความเฉย ๆ); งานนี้ session หน้าสถานที่ทำค้างไว้แล้วถูกเก็บเข้า commit ตามคำสั่งผู้ใช้ "commit working tree" — tsc ผ่าน แต่ยังไม่ได้ตรวจลิงก์ในเบราว์เซอร์และไม่มีเทสต์ของ `siteIdsByName`

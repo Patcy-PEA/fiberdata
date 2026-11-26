@@ -68,7 +68,9 @@ export function CoreGrid({
   const [openNo, setOpenNo] = useState<number | null>(null);
   const selected = cells.find((c) => c.number === openNo) ?? null;
   const [picking, setPicking] = useState(false);
-  const [picks, setPicks] = useState<number[]>([]);
+  const [rawPicks, setPicks] = useState<number[]>([]);
+  // core ที่เลือกแล้วแต่ไม่ว่างอีกหลัง refresh (คนอื่นจอง/ผูกไปก่อน) ไม่นับและไม่ส่ง
+  const picks = rawPicks.filter((n) => cells.some((c) => c.number === n && isFree(c)));
   const [reserving, setReserving] = useState(false);
 
   const togglePicking = () => {
@@ -86,7 +88,7 @@ export function CoreGrid({
     <>
       {canReserve && (
         <div className="mb-3 flex justify-end">
-          <button type="button" aria-pressed={picking} onClick={togglePicking} className={cn(buttonVariants({ variant: "outline" }), picking && "border-brand-purple bg-brand-purple-soft text-primary")}>
+          <button type="button" aria-pressed={picking} onClick={togglePicking} className={cn(buttonVariants({ variant: "outline", size: "lg" }), picking && "border-brand-purple bg-brand-purple-soft text-primary")}>
             {picking ? "เลิกเลือก" : "เลือกจองหลาย core"}
           </button>
         </div>
@@ -143,7 +145,7 @@ export function CoreGrid({
               <span className="text-ink-muted">กดเลือก core ว่างที่จะจอง</span>
             )}
           </p>
-          <button type="button" disabled={!picks.length} onClick={() => setReserving(true)} className={buttonVariants()}>
+          <button type="button" disabled={!picks.length} onClick={() => setReserving(true)} className={buttonVariants({ size: "lg" })}>
             จอง {picks.length} core
           </button>
         </div>

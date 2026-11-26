@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { auditedTransaction } from "@/lib/audit";
 import { getCurrentUser } from "@/lib/auth";
+import { db } from "@/lib/db";
 import { clearPortTx, createDeviceTx, createRouteTx, deleteDeviceTx, deleteRouteTx, movePortTx, setPortTx, updateDeviceTx, updateRouteTx, type Saved } from "@/lib/bandwidth/save";
 import { lineContext } from "@/lib/bandwidth/load-circuits";
 import { parseDevice, parsePort, parseRoute, circuitValue, type FieldErrors } from "@/lib/bandwidth/validate";
@@ -111,6 +112,37 @@ export async function saveCircuitPort(lineId: string, isNew: boolean, _prev: For
     if (isNew && (await tx.bandwidthPort.findUnique({ where: { deviceId_portNo: { deviceId, portNo } }, select: { id: true } }))) return { errors: { portNo: `port ${portNo} มีผู้ใช้งานแล้ว` } };
     return setPortTx(tx, deviceId, portNo, parsed.data, actor.actor);
   }).catch(logged("saveCircuitPort"));
+  if (result && "ok" in result) refresh();
+  return stateOf(result);
+}
+
+/**
+ * เพิ่ม/แก้ไข port ของเส้นทางหนึ่ง ๆ (หน้า /bandwidth/routes/[routeId]) — เลือกสัญญาที่ใช้เส้นทางนี้ได้ (ไม่เลือก = port ของ กฟภ./อื่น ๆ)
+ * คู่สัญญาอ่านจากสัญญาฝั่งเซิร์ฟเวอร์เสมอ ไม่เชื่อค่าจากฟอร์ม; isNew = เพิ่มใหม่ (ห้ามทับ port ที่มีผู้ใช้แล้ว)
+ */
+export async function saveRoutePort(routeId: string, isNew: boolean, _prev: FormState, fd: FormData): Promise<FormState> {
+  const actor = await editor();
+  if (!actor) return READ_ONLY;
+  const deviceId = String(fd.get("deviceId") ?? "");
+  const portNo = Number(fd.get("portNo"));
+  if (!deviceId) return { errors: { deviceId: "เลือกอุปกรณ์" } };
+  if (!Number.isInteger(portNo) || portNo < 1) return { errors: { portNo: "เลือก port" } };
+  const contractId = String(fd.get("contractId") ?? "").trim();
+  fd.set("routeId", routeId);
+  fd.delete("ownerCustomerId");
+  fd.delete("circuit");
+  if (contractId) {
+    const k = await db.contract.findUnique({ where: { id: contractId }, select: { customerId: true } });
+    if (!k) return { errors: { contractId: "ไม่พบสัญญานี้" } };
+    fd.set("ownerType", "CUSTOMER");
+    fd.set("ownerCustomerId", k.customerId);
+  }
+  const parsed = parsePort(fd);
+  if (!parsed.ok) return { errors: parsed.errors };
+  const result = await auditedTransaction({ ...actor, reason: `${isNew ? "เพิ่ม" : "แก้ไข"} port ${portNo} ของเส้นทาง` }, async (tx) => {
+    if (isNew && (await tx.bandwidthPort.findUnique({ where: { deviceId_portNo: { deviceId, portNo } }, select: { id: true } }))) return { errors: { portNo: `port ${portNo} มีผู้ใช้งานแล้ว` } };
+    return setPortTx(tx, deviceId, portNo, parsed.data, actor.actor);
+  }).catch(logged("saveRoutePort"));
   if (result && "ok" in result) refresh();
   return stateOf(result);
 }

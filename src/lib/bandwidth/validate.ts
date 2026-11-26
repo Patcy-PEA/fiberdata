@@ -47,6 +47,9 @@ export type PortInput = {
   ownerCustomerId: string | null;
   ownerName: string | null;
   contractId: string | null;
+  /** เส้นทางในทะเบียน (BandwidthRoute) — port ใหม่ใช้ฟิลด์นี้ */
+  routeId: string | null;
+  /** วงจรแบบเดิม (ข้อความ) — อ่านอย่างเดียวสำหรับหน้าวงจรเดิม; โค้ดใหม่ไม่เขียน (null) */
   lineOrigin: string | null;
   lineDestination: string | null;
   serviceType: BandwidthServiceType | null;
@@ -75,6 +78,7 @@ export function parsePort(src: Source): Parsed<PortInput> {
   let ownerName: string | null = null;
   let contractId: string | null = null;
   let circuit: [string, string | null] | null = null;
+  const routeId = orNull(text(src, "routeId"));
   if (ownerType === "CUSTOMER") {
     ownerCustomerId = orNull(text(src, "ownerCustomerId"));
     if (!ownerCustomerId) errors.ownerCustomerId = "เลือกคู่สัญญา";
@@ -102,7 +106,7 @@ export function parsePort(src: Source): Parsed<PortInput> {
   if (Object.keys(errors).length) return { ok: false, errors };
   return {
     ok: true,
-    data: { ownerType, ownerCustomerId, ownerName, contractId, lineOrigin: circuit?.[0] ?? null, lineDestination: circuit?.[1] ?? null, serviceType, serviceTypeOther, note: orNull(note) },
+    data: { ownerType, ownerCustomerId, ownerName, contractId, routeId, lineOrigin: circuit?.[0] ?? null, lineDestination: circuit?.[1] ?? null, serviceType, serviceTypeOther, note: orNull(note) },
   };
 }
 

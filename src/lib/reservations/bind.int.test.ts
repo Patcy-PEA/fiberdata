@@ -102,6 +102,34 @@ describe.skipIf(!reachable)("ผูกสัญญากับ core ที่จ
     });
   });
 
+  it("สัญญาระบุเลข core ที่ กฟภ.ใช้เอง → รอระบุ 1 แถว core เดิมไม่เปลี่ยน", async () => {
+    await rolledBack(async (tx) => {
+      const t = await setup(tx);
+      const internal = { status: "PEA_INTERNAL" as const, statusReason: "ใช้สื่อสาร SCADA (ตัวอย่าง)", usedBy: "กฟจ.ตัวอย่าง" };
+      expect(await setCoreStatusTx(tx, t.segmentId, 8, internal)).toEqual({ ok: true });
+      const { lineItemId } = await t.createContract("8");
+      expect(await t.core(8)).toEqual({ ...internal, serviceLineItemId: null, reservationId: null });
+      expect(await tx.coreAssignment.findMany({ where: { serviceLineItemId: lineItemId }, select: { coreNumber: true, status: true } })).toEqual([{ coreNumber: null, status: "PENDING" }]);
+    });
+  });
+
+  it("ตั้งสถานะ core ที่ถูกจองผ่านการจองไม่ได้ (ต้องปล่อยจากการจอง); core จองแบบเดิมยังตั้งเป็นว่างได้", async () => {
+    await rolledBack(async (tx) => {
+      const t = await setup(tx);
+      const rid = await t.reserveForA([5]);
+      const before = await t.core(5);
+      const FREE = { status: "FREE" as const, statusReason: null, usedBy: null };
+      expect(await setCoreStatusTx(tx, t.segmentId, 5, FREE)).toEqual({ message: "core 5 ถูกจองอยู่ — ปล่อย core จากรายการจองก่อน (ไม่ใช่เปลี่ยนสถานะที่นี่)" });
+      expect(await setCoreStatusTx(tx, t.segmentId, 5, { status: "FAULTY", statusReason: "ทดสอบ", usedBy: null })).toMatchObject({ message: expect.stringContaining("ถูกจองอยู่") });
+      expect(await t.core(5)).toEqual(before);
+      expect(await t.reservation(rid)).toEqual({ status: "OPEN", contractId: null });
+
+      expect(await setCoreStatusTx(tx, t.segmentId, 7, { status: "RESERVED", statusReason: "จองแบบเดิม (ตัวอย่าง)", usedBy: null })).toEqual({ ok: true });
+      expect(await setCoreStatusTx(tx, t.segmentId, 7, FREE)).toEqual({ ok: true });
+      expect(await t.core(7)).toEqual({ ...FREE, serviceLineItemId: null, reservationId: null });
+    });
+  });
+
   it("(c) ยกเลิกสัญญา (ถึงวันมีผล) ที่ถือ core จากการจอง → core ว่าง ตัด reservationId การจองเป็น CANCELLED", async () => {
     await rolledBack(async (tx) => {
       const t = await setup(tx);

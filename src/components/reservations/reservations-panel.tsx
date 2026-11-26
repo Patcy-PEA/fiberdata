@@ -1,6 +1,6 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Field, inputCls } from "@/components/customers/form-bits";
 import { panelBody, SidePanel } from "@/components/fiber/side-panel";
@@ -28,7 +28,24 @@ export function ReservationsPanel({
   canEdit: boolean;
 }) {
   const params = useSearchParams();
-  const [open, setOpen] = useState(() => params.get("reservations") === "1");
+  const router = useRouter();
+  const pathname = usePathname();
+  const wanted = params.get("reservations") === "1";
+  const [open, setOpen] = useState(wanted);
+  // ลิงก์จากการแจ้งเตือนมาหน้าเดิม (client navigation) — param โผล่ขณะ mount อยู่แล้วก็เปิดแผง
+  const [prevWanted, setPrevWanted] = useState(wanted);
+  if (wanted !== prevWanted) {
+    setPrevWanted(wanted);
+    if (wanted) setOpen(true);
+  }
+  const close = () => {
+    setOpen(false);
+    if (!wanted) return;
+    const rest = new URLSearchParams(params.toString());
+    rest.delete("reservations");
+    const q = rest.toString();
+    router.replace(q ? `${pathname}?${q}` : pathname, { scroll: false });
+  };
   const [filter, setFilter] = useState<Filter>("OPEN");
   const openCount = rows.filter((r) => r.status === "OPEN").length;
   const shown = filter === "ALL" ? rows : rows.filter((r) => r.status === filter);
@@ -38,7 +55,7 @@ export function ReservationsPanel({
       <button type="button" onClick={() => setOpen(true)} className={buttonVariants({ variant: "outline", size: "lg" })}>
         การจอง ({openCount})
       </button>
-      <SidePanel open={open} onClose={() => setOpen(false)} title={`การจอง${RESERVATION_KIND_LABEL[kind]}`}>
+      <SidePanel open={open} onClose={close} title={`การจอง${RESERVATION_KIND_LABEL[kind]}`}>
         <div className={panelBody}>
           <Field id="reservation-status" label="สถานะ">
             <select id="reservation-status" value={filter} onChange={(e) => setFilter(e.target.value as Filter)} className={cn(inputCls, "h-11 pr-8")}>

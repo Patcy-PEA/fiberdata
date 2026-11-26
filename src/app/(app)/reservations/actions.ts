@@ -92,6 +92,7 @@ export async function moveReservedCore(segmentId: string, from: number, _prev: F
   const actor = await reserver();
   if (!actor) return READ_ONLY;
   const to = Number(fd.get("to"));
+  if (!Number.isInteger(to) || to < 1) return { errors: { to: "เลือก core ปลายทาง" } };
   return run(actor, "moveReservedCore", `ย้ายการจอง core ${from} → ${to}`, (tx) => moveReservedCoreTx(tx, segmentId, from, to));
 }
 

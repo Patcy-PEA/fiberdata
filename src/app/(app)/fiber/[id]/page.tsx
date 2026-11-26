@@ -12,6 +12,7 @@ import { LineCoresPanel } from "@/components/fiber/line-cores";
 import { LossHistory } from "@/components/fiber/loss-history";
 import { SegmentFiles } from "@/components/fiber/segment-files";
 import { DetailSkeleton } from "@/components/fiber/skeleton";
+import { OpenReservationsSection } from "@/components/reservations/reservation-card";
 import { PageHeader } from "@/components/shell/page-header";
 import { buttonVariants } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth";
@@ -19,6 +20,7 @@ import { formatKm } from "@/lib/fiber/compute";
 import { CABLE_LABEL } from "@/lib/fiber/labels";
 import { getSegment, type ContractUse, type SegmentDetail } from "@/lib/fiber/load";
 import { formatDateTimeBE } from "@/lib/format";
+import { loadReservationOptions } from "@/lib/reservations/load";
 import { siteIdsByName } from "@/lib/sites/load";
 import { cn } from "@/lib/utils";
 import { attachSegmentFile, deleteSegment, deleteSegmentFile, updateSegmentFile } from "../actions";
@@ -172,7 +174,7 @@ function Contracts({ rows }: { rows: ContractUse[] }) {
 async function SegmentContent({ params }: { params: PageProps<"/fiber/[id]">["params"] }) {
   await connection();
   const { id } = await params;
-  const [s, user] = await Promise.all([getSegment(id), getCurrentUser()]);
+  const [s, user, { customers }] = await Promise.all([getSegment(id), getCurrentUser(), loadReservationOptions()]);
   if (!s) notFound();
   const siteIds = await siteIdsByName([s.nodeA, s.nodeB]);
   // REQUIREMENTS §2: กบท. แก้เส้นทาง + สถานะ core; กบข./กดส. บันทึกผล OTDR; ระบุเลข core ได้ทั้งสองหน่วย
@@ -212,8 +214,9 @@ async function SegmentContent({ params }: { params: PageProps<"/fiber/[id]">["pa
                 </div>
                 <CoreBar counts={s.counts} className="w-full max-w-48" />
               </div>
-              <CoreGrid segmentId={s.id} cells={s.cells} counts={s.counts} canSetStatus={isKbt} />
+              <CoreGrid segmentId={s.id} cells={s.cells} counts={s.counts} canSetStatus={isKbt} canReserve={isKbt || isTech} customers={customers} />
               <div className="mt-5 flex flex-col gap-3 empty:hidden">
+                <OpenReservationsSection rows={s.reservations} customers={customers} canEdit={isKbt || isTech} />
                 <LineCoresPanel segmentId={s.id} lines={s.lines} cells={s.cells} canAssign={isTech || isKbt} />
               </div>
             </section>

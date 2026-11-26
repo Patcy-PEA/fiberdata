@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useEffect, useState, type ReactNode } from "react";
 import type { FormState } from "@/app/(app)/reservations/actions";
 import { Field, fieldProps, FormMessage, inputCls } from "@/components/customers/form-bits";
 import { keepValues, panelBody, panelFooter } from "@/components/fiber/side-panel";
@@ -20,6 +20,7 @@ export function ReservationForm({
   itemsText,
   submitLabel,
   onDone,
+  children,
 }: {
   action: (prev: FormState, fd: FormData) => Promise<FormState>;
   customers: Customers;
@@ -27,6 +28,8 @@ export function ReservationForm({
   itemsText?: string;
   submitLabel: string;
   onDone: () => void;
+  /** hidden input เพิ่มเติม (เช่น cores) */
+  children?: ReactNode;
 }) {
   const [state, formAction, pending] = useActionState<FormState, FormData>(action, {});
   const e = state.errors ?? {};
@@ -41,8 +44,10 @@ export function ReservationForm({
 
   return (
     <form onSubmit={keepValues(formAction)} noValidate className="flex min-h-0 flex-1 flex-col">
+      {children}
       <div className={panelBody}>
-        <FormMessage message={state.message} />
+        {/* เลข core/port ไม่มีช่องแก้ในฟอร์มนี้ — ข้อผิดพลาดของมันแสดงเป็นข้อความรวม */}
+        <FormMessage message={state.message ?? e.cores ?? e.ports} />
         {itemsText && <p className="text-sm break-words text-ink-muted">{itemsText}</p>}
         <Field id="requesterName" label="ชื่อผู้ขอจอง" required error={e.requesterName}>
           <input {...fieldProps("requesterName", e.requesterName)} defaultValue={initial?.requesterName ?? ""} maxLength={200} autoComplete="off" className={cn(inputCls, "h-11")} />

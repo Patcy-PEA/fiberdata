@@ -1,0 +1,49 @@
+import { describe, expect, it } from "vitest";
+import { parseReservation } from "./validate";
+
+const src = (o: Record<string, string>) => ({ get: (n: string) => o[n] });
+const base = { requesterName: "  สมชาย   ใจดี ", phone: "02-123 4567", orgKind: "EXTERNAL", orgName: " บริษัท  ก ", customerId: "c1", reason: " ขอจองไว้ก่อน " };
+
+describe("parseReservation", () => {
+  it("ข้อมูลครบ → ok และตัด/ยุบช่องว่าง", () => {
+    expect(parseReservation(src(base))).toEqual({
+      ok: true,
+      data: { requesterName: "สมชาย ใจดี", phone: "02-123 4567", orgKind: "EXTERNAL", orgName: "บริษัท ก", customerId: "c1", reason: "ขอจองไว้ก่อน" },
+    });
+  });
+
+  it("ขาดชื่อ/หน่วยงาน/เหตุผล → error", () => {
+    const r = parseReservation(src({ orgKind: "INTERNAL" }));
+    expect(r).toEqual({ ok: false, errors: { requesterName: "ระบุชื่อผู้ขอจอง", orgName: "ระบุชื่อหน่วยงาน", reason: "ระบุเหตุผล" } });
+  });
+
+  it("เบอร์ไม่บังคับ: ว่าง → null", () => {
+    const r = parseReservation(src({ ...base, phone: "" }));
+    expect(r.ok && r.data.phone).toBeNull();
+  });
+
+  it("เบอร์ที่กรอกแต่ผิดรูปแบบ/ยาวเกิน 30 → error", () => {
+    for (const phone of ["abc", "1".repeat(31)]) {
+      expect(parseReservation(src({ ...base, phone }))).toEqual({ ok: false, errors: { phone: "เบอร์ติดต่อไม่ถูกต้อง" } });
+    }
+    expect(parseReservation(src({ ...base, phone: "+66 (2) 123-4567" })).ok).toBe(true);
+  });
+
+  it("orgKind นอก INTERNAL/EXTERNAL → error", () => {
+    expect(parseReservation(src({ ...base, orgKind: "X" }))).toEqual({ ok: false, errors: { orgKind: "เลือกภายใน/ภายนอก" } });
+  });
+
+  it("INTERNAL ทิ้ง customerId; EXTERNAL ว่าง → null", () => {
+    const a = parseReservation(src({ ...base, orgKind: "INTERNAL" }));
+    expect(a.ok && a.data.customerId).toBeNull();
+    const b = parseReservation(src({ ...base, customerId: "" }));
+    expect(b.ok && b.data.customerId).toBeNull();
+  });
+
+  it("เหตุผลยาวเกิน 500 → error", () => {
+    const r = parseReservation(src({ ...base, reason: "ก".repeat(501) }));
+    expect(r.ok).toBe(false);
+    expect(!r.ok && r.errors.reason).toBeTruthy();
+    expect(parseReservation(src({ ...base, reason: "ก".repeat(500) })).ok).toBe(true);
+  });
+});

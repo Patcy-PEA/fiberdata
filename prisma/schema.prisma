@@ -154,6 +154,7 @@ model Region {
   districtOverrides DistrictRegionOverride[]
   fiberSegments     FiberSegment[]
   conduitRoutes     ConduitRoute[]
+  bandwidthRoutes   BandwidthRoute[]
   contracts         Contract[]
   customers         Customer[]
   sites             Site[]
@@ -330,35 +331,38 @@ model RevisionPhase {
 }
 
 model ServiceLineItem {
-  id             String        @id @default(cuid())
-  phaseId        String
-  phase          RevisionPhase @relation(fields: [phaseId], references: [id])
-  lineNo         Int
-  serviceType    ServiceType
-  cableType      CableType?
-  origin         String
-  destination    String?
+  id               String          @id @default(cuid())
+  phaseId          String
+  phase            RevisionPhase   @relation(fields: [phaseId], references: [id])
+  lineNo           Int
+  serviceType      ServiceType
+  cableType        CableType?
+  origin           String
+  destination      String?
   /// core / ความยาวคลื่น / Mbps / ตู้ / ท่อย่อย ตาม quantityUnit
-  quantity       Decimal?      @db.Decimal(10, 2)
-  quantityUnit   QuantityUnit?
+  quantity         Decimal?        @db.Decimal(10, 2)
+  quantityUnit     QuantityUnit?
   /// จำนวนวงจร (Bandwidth)
-  circuitCount   Int?
+  circuitCount     Int?
   /// หมายเลข core ตามที่ระบุในสัญญา เช่น [4, 11]
-  coreNumbers    Int[]
-  distanceKm     Decimal?      @db.Decimal(10, 3)
-  rate           Decimal?      @db.Decimal(12, 2)
-  monthlyAmount  Decimal       @db.Decimal(14, 2)
+  coreNumbers      Int[]
+  distanceKm       Decimal?        @db.Decimal(10, 3)
+  rate             Decimal?        @db.Decimal(12, 2)
+  monthlyAmount    Decimal         @db.Decimal(14, 2)
   /// สัดส่วนที่สัญญานี้รับผิดชอบเมื่อใช้ร่วมกับรายอื่น (หารเท่ากัน 2 ราย = 0.5); null = รับผิดชอบเต็ม
-  shareRatio     Decimal?      @db.Decimal(9, 6)
-  fiberSegmentId String?
-  fiberSegment   FiberSegment? @relation(fields: [fiberSegmentId], references: [id])
+  shareRatio       Decimal?        @db.Decimal(9, 6)
+  fiberSegmentId   String?
+  fiberSegment     FiberSegment?   @relation(fields: [fiberSegmentId], references: [id])
   /// จุดท่อของรายการ CONDUIT
-  conduitRouteId String?
-  conduitRoute   ConduitRoute? @relation(fields: [conduitRouteId], references: [id])
+  conduitRouteId   String?
+  conduitRoute     ConduitRoute?   @relation(fields: [conduitRouteId], references: [id])
   /// สถานที่ของรายการบริการประเภท SITE — ผูกจากชื่อสถานที่ (origin) ตอนบันทึกสัญญา
-  siteId         String?
-  site           Site?         @relation(fields: [siteId], references: [id])
-  note           String?
+  siteId           String?
+  site             Site?           @relation(fields: [siteId], references: [id])
+  /// เส้นทางของรายการ BANDWIDTH — ผูกจากต้นทาง/ปลายทางตอนบันทึกสัญญา
+  bandwidthRouteId String?
+  bandwidthRoute   BandwidthRoute? @relation(fields: [bandwidthRouteId], references: [id])
+  note             String?
 
   coreAssignments CoreAssignment[]
   costShares      RouteCostShare[]
@@ -371,6 +375,7 @@ model ServiceLineItem {
   @@index([fiberSegmentId])
   @@index([conduitRouteId])
   @@index([siteId])
+  @@index([bandwidthRouteId])
 }
 
 /// บริษัทที่ใช้ร่วมของรายการนี้ (ค่าบริการ = ยอดเต็ม ÷ (1 + จำนวนบริษัทของแถว))
@@ -577,11 +582,13 @@ model Site {
   createdAt            DateTime  @default(now())
   updatedAt            DateTime  @updatedAt
 
-  lineItems        ServiceLineItem[]
-  assets           SiteAsset[]
-  documents        Document[]
-  aliases          SiteAlias[]
-  bandwidthDevices BandwidthDevice[]
+  lineItems           ServiceLineItem[]
+  assets              SiteAsset[]
+  documents           Document[]
+  aliases             SiteAlias[]
+  bandwidthDevices    BandwidthDevice[]
+  bandwidthRoutesFrom BandwidthRoute[]  @relation("BandwidthRouteOriginSite")
+  bandwidthRoutesTo   BandwidthRoute[]  @relation("BandwidthRouteDestinationSite")
 
   @@index([regionId])
 }
@@ -673,6 +680,9 @@ model BandwidthPort {
   /// วงจรในสัญญา: ต้นทาง / ปลายทาง (จุดเดียว = ไม่มีปลายทาง)
   lineOrigin       String?
   lineDestination  String?
+  /// เส้นทางในทะเบียน Bandwidth ที่ port นี้ใช้ (ผูกจาก lineOrigin/lineDestination)
+  routeId          String?
+  route            BandwidthRoute?       @relation(fields: [routeId], references: [id])
   serviceType      BandwidthServiceType?
   serviceTypeOther String?
   note             String?
@@ -683,6 +693,30 @@ model BandwidthPort {
   @@unique([deviceId, portNo])
   @@index([contractId])
   @@index([ownerCustomerId])
+  @@index([routeId])
+}
+
+/// ทะเบียนเส้นทาง Bandwidth — destination ว่าง = จุดเดียว; originSite/destinationSite ผูกสถานที่ถ้าชื่อตรง
+model BandwidthRoute {
+  id                String    @id @default(cuid())
+  origin            String
+  destination       String?
+  originSiteId      String?
+  originSite        Site?     @relation("BandwidthRouteOriginSite", fields: [originSiteId], references: [id])
+  destinationSiteId String?
+  destinationSite   Site?     @relation("BandwidthRouteDestinationSite", fields: [destinationSiteId], references: [id])
+  regionId          String?
+  region            Region?   @relation(fields: [regionId], references: [id])
+  province          String?
+  district          String?
+  note              String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  /// ลบแล้ว (ซ่อน) — ใช้เมื่อสัญญา/port เก่ายังอ้างถึง
+  deletedAt         DateTime?
+
+  lineItems ServiceLineItem[]
+  ports     BandwidthPort[]
 }
 
 // ───────────────────────── ระบบ ─────────────────────────

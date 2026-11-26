@@ -2,7 +2,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import type { TX } from "@/lib/db";
 import type { Saved } from "@/lib/fiber/save";
 import type { FieldErrors } from "@/lib/fiber/validate";
-import { portErrors } from "@/lib/bandwidth/save";
+import { portErrors } from "@/lib/bandwidth/port-check";
 import { planReserveCores, planReservePorts, portOwnerOf, reservationStatus } from "./compute";
 import type { ReservationInput } from "./validate";
 

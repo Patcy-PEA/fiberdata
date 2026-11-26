@@ -7,7 +7,7 @@ import { auditedTransaction } from "@/lib/audit";
 import { db, type TX } from "@/lib/db";
 import { createSegmentTx } from "@/lib/fiber/save";
 import type { SegmentInput } from "@/lib/fiber/validate";
-import { movePortTx } from "@/lib/bandwidth/save";
+import { clearPortTx, movePortTx, setPortTx } from "@/lib/bandwidth/save";
 import { deleteContractsTx } from "@/lib/contracts/delete";
 import { bindPortTx, cancelReservationTx, createCoreReservationTx, createPortReservationTx, moveReservedCoreTx, releaseItemTx, reservationIdsOfCoresTx, reservationIdsOfPortsTx, syncReservationsTx, updateReservationTx } from "./save";
 import type { ReservationInput } from "./validate";
@@ -230,6 +230,44 @@ describe.skipIf(!reachable)("reservations save (DB)", () => {
       expect(await movePortTx(tx, f.dev, 3, 6)).toEqual({ ok: true });
       expect(await f.port(6)).toMatchObject({ reservationId: id, contractId: null });
       expect(await tx.bandwidthPort.count({ where: { deviceId: f.dev, portNo: 3 } })).toBe(0);
+    });
+  });
+
+  it("setPortTx บน port ที่จองไว้: ตั้งผู้ใช้งานแบบไม่ผูกสัญญายัง OPEN; ผูกสัญญา → การจอง LINKED + contractId", async () => {
+    await rolledBack(async (tx) => {
+      const f = await portSetup(tx);
+      const id = await f.reserve([3]);
+      const peaInput = { ownerType: "PEA", ownerCustomerId: null, ownerName: "หน่วยงานตัวอย่าง", contractId: null, lineOrigin: null, lineDestination: null, serviceType: null, serviceTypeOther: null, note: null } as const;
+      expect(await setPortTx(tx, f.dev, 3, peaInput, "test-kbt")).toEqual({ ok: true });
+      expect(await f.port(3)).toMatchObject({ reservationId: id, contractId: null });
+      expect(await f.status(id)).toBe("OPEN");
+
+      const bound = { ...peaInput, ownerType: "CUSTOMER", ownerCustomerId: f.customer.id, ownerName: null, contractId: f.contract.id, lineOrigin: "สนญ." } as const;
+      expect(await setPortTx(tx, f.dev, 3, bound, "test-kbt")).toEqual({ ok: true });
+      expect(await f.port(3)).toMatchObject({ reservationId: id, contractId: f.contract.id });
+      expect(await tx.reservation.findUniqueOrThrow({ where: { id } })).toMatchObject({ status: "LINKED", contractId: f.contract.id });
+    });
+  });
+
+  it("clearPortTx บน port ที่จองไว้: ลบแถว; port สุดท้าย → การจอง CANCELLED", async () => {
+    await rolledBack(async (tx) => {
+      const f = await portSetup(tx);
+      const id = await f.reserve([3, 4]);
+      expect(await clearPortTx(tx, f.dev, 3)).toEqual({ ok: true });
+      expect(await f.status(id)).toBe("OPEN");
+      expect(await clearPortTx(tx, f.dev, 4)).toEqual({ ok: true });
+      expect(await tx.bandwidthPort.count({ where: { deviceId: f.dev } })).toBe(0);
+      expect(await f.status(id)).toBe("CANCELLED");
+    });
+  });
+
+  it("movePortTx sync การจองหลังย้าย (สถานะค้างผิดถูกคำนวณใหม่)", async () => {
+    await rolledBack(async (tx) => {
+      const f = await portSetup(tx);
+      const id = await f.reserve([3]);
+      await tx.reservation.update({ where: { id }, data: { status: "CANCELLED" } });
+      expect(await movePortTx(tx, f.dev, 3, 6)).toEqual({ ok: true });
+      expect(await f.status(id)).toBe("OPEN");
     });
   });
 

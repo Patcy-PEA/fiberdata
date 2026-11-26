@@ -1,7 +1,8 @@
 import type { TX } from "@/lib/db";
 import type { Saved } from "@/lib/sites/save";
-import { contractCircuits } from "./circuits";
-import { circuitKey, type DeviceInput, type PortInput } from "./validate";
+import { syncReservationsTx } from "@/lib/reservations/save";
+import { portErrors } from "./port-check";
+import type { DeviceInput, PortInput } from "./validate";
 
 /**
  * เขียนข้อมูลอุปกรณ์ Bandwidth / การใช้งาน port — ต้องเรียกใน auditedTransaction ด้วย tx เท่านั้น
@@ -43,21 +44,6 @@ export async function deleteDeviceTx(tx: TX, id: string): Promise<Saved<{ siteId
   return { ok: true, siteId: x.siteId };
 }
 
-/** ตรวจคู่สัญญา / สัญญา / วงจร: สัญญาต้องเป็นของคู่สัญญานั้น และวงจรต้องอยู่ในฉบับล่าสุดของสัญญา */
-export async function portErrors(tx: TX, d: PortInput) {
-  if (d.ownerType !== "CUSTOMER") return null;
-  if (!(await tx.customer.findUnique({ where: { id: d.ownerCustomerId! }, select: { id: true } }))) return { ownerCustomerId: "ไม่พบคู่สัญญานี้" };
-  if (!d.contractId) return null;
-  const k = await tx.contract.findUnique({ where: { id: d.contractId }, select: { customerId: true } });
-  if (!k || k.customerId !== d.ownerCustomerId) return { contractId: "สัญญานี้ไม่ใช่ของคู่สัญญาที่เลือก" };
-  if (d.lineOrigin) {
-    const key = circuitKey(d.lineOrigin, d.lineDestination);
-    const circuits = (await contractCircuits(tx, [d.contractId])).get(d.contractId) ?? [];
-    if (!circuits.some((c) => c.key === key)) return { circuit: "ไม่พบวงจรนี้ในรายการ Bandwidth ของสัญญาฉบับล่าสุด" };
-  }
-  return null;
-}
-
 /** กำหนดผู้ใช้งาน port (สร้างหรือแก้แถวของ port นั้น) */
 export async function setPortTx(tx: TX, deviceId: string, portNo: number, d: PortInput, actor: string): Promise<Saved> {
   const dev = await tx.bandwidthDevice.findUnique({ where: { id: deviceId }, select: { portCount: true } });
@@ -65,17 +51,20 @@ export async function setPortTx(tx: TX, deviceId: string, portNo: number, d: Por
   if (!Number.isInteger(portNo) || portNo < 1 || portNo > dev.portCount) return { message: `อุปกรณ์นี้มี port 1–${dev.portCount}` };
   const bad = await portErrors(tx, d);
   if (bad) return { errors: bad };
-  const hit = await tx.bandwidthPort.findUnique({ where: { deviceId_portNo: { deviceId, portNo } }, select: { id: true } });
+  const hit = await tx.bandwidthPort.findUnique({ where: { deviceId_portNo: { deviceId, portNo } }, select: { id: true, reservationId: true } });
   if (hit) await tx.bandwidthPort.update({ where: { id: hit.id }, data: { ...d, updatedBy: actor } });
   else await tx.bandwidthPort.create({ data: { ...d, deviceId, portNo, updatedBy: actor } });
+  // port ที่จองไว้คง reservationId — ผูกสัญญาแล้วการจองต้องคำนวณสถานะใหม่
+  if (hit?.reservationId) await syncReservationsTx(tx, [hit.reservationId]);
   return { ok: true };
 }
 
 /** ล้างการใช้งาน → port ว่าง */
 export async function clearPortTx(tx: TX, deviceId: string, portNo: number): Promise<Saved> {
-  const hit = await tx.bandwidthPort.findUnique({ where: { deviceId_portNo: { deviceId, portNo } }, select: { id: true } });
+  const hit = await tx.bandwidthPort.findUnique({ where: { deviceId_portNo: { deviceId, portNo } }, select: { id: true, reservationId: true } });
   if (!hit) return { message: "port นี้ว่างอยู่แล้ว" };
   await tx.bandwidthPort.delete({ where: { id: hit.id } });
+  if (hit.reservationId) await syncReservationsTx(tx, [hit.reservationId]);
   return { ok: true };
 }
 
@@ -84,9 +73,10 @@ export async function movePortTx(tx: TX, deviceId: string, from: number, to: num
   const dev = await tx.bandwidthDevice.findUnique({ where: { id: deviceId }, select: { portCount: true } });
   if (!dev) return MISSING;
   if (!Number.isInteger(to) || to < 1 || to > dev.portCount) return { errors: { to: `เลือก port 1–${dev.portCount}` } };
-  const src = await tx.bandwidthPort.findUnique({ where: { deviceId_portNo: { deviceId, portNo: from } }, select: { id: true } });
+  const src = await tx.bandwidthPort.findUnique({ where: { deviceId_portNo: { deviceId, portNo: from } }, select: { id: true, reservationId: true } });
   if (!src) return { message: "port นี้ว่างอยู่แล้ว" };
   if (await tx.bandwidthPort.findUnique({ where: { deviceId_portNo: { deviceId, portNo: to } }, select: { id: true } })) return { errors: { to: `port ${to} มีผู้ใช้งานแล้ว` } };
   await tx.bandwidthPort.update({ where: { id: src.id }, data: { portNo: to } });
+  if (src.reservationId) await syncReservationsTx(tx, [src.reservationId]);
   return { ok: true };
 }

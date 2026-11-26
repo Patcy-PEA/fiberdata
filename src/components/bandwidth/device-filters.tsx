@@ -45,13 +45,13 @@ export function DeviceFilters({ regions }: { regions: RegionRef[] }) {
   return (
     <div className={cn("flex flex-wrap items-center gap-2", pending && "opacity-70")} aria-busy={pending}>
       <label className="relative flex min-w-0 flex-1 basis-60 items-center">
-        <span className="sr-only">ค้นหาจุด Bandwidth</span>
+        <span className="sr-only">ค้นหาเส้นทาง Bandwidth</span>
         <Search className="pointer-events-none absolute left-3.5 size-4 text-ink-muted" aria-hidden="true" />
         <input
           type="search"
           value={q}
           onChange={(e) => onSearch(e.target.value)}
-          placeholder="ค้นหาจุด อุปกรณ์ คู่สัญญา หรือเลขที่สัญญา"
+          placeholder="ค้นหาเส้นทาง คู่สัญญา หรือเลขที่สัญญา"
           className={cn(
             "h-10 w-full rounded-control border border-input bg-surface pl-10 text-sm text-ink outline-none placeholder:text-ink-subtle hover:border-brand-purple/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 [&::-webkit-search-cancel-button]:hidden",
             any ? "pr-32" : "pr-3",

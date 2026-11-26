@@ -1,0 +1,119 @@
+/**
+ * Integration test กับฐานข้อมูลจริง (ต้องเปิด PostgreSQL + seed แล้ว) — rollback ทุกครั้ง ไม่ทิ้งข้อมูลไว้
+ * listRoutes: นับสัญญาที่ไม่ยกเลิก/ฉบับล่าสุดเท่านั้น, ไม่รวมเส้นทางที่ซ่อน, ตัวกรอง q/เขต/สัญญา, นับ port/อุปกรณ์
+ * ทุกกรณีกรองด้วย q = TAG เพื่อไม่ให้ข้อมูลจริงในฐาน dev ปนเข้ามา
+ */
+import "dotenv/config";
+import { afterAll, describe, expect, it } from "vitest";
+import { auditedTransaction } from "@/lib/audit";
+import { createContractTx, reviseContractTx } from "@/lib/contracts/save";
+import { emptyLine, parseHeader, parseRevision, type LineDraft } from "@/lib/contracts/validate";
+import { db, type TX } from "@/lib/db";
+import { listRoutes } from "./load-routes";
+import { createRouteTx } from "./save";
+
+class Rollback extends Error {}
+const kbt = { actor: "test-kbt", role: "KBT" as const, reason: "integration test" };
+const TODAY = "2026-11-10";
+const reachable = await db.$queryRaw`SELECT 1`.then(() => true).catch(() => false);
+
+const TAG = "ทดสอบ LR";
+const X1 = `${TAG} ก (ตัวอย่าง)`;
+const X2 = `${TAG} ข (ตัวอย่าง)`;
+const Y = `${TAG} จุดเดียว (ตัวอย่าง)`;
+const Z = `${TAG} ค (ตัวอย่าง)`;
+const bw = (o: Partial<LineDraft>): LineDraft => ({ ...emptyLine("BANDWIDTH"), origin: X1, destination: X2, quantity: "100", circuitCount: "1", ...o });
+const rev = (type: "ORIGINAL" | "AMENDMENT", start: string, lines: LineDraft[]) => {
+  const r = parseRevision({ revisionType: type, signedDate: "01/10/2569", documentRefs: "", note: "", guaranteeAmount: "", phases: [{ effectiveStart: start, effectiveEnd: "30/09/2572", lines }] });
+  if (!r.ok) throw new Error(JSON.stringify(r.errors));
+  return r.data;
+};
+const header = (customerId: string, contractNo: string) => {
+  const h = parseHeader({ contractNo, customerId, guaranteeType: "E_LG", regionId: "", autoRenewYears: "", paymentDays: "", note: "ตัวอย่างสำหรับทดสอบ" });
+  if (!h.ok) throw new Error("parse failed");
+  return h.data;
+};
+const create = async (tx: TX, customerId: string, contractNo: string, lines: LineDraft[]) => {
+  const out = await createContractTx(tx, header(customerId, contractNo), rev("ORIGINAL", "01/10/2569", lines), TODAY);
+  if (!("id" in out)) throw new Error(JSON.stringify(out));
+  return out.id;
+};
+const routeInput = (origin: string, destination: string | null, o: Record<string, unknown> = {}) => ({ origin, destination, originSiteId: null, destinationSiteId: null, regionId: null, province: null, district: null, note: null, ...o });
+
+async function rolledBack(fn: (tx: TX, customerId: string) => Promise<void>) {
+  const customer = await db.customer.findFirstOrThrow({ select: { id: true } });
+  await expect(
+    auditedTransaction(kbt, async (tx) => {
+      await fn(tx, customer.id);
+      throw new Rollback();
+    }),
+  ).rejects.toBeInstanceOf(Rollback);
+}
+
+describe.skipIf(!reachable)("listRoutes (DB)", () => {
+  afterAll(() => db.$disconnect());
+
+  it("listRoutes นับสัญญาที่ไม่ยกเลิก/ฉบับล่าสุดเท่านั้น และไม่รวมเส้นทางที่ซ่อน", async () => {
+    await rolledBack(async (tx, customerId) => {
+      const k1 = await create(tx, customerId, "บ.9981/2569", [bw({}), bw({ origin: Y, destination: "" })]);
+      // ฉบับแก้ไขของ k1 เหลือเส้น X1→X2 เส้นเดียว → จุดเดียว Y ไม่มีสัญญาที่ใช้แล้ว
+      expect(await reviseContractTx(tx, k1, rev("AMENDMENT", "01/01/2570", [bw({ quantity: "200" })]), TODAY)).toMatchObject({ revisionNo: 1 });
+      await create(tx, customerId, "บ.9982/2569", [bw({ origin: X2, destination: X1 })]); // B→A = เส้นทางเดียวกัน
+      const k3 = await create(tx, customerId, "บ.9983/2569", [bw({ origin: Z, destination: "" })]);
+      await tx.contract.update({ where: { id: k3 }, data: { status: "CANCELLED" } });
+      const hidden = await createRouteTx(tx, routeInput(`${TAG} ซ่อน (ตัวอย่าง)`, null), "t");
+      if (!("id" in hidden)) throw new Error("create failed");
+      await tx.bandwidthRoute.update({ where: { id: hidden.id }, data: { deletedAt: new Date() } });
+
+      const rows = await listRoutes({ q: TAG }, tx);
+      expect(rows.map((r) => r.origin)).toEqual([X1, Z, Y]); // เรียงต้นทาง (ก, ค, จ); ไม่มีเส้นที่ซ่อน
+      const [x, z, y] = rows;
+      expect(x.destination).toBe(X2);
+      expect(x.contracts.map((c) => c.contractNo)).toEqual(["บ.9981/2569", "บ.9982/2569"]);
+      expect(x.contracts[0]).toHaveProperty("companyName");
+      expect(y.destination).toBeNull();
+      expect(y.contracts).toEqual([]); // ฉบับล่าสุดไม่มีรายการนี้แล้ว
+      expect(z.contracts).toEqual([]); // สัญญายกเลิก
+      expect(rows.every((r) => r.portsUsed === 0 && r.devices === 0 && !r.sitesLinked)).toBe(true);
+    });
+  });
+
+  it("listRoutes นับ port ที่ใช้ อุปกรณ์ที่ปลายที่ผูกสถานที่ และ sitesLinked", async () => {
+    await rolledBack(async (tx) => {
+      const site = await tx.site.create({ data: { name: `${TAG} สถานที่ (ตัวอย่าง)`, nameKey: `test-lr-${Date.now()}` } });
+      for (const name of ["อุปกรณ์ 1", "อุปกรณ์ 2"]) await tx.bandwidthDevice.create({ data: { siteId: site.id, kind: "ROUTER", name, portCount: 8, createdBy: "t" } });
+      const dev = await tx.bandwidthDevice.findFirstOrThrow({ where: { siteId: site.id } });
+      const linked = await createRouteTx(tx, routeInput(X1, X2, { originSiteId: site.id, destinationSiteId: site.id }), "t"); // สถานที่เดียวกันสองปลาย → นับอุปกรณ์ครั้งเดียว
+      const plain = await createRouteTx(tx, routeInput(Z, null), "t");
+      if (!("id" in linked) || !("id" in plain)) throw new Error("create failed");
+      for (const portNo of [1, 2]) await tx.bandwidthPort.create({ data: { deviceId: dev.id, portNo, ownerType: "PEA", ownerName: "INMS", routeId: linked.id, updatedBy: "t" } });
+
+      const rows = await listRoutes({ q: TAG }, tx);
+      const a = rows.find((r) => r.id === linked.id)!;
+      const b = rows.find((r) => r.id === plain.id)!;
+      expect(a).toMatchObject({ portsUsed: 2, devices: 2, sitesLinked: true });
+      expect(b).toMatchObject({ portsUsed: 0, devices: 0, sitesLinked: false });
+    });
+  });
+
+  it("listRoutes กรองด้วย q (ต้นทาง/ปลายทาง/เลขสัญญา/ชื่อบริษัท) เขต และ contract", async () => {
+    await rolledBack(async (tx, customerId) => {
+      const company = (await tx.customer.findUniqueOrThrow({ where: { id: customerId }, select: { companyName: true } })).companyName;
+      const region = await tx.region.findFirstOrThrow({ orderBy: { sortOrder: "asc" } });
+      const k1 = await create(tx, customerId, "บ.9981/2569", [bw({})]);
+      await create(tx, customerId, "บ.9982/2569", [bw({ origin: Z, destination: "" })]);
+      const reg = await createRouteTx(tx, routeInput(`${TAG} เขต (ตัวอย่าง)`, null, { regionId: region.id }), "t");
+      if (!("id" in reg)) throw new Error("create failed");
+
+      const origins = async (q: Parameters<typeof listRoutes>[0]) => (await listRoutes(q, tx)).map((r) => r.origin);
+      expect(await origins({ q: TAG })).toHaveLength(3);
+      expect(await origins({ q: X2.toUpperCase() })).toEqual([X1]); // ปลายทาง (ไม่สนตัวพิมพ์)
+      expect(await origins({ q: Z })).toEqual([Z]); // ต้นทาง
+      expect(await origins({ q: "บ.9981/2569" })).toEqual([X1]); // เลขสัญญา
+      expect(await origins({ q: company })).toEqual(expect.arrayContaining([X1, Z])); // ชื่อบริษัท
+      expect(await origins({ q: TAG, region: region.code })).toEqual([`${TAG} เขต (ตัวอย่าง)`]);
+      expect(await origins({ q: TAG, contract: k1 })).toEqual([X1]);
+      expect(await origins({ q: "ไม่มีทางตรงกับอะไร-xyz" })).toEqual([]);
+    });
+  });
+});

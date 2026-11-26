@@ -4,9 +4,9 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { auditedTransaction } from "@/lib/audit";
 import { getCurrentUser } from "@/lib/auth";
-import { clearPortTx, createDeviceTx, deleteDeviceTx, movePortTx, setPortTx, updateDeviceTx, type Saved } from "@/lib/bandwidth/save";
+import { clearPortTx, createDeviceTx, createRouteTx, deleteDeviceTx, deleteRouteTx, movePortTx, setPortTx, updateDeviceTx, updateRouteTx, type Saved } from "@/lib/bandwidth/save";
 import { lineContext } from "@/lib/bandwidth/load-circuits";
-import { parseDevice, parsePort, circuitValue, type FieldErrors } from "@/lib/bandwidth/validate";
+import { parseDevice, parsePort, parseRoute, circuitValue, type FieldErrors } from "@/lib/bandwidth/validate";
 
 /** ผลของ action ที่ใช้กับ useActionState */
 export type FormState = { ok?: boolean; errors?: FieldErrors; message?: string };
@@ -113,4 +113,32 @@ export async function saveCircuitPort(lineId: string, isNew: boolean, _prev: For
   }).catch(logged("saveCircuitPort"));
   if (result && "ok" in result) refresh();
   return stateOf(result);
+}
+
+export async function createRoute(_prev: FormState, fd: FormData): Promise<FormState> {
+  const actor = await editor();
+  if (!actor) return READ_ONLY;
+  const parsed = parseRoute(fd);
+  if (!parsed.ok) return { errors: parsed.errors };
+  const result = await auditedTransaction({ ...actor, reason: "เพิ่มเส้นทาง Bandwidth" }, (tx) => createRouteTx(tx, parsed.data, actor.actor)).catch(logged("createRoute"));
+  if (!result || !("ok" in result)) return stateOf(result);
+  redirect(`/bandwidth/routes/${result.id}`);
+}
+
+export async function updateRoute(id: string, _prev: FormState, fd: FormData): Promise<FormState> {
+  const actor = await editor();
+  if (!actor) return READ_ONLY;
+  const parsed = parseRoute(fd);
+  if (!parsed.ok) return { errors: parsed.errors };
+  const result = await auditedTransaction({ ...actor, reason: "แก้ไขเส้นทาง Bandwidth" }, (tx) => updateRouteTx(tx, id, parsed.data)).catch(logged("updateRoute"));
+  if (result && "ok" in result) refresh();
+  return stateOf(result);
+}
+
+export async function deleteRoute(id: string): Promise<FormState> {
+  const actor = await editor();
+  if (!actor) return READ_ONLY;
+  const result = await auditedTransaction({ ...actor, reason: "ลบเส้นทาง Bandwidth" }, (tx) => deleteRouteTx(tx, id)).catch(logged("deleteRoute"));
+  if (!result || !("ok" in result)) return stateOf(result);
+  redirect("/bandwidth");
 }

@@ -71,6 +71,7 @@ describe.skipIf(!reachable)("backfill เส้นทาง Bandwidth (DB)", () 
 
   it("ย้าย port ด้วย contractId + key ไม่สนทิศทาง และ port ที่จับไม่ได้คง routeId = null", async () => {
     await rolledBack(async (tx, customerId) => {
+      const base = await backfillBandwidthRoutesTx(tx); // ข้อมูลจริงในฐาน dev ถูกจัดให้เสร็จก่อน → วัดเฉพาะส่วนต่างของข้อมูลทดสอบ
       const a = await create(tx, customerId, "บ.9994/2569", [bw({})]);
       const other = await create(tx, customerId, "บ.9995/2569", [bw({ origin: "ทดสอบ BW อื่น (ตัวอย่าง)", destination: "" })]);
       await clearRoutes(tx, a, other);
@@ -85,7 +86,7 @@ describe.skipIf(!reachable)("backfill เส้นทาง Bandwidth (DB)", () 
 
       const r = await backfillBandwidthRoutesTx(tx);
       expect(r.ports).toBe(1);
-      expect(r.unmatchedPorts).toBe(2); // wrongContract + unknown (noContract ไม่มี contractId = ไม่เข้าข่ายย้าย)
+      expect(r.unmatchedPorts - base.unmatchedPorts).toBe(2); // wrongContract + unknown (noContract ไม่มี contractId = ไม่เข้าข่ายย้าย)
       const la = (await linesOf(tx, a))[0];
       const get = (id: string) => tx.bandwidthPort.findUniqueOrThrow({ where: { id } });
       expect((await get(reversed.id)).routeId).toBe(la.bandwidthRouteId);

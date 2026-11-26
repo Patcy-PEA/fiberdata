@@ -6,8 +6,8 @@ import { afterAll, describe, expect, it } from "vitest";
 import { auditedTransaction } from "@/lib/audit";
 import { deleteContractsTx } from "@/lib/contracts/delete";
 import { db, type TX } from "@/lib/db";
-import { clearPortTx, createDeviceTx, deleteDeviceTx, movePortTx, setPortTx, updateDeviceTx } from "./save";
-import { type DeviceInput, type PortInput } from "./validate";
+import { clearPortTx, createDeviceTx, createRouteTx, deleteDeviceTx, deleteRouteTx, movePortTx, setPortTx, updateDeviceTx, updateRouteTx } from "./save";
+import { type DeviceInput, type PortInput, type RouteInput } from "./validate";
 
 class Rollback extends Error {}
 const tech = { actor: "test-tech", role: "TECH" as const, reason: "integration test" };
@@ -48,6 +48,7 @@ const port = (o: Partial<PortInput> = {}): PortInput => ({
   note: null,
   ...o,
 });
+const route = (o: Partial<RouteInput> = {}): RouteInput => ({ origin: "ทดสอบ เส้นทาง ก (ตัวอย่าง)", destination: "ทดสอบ เส้นทาง ข (ตัวอย่าง)", originSiteId: null, destinationSiteId: null, regionId: null, province: null, district: null, note: null, ...o });
 const ok = <T extends object>(r: T) => {
   expect(r).toHaveProperty("ok", true);
   return r as Extract<T, { ok: true }>;
@@ -112,3 +113,76 @@ describe.skipIf(!reachable)("bandwidth save (integration)", () => {
   });
 });
 
+describe.skipIf(!reachable)("bandwidth route save (integration)", () => {
+  it("สร้างเส้นทาง key ซ้ำกับที่มีอยู่ → error ไม่สร้างซ้ำ", async () => {
+    await rolledBack(async (tx) => {
+      const { id } = ok(await createRouteTx(tx, route(), "test-tech"));
+      const before = await tx.bandwidthRoute.count();
+      // กลับทิศ + ต่างช่องว่าง/ตัวพิมพ์ = key เดียวกัน
+      const r = await createRouteTx(tx, route({ origin: " ทดสอบ เส้นทาง  ข (ตัวอย่าง)", destination: "ทดสอบ เส้นทาง ก (ตัวอย่าง)" }), "test-tech");
+      expect(r).toHaveProperty("errors.origin");
+      expect(await tx.bandwidthRoute.count()).toBe(before);
+      expect(await tx.bandwidthRoute.findUniqueOrThrow({ where: { id } })).toMatchObject({ deletedAt: null });
+    });
+  });
+
+  it("แก้ชื่อให้ key ชนเส้นทางอื่น → error", async () => {
+    await rolledBack(async (tx) => {
+      const a = ok(await createRouteTx(tx, route(), "test-tech")).id;
+      const b = ok(await createRouteTx(tx, route({ origin: "ทดสอบ เส้นทาง ค (ตัวอย่าง)", destination: null }), "test-tech")).id;
+      expect(await updateRouteTx(tx, b, route({ origin: "ทดสอบ เส้นทาง ข (ตัวอย่าง)", destination: "ทดสอบ เส้นทาง ก (ตัวอย่าง)" }))).toHaveProperty("errors.origin");
+      expect((await tx.bandwidthRoute.findUniqueOrThrow({ where: { id: b } })).origin).toBe("ทดสอบ เส้นทาง ค (ตัวอย่าง)");
+      // key ของตัวเองไม่นับชน + แก้ฟิลด์อื่นได้
+      ok(await updateRouteTx(tx, a, route({ note: "แก้หมายเหตุ", province: "บุรีรัมย์" })));
+      expect(await tx.bandwidthRoute.findUniqueOrThrow({ where: { id: a } })).toMatchObject({ note: "แก้หมายเหตุ", province: "บุรีรัมย์" });
+      expect(await updateRouteTx(tx, "ไม่มี-id", route())).toHaveProperty("message");
+    });
+  });
+
+  it("สร้างแล้วเส้นทางที่ซ่อนอยู่ key เดียวกันถูกนำกลับมา (deletedAt = null)", async () => {
+    await rolledBack(async (tx) => {
+      const hidden = await tx.bandwidthRoute.create({ data: { origin: "ทดสอบ เส้นทาง ข (ตัวอย่าง)", destination: "ทดสอบ เส้นทาง ก (ตัวอย่าง)", deletedAt: new Date() } });
+      const r = ok(await createRouteTx(tx, route({ note: "ใหม่" }), "test-tech"));
+      expect(r.id).toBe(hidden.id);
+      expect(await tx.bandwidthRoute.findUniqueOrThrow({ where: { id: hidden.id } })).toMatchObject({ deletedAt: null, origin: "ทดสอบ เส้นทาง ก (ตัวอย่าง)", note: "ใหม่" });
+    });
+  });
+
+  it("ลบเส้นทางที่ไม่มีอ้างอิง = ลบจริง (hidden: false)", async () => {
+    await rolledBack(async (tx) => {
+      const { id } = ok(await createRouteTx(tx, route(), "test-tech"));
+      expect(ok(await deleteRouteTx(tx, id)).hidden).toBe(false);
+      expect(await tx.bandwidthRoute.count({ where: { id } })).toBe(0);
+      expect(await deleteRouteTx(tx, id)).toHaveProperty("message");
+    });
+  });
+
+  it("ลบเส้นทางที่มีรายการสัญญาหรือ port อ้าง = ซ่อน (hidden: true)", async () => {
+    await rolledBack(async (tx) => {
+      const f = await fixture(tx);
+      const withLine = ok(await createRouteTx(tx, route(), "test-tech")).id;
+      const line = await tx.serviceLineItem.findFirstOrThrow({ where: { phase: { revision: { contractId: f.contract.id } } }, select: { id: true } });
+      await tx.serviceLineItem.update({ where: { id: line.id }, data: { bandwidthRouteId: withLine } });
+      const a = ok(await deleteRouteTx(tx, withLine));
+      expect(a.hidden).toBe(true);
+      expect((await tx.bandwidthRoute.findUniqueOrThrow({ where: { id: withLine } })).deletedAt).not.toBeNull();
+
+      const withPort = ok(await createRouteTx(tx, route({ origin: "ทดสอบ เส้นทาง ค (ตัวอย่าง)", destination: null }), "test-tech")).id;
+      const dev = ok(await createDeviceTx(tx, device(f.site.id), "test-tech")).id;
+      await tx.bandwidthPort.create({ data: { deviceId: dev, portNo: 1, ownerType: "PEA", ownerName: "INMS", routeId: withPort, updatedBy: "test" } });
+      expect(ok(await deleteRouteTx(tx, withPort)).hidden).toBe(true);
+      expect(await tx.bandwidthRoute.count({ where: { id: withPort } })).toBe(1);
+    });
+  });
+
+  it("ผูกสถานที่/เขตที่ไม่มีอยู่ → error", async () => {
+    await rolledBack(async (tx) => {
+      expect(await createRouteTx(tx, route({ originSiteId: "ไม่มี-site" }), "test-tech")).toHaveProperty("errors.originSiteId");
+      expect(await createRouteTx(tx, route({ destinationSiteId: "ไม่มี-site" }), "test-tech")).toHaveProperty("errors.destinationSiteId");
+      expect(await createRouteTx(tx, route({ regionId: "ไม่มี-region" }), "test-tech")).toHaveProperty("errors.regionId");
+      const f = await fixture(tx);
+      const { id } = ok(await createRouteTx(tx, route({ originSiteId: f.site.id }), "test-tech"));
+      expect(await updateRouteTx(tx, id, route({ originSiteId: f.site.id, destinationSiteId: "ไม่มี-site" }))).toHaveProperty("errors.destinationSiteId");
+    });
+  });
+});

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { portHint } from "./standard";
-import { circuitKey, circuitValue, parseDevice, parsePort } from "./validate";
+import { circuitKey, circuitValue, parseDevice, parsePort, parseRoute } from "./validate";
 
 const src = (o: Record<string, string>) => ({ get: (k: string) => o[k] ?? null });
 
@@ -71,5 +71,28 @@ describe("parsePort", () => {
   it("circuitKey ไม่สนเว้นวรรค/ตัวพิมพ์", () => {
     expect(circuitKey(" บุรีรัมย์  1", "DC")).toBe(circuitKey("บุรีรัมย์ 1", "dc"));
     expect(circuitKey("A", null)).toBe(circuitKey("a", ""));
+  });
+});
+
+describe("parseRoute", () => {
+  const route = (o: Record<string, string> = {}) => parseRoute(src({ origin: "บุรีรัมย์ 1", ...o }));
+  it("ต้นทางบังคับ; ปลายทางว่าง = จุดเดียว (null)", () => {
+    const a = parseRoute(src({ origin: "  " }));
+    expect(!a.ok && a.errors.origin).toBeTruthy();
+    const b = route({ destination: " " });
+    expect(b.ok && b.data).toMatchObject({ origin: "บุรีรัมย์ 1", destination: null, originSiteId: null, regionId: null, note: null });
+  });
+  it("ปลายทางเท่าต้นทาง (ไม่สนช่องว่าง/ตัวพิมพ์) = error", () => {
+    const r = parseRoute(src({ origin: "DC  Main", destination: " dc main" }));
+    expect(!r.ok && Object.keys(r.errors)).toEqual(["destination"]);
+    expect(route({ destination: "บุรีรัมย์ 2" }).ok).toBe(true);
+  });
+  it("จำกัดความยาว: ต้นทาง/ปลายทาง 200, หมายเหตุ 500, จังหวัด/อำเภอ 100", () => {
+    const r = route({ origin: "ก".repeat(201), destination: "ข".repeat(201), note: "ค".repeat(501), province: "ง".repeat(101), district: "จ".repeat(101) });
+    expect(!r.ok && Object.keys(r.errors).sort()).toEqual(["destination", "district", "note", "origin", "province"]);
+  });
+  it("รับสถานที่/เขต/จังหวัด/อำเภอ/หมายเหตุ", () => {
+    const r = route({ destination: "บุรีรัมย์ 2", originSiteId: "s1", destinationSiteId: "s2", regionId: "r1", province: "บุรีรัมย์", district: "เมือง", note: "ทดสอบ" });
+    expect(r.ok && r.data).toEqual({ origin: "บุรีรัมย์ 1", destination: "บุรีรัมย์ 2", originSiteId: "s1", destinationSiteId: "s2", regionId: "r1", province: "บุรีรัมย์", district: "เมือง", note: "ทดสอบ" });
   });
 });

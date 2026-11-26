@@ -105,3 +105,35 @@ export function parsePort(src: Source): Parsed<PortInput> {
     data: { ownerType, ownerCustomerId, ownerName, contractId, lineOrigin: circuit?.[0] ?? null, lineDestination: circuit?.[1] ?? null, serviceType, serviceTypeOther, note: orNull(note) },
   };
 }
+
+export type RouteInput = {
+  origin: string;
+  destination: string | null;
+  originSiteId: string | null;
+  destinationSiteId: string | null;
+  regionId: string | null;
+  province: string | null;
+  district: string | null;
+  note: string | null;
+};
+
+export function parseRoute(src: Source): Parsed<RouteInput> {
+  const errors: FieldErrors = {};
+  const origin = text(src, "origin");
+  if (!origin) errors.origin = "ระบุต้นทาง";
+  else if (origin.length > 200) errors.origin = "ยาวเกิน 200 ตัวอักษร";
+  const destination = orNull(text(src, "destination"));
+  if (destination && destination.length > 200) errors.destination = "ยาวเกิน 200 ตัวอักษร";
+  else if (destination && origin && normNode(destination) === normNode(origin)) errors.destination = "ปลายทางต้องไม่ซ้ำกับต้นทาง (ถ้าเป็นจุดเดียวให้เว้นว่าง)";
+  const province = orNull(text(src, "province"));
+  if (province && province.length > 100) errors.province = "ยาวเกิน 100 ตัวอักษร";
+  const district = orNull(text(src, "district"));
+  if (district && district.length > 100) errors.district = "ยาวเกิน 100 ตัวอักษร";
+  const note = textBlock(src, "note");
+  if (note.length > 500) errors.note = "หมายเหตุยาวเกิน 500 ตัวอักษร";
+  if (Object.keys(errors).length) return { ok: false, errors };
+  return {
+    ok: true,
+    data: { origin, destination, originSiteId: orNull(text(src, "originSiteId")), destinationSiteId: orNull(text(src, "destinationSiteId")), regionId: orNull(text(src, "regionId")), province, district, note: orNull(note) },
+  };
+}

@@ -45,6 +45,7 @@
 | อุปกรณ์ที่ยังไม่มีวงจรผูกจุด ไม่ปรากฏในรายการ `/bandwidth` | todo | เข้าได้จากหน้าสถานที่ (การ์ดอุปกรณ์) หรือหลังเพิ่มอุปกรณ์ (ไปหน้าอุปกรณ์เลย); ถ้าผู้ใช้อยากเห็นในรายการ ให้เพิ่มเป็นแถวแยก/แท็บ |
 | ทะเบียนเส้นทาง Bandwidth — Task 1 schema (`BandwidthRoute`, `ServiceLineItem.bandwidthRouteId`, `BandwidthPort.routeId`) + `bandwidthRouteKey`/`findBandwidthRoute` | done | design: `docs/superpowers/specs/2026-11-26-bandwidth-routes-design.md`; branch `feat/bandwidth-routes`; migration `20261126090000_bandwidth_routes` (เพิ่มอย่างเดียว); Task 3-8 (save, UI) ยังไม่ทำ |
 | ทะเบียนเส้นทาง Bandwidth — Task 2 backfill (`backfillBandwidthRoutesTx`, `npm run db:backfill-bw-routes [-- --dry-run]`) | done | int test 5 กรณี (rollback); dry-run กับ dev DB: สร้าง 53 เส้นทาง/ผูก 93 รายการ/port 0 (rollback แล้ว ยังไม่ได้รันจริง — รอผู้ใช้สั่ง) |
+| ทะเบียนเส้นทาง Bandwidth — Task 3 เขียนเส้นทาง (`parseRoute`, `createRouteTx`/`updateRouteTx`/`deleteRouteTx`, actions `createRoute`/`updateRoute`/`deleteRoute`) | done (commit ในขั้น Task 3 บน `feat/bandwidth-routes`) | unit + int 6 กรณี (key ซ้ำ/ชนตอนแก้/กู้เส้นที่ซ่อน/ลบจริง-ซ่อน/สถานที่ไม่มี); หน้า `/bandwidth/routes/[id]` ที่ action redirect ไปยังไม่มี (Task 7) |
 | ออกแบบบน Superdesign canvas | todo | ข้ามในรอบแรก ใช้ layout หน้า Fiber/Sites |
 
 ## D. หน้าท่อร้อยสาย (design: `docs/superpowers/specs/2026-11-23-ducts-page-design.md`, plan: `docs/superpowers/plans/2026-11-23-ducts-page.md`)

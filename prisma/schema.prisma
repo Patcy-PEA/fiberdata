@@ -224,6 +224,7 @@ model Customer {
   lineSharePartners LineSharePartner[]
   siteAssets        SiteAsset[]
   bandwidthPorts    BandwidthPort[]
+  reservations      Reservation[]
 }
 
 model CustomerContact {
@@ -276,6 +277,7 @@ model Contract {
   ductBookings   DuctBooking[]
   documents      Document[]
   bandwidthPorts BandwidthPort[]
+  reservations   Reservation[]
 
   @@index([customerId])
   @@index([status, endDate])
@@ -427,6 +429,9 @@ model CoreAssignment {
   statusReason      String?
   /// ผู้ใช้ core เมื่อสถานะ กฟภ.ใช้เอง (หน่วยงาน/ผู้รับผิดชอบ)
   usedBy            String?
+  /// การจอง (Reservation) ที่ core นี้ถูกจองไว้ — ว่าง = ไม่ได้จองผ่านระบบจอง
+  reservationId     String?
+  reservation       Reservation?     @relation(fields: [reservationId], references: [id], onDelete: SetNull)
   updatedAt         DateTime         @updatedAt
 
   lossRecords CoreLossRecord[]
@@ -434,6 +439,7 @@ model CoreAssignment {
   @@unique([segmentId, coreNumber])
   @@index([segmentId, status])
   @@index([serviceLineItemId])
+  @@index([reservationId])
 }
 
 /// loss_history[] ของ core (ผล OTDR)
@@ -676,6 +682,9 @@ model BandwidthPort {
   serviceType      BandwidthServiceType?
   serviceTypeOther String?
   note             String?
+  /// การจอง (Reservation) ที่ port นี้ถูกจองไว้ — ว่าง = ไม่ได้จองผ่านระบบจอง
+  reservationId    String?
+  reservation      Reservation?          @relation(fields: [reservationId], references: [id], onDelete: SetNull)
   updatedBy        String
   createdAt        DateTime              @default(now())
   updatedAt        DateTime              @updatedAt
@@ -683,6 +692,48 @@ model BandwidthPort {
   @@unique([deviceId, portNo])
   @@index([contractId])
   @@index([ownerCustomerId])
+  @@index([reservationId])
+}
+
+enum ReservationKind {
+  FIBER
+  BANDWIDTH
+}
+
+enum ReservationOrgKind {
+  INTERNAL
+  EXTERNAL
+}
+
+enum ReservationStatus {
+  OPEN
+  LINKED
+  CANCELLED
+}
+
+/// การจอง core (Fiber) หรือ port (Bandwidth) ให้ผู้ขอก่อนมีสัญญา — ผูกสัญญาภายหลัง
+model Reservation {
+  id            String             @id @default(cuid())
+  kind          ReservationKind
+  requesterName String
+  phone         String?
+  orgKind       ReservationOrgKind
+  orgName       String
+  customerId    String?
+  customer      Customer?          @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  reason        String
+  /// คำนวณจากรายการ core/port ที่ผูกอยู่และ contractId — OPEN = ยังไม่ผูกสัญญา, LINKED = ผูกสัญญาแล้ว, CANCELLED = ยกเลิก (ไม่มีรายการเหลือ)
+  status        ReservationStatus  @default(OPEN)
+  contractId    String?
+  contract      Contract?          @relation(fields: [contractId], references: [id], onDelete: SetNull)
+  createdBy     String
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+
+  cores CoreAssignment[]
+  ports BandwidthPort[]
+
+  @@index([kind, status])
 }
 
 // ───────────────────────── ระบบ ─────────────────────────

@@ -1,6 +1,7 @@
 "use client";
 
 import { Bell } from "lucide-react";
+import Link from "next/link";
 import { useState, useTransition } from "react";
 import { markAllNotificationsRead } from "@/app/actions/notifications";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -11,12 +12,15 @@ export type BellItem = {
   text: string;
   timeLabel: string;
   unread: boolean;
+  /** เส้นทางภายใน (ขึ้นต้น "/") — มีค่าแล้วแสดงรายการเป็นลิงก์ */
+  href?: string;
   /** สีจุด: gold = เรื่องสำคัญ/สัญญา, navy = เทคนิค */
   tone: "gold" | "navy";
 };
 
 /** กระดิ่งแจ้งเตือน (DESIGN.md: Dashboard ข้อ 6) */
 export function NotificationBell({ items }: { items: BellItem[] }) {
+  const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
   const [optimisticRead, setOptimisticRead] = useState(false);
   const unread = optimisticRead ? 0 : items.filter((i) => i.unread).length;
@@ -29,7 +33,7 @@ export function NotificationBell({ items }: { items: BellItem[] }) {
   };
 
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         aria-label={unread ? `การแจ้งเตือน (ยังไม่อ่าน ${unread} รายการ)` : "การแจ้งเตือน"}
         className="relative flex size-11 items-center justify-center rounded-control border border-input bg-surface text-ink transition-colors outline-none hover:border-brand-purple/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
@@ -58,24 +62,41 @@ export function NotificationBell({ items }: { items: BellItem[] }) {
           <p className="border-t border-divider px-2.5 py-6 text-center text-sm text-ink-muted">ไม่มีการแจ้งเตือน</p>
         ) : (
           <ul>
-            {items.map((n) => (
-              <li key={n.id} className="flex gap-2.5 border-t border-divider p-2.5">
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    "mt-[7px] size-2 shrink-0 rounded-full",
-                    !n.unread || optimisticRead ? "bg-input" : n.tone === "gold" ? "bg-brand-gold" : "bg-primary",
+            {items.map((n) => {
+              const body = (
+                <>
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "mt-[7px] size-2 shrink-0 rounded-full",
+                      !n.unread || optimisticRead ? "bg-input" : n.tone === "gold" ? "bg-brand-gold" : "bg-primary",
+                    )}
+                  />
+                  <div>
+                    <p className="text-sm leading-[1.45]">
+                      {n.unread && !optimisticRead && <span className="sr-only">ยังไม่อ่าน: </span>}
+                      {n.text}
+                    </p>
+                    <p className="mt-0.5 text-xs text-ink-muted">{n.timeLabel}</p>
+                  </div>
+                </>
+              );
+              return (
+                <li key={n.id} className="border-t border-divider">
+                  {n.href ? (
+                    <Link
+                      href={n.href}
+                      onClick={() => setOpen(false)}
+                      className="flex gap-2.5 rounded-md p-2.5 outline-none transition-colors hover:bg-brand-purple-soft focus-visible:bg-brand-purple-soft focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                    >
+                      {body}
+                    </Link>
+                  ) : (
+                    <div className="flex gap-2.5 p-2.5">{body}</div>
                   )}
-                />
-                <div>
-                  <p className="text-sm leading-[1.45]">
-                    {n.unread && !optimisticRead && <span className="sr-only">ยังไม่อ่าน: </span>}
-                    {n.text}
-                  </p>
-                  <p className="mt-0.5 text-xs text-ink-muted">{n.timeLabel}</p>
-                </div>
-              </li>
-            ))}
+                </li>
+              );
+            })}
           </ul>
         )}
       </PopoverContent>

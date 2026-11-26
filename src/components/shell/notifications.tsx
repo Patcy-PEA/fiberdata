@@ -18,9 +18,12 @@ export async function Notifications() {
   const now = new Date();
 
   const items: BellItem[] = rows.map((n) => {
-    const payload = (n.payload ?? {}) as { text?: string };
+    const payload = (n.payload ?? {}) as { text?: string; href?: unknown };
+    // ลิงก์เฉพาะเส้นทางภายใน (ขึ้นต้น "/" และไม่ใช่ "//")
+    const href = typeof payload.href === "string" && /^\/(?!\/)/.test(payload.href) ? payload.href : undefined;
     return {
       id: n.id,
+      href,
       text: payload.text ?? n.type,
       timeLabel: formatRelativeTh(n.createdAt, now),
       unread: n.readAt === null,

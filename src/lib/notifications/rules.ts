@@ -26,7 +26,8 @@ export type NotificationType =
   | "CONTRACT_CANCELLED"
   | "CONTRACT_AMENDED"
   | "CONTRACT_EXPIRING"
-  | "OTDR_DUE";
+  | "OTDR_DUE"
+  | "RESERVATION_CREATED";
 
 export const RATE_NOTICE_DAYS = 30;
 export const EXPIRY_THRESHOLDS = [90, 60] as const;
@@ -118,7 +119,29 @@ export function notificationsForChange(e: ChangeEvent, actor: AuditActor, now: D
       });
     }
 
+    case "Reservation": {
+      // แจ้งเฉพาะตอนสร้าง — แก้ไข/ยกเลิก/ผูกสัญญา/ย้ายไม่แจ้ง (ตัวเลขรายการไม่ใส่ในข้อความ)
+      if (e.op !== "create") return [];
+      const what = row.kind === "BANDWIDTH" ? "port Bandwidth" : "core Fiber";
+      const by = `${row.orgName} (${row.requesterName}${row.phone ? ` โทร ${row.phone}` : ""})`;
+      const href = row.kind === "BANDWIDTH" ? "/bandwidth?reservations=1" : "/fiber?reservations=1";
+      const payload = (text: string) => ({ text, reservationId: e.id, kind: row.kind, href });
+      if (actor.role === "KBT") {
+        return toTech({ type: "RESERVATION_CREATED", sendEmail: false, payload: payload(`กบท. จองให้ ${by} ${what}`) });
+      }
+      return [
+        {
+          recipientUnit: "KBT",
+          type: "RESERVATION_CREATED",
+          sendEmail: false,
+          payload: payload(`กบข./กดส. จองให้ ${by} ${what} — รอ กบท. ผูกสัญญา`),
+        },
+      ];
+    }
+
     case "CoreAssignment": {
+      // core ที่อยู่ในการจอง (เข้า/ออก) แจ้งรวมที่ Reservation ครั้งเดียว — ไม่แจ้งราย core
+      if (e.before?.reservationId || row.reservationId) return [];
       // กบท. กำหนดสถานะ core → แจ้งฝ่ายเทคนิค (ฝ่ายเทคนิคแก้เองไม่ต้องแจ้งตัวเอง)
       if (actor.role !== "KBT" || !changed(e, new Set(["status", "coreNumber", "serviceLineItemId"]))) return [];
       // สร้าง/ลบ core ว่าง (FREE) หรือ core รอระบุ (PENDING) = โครงสร้างของช่วงสายหรือรายการบริการ

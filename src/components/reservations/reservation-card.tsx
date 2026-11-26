@@ -60,6 +60,10 @@ export function ReservationCard({ row, customers, canEdit }: { row: ReservationR
                   title="ปล่อยรายการนี้?"
                   description={`${it.label} จะกลับเป็นว่าง — ประวัติยังอยู่ใน audit log`}
                   trigger="ปล่อย"
+                  triggerLabel={`ปล่อย ${it.label}`}
+                  confirmLabel="ยืนยันปล่อย"
+                  pendingLabel="กำลังปล่อย…"
+                  dismissLabel="ปิด"
                   triggerClassName={outlineLg}
                 />
               )}
@@ -77,6 +81,9 @@ export function ReservationCard({ row, customers, canEdit }: { row: ReservationR
             title="ยกเลิกการจองนี้?"
             description="รายการที่จองไว้ทั้งหมดจะกลับเป็นว่าง — ประวัติยังอยู่ใน audit log"
             trigger="ยกเลิกการจอง"
+            confirmLabel="ยืนยันยกเลิกการจอง"
+            pendingLabel="กำลังยกเลิก…"
+            dismissLabel="ไม่ยกเลิก"
             triggerClassName={outlineLg}
           />
           <SidePanel open={editing} onClose={() => setEditing(false)} eyebrow={row.orgName} title="แก้รายละเอียดการจอง">

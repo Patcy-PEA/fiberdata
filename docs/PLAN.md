@@ -7,7 +7,7 @@
 บันทึกส่งต่อระหว่าง session อยู่ที่ `AGENTS.md` ส่วน "Agent notes" — อัปเดตคู่กับไฟล์นี้ทุกครั้ง
 อ่านก่อนเริ่ม: `CLAUDE.md`, `docs/REQUIREMENTS.md`, `docs/DESIGN.md`; บันทึกส่งต่อของแต่ละหน้าอยู่ใน shared notes folder (`fiber-page.md`, `sites-page.md`, `bandwidth-page.md`)
 
-อัปเดตล่าสุด: 2026-11-23 (push GitHub แล้ว)
+อัปเดตล่าสุด: 2026-11-26 (การจอง core/port ทำครบ Task 1–11 บน `feat/reservations` — ดูหัวข้อ E; ยังไม่เปิด PR)
 
 ## A. งานที่ทำแล้ว (ย้อนหลังจาก git — 192 commit ถึง 2026-11-17 ก่อนงาน Bandwidth)
 | ช่วงวันที่ | งาน | สถานะ | หมายเหตุ |
@@ -54,6 +54,23 @@
 | UI `/ducts`, `/ducts/new`, `/ducts/[id]`, `/ducts/[id]/edit` | done | ตรวจ prod build ผ่าน SSR (curl) — แผง Browser ซ่อนอยู่ จึงยังไม่ได้ดูภาพ/มือถือจริง |
 | **ผู้ใช้ตัดสินใหม่ (หลังทำเสร็จ):** ท่อย่อยไม่มีเลขให้ระบุ — แสดงแค่ เช่าไปกี่ท่อ คงเหลือกี่ท่อ (ตัดคำว่า "รอระบุ" และช่องท่อย่อยรายตัวออกจาก UI) | done | ตาราง SubDuct/MainDuct ยังสร้างอยู่แต่ UI ไม่ใช้เลขท่อย่อย |
 | ระยะถัดไป: จองจากฝั่งเขต, ระยะเวลาจอง, แนบไฟล์ของการจอง (`Document.ductBookingId` มีแล้ว) | todo | schema รองรับแล้ว |
+
+## E. การจอง core/port (design: `docs/superpowers/specs/2026-11-26-reservations-design.md`, plan: `docs/superpowers/plans/2026-11-26-reservations.md`)
+branch `feat/reservations` (worktree `D:\Fiberdata-reservations`) — **ยังไม่เปิด PR / ยังไม่ push** (รอผู้ใช้สั่ง)
+| ขั้น | สถานะ | หมายเหตุ |
+|---|---|---|
+| 1. schema + migration `20261126090000_reservations` (`Reservation`, `reservationId` ที่ `CoreAssignment`/`BandwidthPort`) + labels | done | migration ใช้กับ dev DB ร่วมแล้ว; ต้อง `prisma generate` + restart dev server |
+| 2. `lib/reservations` validate + compute (แผนจอง/ย้าย core/port, สถานะการจอง — pure) + unit test | done | `validate.ts`, `compute.ts` |
+| 3. save ฝั่ง core: จอง/แก้/ย้าย/ปล่อย/ยกเลิก + `syncReservationsTx` (สถานะการจองคำนวณจากรายการ) + `FREED_CORE` | done | `lib/reservations/save.ts`; int test (DB จริง rollback) |
+| 4. ผูกสัญญา/คืน core: `planLineCores`/`applyCores` ผูก core `RESERVED` (คง reservationId), ทุกจุดที่คืน core ใช้ `FREED_CORE` + sync (`assignLineCoresTx`, `applyCores`, `cancel.ts`, `delete.ts`), เอา `RESERVED` ออกจากฟอร์มสถานะ core, `setCoreStatusTx` ปฏิเสธ core ที่ถูกจอง | done | org ไม่ตรง = เตือนแต่ผูกได้; RESERVED แบบเดิมไม่มี reservationId ยังผูกได้ |
+| 5. ฝั่ง port: `createPortReservationTx`/`bindPortTx`, `setPortTx`/`clearPortTx`/`movePortTx` คำนวณสถานะการจองใหม่, ตัวนับ port "จอง" แยกจาก "ใช้อยู่" | done | `portErrors` ย้ายไป `lib/bandwidth/port-check.ts` |
+| 6. แจ้งเตือน `RESERVATION_CREATED` (TECH จอง → กบท.; กบท. จอง → กบข.+กดส.) พร้อม `payload.href`, งด `CORE_CHANGED` ราย core ของ core ที่ถูกจอง | done | กระดิ่งแสดงลิงก์ภายใน |
+| 7. load + server actions (`app/(app)/reservations/actions.ts`; กบท.+กบข./กดส. จอง/แก้/ย้าย/ปล่อย/ยกเลิก, ผู้บริหารดูอย่างเดียว) | done | |
+| 8. UI ร่วม: ฟอร์มจอง, การ์ด, แผงรายการ, ปุ่ม "การจอง (n)" (`components/reservations/*`) | done | |
+| 9. UI Fiber: โหมดเลือกหลาย core, ย้าย/ปล่อย, การ์ด "จองรอผูกสัญญา", ผูกจากแผงระบุเลข, ปุ่มการจอง | done | ตรวจในเบราว์เซอร์ (KBT) แล้ว — ดูรายการใน Agent notes |
+| 10. UI Bandwidth: โหมดเลือก port, แผง port ที่จอง, "ใช้ port ที่จองไว้" ในหน้าวงจร (จำกัดอุปกรณ์ที่ปลายวงจร), ปุ่มการจอง | done | ตรวจในเบราว์เซอร์ (KBT) แล้ว — ดูรายการใน Agent notes |
+| 11. เอกสาร (REQUIREMENTS §2/§3/§7/§9, PLAN, Agent notes) + ตรวจรวม | done | tsc/eslint/vitest/build — ผลใน Agent notes |
+| ที่ยังไม่ทำ: หมดอายุ/แจ้งเตือนจองค้างนาน, มุมมองรวม Fiber+Bandwidth, backfill core `RESERVED` แบบเดิมเป็นการจอง, race hardening ของการจอง core (ดู Agent notes), งานเก็บกวาด UI เล็กน้อย | todo | รายละเอียดใน `AGENTS.md` |
 
 ## C. เก็บโค้ดขึ้น remote
 | ขั้น | สถานะ | หมายเหตุ |

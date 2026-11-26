@@ -8,6 +8,7 @@ import { findSegment, NEW_SEGMENT_CORES, newSegmentCable, routeCoreOverflow, typ
 import { contractValueWith, FIBER_TYPES, ROUTE_TYPES, type FieldErrors, type ParsedHeader, type ParsedLine, type ParsedRevision } from "./validate";
 import { siteForLineTx } from "@/lib/sites/save";
 import { ductRouteErrors, resolveDuctRoutesTx, syncDuctsTx } from "@/lib/ducts/contract";
+import { FREED_CORE, reservationIdsOfCoresTx, syncReservationsTx } from "@/lib/reservations/save";
 
 /**
  * เขียนสัญญา/การแก้ไขสัญญาใน transaction เดียว (เรียกภายใน auditedTransaction)
@@ -221,17 +222,23 @@ async function applyCores(tx: TX, contractId: string, needs: CoreNeed[], existin
     select: CORE_SELECT,
   });
   const plan = planCores(existing, needs);
+  const reservations = new Set(await reservationIdsOfCoresTx(tx, { id: { in: plan.release } }));
   for (const x of plan.relink) await tx.coreAssignment.update({ where: { id: x.id }, data: { serviceLineItemId: x.key } });
   for (const x of plan.claim) {
-    const hit = await tx.coreAssignment.findFirst({ where: { segmentId: x.segmentId, coreNumber: x.coreNumber, status: "FREE" }, select: { id: true } });
-    if (hit) await tx.coreAssignment.update({ where: { id: hit.id }, data: { status: "IN_USE", serviceLineItemId: x.key } });
+    // core ที่จองไว้ผูกได้เหมือนว่าง — คง reservationId ไว้ให้การจองเป็น LINKED
+    const hit = await tx.coreAssignment.findFirst({ where: { segmentId: x.segmentId, coreNumber: x.coreNumber, status: { in: ["FREE", "RESERVED"] } }, select: { id: true, reservationId: true } });
+    if (hit) {
+      await tx.coreAssignment.update({ where: { id: hit.id }, data: { status: "IN_USE", serviceLineItemId: x.key, statusReason: null, usedBy: null } });
+      if (hit.reservationId) reservations.add(hit.reservationId);
+    }
     // core เลขนั้นไม่ว่าง → ให้เป็นรอระบุ ฝ่ายเทคนิคตรวจสอบภายหลัง
     else await tx.coreAssignment.create({ data: { segmentId: x.segmentId, serviceLineItemId: x.key, status: "PENDING", coreNumber: null } });
   }
   for (const x of plan.createPending)
     for (let i = 0; i < x.count; i++) await tx.coreAssignment.create({ data: { segmentId: x.segmentId, serviceLineItemId: x.key, status: "PENDING", coreNumber: null } });
-  for (const id of plan.release) await tx.coreAssignment.update({ where: { id }, data: { status: "FREE", serviceLineItemId: null } });
+  for (const id of plan.release) await tx.coreAssignment.update({ where: { id }, data: FREED_CORE });
   for (const id of plan.remove) await tx.coreAssignment.delete({ where: { id } });
+  await syncReservationsTx(tx, [...reservations]);
 }
 
 const asInput = (no: number, rev: ParsedRevision) => ({

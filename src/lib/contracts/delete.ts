@@ -1,4 +1,5 @@
 import type { TX } from "@/lib/db";
+import { FREED_CORE, reservationIdsOfCoresTx, syncReservationsTx } from "@/lib/reservations/save";
 
 export type ContractsDeleted = {
   contracts: number;
@@ -42,10 +43,10 @@ export async function deleteContractsTx(tx: TX, contractIds: string[], customerI
   const placeholderCores = (await tx.coreAssignment.findMany({ where: { serviceLineItemId: { in: lineItemIds }, coreNumber: null }, select: { id: true } })).map((x) => x.id);
   await tx.coreLossRecord.deleteMany({ where: { coreAssignmentId: { in: placeholderCores } } });
   await tx.coreAssignment.deleteMany({ where: { id: { in: placeholderCores } } });
-  const released = await tx.coreAssignment.updateMany({
-    where: { serviceLineItemId: { in: lineItemIds } },
-    data: { serviceLineItemId: null, status: "FREE" },
-  });
+  const owned = { serviceLineItemId: { in: lineItemIds } };
+  const reservations = await reservationIdsOfCoresTx(tx, owned);
+  const released = await tx.coreAssignment.updateMany({ where: owned, data: FREED_CORE });
+  await syncReservationsTx(tx, reservations);
 
   await tx.routeCostShare.deleteMany({ where: { serviceLineItemId: { in: lineItemIds } } });
   await tx.siteEquipment.deleteMany({ where: { serviceLineItemId: { in: lineItemIds } } });

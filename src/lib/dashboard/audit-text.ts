@@ -55,6 +55,7 @@ const WHERE: Record<string, [string, string]> = {
   FiberSegment: ["หน้า Fiber optic", "ข้อมูลเส้นทาง"],
   CoreAssignment: ["หน้า Fiber optic", "สถานะ core"],
   CoreLossRecord: ["หน้า Fiber optic", "ผลทดสอบ OTDR"],
+  Reservation: ["หน้าการจอง", "การจอง"],
   RouteCostShare: ["หน้า Fiber optic", "การแบ่งค่าใช้จ่าย"],
   ConduitRoute: ["หน้าท่อร้อยสาย", "เส้นทางท่อ"],
   MainDuct: ["หน้าท่อร้อยสาย", "ท่อหลัก"],

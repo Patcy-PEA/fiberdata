@@ -3,7 +3,6 @@
 import { refresh } from "next/cache";
 import { auditedTransaction } from "@/lib/audit";
 import { getCurrentUser } from "@/lib/auth";
-import { lineContext } from "@/lib/bandwidth/load-circuits";
 import type { TX } from "@/lib/db";
 import type { Saved } from "@/lib/fiber/save";
 import { parseCoreNumbers } from "@/lib/fiber/validate";
@@ -98,10 +97,9 @@ export async function moveReservedCore(segmentId: string, from: number, _prev: F
   return run(actor, "moveReservedCore", `ย้ายการจอง core ${from} → ${to}`, (tx) => moveReservedCoreTx(tx, segmentId, from, to));
 }
 
-export async function bindReservedPort(lineId: string, deviceId: string, portNo: number): Promise<FormState> {
+export async function bindReservedPort(routeId: string, deviceId: string, portNo: number, contractId: string): Promise<FormState> {
   const actor = await reserver();
   if (!actor) return READ_ONLY;
-  const line = await lineContext(lineId);
-  if (!line) return { message: "ไม่พบวงจรนี้ อาจถูกแก้ไขสัญญาไปแล้ว" };
-  return run(actor, "bindReservedPort", `ผูก port ${portNo} ที่จองไว้กับวงจร`, (tx, actor) => bindPortTx(tx, deviceId, portNo, line, actor));
+  if (!contractId) return { message: "เลือกสัญญาของเส้นทางนี้ก่อนผูก port" };
+  return run(actor, "bindReservedPort", `ผูก port ${portNo} ที่จองไว้กับเส้นทาง`, (tx, actor) => bindPortTx(tx, deviceId, portNo, { routeId, contractId }, actor));
 }

@@ -7,7 +7,7 @@
 บันทึกส่งต่อระหว่าง session อยู่ที่ `AGENTS.md` ส่วน "Agent notes" — อัปเดตคู่กับไฟล์นี้ทุกครั้ง
 อ่านก่อนเริ่ม: `CLAUDE.md`, `docs/REQUIREMENTS.md`, `docs/DESIGN.md`; บันทึกส่งต่อของแต่ละหน้าอยู่ใน shared notes folder (`fiber-page.md`, `sites-page.md`, `bandwidth-page.md`)
 
-อัปเดตล่าสุด: 2026-11-26 (การจอง core/port ทำครบ Task 1–11 บน `feat/reservations` — ดูหัวข้อ E; ยังไม่เปิด PR)
+อัปเดตล่าสุด: 2026-11-27 (รวม main/ทะเบียนเส้นทางเข้า `feat/reservations` แล้ว — การจอง port ผูกกับเส้นทาง; 2026-11-26 การจอง core/port ทำครบ Task 1–11 บน `feat/reservations` — ดูหัวข้อ E; ยังไม่เปิด PR)
 
 ## A. งานที่ทำแล้ว (ย้อนหลังจาก git — 192 commit ถึง 2026-11-17 ก่อนงาน Bandwidth)
 | ช่วงวันที่ | งาน | สถานะ | หมายเหตุ |
@@ -81,7 +81,7 @@ branch `feat/reservations` (worktree `D:\Fiberdata-reservations`) — **ยั�
 | 7. load + server actions (`app/(app)/reservations/actions.ts`; กบท.+กบข./กดส. จอง/แก้/ย้าย/ปล่อย/ยกเลิก, ผู้บริหารดูอย่างเดียว) | done | |
 | 8. UI ร่วม: ฟอร์มจอง, การ์ด, แผงรายการ, ปุ่ม "การจอง (n)" (`components/reservations/*`) | done | |
 | 9. UI Fiber: โหมดเลือกหลาย core, ย้าย/ปล่อย, การ์ด "จองรอผูกสัญญา", ผูกจากแผงระบุเลข, ปุ่มการจอง | done | ตรวจในเบราว์เซอร์ (KBT) แล้ว — ดูรายการใน Agent notes |
-| 10. UI Bandwidth: โหมดเลือก port, แผง port ที่จอง, "ใช้ port ที่จองไว้" ในหน้าวงจร (จำกัดอุปกรณ์ที่ปลายวงจร), ปุ่มการจอง | done | ตรวจในเบราว์เซอร์ (KBT) แล้ว — ดูรายการใน Agent notes |
+| 10. UI Bandwidth: โหมดเลือก port, แผง port ที่จอง, "ใช้ port ที่จองไว้" ในหน้าเส้นทาง `/bandwidth/routes/[id]` (จำกัดอุปกรณ์ที่ต้นทาง/ปลายทางที่ผูกของเส้นทาง; เลือกสัญญาที่ใช้เส้นทางนั้นก่อนผูก — merge main ที่มีทะเบียนเส้นทาง 2026-11-27), ปุ่มการจอง | done | ตรวจในเบราว์เซอร์ (KBT) แล้ว — ดูรายการใน Agent notes |
 | 11. เอกสาร (REQUIREMENTS §2/§3/§7/§9, PLAN, Agent notes) + ตรวจรวม | done | tsc/eslint/vitest/build — ผลใน Agent notes |
 | 12. แก้ตาม final review: race การจอง core/port (เขียนแบบมีเงื่อนไข + `ReservationConflict` ย้อนกลับทั้ง tx), `CORE_CHANGED` งดเฉพาะ core ที่ถูกจองอยู่, การจอง `LINKED` คง `LINKED` เมื่อสัญญาจบ, href กระดิ่งกัน `/\`, เบอร์โทรต้องมีตัวเลข | done | int test จำลอง race |
 | ที่ยังไม่ทำ: หมดอายุ/แจ้งเตือนจองค้างนาน, มุมมองรวม Fiber+Bandwidth, backfill core `RESERVED` แบบเดิมเป็นการจอง, งานเก็บกวาด UI เล็กน้อย | todo | รายละเอียดใน `AGENTS.md` |

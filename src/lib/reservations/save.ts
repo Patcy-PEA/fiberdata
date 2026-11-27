@@ -2,7 +2,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import type { TX } from "@/lib/db";
 import type { Saved } from "@/lib/fiber/save";
 import type { FieldErrors } from "@/lib/fiber/validate";
-import { portErrors } from "@/lib/bandwidth/port-check";
+import { deviceAtRouteEndError, portErrors } from "@/lib/bandwidth/port-check";
 import { planReserveCores, planReservePorts, portOwnerOf, reservationStatus } from "./compute";
 import type { ReservationInput } from "./validate";
 
@@ -79,16 +79,18 @@ export async function createPortReservationTx(tx: TX, deviceId: string, numbers:
   return { ok: true, id: r.id };
 }
 
-type PortLine = { customerId: string; contractId: string; origin: string; destination: string | null };
-
-/** ผูก port ที่จองไว้กับวงจรของสัญญา — เจ้าของเป็นคู่สัญญา; การจองคำนวณสถานะใหม่ */
-export async function bindPortTx(tx: TX, deviceId: string, portNo: number, line: PortLine, actor: string): Promise<Saved> {
+/** ผูก port ที่จองไว้กับเส้นทางของสัญญา — contractId ต้องมีรายการ Bandwidth ที่ชี้เส้นทางนั้น; อุปกรณ์ต้องอยู่ที่ปลายเส้นทาง; เจ้าของเป็นคู่สัญญา; การจองคำนวณสถานะใหม่ */
+export async function bindPortTx(tx: TX, deviceId: string, portNo: number, bind: { routeId: string; contractId: string }, actor: string): Promise<Saved> {
   const p = await tx.bandwidthPort.findUnique({ where: { deviceId_portNo: { deviceId, portNo } }, select: { id: true, reservationId: true, contractId: true } });
   if (!p?.reservationId || p.contractId) return { message: "port นี้ไม่ได้จองไว้" };
-  const owner = { ownerType: "CUSTOMER", ownerCustomerId: line.customerId, ownerName: null, contractId: line.contractId, lineOrigin: line.origin, lineDestination: line.destination } as const;
+  const end = await deviceAtRouteEndError(tx, bind.routeId, deviceId);
+  if (end) return { errors: { deviceId: end } };
+  const k = await tx.contract.findUnique({ where: { id: bind.contractId }, select: { customerId: true } });
+  if (!k) return { errors: { contractId: "ไม่พบสัญญานี้" } };
+  const owner = { ownerType: "CUSTOMER", ownerCustomerId: k.customerId, ownerName: null, contractId: bind.contractId, routeId: bind.routeId } as const;
   const bad = await portErrors(tx, { ...owner, serviceType: null, serviceTypeOther: null, note: null });
   if (bad) return { errors: bad };
-  await tx.bandwidthPort.update({ where: { id: p.id }, data: { ...owner, updatedBy: actor } });
+  await tx.bandwidthPort.update({ where: { id: p.id }, data: { ...owner, lineOrigin: null, lineDestination: null, updatedBy: actor } });
   await syncReservationsTx(tx, [p.reservationId]);
   return { ok: true };
 }

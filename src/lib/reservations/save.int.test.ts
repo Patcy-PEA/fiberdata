@@ -248,14 +248,15 @@ describe.skipIf(!reachable)("reservations save (DB)", () => {
     });
   });
 
-  /** สถานที่ + อุปกรณ์ 8 port + คู่สัญญา/สัญญาตัวอย่างที่มีวงจร "สนญ." (จุดเดียว) */
+  /** สถานที่ + อุปกรณ์ 8 port + คู่สัญญา/สัญญาตัวอย่างที่ใช้เส้นทาง "สนญ." (จุดเดียว ผูกสถานที่นี้) ในทะเบียนเส้นทาง */
   async function portSetup(tx: TX) {
     const site = await tx.site.create({ data: { name: "สฟฟ.ทดสอบจอง port (ตัวอย่าง)", nameKey: `test-rsv-${Date.now()}` } });
     const customer = await tx.customer.create({ data: { companyName: "บริษัท ตัวอย่างจอง port จำกัด" } });
     const contract = await tx.contract.create({ data: { contractNo: `ทดสอบ-RSV-${Date.now()}`, customerId: customer.id } });
     const rev = await tx.contractRevision.create({ data: { contractId: contract.id, revisionNo: 0, revisionType: "ORIGINAL" } });
     const phase = await tx.revisionPhase.create({ data: { revisionId: rev.id, phaseNo: 1, monthlyTotal: "4115" } });
-    await tx.serviceLineItem.create({ data: { phaseId: phase.id, lineNo: 1, serviceType: "BANDWIDTH", origin: "สนญ.", destination: null, quantity: "2", quantityUnit: "MBPS", monthlyAmount: "4115" } });
+    const route = await tx.bandwidthRoute.create({ data: { origin: "สนญ. (ทดสอบจอง)", originSiteId: site.id }, select: { id: true } });
+    await tx.serviceLineItem.create({ data: { phaseId: phase.id, lineNo: 1, serviceType: "BANDWIDTH", bandwidthRouteId: route.id, origin: "สนญ.", destination: null, quantity: "2", quantityUnit: "MBPS", monthlyAmount: "4115" } });
     const dev = await tx.bandwidthDevice.create({ data: { siteId: site.id, kind: "ROUTER", name: "อุปกรณ์ทดสอบ (ตัวอย่าง)", portCount: 8, createdBy: "test-kbt" }, select: { id: true } });
     const port = (n: number) => tx.bandwidthPort.findFirstOrThrow({ where: { deviceId: dev.id, portNo: n } });
     const reserve = async (numbers: number[]) => {
@@ -264,9 +265,9 @@ describe.skipIf(!reachable)("reservations save (DB)", () => {
       return res.id;
     };
     const status = async (id: string) => (await tx.reservation.findUniqueOrThrow({ where: { id } })).status;
-    return { dev: dev.id, customer, contract, port, reserve, status };
+    return { dev: dev.id, site, customer, contract, route, port, reserve, status };
   }
-  const line = (f: { customer: { id: string }; contract: { id: string } }) => ({ customerId: f.customer.id, contractId: f.contract.id, origin: "สนญ.", destination: null });
+  const line = (f: { route: { id: string }; contract: { id: string } }) => ({ routeId: f.route.id, contractId: f.contract.id });
 
   it("จอง port 3,4: reservationId เดียว contractId null owner ตาม portOwnerOf; จอง port 3 ซ้ำ/นอกช่วง → error ไม่เปลี่ยนอะไร", async () => {
     await rolledBack(async (tx) => {
@@ -318,12 +319,12 @@ describe.skipIf(!reachable)("reservations save (DB)", () => {
     await rolledBack(async (tx) => {
       const f = await portSetup(tx);
       const id = await f.reserve([3]);
-      const peaInput = { ownerType: "PEA", ownerCustomerId: null, ownerName: "หน่วยงานตัวอย่าง", contractId: null, lineOrigin: null, lineDestination: null, serviceType: null, serviceTypeOther: null, note: null } as const;
+      const peaInput = { ownerType: "PEA", ownerCustomerId: null, ownerName: "หน่วยงานตัวอย่าง", contractId: null, routeId: null, serviceType: null, serviceTypeOther: null, note: null } as const;
       expect(await setPortTx(tx, f.dev, 3, peaInput, "test-kbt")).toEqual({ ok: true });
       expect(await f.port(3)).toMatchObject({ reservationId: id, contractId: null });
       expect(await f.status(id)).toBe("OPEN");
 
-      const bound = { ...peaInput, ownerType: "CUSTOMER", ownerCustomerId: f.customer.id, ownerName: null, contractId: f.contract.id, lineOrigin: "สนญ." } as const;
+      const bound = { ...peaInput, ownerType: "CUSTOMER", ownerCustomerId: f.customer.id, ownerName: null, contractId: f.contract.id, routeId: f.route.id } as const;
       expect(await setPortTx(tx, f.dev, 3, bound, "test-kbt")).toEqual({ ok: true });
       expect(await f.port(3)).toMatchObject({ reservationId: id, contractId: f.contract.id });
       expect(await tx.reservation.findUniqueOrThrow({ where: { id } })).toMatchObject({ status: "LINKED", contractId: f.contract.id });
@@ -352,16 +353,22 @@ describe.skipIf(!reachable)("reservations save (DB)", () => {
     });
   });
 
-  it("bindPortTx: ผูก port ที่จองกับวงจรของสัญญา → CUSTOMER + contractId + การจอง LINKED; port ไม่ได้จอง/ผูกแล้ว/วงจรไม่ตรง → error", async () => {
+  it("bindPortTx: ผูก port ที่จองกับเส้นทางของสัญญา → CUSTOMER + contractId + routeId + การจอง LINKED; port ไม่ได้จอง/ผูกแล้ว/สัญญาไม่ใช้เส้นทาง/อุปกรณ์ไม่ได้อยู่ที่ปลาย → error", async () => {
     await rolledBack(async (tx) => {
       const f = await portSetup(tx);
       const id = await f.reserve([3, 4]);
       expect(await bindPortTx(tx, f.dev, 5, line(f), "test-kbt")).toEqual({ message: "port นี้ไม่ได้จองไว้" });
-      expect(await bindPortTx(tx, f.dev, 3, { ...line(f), origin: "ไม่มีวงจรนี้" }, "test-kbt")).toHaveProperty("errors.circuit");
+      const other = await tx.bandwidthRoute.create({ data: { origin: "เส้นทางอื่น (ทดสอบจอง)", originSiteId: f.site.id }, select: { id: true } });
+      expect(await bindPortTx(tx, f.dev, 3, { ...line(f), routeId: other.id }, "test-kbt")).toHaveProperty("errors.contractId");
+      // อุปกรณ์ไม่ได้อยู่ที่สถานที่ต้นทาง/ปลายทางที่ผูกของเส้นทาง
+      const away = await tx.site.create({ data: { name: "สฟฟ.ทดสอบอื่น (ตัวอย่าง)", nameKey: `test-rsv-away-${Date.now()}` } });
+      await tx.bandwidthRoute.update({ where: { id: f.route.id }, data: { originSiteId: away.id } });
+      expect(await bindPortTx(tx, f.dev, 3, line(f), "test-kbt")).toHaveProperty("errors.deviceId");
+      await tx.bandwidthRoute.update({ where: { id: f.route.id }, data: { originSiteId: f.site.id } });
       expect(await f.port(3)).toMatchObject({ contractId: null, ownerType: "PEA" });
 
       expect(await bindPortTx(tx, f.dev, 3, line(f), "test-tech")).toEqual({ ok: true });
-      expect(await f.port(3)).toMatchObject({ ownerType: "CUSTOMER", ownerCustomerId: f.customer.id, ownerName: null, contractId: f.contract.id, lineOrigin: "สนญ.", lineDestination: null, reservationId: id, updatedBy: "test-tech" });
+      expect(await f.port(3)).toMatchObject({ ownerType: "CUSTOMER", ownerCustomerId: f.customer.id, ownerName: null, contractId: f.contract.id, routeId: f.route.id, lineOrigin: null, lineDestination: null, reservationId: id, updatedBy: "test-tech" });
       expect(await tx.reservation.findUniqueOrThrow({ where: { id } })).toMatchObject({ status: "OPEN", contractId: f.contract.id });
       expect(await bindPortTx(tx, f.dev, 3, line(f), "test-kbt")).toEqual({ message: "port นี้ไม่ได้จองไว้" });
 

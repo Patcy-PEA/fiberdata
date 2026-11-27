@@ -74,10 +74,11 @@ describe.skipIf(!reachable)("reservations load (DB)", () => {
       const contract = await tx.contract.create({ data: { contractNo: `ทดสอบ-RSV-LOAD-${Date.now()}`, customerId: customer.id } });
       const rev = await tx.contractRevision.create({ data: { contractId: contract.id, revisionNo: 0, revisionType: "ORIGINAL" } });
       const phase = await tx.revisionPhase.create({ data: { revisionId: rev.id, phaseNo: 1, monthlyTotal: "4115" } });
-      await tx.serviceLineItem.create({ data: { phaseId: phase.id, lineNo: 1, serviceType: "BANDWIDTH", origin: "สนญ.", destination: null, quantity: "2", quantityUnit: "MBPS", monthlyAmount: "4115" } });
+      const route = await tx.bandwidthRoute.create({ data: { origin: "สนญ. (ทดสอบโหลดการจอง)", originSiteId: site.id }, select: { id: true } });
+      await tx.serviceLineItem.create({ data: { phaseId: phase.id, lineNo: 1, serviceType: "BANDWIDTH", bandwidthRouteId: route.id, origin: "สนญ.", destination: null, quantity: "2", quantityUnit: "MBPS", monthlyAmount: "4115" } });
       const dev = await tx.bandwidthDevice.create({ data: { siteId: site.id, kind: "ROUTER", name: "อุปกรณ์ทดสอบ (ตัวอย่าง)", portCount: 8, createdBy: "test-kbt" }, select: { id: true } });
       const portRes = ok(await createPortReservationTx(tx, dev.id, [3, 4], { ...input, orgKind: "EXTERNAL", customerId: customer.id }, "test-kbt")).id;
-      ok(await bindPortTx(tx, dev.id, 4, { customerId: customer.id, contractId: contract.id, origin: "สนญ.", destination: null }, "test-kbt"));
+      ok(await bindPortTx(tx, dev.id, 4, { routeId: route.id, contractId: contract.id }, "test-kbt"));
 
       const bw = await listReservations("BANDWIDTH", tx);
       const prow = bw.find((r) => r.id === portRes)!;

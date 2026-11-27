@@ -202,6 +202,7 @@ describe("lineKey / serviceHref", () => {
     expect(serviceHref(ln("DARK_FIBER", "a", "b", 1, 1, 1, "1", { fiberSegmentId: "s1" }), "c1")).toBe("/fiber/s1");
     expect(serviceHref(ln("OPGW", "ศรีราชา", "b", 1, 1, 1, "1"), "c1")).toBe(`/fiber?q=${encodeURIComponent("ศรีราชา")}`);
     expect(serviceHref(ln("BANDWIDTH", "a", null, 1, null, 1, "1"), "c1")).toBe("/bandwidth?contract=c1");
+    expect(serviceHref(ln("BANDWIDTH", "a", null, 1, null, 1, "1", { bandwidthRouteId: "b1" }), "c1")).toBe("/bandwidth/routes/b1");
     expect(serviceHref(ln("SITE", "ศรีราชา", null, 1, null, 1, "1"), "c1")).toBe(`/sites?q=${encodeURIComponent("ศรีราชา")}`);
     expect(serviceHref(ln("SITE", "ศรีราชา", null, 1, null, 1, "1", { siteId: "site1" }), "c1")).toBe("/sites/site1");
     expect(serviceHref(ln("CONDUIT", "a", null, 1, null, 1, "1"), "c1")).toBe("/ducts?contract=c1");

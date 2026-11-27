@@ -3,6 +3,7 @@ import { fromDbDate, type RevisionInput } from "@/lib/billing";
 import type { RegionRef } from "@/lib/customers/compute";
 import { loadLocationOptions, type LocationOptions } from "@/lib/customers/load";
 import { db } from "@/lib/db";
+import type { RouteLite as BandwidthRouteLite } from "@/lib/bandwidth/route-key";
 import type { RouteLite } from "@/lib/ducts/compute";
 import { loadRouteLites } from "@/lib/ducts/load";
 
@@ -21,6 +22,8 @@ export type SegmentOption = {
 export type ContractFormOptions = {
   /** จุดท่อร้อยสายในทะเบียน (ไว้จับคู่รายการ CONDUIT) */
   ductRoutes: RouteLite[];
+  /** เส้นทาง Bandwidth ในทะเบียน (ไว้จับคู่รายการ BANDWIDTH) */
+  bandwidthRoutes: BandwidthRouteLite[];
   customers: { id: string; companyName: string; regionId: string | null }[];
   regions: (RegionRef & { id: string })[];
   segments: SegmentOption[];
@@ -31,7 +34,7 @@ export type ContractFormOptions = {
 };
 
 export async function loadContractFormOptions(): Promise<ContractFormOptions> {
-  const [customers, regions, segments, lineEnds, locations, ductRoutes] = await Promise.all([
+  const [customers, regions, segments, lineEnds, locations, ductRoutes, bandwidthRoutes] = await Promise.all([
     db.customer.findMany({ orderBy: { companyName: "asc" }, select: { id: true, companyName: true, regionId: true } }),
     db.region.findMany({ orderBy: { sortOrder: "asc" } }),
     db.fiberSegment.findMany({
@@ -42,6 +45,7 @@ export async function loadContractFormOptions(): Promise<ContractFormOptions> {
     db.serviceLineItem.findMany({ select: { origin: true, destination: true } }),
     loadLocationOptions(),
     loadRouteLites(),
+    db.bandwidthRoute.findMany({ where: { deletedAt: null }, orderBy: [{ origin: "asc" }, { destination: "asc" }], select: { id: true, origin: true, destination: true, region: { select: { code: true } } } }),
   ]);
   const points = new Set<string>();
   const add = (v: string | null) => {
@@ -56,12 +60,17 @@ export async function loadContractFormOptions(): Promise<ContractFormOptions> {
     add(r.origin);
     add(r.destination);
   }
+  for (const r of bandwidthRoutes) {
+    add(r.origin);
+    add(r.destination);
+  }
   for (const l of lineEnds) {
     add(l.origin);
     add(l.destination);
   }
   return {
     ductRoutes,
+    bandwidthRoutes: bandwidthRoutes.map((r) => ({ id: r.id, origin: r.origin, destination: r.destination, regionCode: r.region?.code ?? null })),
     customers,
     regions: regions.map((r) => ({ id: r.id, code: r.code, office: r.office, index: r.sortOrder })),
     segments: segments.map((s) => ({

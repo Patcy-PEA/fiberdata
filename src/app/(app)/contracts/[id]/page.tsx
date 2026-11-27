@@ -19,7 +19,7 @@ import { ConfirmDelete } from "@/components/customers/confirm-delete";
 import { PageHeader } from "@/components/shell/page-header";
 import { buttonVariants } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth";
-import { loadContractPorts, loadLinePoints } from "@/lib/bandwidth/load";
+import { loadContractPortsByRoute } from "@/lib/bandwidth/load";
 import { loadCoreAssignTargets } from "@/lib/contracts/load-cores";
 import { GUARANTEE_TYPE_LABEL } from "@/lib/contracts/labels";
 import { getContract, type ContractDetail } from "@/lib/contracts/load-detail";
@@ -101,11 +101,9 @@ async function ContractContent({ params, searchParams }: PageProps<"/contracts/[
       ? services.groups.flatMap((g) => (g.kind === "ROUTE" ? g.rows.filter((r) => r.line.cores.pending + r.line.cores.numbered.length > 0).map((r) => r.line.id) : []))
       : [];
   const assign = await loadCoreAssignTargets(coreLineIds);
-  // port ของวงจร Bandwidth (หน้า /bandwidth) — จับคู่กับรายการด้วยต้นทาง–ปลายทาง
-  const bwLines = services?.groups.filter((g) => g.kind === "BANDWIDTH").flatMap((g) => g.rows.map((r) => r.line)) ?? [];
-  const bwPorts = bwLines.length ? await loadContractPorts(c.id) : undefined;
-  // เส้นทาง Bandwidth ลิงก์ไปหน้าจุด (/bandwidth/[siteId]) ของต้นทาง/ปลายทาง
-  const bwPoints = await loadLinePoints(bwLines);
+  // port ของเส้นทาง Bandwidth ที่สัญญานี้ใช้ — จับคู่กับรายการด้วย bandwidthRouteId
+  const hasBandwidth = services?.groups.some((g) => g.kind === "BANDWIDTH");
+  const bwPorts = hasBandwidth ? await loadContractPortsByRoute(c.id) : undefined;
 
   return (
     <>
@@ -179,7 +177,7 @@ async function ContractContent({ params, searchParams }: PageProps<"/contracts/[
             )}
           </div>
           {services && services.groups.length > 0 ? (
-            <ServiceTables groups={services.groups} total={services.total} title={title} assign={assign} bwPorts={bwPorts} bwPoints={bwPoints} />
+            <ServiceTables groups={services.groups} total={services.total} title={title} assign={assign} bwPorts={bwPorts} />
           ) : (
             <div className={cn(card, "min-w-0")}>
               <EmptyState>ยังไม่มีรายการบริการในฉบับนี้</EmptyState>

@@ -12,10 +12,8 @@ import { ReservationForm } from "@/components/reservations/reservation-form";
 import { buttonVariants } from "@/components/ui/button";
 import { SheetClose } from "@/components/ui/sheet";
 import type { AssetOwnerType, BandwidthDeviceKind, BandwidthServiceType } from "@/generated/prisma/enums";
-import type { Circuit } from "@/lib/bandwidth/circuits";
 import type { PortCounts, PortOptions, PortRow } from "@/lib/bandwidth/load";
 import { PORT_OWNER_LABEL, portHint, SERVICE_TYPE_LABEL, SERVICE_TYPES, type PortHint } from "@/lib/bandwidth/standard";
-import { circuitKey, circuitValue } from "@/lib/bandwidth/validate";
 import { formatDateTimeBE } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { PORT_CELL, PORT_DOT } from "./port-tone";
@@ -30,9 +28,8 @@ const choice =
 
 const portName = (c: Cell) => `port ${c.no}${c.hint?.alt ? ` (${c.hint.alt})` : ""}`;
 const ownerText = (p: PortRow) => (p.ownerType === "CUSTOMER" ? (p.ownerCustomer?.companyName ?? "คู่สัญญา") : (p.ownerName ?? PORT_OWNER_LABEL[p.ownerType]));
-const circuitText = (o: string, d: string | null) => (d ? `${o} → ${d}` : `${o} (จุดเดียว)`);
+const routeText = (o: string, d: string | null) => (d ? `${o} → ${d}` : `${o} (จุดเดียว)`);
 const serviceText = (p: PortRow) => (p.serviceType ? (p.serviceType === "OTHER" ? (p.serviceTypeOther ?? "อื่น ๆ") : SERVICE_TYPE_LABEL[p.serviceType]) : null);
-const mbpsText = (c: Circuit) => (c.mbps ? `${Number(c.mbps).toLocaleString("en-US", { maximumFractionDigits: 2 })} Mbps${(c.circuitCount ?? 1) > 1 ? ` × ${c.circuitCount} วงจร` : ""}` : null);
 
 /** การจองที่ port ยังถือไว้อยู่ (จองแล้วยังไม่ผูกสัญญา) */
 const heldOf = (p: PortRow | null) => (p?.reservation && !p.contract ? p.reservation : null);
@@ -136,8 +133,8 @@ export function PortGrid({
                     <span className="line-clamp-2 font-medium break-words">{held ? c.port.reservation!.orgName : ownerText(c.port)}</span>
                     {held ? (
                       <span className="truncate text-xs text-ink-muted">จอง</span>
-                    ) : (c.port.contract || serviceText(c.port)) && (
-                      <span className={cn("truncate text-xs", dark ? "text-white/80" : "text-ink-muted")}>{[c.port.contract?.contractNo, serviceText(c.port)].filter(Boolean).join(" · ")}</span>
+                    ) : (c.port.contract || serviceText(c.port) || (!c.port.route && c.port.lineOrigin)) && (
+                      <span className={cn("truncate text-xs", dark ? "text-white/80" : "text-ink-muted")}>{[c.port.contract?.contractNo, serviceText(c.port), !c.port.route && c.port.lineOrigin ? "ยังไม่ผูกเส้นทาง" : null].filter(Boolean).join(" · ")}</span>
                     )}
                   </>
                 ) : (
@@ -253,16 +250,23 @@ function PortInfo({ p }: { p: PortRow }) {
           </dd>
         )}
       </div>
-      {p.lineOrigin && (
+      {p.route ? (
         <div>
-          <dt className="mb-1 text-sm text-ink-muted">วงจรในสัญญา</dt>
-          <dd className="break-words">{circuitText(p.lineOrigin, p.lineDestination)}</dd>
-          {p.circuit ? (
-            mbpsText(p.circuit) && <dd className="text-sm text-ink-muted tabular-nums">{mbpsText(p.circuit)}</dd>
-          ) : (
-            <dd className="mt-1 rounded-control bg-brand-gold/15 px-3 py-2 text-sm text-ink">ไม่พบวงจรนี้ในสัญญาฉบับล่าสุดแล้ว (เปลี่ยนต้นทาง/ปลายทาง หรือเลิกวงจร) — เลือกวงจรใหม่หรือล้าง port</dd>
-          )}
+          <dt className="mb-1 text-sm text-ink-muted">เส้นทาง</dt>
+          <dd>
+            <Link href={`/bandwidth/routes/${p.route.id}`} className="rounded-sm font-medium break-words text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+              {routeText(p.route.origin, p.route.destination)}
+            </Link>
+          </dd>
         </div>
+      ) : (
+        p.lineOrigin && (
+          <div>
+            <dt className="mb-1 text-sm text-ink-muted">เส้นทาง (ข้อมูลเดิมในสัญญา)</dt>
+            <dd className="break-words">{routeText(p.lineOrigin, p.lineDestination)}</dd>
+            <dd className="mt-1 rounded-control bg-brand-gold/15 px-3 py-2 text-sm text-ink">ยังไม่ผูกเส้นทาง — เลือกเส้นทางในฟอร์มด้านล่างเพื่อผูกกับทะเบียนเส้นทาง</dd>
+          </div>
+        )
       )}
       {serviceText(p) && (
         <div>
@@ -399,7 +403,9 @@ function PortForm({ device, cell, options, onDone }: { device: Device; cell: Cel
   const [owner, setOwner] = useState<AssetOwnerType>(p?.ownerType ?? "CUSTOMER");
   const [customerId, setCustomerId] = useState(p?.ownerCustomer?.id ?? "");
   const [contractId, setContractId] = useState(p?.contract?.id ?? "");
-  const [circuit, setCircuit] = useState(p?.lineOrigin ? circuitValue(p.lineOrigin, p.lineDestination) : "");
+  // เส้นทางเดิมของ port ที่ถูกซ่อนแล้วเลือกบันทึกไม่ได้ — เริ่มที่ "ไม่ผูก" เพื่อไม่ให้ส่งค่าที่ถูก disabled
+  const hiddenRoute = p?.route && !options.routes.some((r) => r.id === p.route!.id) ? p.route : null;
+  const [routeId, setRouteId] = useState(hiddenRoute ? "" : (p?.route?.id ?? ""));
   const [serviceType, setServiceType] = useState<BandwidthServiceType | "">(p?.serviceType ?? "");
 
   useEffect(() => {
@@ -407,9 +413,6 @@ function PortForm({ device, cell, options, onDone }: { device: Device; cell: Cel
   }, [state, onDone]);
 
   const contracts = options.contracts.filter((k) => k.customerId === customerId);
-  const circuits = options.contracts.find((k) => k.id === contractId)?.circuits ?? [];
-  // วงจรเดิมที่ไม่อยู่ในฉบับล่าสุดแล้ว — ยังแสดงให้เห็นว่าเลือกอะไรไว้ (บันทึกซ้ำจะไม่ผ่าน ต้องเลือกใหม่)
-  const stale = p?.lineOrigin && p.contract?.id === contractId && !circuits.some((c) => c.key === circuitKey(p.lineOrigin!, p.lineDestination)) ? p : null;
   const nameHint = owner === "PEA" ? (cell.hint?.label ?? "เช่น CSCS/SCPS, Teleprotection, AMI") : "ชื่อหน่วยงาน/บริษัทที่ใช้ port นี้";
 
   return (
@@ -440,7 +443,6 @@ function PortForm({ device, cell, options, onDone }: { device: Device; cell: Cel
                 onChange={(x) => {
                   setCustomerId(x.target.value);
                   setContractId("");
-                  setCircuit("");
                 }}
                 className={cn(inputCls, "h-11 pr-8")}
               >
@@ -456,10 +458,7 @@ function PortForm({ device, cell, options, onDone }: { device: Device; cell: Cel
               <select
                 {...fieldProps("contractId", e.contractId)}
                 value={contractId}
-                onChange={(x) => {
-                  setContractId(x.target.value);
-                  setCircuit("");
-                }}
+                onChange={(x) => setContractId(x.target.value)}
                 disabled={!contracts.length && !contractId}
                 className={cn(inputCls, "h-11 pr-8 disabled:opacity-60")}
               >
@@ -472,26 +471,33 @@ function PortForm({ device, cell, options, onDone }: { device: Device; cell: Cel
                 {p?.contract && p.contract.id === contractId && !contracts.some((k) => k.id === contractId) && <option value={p.contract.id}>{p.contract.contractNo}</option>}
               </select>
             </Field>
-            {contractId && (
-              <Field id="circuit" label="วงจร (รายการ Bandwidth ในสัญญา)" hint="จุดเดียว หรือ ต้นทาง → ปลายทาง ตามที่ระบุในสัญญา" error={e.circuit}>
-                <select {...fieldProps("circuit", e.circuit)} value={circuit} onChange={(x) => setCircuit(x.target.value)} className={cn(inputCls, "h-11 pr-8")}>
-                  <option value="">— ไม่ระบุวงจร —</option>
-                  {circuits.map((c) => (
-                    <option key={c.key} value={circuitValue(c.origin, c.destination)}>
-                      {circuitText(c.origin, c.destination)}
-                      {mbpsText(c) ? ` · ${mbpsText(c)}` : ""}
-                    </option>
-                  ))}
-                  {stale && <option value={circuitValue(stale.lineOrigin!, stale.lineDestination)}>{circuitText(stale.lineOrigin!, stale.lineDestination)} (ไม่พบในฉบับล่าสุด)</option>}
-                </select>
-              </Field>
-            )}
           </>
         ) : (
           <Field id="ownerName" label={owner === "PEA" ? "ระบบงาน" : "ผู้ใช้งาน"} required error={e.ownerName}>
             <input {...fieldProps("ownerName", e.ownerName)} key={owner} defaultValue={p?.ownerType === owner ? (p.ownerName ?? "") : ""} maxLength={200} placeholder={nameHint} className={cn(inputCls, "h-11")} />
           </Field>
         )}
+
+        <Field
+          id="routeId"
+          label="เส้นทาง"
+          hint={hiddenRoute ? "เส้นทางนี้ถูกซ่อน — เลือก ‘ไม่ผูก’ หรือเส้นทางอื่นก่อนบันทึก" : "ไม่บังคับ — ถ้าเลือกสัญญา เส้นทางต้องเป็นเส้นทางที่สัญญานั้นใช้อยู่"}
+          error={e.routeId}
+        >
+          <select {...fieldProps("routeId", e.routeId)} value={routeId} onChange={(x) => setRouteId(x.target.value)} className={cn(inputCls, "h-11 pr-8")}>
+            <option value="">— ไม่ผูก —</option>
+            {options.routes.map((r) => (
+              <option key={r.id} value={r.id}>
+                {routeText(r.origin, r.destination)}
+              </option>
+            ))}
+            {hiddenRoute && (
+              <option value={hiddenRoute.id} disabled>
+                {routeText(hiddenRoute.origin, hiddenRoute.destination)} (ถูกซ่อน)
+              </option>
+            )}
+          </select>
+        </Field>
 
         <Field id="serviceType" label="Service type" error={e.serviceType}>
           <select {...fieldProps("serviceType", e.serviceType)} value={serviceType} onChange={(x) => setServiceType(x.target.value as BandwidthServiceType | "")} className={cn(inputCls, "h-11 pr-8")}>

@@ -117,7 +117,7 @@ export function serviceHref(l: LineItemRow, contractId: string): string {
     case "WAVELENGTH":
       return l.fiberSegmentId ? `/fiber/${l.fiberSegmentId}` : `/fiber?q=${encodeURIComponent(l.origin)}`;
     case "BANDWIDTH":
-      return `/bandwidth?contract=${contractId}`;
+      return l.bandwidthRouteId ? `/bandwidth/routes/${l.bandwidthRouteId}` : `/bandwidth?contract=${contractId}`;
     case "SITE":
       return l.siteId ? `/sites/${l.siteId}` : `/sites?q=${encodeURIComponent(l.origin)}`;
     case "CONDUIT":

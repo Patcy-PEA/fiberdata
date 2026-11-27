@@ -47,26 +47,12 @@ export type PortInput = {
   ownerCustomerId: string | null;
   ownerName: string | null;
   contractId: string | null;
-  lineOrigin: string | null;
-  lineDestination: string | null;
+  /** เส้นทางในทะเบียน (BandwidthRoute) — ไม่เขียน lineOrigin/lineDestination (คอลัมน์วงจรแบบเดิม อ่านอย่างเดียว) */
+  routeId: string | null;
   serviceType: BandwidthServiceType | null;
   serviceTypeOther: string | null;
   note: string | null;
 };
-
-/** ค่าของตัวเลือกวงจรในฟอร์ม = JSON [ต้นทาง, ปลายทาง|null] */
-export const circuitValue = (origin: string, destination: string | null) => JSON.stringify([origin, destination]);
-
-function parseCircuit(v: string): [string, string | null] | null {
-  try {
-    const x: unknown = JSON.parse(v);
-    if (Array.isArray(x) && typeof x[0] === "string" && x[0] && (x[1] === null || typeof x[1] === "string")) return [x[0], x[1] || null];
-  } catch {}
-  return null;
-}
-
-/** คีย์จับคู่วงจรของ port กับรายการ BANDWIDTH ในสัญญา (ไม่สนเว้นวรรค/ตัวพิมพ์) */
-export const circuitKey = (origin: string, destination: string | null) => `${normNode(origin)}|${normNode(destination ?? "")}`;
 
 export function parsePort(src: Source): Parsed<PortInput> {
   const errors: FieldErrors = {};
@@ -74,14 +60,11 @@ export function parsePort(src: Source): Parsed<PortInput> {
   let ownerCustomerId: string | null = null;
   let ownerName: string | null = null;
   let contractId: string | null = null;
-  let circuit: [string, string | null] | null = null;
+  const routeId = orNull(text(src, "routeId"));
   if (ownerType === "CUSTOMER") {
     ownerCustomerId = orNull(text(src, "ownerCustomerId"));
     if (!ownerCustomerId) errors.ownerCustomerId = "เลือกคู่สัญญา";
     contractId = orNull(text(src, "contractId"));
-    const c = text(src, "circuit");
-    if (c && !contractId) errors.circuit = "เลือกสัญญาก่อนเลือกวงจร";
-    else if (c && !(circuit = parseCircuit(c))) errors.circuit = "วงจรไม่ถูกต้อง";
   } else if (ownerType === "PEA" || ownerType === "OTHER") {
     ownerName = orNull(text(src, "ownerName"));
     if (!ownerName) errors.ownerName = ownerType === "PEA" ? "ระบุระบบงานที่ใช้ port นี้" : "ระบุชื่อผู้ใช้งาน";
@@ -102,6 +85,40 @@ export function parsePort(src: Source): Parsed<PortInput> {
   if (Object.keys(errors).length) return { ok: false, errors };
   return {
     ok: true,
-    data: { ownerType, ownerCustomerId, ownerName, contractId, lineOrigin: circuit?.[0] ?? null, lineDestination: circuit?.[1] ?? null, serviceType, serviceTypeOther, note: orNull(note) },
+    data: { ownerType, ownerCustomerId, ownerName, contractId, routeId, serviceType, serviceTypeOther, note: orNull(note) },
+  };
+}
+
+export type RouteInput = {
+  origin: string;
+  destination: string | null;
+  originSiteId: string | null;
+  destinationSiteId: string | null;
+  regionId: string | null;
+  province: string | null;
+  district: string | null;
+  note: string | null;
+};
+
+export function parseRoute(src: Source): Parsed<RouteInput> {
+  const errors: FieldErrors = {};
+  const origin = text(src, "origin");
+  if (!origin) errors.origin = "ระบุต้นทาง";
+  else if (origin.length > 200) errors.origin = "ยาวเกิน 200 ตัวอักษร";
+  const destination = orNull(text(src, "destination"));
+  // ฟอร์มส่ง mode=pair เมื่อเลือก "ต้นทาง → ปลายทาง" — กันบันทึกเป็นจุดเดียวโดยไม่ตั้งใจ (ไม่ส่ง mode = เหมือนเดิม)
+  if (!destination && text(src, "mode") === "pair") errors.destination = "ระบุปลายทาง หรือเลือกจุดเดียว";
+  else if (destination && destination.length > 200) errors.destination = "ยาวเกิน 200 ตัวอักษร";
+  else if (destination && origin && normNode(destination) === normNode(origin)) errors.destination = "ปลายทางต้องไม่ซ้ำกับต้นทาง (ถ้าเป็นจุดเดียวให้เว้นว่าง)";
+  const province = orNull(text(src, "province"));
+  if (province && province.length > 100) errors.province = "ยาวเกิน 100 ตัวอักษร";
+  const district = orNull(text(src, "district"));
+  if (district && district.length > 100) errors.district = "ยาวเกิน 100 ตัวอักษร";
+  const note = textBlock(src, "note");
+  if (note.length > 500) errors.note = "หมายเหตุยาวเกิน 500 ตัวอักษร";
+  if (Object.keys(errors).length) return { ok: false, errors };
+  return {
+    ok: true,
+    data: { origin, destination, originSiteId: orNull(text(src, "originSiteId")), destinationSiteId: orNull(text(src, "destinationSiteId")), regionId: orNull(text(src, "regionId")), province, district, note: orNull(note) },
   };
 }

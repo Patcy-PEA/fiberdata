@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { portHint } from "./standard";
-import { circuitKey, circuitValue, parseDevice, parsePort } from "./validate";
+import { parseDevice, parsePort, parseRoute } from "./validate";
 
 const src = (o: Record<string, string>) => ({ get: (k: string) => o[k] ?? null });
 
@@ -48,28 +48,53 @@ describe("parseDevice", () => {
 });
 
 describe("parsePort", () => {
-  it("คู่สัญญา + สัญญา + วงจร (ต้นทาง–ปลายทาง)", () => {
-    const r = parsePort(src({ ownerType: "CUSTOMER", ownerCustomerId: "c1", contractId: "k1", circuit: circuitValue("บุรีรัมย์ 1", "บุรีรัมย์ 2"), serviceType: "L2VPN_P2P" }));
+  it("คู่สัญญา + สัญญา + เส้นทาง (ไม่เขียนคอลัมน์วงจรแบบเดิม แม้ฟอร์มเก่าส่ง circuit มา)", () => {
+    const r = parsePort(src({ ownerType: "CUSTOMER", ownerCustomerId: "c1", contractId: "k1", routeId: "r1", circuit: "[\"A\",null]", serviceType: "L2VPN_P2P" }));
     expect(r).toEqual({
       ok: true,
-      data: { ownerType: "CUSTOMER", ownerCustomerId: "c1", ownerName: null, contractId: "k1", lineOrigin: "บุรีรัมย์ 1", lineDestination: "บุรีรัมย์ 2", serviceType: "L2VPN_P2P", serviceTypeOther: null, note: null },
+      data: { ownerType: "CUSTOMER", ownerCustomerId: "c1", ownerName: null, contractId: "k1", routeId: "r1", serviceType: "L2VPN_P2P", serviceTypeOther: null, note: null },
     });
   });
-  it("วงจรจุดเดียว (ไม่มีปลายทาง)", () => {
-    const r = parsePort(src({ ownerType: "CUSTOMER", ownerCustomerId: "c1", contractId: "k1", circuit: circuitValue("สนญ.", null) }));
-    expect(r.ok && [r.data.lineOrigin, r.data.lineDestination]).toEqual(["สนญ.", null]);
+  it("routeId: ผูกเส้นทางได้ทั้ง port กฟภ. และคู่สัญญา (ไม่ต้องมีสัญญา)", () => {
+    const a = parsePort(src({ ownerType: "PEA", ownerName: "INMS", routeId: " r1 " }));
+    expect(a.ok && a.data).toMatchObject({ routeId: "r1", contractId: null });
+    const b = parsePort(src({ ownerType: "CUSTOMER", ownerCustomerId: "c1", contractId: "k1", routeId: "r1" }));
+    expect(b.ok && b.data).toMatchObject({ routeId: "r1", contractId: "k1" });
   });
-  it("วงจรต้องมีสัญญา; ระบบงาน กฟภ. ต้องมีชื่อ; Other ต้องระบุ", () => {
-    const a = parsePort(src({ ownerType: "CUSTOMER", ownerCustomerId: "c1", circuit: circuitValue("A", null) }));
-    expect(!a.ok && a.errors.circuit).toBeTruthy();
+  it("ระบบงาน กฟภ. ต้องมีชื่อ; Other ต้องระบุ", () => {
     const b = parsePort(src({ ownerType: "PEA", serviceType: "OTHER" }));
     expect(!b.ok && Object.keys(b.errors).sort()).toEqual(["ownerName", "serviceTypeOther"]);
     const c = parsePort(src({ ownerType: "PEA", ownerName: "INMS", serviceType: "OTHER", serviceTypeOther: "MPLS-TP" }));
     expect(c.ok && c.data).toMatchObject({ ownerName: "INMS", serviceType: "OTHER", serviceTypeOther: "MPLS-TP", ownerCustomerId: null, contractId: null });
-    expect(parsePort(src({ ownerType: "CUSTOMER", ownerCustomerId: "c1", contractId: "k1", circuit: "{bad" })).ok).toBe(false);
   });
-  it("circuitKey ไม่สนเว้นวรรค/ตัวพิมพ์", () => {
-    expect(circuitKey(" บุรีรัมย์  1", "DC")).toBe(circuitKey("บุรีรัมย์ 1", "dc"));
-    expect(circuitKey("A", null)).toBe(circuitKey("a", ""));
+});
+
+describe("parseRoute", () => {
+  const route = (o: Record<string, string> = {}) => parseRoute(src({ origin: "บุรีรัมย์ 1", ...o }));
+  it("ต้นทางบังคับ; ปลายทางว่าง = จุดเดียว (null)", () => {
+    const a = parseRoute(src({ origin: "  " }));
+    expect(!a.ok && a.errors.origin).toBeTruthy();
+    const b = route({ destination: " " });
+    expect(b.ok && b.data).toMatchObject({ origin: "บุรีรัมย์ 1", destination: null, originSiteId: null, regionId: null, note: null });
+  });
+  it("ปลายทางเท่าต้นทาง (ไม่สนช่องว่าง/ตัวพิมพ์) = error", () => {
+    const r = parseRoute(src({ origin: "DC  Main", destination: " dc main" }));
+    expect(!r.ok && Object.keys(r.errors)).toEqual(["destination"]);
+    expect(route({ destination: "บุรีรัมย์ 2" }).ok).toBe(true);
+  });
+  it("โหมดสองจุด (mode=pair) ต้องระบุปลายทาง; โหมดจุดเดียว/ไม่ส่ง mode เหมือนเดิม", () => {
+    const r = route({ mode: "pair", destination: " " });
+    expect(!r.ok && r.errors.destination).toBe("ระบุปลายทาง หรือเลือกจุดเดียว");
+    expect(route({ mode: "pair", destination: "บุรีรัมย์ 2" }).ok).toBe(true);
+    expect(route({ mode: "single" }).ok).toBe(true);
+    expect(route({}).ok).toBe(true);
+  });
+  it("จำกัดความยาว: ต้นทาง/ปลายทาง 200, หมายเหตุ 500, จังหวัด/อำเภอ 100", () => {
+    const r = route({ origin: "ก".repeat(201), destination: "ข".repeat(201), note: "ค".repeat(501), province: "ง".repeat(101), district: "จ".repeat(101) });
+    expect(!r.ok && Object.keys(r.errors).sort()).toEqual(["destination", "district", "note", "origin", "province"]);
+  });
+  it("รับสถานที่/เขต/จังหวัด/อำเภอ/หมายเหตุ", () => {
+    const r = route({ destination: "บุรีรัมย์ 2", originSiteId: "s1", destinationSiteId: "s2", regionId: "r1", province: "บุรีรัมย์", district: "เมือง", note: "ทดสอบ" });
+    expect(r.ok && r.data).toEqual({ origin: "บุรีรัมย์ 1", destination: "บุรีรัมย์ 2", originSiteId: "s1", destinationSiteId: "s2", regionId: "r1", province: "บุรีรัมย์", district: "เมือง", note: "ทดสอบ" });
   });
 });

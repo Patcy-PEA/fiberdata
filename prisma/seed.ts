@@ -67,6 +67,7 @@ async function clear() {
   await prisma.mainDuct.deleteMany();
   await prisma.conduitRoute.deleteMany();
   await prisma.serviceLineItem.deleteMany();
+  await prisma.bandwidthRoute.deleteMany(); // ทะเบียนเส้นทาง Bandwidth — ล้างทิ้งทั้งชุด แล้วรัน db:backfill-bw-routes สร้างใหม่จากสัญญา
   await prisma.siteAlias.deleteMany();
   await prisma.siteDistinctPair.deleteMany();
   await prisma.site.deleteMany();

@@ -3,8 +3,6 @@ import type { AssetOwnerType, BandwidthServiceType, ContractStatus } from "@/gen
 import type { RegionRef } from "@/lib/customers/compute";
 import { db } from "@/lib/db";
 import { countPorts } from "./count";
-import { contractCircuits, pointIdFor, siteKeyMap, type Circuit } from "./circuits";
-import { circuitKey } from "./validate";
 
 const regionRef = (r: { code: string; office: string; sortOrder: number }): RegionRef => ({ code: r.code, office: r.office, index: r.sortOrder });
 const byThai = (a: string, b: string) => a.localeCompare(b, "th", { numeric: true });
@@ -20,10 +18,10 @@ export type PortRow = {
   ownerCustomer: { id: string; companyName: string } | null;
   ownerName: string | null;
   contract: { id: string; contractNo: string; status: ContractStatus } | null;
+  /** เส้นทางในทะเบียน — null = ยังไม่ผูก (port เก่าที่มีแค่ lineOrigin/lineDestination ข้อความ, อ่านอย่างเดียว) */
+  route: { id: string; origin: string; destination: string | null } | null;
   lineOrigin: string | null;
   lineDestination: string | null;
-  /** วงจรในฉบับล่าสุดของสัญญา — null = ไม่พบแล้ว (เปลี่ยนต้นทาง/ปลายทาง หรือเลิกวงจร) */
-  circuit: Circuit | null;
   serviceType: BandwidthServiceType | null;
   serviceTypeOther: string | null;
   note: string | null;
@@ -57,6 +55,7 @@ export async function getDevice(id: string) {
           ownerName: true,
           ownerCustomer: { select: { id: true, companyName: true } },
           contract: { select: { id: true, contractNo: true, status: true } },
+          route: { select: { id: true, origin: true, destination: true } },
           lineOrigin: true,
           lineDestination: true,
           serviceType: true,
@@ -72,13 +71,8 @@ export async function getDevice(id: string) {
     },
   });
   if (!d) return null;
-  const circuits = await contractCircuits(db, [...new Set(d.ports.flatMap((p) => (p.contract ? [p.contract.id] : [])))]);
-  const ports: PortRow[] = d.ports.map((p) => {
-    const key = p.lineOrigin ? circuitKey(p.lineOrigin, p.lineDestination) : null;
-    return { ...p, circuit: (key && p.contract && circuits.get(p.contract.id)?.find((c) => c.key === key)) || null };
-  });
   const { site, ...rest } = d;
-  return { ...rest, site: { ...site, region: site.region ? regionRef(site.region) : null }, ports, counts: countPorts(d.portCount, d.ports) };
+  return { ...rest, site: { ...site, region: site.region ? regionRef(site.region) : null }, counts: countPorts(d.portCount, d.ports) };
 }
 
 export type DeviceDetail = NonNullable<Awaited<ReturnType<typeof getDevice>>>;
@@ -91,24 +85,22 @@ export async function loadDeviceFormOptions() {
 }
 export type DeviceFormOptions = Awaited<ReturnType<typeof loadDeviceFormOptions>>;
 
-export type PortContractOption = { id: string; contractNo: string; customerId: string; status: ContractStatus; circuits: Circuit[] };
+export type PortContractOption = { id: string; contractNo: string; customerId: string; status: ContractStatus };
 
-/** คู่สัญญาทั้งหมด + สัญญาที่ฉบับล่าสุดมีรายการ Bandwidth (สัญญาที่ยกเลิกไม่แสดง) */
+/** คู่สัญญาทั้งหมด + สัญญาที่มีรายการ Bandwidth (สัญญาที่ยกเลิกไม่แสดง) + เส้นทางในทะเบียน (ไม่รวมที่ซ่อน) */
 export async function loadPortOptions() {
-  const [customers, contracts] = await Promise.all([
+  const [customers, contracts, routes] = await Promise.all([
     db.customer.findMany({ select: { id: true, companyName: true } }),
     db.contract.findMany({
       where: { status: { not: "CANCELLED" }, revisions: { some: { phases: { some: { lineItems: { some: { serviceType: "BANDWIDTH" } } } } } } },
       select: { id: true, contractNo: true, customerId: true, status: true },
     }),
+    db.bandwidthRoute.findMany({ where: { deletedAt: null }, select: { id: true, origin: true, destination: true } }),
   ]);
-  const circuits = await contractCircuits(db, contracts.map((k) => k.id));
   return {
     customers: customers.sort((a, b) => byThai(a.companyName, b.companyName)),
-    contracts: contracts
-      .map((k) => ({ ...k, circuits: circuits.get(k.id) ?? [] }))
-      .filter((k) => k.circuits.length)
-      .sort((a, b) => byThai(a.contractNo, b.contractNo)),
+    contracts: contracts.sort((a, b) => byThai(a.contractNo, b.contractNo)),
+    routes: routes.sort((a, b) => byThai(a.origin, b.origin) || byThai(a.destination ?? "", b.destination ?? "")),
   };
 }
 export type PortOptions = Awaited<ReturnType<typeof loadPortOptions>>;
@@ -117,15 +109,15 @@ export type PortOptions = Awaited<ReturnType<typeof loadPortOptions>>;
 
 export type ContractPort = { deviceId: string; deviceName: string; siteName: string; portNo: number };
 
-/** port ที่ผูกกับวงจรของสัญญา จัดกลุ่มตามคีย์ต้นทาง–ปลายทาง (circuitKey) */
-export async function loadContractPorts(contractId: string): Promise<Record<string, ContractPort[]>> {
+/** port ของสัญญานี้ที่ผูกเส้นทางในทะเบียน จัดกลุ่มตาม routeId (ใช้กับ bandwidthRouteId ของรายการในสัญญา) */
+export async function loadContractPortsByRoute(contractId: string): Promise<Record<string, ContractPort[]>> {
   const ports = await db.bandwidthPort.findMany({
-    where: { contractId, lineOrigin: { not: null } },
+    where: { contractId, routeId: { not: null } },
     orderBy: [{ device: { site: { name: "asc" } } }, { portNo: "asc" }],
-    select: { portNo: true, lineOrigin: true, lineDestination: true, device: { select: { id: true, name: true, site: { select: { name: true } } } } },
+    select: { portNo: true, routeId: true, device: { select: { id: true, name: true, site: { select: { name: true } } } } },
   });
   const out: Record<string, ContractPort[]> = {};
-  for (const p of ports) (out[circuitKey(p.lineOrigin!, p.lineDestination)] ??= []).push({ deviceId: p.device.id, deviceName: p.device.name, siteName: p.device.site.name, portNo: p.portNo });
+  for (const p of ports) (out[p.routeId!] ??= []).push({ deviceId: p.device.id, deviceName: p.device.name, siteName: p.device.site.name, portNo: p.portNo });
   return out;
 }
 
@@ -141,15 +133,6 @@ export async function loadSiteDevices(siteId: string) {
   return devices.map((d) => ({ id: d.id, name: d.name, kind: d.kind, counts: countPorts(d.portCount, d.ports) }));
 }
 export type SiteDevice = Awaited<ReturnType<typeof loadSiteDevices>>[number];
-
-// ───────────── ลิงก์จากหน้าสัญญาไปหน้าจุด ─────────────
-
-/** รายการ Bandwidth → id จุด (สถานที่) ของต้นทาง ถ้าไม่ตรงใช้ปลายทาง; ไม่ตรงสถานที่ใด = ไม่มีในผลลัพธ์ */
-export async function loadLinePoints(lines: { id: string; origin: string; destination: string | null }[]): Promise<Record<string, string>> {
-  if (!lines.length) return {};
-  const m = await siteKeyMap(db);
-  return Object.fromEntries(lines.flatMap((l) => { const id = pointIdFor(m, l.origin, l.destination); return id ? [[l.id, id]] : []; }));
-}
 
 // ───────────── หน้ารายการ ─────────────
 

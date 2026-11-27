@@ -4,9 +4,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { CircuitList } from "@/components/bandwidth/circuit-list";
 import { DeviceFormButton } from "@/components/bandwidth/device-form";
 import { PortBar } from "@/components/bandwidth/port-tone";
+import { RouteList } from "@/components/bandwidth/route-list";
 import { ContractStatusBadge } from "@/components/customers/badges";
 import { DetailSkeleton } from "@/components/fiber/skeleton";
 import { PageHeader } from "@/components/shell/page-header";
@@ -38,7 +38,7 @@ function Stats({ p }: { p: Point }) {
     { label: "อุปกรณ์", value: p.devices.length, unit: p.devices.length ? deviceSummary(p.devices) : "ตัว", dot: null },
     { label: "port ทั้งหมด", value: c.total, unit: `ใช้งาน ${c.total - c.free - c.reserved} · ว่าง ${c.free}`, dot: "bg-primary" },
     { label: "สัญญาที่ใช้จุดนี้", value: p.contracts.length, unit: "ฉบับ", dot: null },
-    { label: "วงจรตามสัญญา", value: p.circuits.length, unit: "วงจร", dot: "bg-svc-bw" },
+    { label: "เส้นทางที่ปลายผูกจุดนี้", value: p.routes.length, unit: "เส้นทาง", dot: "bg-svc-bw" },
   ];
   return (
     <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -121,20 +121,20 @@ function Contracts({ p }: { p: Point }) {
                 <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:flex-col sm:items-end sm:text-right">
                   <ContractStatusBadge status={k.status} />
                   <p className="text-sm tabular-nums">
-                    {k.circuits > 0 && (
+                    {k.routes > 0 && (
                       <>
-                        <span className="text-ink-muted">วงจร </span>
-                        <span className="font-semibold text-primary">{k.circuits}</span>
+                        <span className="text-ink-muted">เส้นทาง </span>
+                        <span className="font-semibold text-primary">{k.routes}</span>
                       </>
                     )}
-                    {k.circuits > 0 && k.ports > 0 && <span className="text-ink-muted"> · </span>}
+                    {k.routes > 0 && k.ports > 0 && <span className="text-ink-muted"> · </span>}
                     {k.ports > 0 && (
                       <>
                         <span className="text-ink-muted">port </span>
                         <span className="font-semibold text-primary">{k.ports}</span>
                       </>
                     )}
-                    {k.circuits === 0 && k.ports === 0 && <span className="text-ink-subtle">ไม่มีวงจร/port ที่ผูกอยู่</span>}
+                    {k.routes === 0 && k.ports === 0 && <span className="text-ink-subtle">ไม่มีเส้นทาง/port ที่ผูกอยู่</span>}
                   </p>
                 </div>
               </Link>
@@ -177,7 +177,7 @@ async function PointContent({ params }: { params: PageProps<"/bandwidth/[id]">["
           <Devices p={p} />
           <Contracts p={p} />
         </div>
-        <CircuitList rows={p.circuits} filtered={false} title="วงจรที่ต้นทางหรือปลายทางเป็นจุดนี้" />
+        {p.routes.length > 0 && <RouteList rows={p.routes} filtered={false} title="เส้นทางที่ต้นทางหรือปลายทางเป็นจุดนี้" />}
       </div>
     </>
   );

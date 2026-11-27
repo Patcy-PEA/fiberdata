@@ -8,6 +8,7 @@ import { formatBaht } from "@/lib/billing";
 import { SERVICE_TYPE_LABEL } from "@/lib/contracts/labels";
 import type { SegmentOption } from "@/lib/contracts/load-form";
 import { findSegment, pairedEnds, type SegmentLite } from "@/lib/contracts/routes";
+import { findBandwidthRoute, type RouteLite as BandwidthRouteLite } from "@/lib/bandwidth/route-key";
 import { findDuctRoute, subductCapacity, type RouteLite } from "@/lib/ducts/compute";
 import { computeLine, computePhase, emptyLine, FIBER_TYPES, parseNum, UNIT_OF, type LineDraft } from "@/lib/contracts/validate";
 import { cn } from "@/lib/utils";
@@ -57,7 +58,7 @@ const ADD_LABEL: Record<ServiceType, string> = {
 };
 
 /** ช่องของแถวที่แสดงข้อความ error ใต้แถว (rate แสดงที่หัวหมวด) — ข้อความของ quantity รวมข้อความ core เกินเส้นทางด้วย */
-const ROW_ERROR_FIELDS = ["serviceType", "origin", "destination", "quantity", "distanceKm", "circuitCount", "fiberSegmentId", "conduitRouteId", "cableType", "coreNumbers", "sharedWith", "shareRatio", "monthlyAmount", "note"] as const;
+const ROW_ERROR_FIELDS = ["serviceType", "origin", "destination", "quantity", "distanceKm", "circuitCount", "fiberSegmentId", "conduitRouteId", "bandwidthRouteId", "cableType", "coreNumbers", "sharedWith", "shareRatio", "monthlyAmount", "note"] as const;
 
 const LIGHT_CIRCLE: ServiceType[] = ["BANDWIDTH", "CONDUIT"];
 
@@ -149,6 +150,7 @@ export function ServiceSection({
   errors,
   segments,
   ductRoutes,
+  bandwidthRoutes,
   points,
   customers,
   mainCustomerId,
@@ -166,6 +168,8 @@ export function ServiceSection({
   segments: SegmentOption[];
   /** จุดท่อร้อยสายในทะเบียน — ใช้กับรายการ CONDUIT */
   ductRoutes: RouteLite[];
+  /** เส้นทาง Bandwidth ในทะเบียน — ใช้กับรายการ BANDWIDTH */
+  bandwidthRoutes: BandwidthRouteLite[];
   points: string[];
   /** รายชื่อบริษัททั้งหมด (ใช้เลือกคู่ใช้ร่วมของแถวและแสดงชื่อ) */
   customers: Customer[];
@@ -180,6 +184,7 @@ export function ServiceSection({
   const isFiber = FIBER_TYPES.includes(type);
   const isSite = type === "SITE";
   const isDuct = type === "CONDUIT";
+  const isBandwidth = type === "BANDWIDTH";
   const isCore = UNIT_OF[type] === "CORE";
   const qcols = QCOLS[type];
   const path = (k: number) => `${pathPrefix}.${startIndex + k}`;
@@ -199,6 +204,7 @@ export function ServiceSection({
       if (hit && !out.distanceKm.trim()) out.distanceKm = hit.distanceKm;
       return out;
     }
+    if (isBandwidth && (prev.origin !== next.origin || prev.destination !== next.destination)) return { ...next, bandwidthRouteId: "" };
     if (!isFiber || (prev.origin === next.origin && prev.destination === next.destination && prev.cableType === next.cableType)) return next;
     const out = { ...next, fiberSegmentId: "" };
     if (out.origin.trim() && out.destination.trim() && !out.distanceKm.trim()) {
@@ -353,6 +359,7 @@ export function ServiceSection({
               const seg = isFiber ? (l.fiberSegmentId ? segments.find((s) => s.id === l.fiberSegmentId) : findSegment(segments as SegmentLite[], type, l.cableType || null, l.origin, l.destination)) : null;
               const bothEnds = !!l.origin.trim() && !!l.destination.trim();
               const duct = isDuct ? (l.conduitRouteId ? ductRoutes.find((r) => r.id === l.conduitRouteId) : findDuctRoute(ductRoutes, l.origin, l.destination.trim() || null)) : null;
+              const bwRoute = isBandwidth && !!l.origin.trim() ? (l.bandwidthRouteId ? bandwidthRoutes.find((r) => r.id === l.bandwidthRouteId) : findBandwidthRoute(bandwidthRoutes, l.origin, l.destination.trim() || null)) : null;
               // ยึดต้นทางก่อน: ปลายทางที่เชื่อมกับต้นทางนี้อยู่แล้วในระบบ → แนะนำเป็นคู่เส้นทาง
               const pairs = isFiber ? pairedEnds(segments as SegmentLite[], type, l.cableType || null, l.origin) : [];
               const kmDiffers = !!seg && !!l.distanceKm.trim() && Number(l.distanceKm) !== Number(seg.distanceKm);
@@ -396,6 +403,19 @@ export function ServiceSection({
                             <span className="inline-flex h-5 items-center rounded-full bg-success/10 px-2 text-xs text-success">✓ มีในทะเบียนท่อ · {subductCapacity(duct.mainDucts)} ท่อย่อย</span>
                           ) : (
                             <span className="inline-flex h-5 items-center rounded-full bg-brand-gold/15 px-2 text-xs text-primary ring-1 ring-brand-gold ring-inset">ใหม่ · จะสร้างจุดนี้ในทะเบียนท่อ (1 ท่อใหญ่ · 3 ท่อย่อย)</span>
+                          )}
+                        </div>
+                      )}
+                      {isBandwidth && !!l.origin.trim() && (
+                        <div className="mt-1 flex flex-wrap items-center gap-1">
+                          {bwRoute ? (
+                            <span className="inline-flex h-5 items-center rounded-full bg-success/10 px-2 text-xs text-success">✓ ใช้เส้นทางเดิมในทะเบียน</span>
+                          ) : (
+                            l.bandwidthRouteId ? (
+                              <span className="inline-flex h-5 items-center rounded-full bg-danger/10 px-2 text-xs text-danger">เส้นทางถูกซ่อน/ลบ — แก้ต้นทางหรือปลายทางเพื่อจับคู่ใหม่</span>
+                            ) : (
+                              <span className="inline-flex h-5 items-center rounded-full bg-brand-gold/15 px-2 text-xs text-primary ring-1 ring-brand-gold ring-inset">ใหม่ · จะสร้างเส้นทางนี้ในทะเบียน Bandwidth</span>
+                            )
                           )}
                         </div>
                       )}

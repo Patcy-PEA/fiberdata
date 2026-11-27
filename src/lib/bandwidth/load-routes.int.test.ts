@@ -9,7 +9,7 @@ import { auditedTransaction } from "@/lib/audit";
 import { createContractTx, reviseContractTx } from "@/lib/contracts/save";
 import { emptyLine, parseHeader, parseRevision, type LineDraft } from "@/lib/contracts/validate";
 import { db, type TX } from "@/lib/db";
-import { listRoutes } from "./load-routes";
+import { getRoute, listRoutes } from "./load-routes";
 import { createRouteTx } from "./save";
 
 class Rollback extends Error {}
@@ -114,6 +114,65 @@ describe.skipIf(!reachable)("listRoutes (DB)", () => {
       expect(await origins({ q: TAG, region: region.code })).toEqual([`${TAG} เขต (ตัวอย่าง)`]);
       expect(await origins({ q: TAG, contract: k1 })).toEqual([X1]);
       expect(await origins({ q: "ไม่มีทางตรงกับอะไร-xyz" })).toEqual([]);
+    });
+  });
+});
+
+describe.skipIf(!reachable)("getRoute (DB)", () => {
+  it("getRoute คืนสัญญาที่ใช้ร่วม (sharedWith) และ port ของเส้นทางนี้เท่านั้น", async () => {
+    await rolledBack(async (tx, customerId) => {
+      const c1 = await tx.customer.findUniqueOrThrow({ where: { id: customerId }, select: { companyName: true } });
+      const c2 = await tx.customer.create({ data: { companyName: `${TAG} บริษัท ข (ตัวอย่าง)` } });
+      const k1 = await create(tx, customerId, "บ.9951/2569", [bw({})]);
+      await create(tx, c2.id, "บ.9952/2569", [bw({ origin: X2, destination: X1 })]); // B→A = เส้นทางเดียวกัน
+      const k3 = await create(tx, c2.id, "บ.9953/2569", [bw({})]);
+      await tx.contract.update({ where: { id: k3 }, data: { status: "CANCELLED" } }); // ยกเลิก → ไม่แสดง
+      const other = await create(tx, customerId, "บ.9954/2569", [bw({ origin: Z, destination: "" })]);
+      const mine = (await listRoutes({ q: "บ.9951/2569" }, tx))[0];
+      const strayRoute = (await listRoutes({ q: "บ.9954/2569" }, tx))[0];
+      expect(other).toBeTruthy();
+
+      const site = await tx.site.create({ data: { name: `${TAG} สถานที่ (ตัวอย่าง)`, nameKey: `test-gr-${Date.now()}` } });
+      await tx.bandwidthRoute.update({ where: { id: mine.id }, data: { originSiteId: site.id } });
+      const dev = await tx.bandwidthDevice.create({ data: { siteId: site.id, kind: "ACCESS_SWITCH", name: "SW ทดสอบ", portCount: 48, createdBy: "t" } });
+      await tx.bandwidthPort.create({ data: { deviceId: dev.id, portNo: 3, ownerType: "CUSTOMER", ownerCustomerId: customerId, contractId: k1, routeId: mine.id, serviceType: "L2VPN_P2P", updatedBy: "t" } });
+      await tx.bandwidthPort.create({ data: { deviceId: dev.id, portNo: 4, ownerType: "PEA", ownerName: "INMS", routeId: mine.id, updatedBy: "t" } });
+      await tx.bandwidthPort.create({ data: { deviceId: dev.id, portNo: 5, ownerType: "PEA", ownerName: "INMS", routeId: strayRoute.id, updatedBy: "t" } });
+
+      const r = await getRoute(mine.id, tx);
+      expect(r).toMatchObject({ id: mine.id, origin: X1, destination: X2, hidden: false, referenced: true, originSite: { id: site.id, name: `${TAG} สถานที่ (ตัวอย่าง)` }, destinationSite: null });
+      expect(r!.ends).toEqual([
+        { role: "ต้นทาง", name: `${TAG} สถานที่ (ตัวอย่าง)`, siteId: site.id },
+        { role: "ปลายทาง", name: X2, siteId: null },
+      ]);
+      expect(r!.contracts.map((c) => c.contractNo)).toEqual(["บ.9951/2569", "บ.9952/2569"]);
+      const [a, b] = r!.contracts;
+      expect(a).toMatchObject({ id: k1, companyName: c1.companyName, revisionNo: 0, mbps: "100", circuitCount: 1, sharedWith: [c2.companyName] });
+      expect(a.monthly).toMatch(/^\d+\.\d{2}$/);
+      expect(b.sharedWith).toEqual([c1.companyName]);
+      expect(a.startDate).toBeTruthy();
+      expect(r!.ports.map((p) => [p.deviceName, p.portNo, p.contractId, p.ownerType])).toEqual([
+        ["SW ทดสอบ", 3, k1, "CUSTOMER"],
+        ["SW ทดสอบ", 4, null, "PEA"],
+      ]);
+      expect(r!.ports[0]).toMatchObject({ deviceId: dev.id, siteName: `${TAG} สถานที่ (ตัวอย่าง)`, portCount: 48, serviceType: "L2VPN_P2P", owner: c1.companyName, contractNo: "บ.9951/2569" });
+      expect(r!.ports[1].owner).toBe("INMS");
+    });
+  });
+
+  it("getRoute คืนเส้นทางที่ซ่อนพร้อม hidden: true, id ที่ไม่มี = null, เส้นที่ไม่มีอ้างอิง referenced: false", async () => {
+    await rolledBack(async (tx, customerId) => {
+      expect(await getRoute("ไม่มี-id", tx)).toBeNull();
+      const plain = await createRouteTx(tx, routeInput(`${TAG} ว่าง (ตัวอย่าง)`, null), "t");
+      if (!("id" in plain)) throw new Error("create failed");
+      expect(await getRoute(plain.id, tx)).toMatchObject({ hidden: false, referenced: false, contracts: [], ports: [], ends: [{ role: "ต้นทาง", siteId: null }] });
+
+      const k = await create(tx, customerId, "บ.9955/2569", [bw({})]);
+      const route = (await listRoutes({ q: "บ.9955/2569" }, tx))[0];
+      await tx.bandwidthRoute.update({ where: { id: route.id }, data: { deletedAt: new Date() } });
+      const r = await getRoute(route.id, tx);
+      expect(r).toMatchObject({ hidden: true, referenced: true });
+      expect(r!.contracts.map((c) => c.id)).toEqual([k]);
     });
   });
 });

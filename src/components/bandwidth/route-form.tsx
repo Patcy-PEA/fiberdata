@@ -77,7 +77,7 @@ function RouteForm({ routeId, initial, options, onDone }: { routeId?: string; in
               [true, "ต้นทาง → ปลายทาง"],
             ].map(([v, label]) => (
               <label key={String(v)} className={choice}>
-                <input type="radio" name="mode" value={v ? "two" : "one"} checked={two === v} onChange={() => setTwo(v as boolean)} className="accent-primary" />
+                <input type="radio" name="mode" value={v ? "pair" : "single"} checked={two === v} onChange={() => setTwo(v as boolean)} className="accent-primary" />
                 {label}
               </label>
             ))}

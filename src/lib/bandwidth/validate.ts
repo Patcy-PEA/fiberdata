@@ -127,7 +127,9 @@ export function parseRoute(src: Source): Parsed<RouteInput> {
   if (!origin) errors.origin = "ระบุต้นทาง";
   else if (origin.length > 200) errors.origin = "ยาวเกิน 200 ตัวอักษร";
   const destination = orNull(text(src, "destination"));
-  if (destination && destination.length > 200) errors.destination = "ยาวเกิน 200 ตัวอักษร";
+  // ฟอร์มส่ง mode=pair เมื่อเลือก "ต้นทาง → ปลายทาง" — กันบันทึกเป็นจุดเดียวโดยไม่ตั้งใจ (ไม่ส่ง mode = เหมือนเดิม)
+  if (!destination && text(src, "mode") === "pair") errors.destination = "ระบุปลายทาง หรือเลือกจุดเดียว";
+  else if (destination && destination.length > 200) errors.destination = "ยาวเกิน 200 ตัวอักษร";
   else if (destination && origin && normNode(destination) === normNode(origin)) errors.destination = "ปลายทางต้องไม่ซ้ำกับต้นทาง (ถ้าเป็นจุดเดียวให้เว้นว่าง)";
   const province = orNull(text(src, "province"));
   if (province && province.length > 100) errors.province = "ยาวเกิน 100 ตัวอักษร";

@@ -84,6 +84,17 @@ export async function setPortTx(tx: TX, deviceId: string, portNo: number, d: Por
   return { ok: true };
 }
 
+/**
+ * เพิ่ม/แก้ port จากหน้าเส้นทาง: เพิ่มใหม่ (isNew) ห้ามทับ port ที่มีผู้ใช้แล้ว; แก้ไข (!isNew) ต้องเป็น port ของเส้นทางนี้เท่านั้น
+ * (กัน action ถูกเรียกแก้ port ของเส้นทางอื่น/ของคนอื่นผ่านหน้านี้) — ส่วนที่เหลือตรวจใน setPortTx (รวมเส้นทางที่ซ่อน)
+ */
+export async function saveRoutePortTx(tx: TX, routeId: string, isNew: boolean, deviceId: string, portNo: number, d: PortInput, actor: string): Promise<Saved> {
+  const hit = await tx.bandwidthPort.findUnique({ where: { deviceId_portNo: { deviceId, portNo } }, select: { routeId: true } });
+  if (isNew && hit) return { errors: { portNo: `port ${portNo} มีผู้ใช้งานแล้ว` } };
+  if (!isNew && hit?.routeId !== routeId) return { errors: { portNo: `port ${portNo} ไม่ใช่ port ของเส้นทางนี้ — แก้ไขไม่ได้` } };
+  return setPortTx(tx, deviceId, portNo, d, actor);
+}
+
 /** ล้างการใช้งาน → port ว่าง */
 export async function clearPortTx(tx: TX, deviceId: string, portNo: number): Promise<Saved> {
   const hit = await tx.bandwidthPort.findUnique({ where: { deviceId_portNo: { deviceId, portNo } }, select: { id: true } });

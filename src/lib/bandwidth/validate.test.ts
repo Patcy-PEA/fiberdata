@@ -93,6 +93,13 @@ describe("parseRoute", () => {
     expect(!r.ok && Object.keys(r.errors)).toEqual(["destination"]);
     expect(route({ destination: "บุรีรัมย์ 2" }).ok).toBe(true);
   });
+  it("โหมดสองจุด (mode=pair) ต้องระบุปลายทาง; โหมดจุดเดียว/ไม่ส่ง mode เหมือนเดิม", () => {
+    const r = route({ mode: "pair", destination: " " });
+    expect(!r.ok && r.errors.destination).toBe("ระบุปลายทาง หรือเลือกจุดเดียว");
+    expect(route({ mode: "pair", destination: "บุรีรัมย์ 2" }).ok).toBe(true);
+    expect(route({ mode: "single" }).ok).toBe(true);
+    expect(route({}).ok).toBe(true);
+  });
   it("จำกัดความยาว: ต้นทาง/ปลายทาง 200, หมายเหตุ 500, จังหวัด/อำเภอ 100", () => {
     const r = route({ origin: "ก".repeat(201), destination: "ข".repeat(201), note: "ค".repeat(501), province: "ง".repeat(101), district: "จ".repeat(101) });
     expect(!r.ok && Object.keys(r.errors).sort()).toEqual(["destination", "district", "note", "origin", "province"]);

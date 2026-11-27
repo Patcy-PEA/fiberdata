@@ -411,7 +411,11 @@ export function ServiceSection({
                           {bwRoute ? (
                             <span className="inline-flex h-5 items-center rounded-full bg-success/10 px-2 text-xs text-success">✓ ใช้เส้นทางเดิมในทะเบียน</span>
                           ) : (
-                            <span className="inline-flex h-5 items-center rounded-full bg-brand-gold/15 px-2 text-xs text-primary ring-1 ring-brand-gold ring-inset">ใหม่ · จะสร้างเส้นทางนี้ในทะเบียน Bandwidth</span>
+                            l.bandwidthRouteId ? (
+                              <span className="inline-flex h-5 items-center rounded-full bg-danger/10 px-2 text-xs text-danger">เส้นทางถูกซ่อน/ลบ — แก้ต้นทางหรือปลายทางเพื่อจับคู่ใหม่</span>
+                            ) : (
+                              <span className="inline-flex h-5 items-center rounded-full bg-brand-gold/15 px-2 text-xs text-primary ring-1 ring-brand-gold ring-inset">ใหม่ · จะสร้างเส้นทางนี้ในทะเบียน Bandwidth</span>
+                            )
                           )}
                         </div>
                       )}

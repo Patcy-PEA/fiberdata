@@ -1,9 +1,13 @@
 // ไม่ import "server-only": int test เรียก listRoutes ใน transaction โดยตรง (ใช้ฝั่งเซิร์ฟเวอร์เท่านั้นอยู่แล้ว เพราะต้องใช้ db)
+import type { AssetOwnerType, BandwidthServiceType, ContractStatus } from "@/generated/prisma/enums";
+import { D, fromDbDate } from "@/lib/billing";
+import { effectivePhaseIndex } from "@/lib/contracts/cores";
 import type { RegionRef } from "@/lib/customers/compute";
 import { db, type DB, type TX } from "@/lib/db";
 
 const byThai = (a: string, b: string) => a.localeCompare(b, "th", { numeric: true });
-const regionRef = (r: { code: string; office: string; sortOrder: number }): RegionRef => ({ code: r.code, office: r.office, index: r.sortOrder });
+const todayBangkok = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date());
+const regionRef =(r: { code: string; office: string; sortOrder: number }): RegionRef => ({ code: r.code, office: r.office, index: r.sortOrder });
 
 export type RouteRow = {
   id: string;
@@ -93,3 +97,231 @@ export async function loadRouteFormOptions() {
   return { sites: sites.sort((a, b) => byThai(a.name, b.name)), regions: regions.map((r) => ({ id: r.id, ...regionRef(r) })) };
 }
 export type RouteFormOptions = Awaited<ReturnType<typeof loadRouteFormOptions>>;
+
+// ───────────── หน้ารายละเอียดเส้นทาง ─────────────
+
+export type RouteEnd = { role: "ต้นทาง" | "ปลายทาง"; name: string; siteId: string | null };
+
+export type RouteContract = {
+  id: string;
+  contractNo: string;
+  status: ContractStatus;
+  companyName: string;
+  customerId: string;
+  /** ฉบับล่าสุดของสัญญา */
+  revisionNo: number;
+  signedDate: string | null;
+  startDate: string | null;
+  endDate: string | null;
+  /** ของรายการที่ชี้เส้นทางนี้ในระยะที่มีผล ณ วันนี้ */
+  mbps: string | null;
+  circuitCount: number | null;
+  /** บาท/เดือน (Decimal เป็น string) รวมรายการของสัญญานี้ที่ชี้เส้นทางนี้ในระยะที่มีผล */
+  monthly: string;
+  /** บริษัทอื่นที่ใช้เส้นทางนี้ร่วมกัน */
+  sharedWith: string[];
+};
+
+export type RoutePort = {
+  deviceId: string;
+  deviceName: string;
+  siteName: string;
+  portCount: number;
+  portNo: number;
+  ownerType: AssetOwnerType;
+  ownerName: string | null;
+  /** ชื่อที่แสดง: บริษัทคู่สัญญา หรือชื่อระบบงาน/ผู้ใช้ */
+  owner: string;
+  contractId: string | null;
+  contractNo: string | null;
+  serviceType: BandwidthServiceType | null;
+  serviceTypeOther: string | null;
+  note: string | null;
+  updatedBy: string;
+  updatedAt: Date;
+};
+
+export type RouteDetail = Omit<RouteRow, "contracts"> & {
+  regionId: string | null;
+  district: string | null;
+  note: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+  /** ถูกซ่อน (deletedAt) — ยังมีสัญญา/port อ้างอิง หน้าแสดงอ่านอย่างเดียว */
+  hidden: boolean;
+  /** มีรายการสัญญา/port อ้างอิง → ลบแล้วจะ "ซ่อน" ไม่ใช่ลบจริง (เหมือน deleteRouteTx) */
+  referenced: boolean;
+  originSite: { id: string; name: string } | null;
+  destinationSite: { id: string; name: string } | null;
+  ends: RouteEnd[];
+  contracts: RouteContract[];
+  ports: RoutePort[];
+};
+
+/** เส้นทางตาม id — คืนเส้นทางที่ซ่อนด้วย (hidden: true) เพราะหน้าสัญญา/port ยังลิงก์มา; ไม่มี = null */
+export async function getRoute(id: string, client: DB | TX = db): Promise<RouteDetail | null> {
+  const r = await client.bandwidthRoute.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      origin: true,
+      destination: true,
+      regionId: true,
+      province: true,
+      district: true,
+      note: true,
+      createdAt: true,
+      updatedAt: true,
+      deletedAt: true,
+      originSite: { select: { id: true, name: true } },
+      destinationSite: { select: { id: true, name: true } },
+      region: { select: { code: true, office: true, sortOrder: true } },
+      ports: {
+        orderBy: [{ device: { site: { name: "asc" } } }, { device: { name: "asc" } }, { portNo: "asc" }],
+        select: {
+          portNo: true,
+          ownerType: true,
+          ownerName: true,
+          ownerCustomer: { select: { companyName: true } },
+          contract: { select: { id: true, contractNo: true } },
+          serviceType: true,
+          serviceTypeOther: true,
+          note: true,
+          updatedBy: true,
+          updatedAt: true,
+          device: { select: { id: true, name: true, portCount: true, site: { select: { name: true } } } },
+        },
+      },
+      _count: { select: { lineItems: true } },
+    },
+  });
+  if (!r) return null;
+
+  const contracts = await client.contract.findMany({
+    where: { status: { not: "CANCELLED" }, revisions: { some: { phases: { some: { lineItems: { some: { serviceType: "BANDWIDTH", bandwidthRouteId: id } } } } } } },
+    select: {
+      id: true,
+      contractNo: true,
+      status: true,
+      signedDate: true,
+      startDate: true,
+      endDate: true,
+      customer: { select: { id: true, companyName: true } },
+      revisions: {
+        orderBy: { revisionNo: "desc" },
+        take: 1,
+        select: {
+          revisionNo: true,
+          phases: {
+            orderBy: { phaseNo: "asc" },
+            select: {
+              effectiveStart: true,
+              effectiveEnd: true,
+              lineItems: { where: { serviceType: "BANDWIDTH", bandwidthRouteId: id }, orderBy: { lineNo: "asc" }, select: { quantity: true, circuitCount: true, monthlyAmount: true } },
+            },
+          },
+        },
+      },
+    },
+  });
+  const today = todayBangkok();
+  const used: RouteContract[] = [];
+  for (const k of contracts) {
+    const rev = k.revisions[0];
+    // ฉบับล่าสุดไม่มีรายการชี้เส้นทางนี้แล้ว = ไม่นับ (เหมือน listRoutes)
+    const phases = (rev?.phases ?? []).map((p) => ({ ...p, effectiveStart: p.effectiveStart ? fromDbDate(p.effectiveStart) : "0000-01-01", effectiveEnd: p.effectiveEnd ? fromDbDate(p.effectiveEnd) : "9999-12-31" }));
+    if (!phases.some((p) => p.lineItems.length)) continue;
+    // ระยะที่มีผลที่มีรายการของเส้นทางนี้ — ไม่มีก็ใช้ระยะแรกที่มีรายการ
+    const eff = phases[effectivePhaseIndex(phases, today)];
+    const lines = (eff?.lineItems.length ? eff : phases.find((p) => p.lineItems.length)!).lineItems;
+    used.push({
+      id: k.id,
+      contractNo: k.contractNo,
+      status: k.status,
+      companyName: k.customer.companyName,
+      customerId: k.customer.id,
+      revisionNo: rev.revisionNo,
+      signedDate: k.signedDate ? fromDbDate(k.signedDate) : null,
+      startDate: k.startDate ? fromDbDate(k.startDate) : null,
+      endDate: k.endDate ? fromDbDate(k.endDate) : null,
+      mbps: lines[0].quantity?.toString() ?? null,
+      circuitCount: lines[0].circuitCount,
+      monthly: lines.reduce((s, l) => s.plus(D(l.monthlyAmount.toString())), D(0)).toFixed(2),
+      sharedWith: [],
+    });
+  }
+  used.sort((a, b) => byThai(a.contractNo, b.contractNo));
+  for (const c of used) c.sharedWith = [...new Set(used.filter((o) => o.customerId !== c.customerId).map((o) => o.companyName))].sort(byThai);
+
+  const ports: RoutePort[] = r.ports.map((p) => ({
+    deviceId: p.device.id,
+    deviceName: p.device.name,
+    siteName: p.device.site.name,
+    portCount: p.device.portCount,
+    portNo: p.portNo,
+    ownerType: p.ownerType,
+    ownerName: p.ownerName,
+    owner: p.ownerCustomer?.companyName ?? p.ownerName ?? "ผู้ใช้งาน",
+    contractId: p.contract?.id ?? null,
+    contractNo: p.contract?.contractNo ?? null,
+    serviceType: p.serviceType,
+    serviceTypeOther: p.serviceTypeOther,
+    note: p.note,
+    updatedBy: p.updatedBy,
+    updatedAt: p.updatedAt,
+  }));
+  // ปลายที่ผูกสถานที่แล้วใช้ชื่อสถานที่ในทะเบียน — ปลายที่ยังไม่ผูก = siteId null (ฟอร์มเพิ่มอุปกรณ์ปิดตัวเลือกนั้น)
+  const ends: RouteEnd[] = [{ role: "ต้นทาง", name: r.originSite?.name ?? r.origin, siteId: r.originSite?.id ?? null }, ...(r.destination ? [{ role: "ปลายทาง" as const, name: r.destinationSite?.name ?? r.destination, siteId: r.destinationSite?.id ?? null }] : [])];
+  const siteIds = [...new Set(ends.map((e) => e.siteId).filter((s): s is string => !!s))];
+  const devices = siteIds.length ? await client.bandwidthDevice.count({ where: { siteId: { in: siteIds } } }) : 0;
+
+  return {
+    id: r.id,
+    origin: r.origin,
+    destination: r.destination,
+    region: r.region ? regionRef(r.region) : null,
+    regionId: r.regionId,
+    province: r.province,
+    district: r.district,
+    note: r.note,
+    createdAt: r.createdAt,
+    updatedAt: r.updatedAt,
+    hidden: r.deletedAt !== null,
+    referenced: r._count.lineItems + ports.length > 0,
+    originSite: r.originSite,
+    destinationSite: r.destinationSite,
+    ends,
+    contracts: used,
+    ports,
+    portsUsed: ports.length,
+    devices,
+    sitesLinked: siteIds.length > 0,
+  };
+}
+
+/** อุปกรณ์ทั้งหมด + ผู้ใช้ของแต่ละ port (พร้อม routeId) — ใช้วาดตาราง port ในหน้าเส้นทาง: port ของเส้นทางนี้ vs ผู้ใช้อื่น */
+export async function loadAssignDevices() {
+  const devices = await db.bandwidthDevice.findMany({
+    select: {
+      id: true,
+      name: true,
+      kind: true,
+      portCount: true,
+      siteId: true,
+      site: { select: { name: true } },
+      ports: { orderBy: { portNo: "asc" }, select: { portNo: true, routeId: true, ownerName: true, ownerCustomer: { select: { companyName: true } }, contract: { select: { contractNo: true } } } },
+    },
+  });
+  return devices
+    .map((d) => ({
+      id: d.id,
+      name: d.name,
+      kind: d.kind,
+      siteId: d.siteId,
+      siteName: d.site.name,
+      portCount: d.portCount,
+      ports: d.ports.map((p) => ({ portNo: p.portNo, routeId: p.routeId, owner: p.ownerCustomer?.companyName ?? p.ownerName ?? "ผู้ใช้งาน", contractNo: p.contract?.contractNo ?? null })),
+    }))
+    .sort((a, b) => byThai(a.siteName, b.siteName) || byThai(a.name, b.name));
+}
+export type AssignDevice = Awaited<ReturnType<typeof loadAssignDevices>>[number];

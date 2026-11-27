@@ -7,7 +7,7 @@ import { db, type DB, type TX } from "@/lib/db";
 
 const byThai = (a: string, b: string) => a.localeCompare(b, "th", { numeric: true });
 const todayBangkok = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date());
-const regionRef =(r: { code: string; office: string; sortOrder: number }): RegionRef => ({ code: r.code, office: r.office, index: r.sortOrder });
+const regionRef = (r: { code: string; office: string; sortOrder: number }): RegionRef => ({ code: r.code, office: r.office, index: r.sortOrder });
 
 export type RouteRow = {
   id: string;

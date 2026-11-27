@@ -10,6 +10,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { SheetClose } from "@/components/ui/sheet";
 import type { BandwidthServiceType } from "@/generated/prisma/enums";
 import type { AssignDevice, RouteContract, RouteEnd, RoutePort } from "@/lib/bandwidth/load-routes";
+import { initialContractId } from "@/lib/bandwidth/port-form";
 import { DEVICE_KIND_LABEL, PORT_OWNER_LABEL, SERVICE_TYPE_LABEL, SERVICE_TYPES } from "@/lib/bandwidth/standard";
 import { formatDateTimeBE } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -178,7 +179,7 @@ function PortForm({ routeId, device, portNo, port: p, contracts, canEdit, onDone
   const e = state.errors ?? {};
   const [serviceType, setServiceType] = useState<BandwidthServiceType | "">(p?.serviceType ?? "");
   // สัญญาเดียว → เลือกให้ตอนเพิ่มใหม่; แก้ไข → ตามที่ port ใช้อยู่
-  const [contractId, setContractId] = useState(p ? (p.contractId ?? "") : contracts.length === 1 ? contracts[0].id : "");
+  const [contractId, setContractId] = useState(initialContractId(p, contracts));
   const [owner, setOwner] = useState<"PEA" | "OTHER">(p?.ownerType === "PEA" ? "PEA" : "OTHER");
 
   useEffect(() => {
@@ -204,81 +205,82 @@ function PortForm({ routeId, device, portNo, port: p, contracts, canEdit, onDone
   // ปุ่มท้ายแผงอยู่นอก <form> (ผูกด้วย form=...) — ConfirmDelete เป็นฟอร์มใน portal แต่ event ของ React ลอยขึ้นไปหา <form> ที่ครอบอยู่ ถ้าซ้อนกันการกด "ยืนยันลบ" จะกลายเป็นบันทึกฟอร์มแทน
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-    <form id="route-port-form" onSubmit={keepValues(formAction)} noValidate className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-      <div className="flex flex-col gap-5 px-6 py-5 [&>*]:shrink-0">
-        <FormMessage message={state.message} />
-        <input type="hidden" name="deviceId" value={device.id} />
-        <input type="hidden" name="portNo" value={portNo} />
-        <p className="text-sm text-ink-muted">{p ? "แก้ไขการใช้งาน port นี้ของเส้นทาง" : "กำหนด port นี้ให้เส้นทางนี้"}</p>
-        {e.portNo && <p className="text-sm text-danger">{e.portNo}</p>}
-        {e.routeId && <p className="text-sm text-danger">{e.routeId}</p>}
+      <form id="route-port-form" onSubmit={keepValues(formAction)} noValidate className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+        <div className="flex flex-col gap-5 px-6 py-5 [&>*]:shrink-0">
+          <FormMessage message={state.message} />
+          <input type="hidden" name="deviceId" value={device.id} />
+          <input type="hidden" name="portNo" value={portNo} />
+          <p className="text-sm text-ink-muted">{p ? "แก้ไขการใช้งาน port นี้ของเส้นทาง" : "กำหนด port นี้ให้เส้นทางนี้"}</p>
+          {e.portNo && <p className="text-sm text-danger">{e.portNo}</p>}
+          {e.routeId && <p className="text-sm text-danger">{e.routeId}</p>}
+          {contractId && (e.ownerType || e.ownerCustomerId) && <p className="text-sm text-danger">{e.ownerType ?? e.ownerCustomerId}</p>}
 
-        {contracts.length > 0 && (
-          <Field id="contractId" label="สัญญา" hint="ผู้ใช้งาน = คู่สัญญาของสัญญาที่เลือก · ไม่เลือก = port ของ กฟภ./อื่น ๆ" error={e.contractId}>
-            <select {...fieldProps("contractId", e.contractId)} value={contractId} onChange={(x) => setContractId(x.target.value)} className={cn(inputCls, "h-11 pr-8")}>
-              <option value="">— ไม่ผูกสัญญา (กฟภ./อื่น ๆ) —</option>
-              {contracts.map((k) => (
-                <option key={k.id} value={k.id}>
-                  {k.contractNo} · {k.companyName}
+          {contracts.length > 0 && (
+            <Field id="contractId" label="สัญญา" hint="ผู้ใช้งาน = คู่สัญญาของสัญญาที่เลือก · ไม่เลือก = port ของ กฟภ./อื่น ๆ" error={e.contractId}>
+              <select {...fieldProps("contractId", e.contractId)} value={contractId} onChange={(x) => setContractId(x.target.value)} className={cn(inputCls, "h-11 pr-8")}>
+                <option value="">— ไม่ผูกสัญญา (กฟภ./อื่น ๆ) —</option>
+                {contracts.map((k) => (
+                  <option key={k.id} value={k.id}>
+                    {k.contractNo} · {k.companyName}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
+          {!contractId && (
+            <>
+              <fieldset className="flex flex-col gap-2">
+                <legend className="mb-2 text-sm font-medium">
+                  ผู้ใช้งาน <span className="text-danger" aria-hidden="true">*</span>
+                </legend>
+                <div className="grid grid-cols-2 gap-2">
+                  {(["PEA", "OTHER"] as const).map((o) => (
+                    <label key={o} className={choice}>
+                      <input type="radio" name="ownerType" value={o} checked={owner === o} onChange={() => setOwner(o)} className="accent-primary" />
+                      {PORT_OWNER_LABEL[o]}
+                    </label>
+                  ))}
+                </div>
+                {e.ownerType && <p className="text-sm text-danger">{e.ownerType}</p>}
+              </fieldset>
+              <Field id="ownerName" label={owner === "PEA" ? "ระบบงาน" : "ผู้ใช้งาน"} required error={e.ownerName}>
+                <input
+                  {...fieldProps("ownerName", e.ownerName)}
+                  key={owner}
+                  defaultValue={p && (p.ownerType === owner || p.ownerType === "CUSTOMER") ? p.owner : ""}
+                  maxLength={200}
+                  placeholder={owner === "PEA" ? "เช่น CSCS/SCPS, Teleprotection, AMI" : "ชื่อหน่วยงาน/บริษัทที่ใช้ port นี้"}
+                  className={cn(inputCls, "h-11")}
+                />
+              </Field>
+            </>
+          )}
+
+          <Field id="serviceType" label="Service type" error={e.serviceType}>
+            <select {...fieldProps("serviceType", e.serviceType)} value={serviceType} onChange={(x) => setServiceType(x.target.value as BandwidthServiceType | "")} className={cn(inputCls, "h-11 pr-8")}>
+              <option value="">— ไม่ระบุ —</option>
+              {SERVICE_TYPES.map((s) => (
+                <option key={s} value={s}>
+                  {SERVICE_TYPE_LABEL[s]}
                 </option>
               ))}
             </select>
           </Field>
-        )}
-        {!contractId && (
-          <>
-            <fieldset className="flex flex-col gap-2">
-              <legend className="mb-2 text-sm font-medium">
-                ผู้ใช้งาน <span className="text-danger" aria-hidden="true">*</span>
-              </legend>
-              <div className="grid grid-cols-2 gap-2">
-                {(["PEA", "OTHER"] as const).map((o) => (
-                  <label key={o} className={choice}>
-                    <input type="radio" name="ownerType" value={o} checked={owner === o} onChange={() => setOwner(o)} className="accent-primary" />
-                    {PORT_OWNER_LABEL[o]}
-                  </label>
-                ))}
-              </div>
-              {e.ownerType && <p className="text-sm text-danger">{e.ownerType}</p>}
-            </fieldset>
-            <Field id="ownerName" label={owner === "PEA" ? "ระบบงาน" : "ผู้ใช้งาน"} required error={e.ownerName}>
-              <input
-                {...fieldProps("ownerName", e.ownerName)}
-                key={owner}
-                defaultValue={p && (p.ownerType === owner || p.ownerType === "CUSTOMER") ? p.owner : ""}
-                maxLength={200}
-                placeholder={owner === "PEA" ? "เช่น CSCS/SCPS, Teleprotection, AMI" : "ชื่อหน่วยงาน/บริษัทที่ใช้ port นี้"}
-                className={cn(inputCls, "h-11")}
-              />
+          {serviceType === "OTHER" && (
+            <Field id="serviceTypeOther" label="ระบุ service type" required error={e.serviceTypeOther}>
+              <input {...fieldProps("serviceTypeOther", e.serviceTypeOther)} defaultValue={p?.serviceTypeOther ?? ""} maxLength={200} placeholder="เช่น MPLS-TP, E1 over IP" className={cn(inputCls, "h-11")} />
             </Field>
-          </>
-        )}
-
-        <Field id="serviceType" label="Service type" error={e.serviceType}>
-          <select {...fieldProps("serviceType", e.serviceType)} value={serviceType} onChange={(x) => setServiceType(x.target.value as BandwidthServiceType | "")} className={cn(inputCls, "h-11 pr-8")}>
-            <option value="">— ไม่ระบุ —</option>
-            {SERVICE_TYPES.map((s) => (
-              <option key={s} value={s}>
-                {SERVICE_TYPE_LABEL[s]}
-              </option>
-            ))}
-          </select>
-        </Field>
-        {serviceType === "OTHER" && (
-          <Field id="serviceTypeOther" label="ระบุ service type" required error={e.serviceTypeOther}>
-            <input {...fieldProps("serviceTypeOther", e.serviceTypeOther)} defaultValue={p?.serviceTypeOther ?? ""} maxLength={200} placeholder="เช่น MPLS-TP, E1 over IP" className={cn(inputCls, "h-11")} />
+          )}
+          <Field id="note" label="หมายเหตุ" error={e.note}>
+            <textarea {...fieldProps("note", e.note)} defaultValue={p?.note ?? ""} rows={2} maxLength={500} className={cn(inputCls, "min-h-20 py-2.5 leading-relaxed")} />
           </Field>
-        )}
-        <Field id="note" label="หมายเหตุ" error={e.note}>
-          <textarea {...fieldProps("note", e.note)} defaultValue={p?.note ?? ""} rows={2} maxLength={500} className={cn(inputCls, "min-h-20 py-2.5 leading-relaxed")} />
-        </Field>
-        {p && (
-          <p className="text-sm text-ink-subtle">
-            แก้ไขล่าสุด {formatDateTimeBE(p.updatedAt)} · {p.updatedBy}
-          </p>
-        )}
-      </div>
-    </form>
+          {p && (
+            <p className="text-sm text-ink-subtle">
+              แก้ไขล่าสุด {formatDateTimeBE(p.updatedAt)} · {p.updatedBy}
+            </p>
+          )}
+        </div>
+      </form>
       <div className={cn(panelFooter, "mt-auto")}>
         {p && (
           <ConfirmDelete

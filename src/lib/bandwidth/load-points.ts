@@ -2,18 +2,17 @@ import "server-only";
 import type { BandwidthDeviceKind, ContractStatus } from "@/generated/prisma/enums";
 import type { RegionRef } from "@/lib/customers/compute";
 import { db } from "@/lib/db";
-import { siteKey } from "@/lib/sites/validate";
 import { countPorts, type PortCounts } from "./load";
-import { listCircuits, type CircuitRow } from "./load-circuits";
+import { listRoutes, type RouteRow } from "./load-routes";
 
 const byThai = (a: string, b: string) => a.localeCompare(b, "th", { numeric: true });
 
 export type PointDevice = { id: string; name: string; kind: BandwidthDeviceKind; counts: PortCounts; contractNos: string[] };
-export type PointContract = { id: string; contractNo: string; /** ฉบับแก้ไขล่าสุดของสัญญา (0 = ต้นฉบับ) */ revisionNo: number; status: ContractStatus; companyName: string; circuits: number; ports: number };
+export type PointContract = { id: string; contractNo: string; /** ฉบับแก้ไขล่าสุดของสัญญา (0 = ต้นฉบับ) */ revisionNo: number; status: ContractStatus; companyName: string; routes: number; ports: number };
 
 /**
- * "จุด" Bandwidth = สถานที่ (/sites) ที่มีอุปกรณ์ Bandwidth ติดตั้ง หรือเป็นต้นทาง/ปลายทางของวงจรในสัญญา
- * (จับคู่ชื่อวงจรกับชื่อ/ชื่ออื่นของสถานที่ด้วย siteKey — ปลายทางที่ไม่ตรงกับสถานที่ใดไม่เป็นจุด แต่ยังเห็นในรายการวงจรตามสัญญา)
+ * "จุด" Bandwidth = สถานที่ (/sites) ที่มีอุปกรณ์ Bandwidth ติดตั้ง หรือเป็นต้นทาง/ปลายทางที่ผูกไว้ของเส้นทางในทะเบียน
+ * (เส้นทางผูกสถานที่ด้วย originSiteId/destinationSiteId — ชื่อที่ยังไม่ผูกไม่เป็นจุด แต่ยังเห็นในตารางเส้นทาง)
  */
 export type Point = {
   id: string;
@@ -23,22 +22,22 @@ export type Point = {
   district: string | null;
   devices: PointDevice[];
   counts: PortCounts;
+  /** สัญญาที่ใช้เส้นทางของจุดนี้ หรือมี port บนอุปกรณ์ของจุดนี้ */
   contracts: PointContract[];
-  /** วงจรในสัญญาที่ต้นทางหรือปลายทางเป็นจุดนี้ */
-  circuits: CircuitRow[];
+  /** เส้นทางที่ต้นทางหรือปลายทางผูกกับจุดนี้ */
+  routes: RouteRow[];
 };
 
-async function loadAllPoints(contract?: string): Promise<Point[]> {
-  const [sites, circuits] = await Promise.all([
-    db.site.findMany({
+export async function getPoint(id: string): Promise<Point | null> {
+  const [s, routes] = await Promise.all([
+    db.site.findUnique({
+      where: { id },
       select: {
         id: true,
         name: true,
-        nameKey: true,
         province: true,
         district: true,
         region: { select: { code: true, office: true, sortOrder: true } },
-        aliases: { select: { nameKey: true } },
         bandwidthDevices: {
           orderBy: { createdAt: "asc" },
           select: {
@@ -51,54 +50,37 @@ async function loadAllPoints(contract?: string): Promise<Point[]> {
         },
       },
     }),
-    listCircuits(contract ? { contract } : {}),
+    listRoutes({ siteId: id }),
   ]);
+  if (!s || (!s.bandwidthDevices.length && !routes.length)) return null;
 
-  const contractIds = new Set([...circuits.map((c) => c.contractId), ...sites.flatMap((s) => s.bandwidthDevices.flatMap((d) => d.ports.flatMap((p) => (p.contract ? [p.contract.id] : []))))]);
-  const latest = await db.contractRevision.findMany({ where: { contractId: { in: [...contractIds] } }, orderBy: { revisionNo: "desc" }, distinct: ["contractId"], select: { contractId: true, revisionNo: true } });
-  const revisionOf = new Map(latest.map((r) => [r.contractId, r.revisionNo]));
+  const contracts = new Map<string, PointContract>();
+  const at = (cid: string, contractNo: string, status: ContractStatus, companyName: string) =>
+    contracts.get(cid) ?? contracts.set(cid, { id: cid, contractNo, revisionNo: 0, status, companyName, routes: 0, ports: 0 }).get(cid)!;
+  // listRoutes รวมเฉพาะสัญญาที่ไม่ยกเลิก; สถานะจริงเติมด้านล่างพร้อมเลขฉบับ
+  for (const r of routes) for (const c of r.contracts) at(c.id, c.contractNo, "ACTIVE", c.companyName).routes++;
+  for (const d of s.bandwidthDevices) for (const p of d.ports) if (p.contract) at(p.contract.id, p.contract.contractNo, p.contract.status, p.ownerCustomer?.companyName ?? "").ports++;
+  const info = await db.contract.findMany({ where: { id: { in: [...contracts.keys()] } }, select: { id: true, status: true, revisions: { orderBy: { revisionNo: "desc" }, take: 1, select: { revisionNo: true } } } });
+  for (const k of info) Object.assign(contracts.get(k.id)!, { status: k.status, revisionNo: k.revisions[0]?.revisionNo ?? 0 });
 
-  const siteByKey = new Map<string, string>();
-  for (const s of sites) for (const k of [s.nameKey, ...s.aliases.map((a) => a.nameKey)]) siteByKey.set(k, s.id);
-  const circuitsAt = new Map<string, CircuitRow[]>();
-  for (const c of circuits) {
-    const ids = new Set([c.origin, c.destination].filter((x): x is string => !!x).flatMap((n) => siteByKey.get(siteKey(n)) ?? []));
-    for (const id of ids) circuitsAt.set(id, [...(circuitsAt.get(id) ?? []), c]);
-  }
-
-  const points: Point[] = [];
-  for (const s of sites) {
-    const rows = circuitsAt.get(s.id) ?? [];
-    if (!s.bandwidthDevices.length && !rows.length) continue;
-    const contracts = new Map<string, PointContract>();
-    const at = (id: string, contractNo: string, status: ContractStatus, companyName: string) =>
-      contracts.get(id) ?? contracts.set(id, { id, contractNo, revisionNo: revisionOf.get(id) ?? 0, status, companyName, circuits: 0, ports: 0 }).get(id)!;
-    for (const c of rows) at(c.contractId, c.contractNo, c.status, c.companyName).circuits++;
-    for (const d of s.bandwidthDevices) for (const p of d.ports) if (p.contract) at(p.contract.id, p.contract.contractNo, p.contract.status, p.ownerCustomer?.companyName ?? "").ports++;
-    points.push({
-      id: s.id,
-      name: s.name,
-      region: s.region ? { code: s.region.code, office: s.region.office, index: s.region.sortOrder } : null,
-      province: s.province,
-      district: s.district,
-      devices: s.bandwidthDevices.map((d) => ({
-        id: d.id,
-        name: d.name,
-        kind: d.kind,
-        counts: countPorts(d.portCount, d.ports),
-        contractNos: [...new Set(d.ports.flatMap((p) => (p.contract ? [p.contract.contractNo] : [])))].sort(byThai),
-      })),
-      counts: countPorts(
-        s.bandwidthDevices.reduce((n, d) => n + d.portCount, 0),
-        s.bandwidthDevices.flatMap((d) => d.ports),
-      ),
-      contracts: [...contracts.values()].sort((a, b) => byThai(a.contractNo, b.contractNo)),
-      circuits: rows,
-    });
-  }
-  return points.sort((a, b) => (a.region?.index ?? 99) - (b.region?.index ?? 99) || byThai(a.name, b.name));
-}
-
-export async function getPoint(id: string): Promise<Point | null> {
-  return (await loadAllPoints()).find((p) => p.id === id) ?? null;
+  return {
+    id: s.id,
+    name: s.name,
+    region: s.region ? { code: s.region.code, office: s.region.office, index: s.region.sortOrder } : null,
+    province: s.province,
+    district: s.district,
+    devices: s.bandwidthDevices.map((d) => ({
+      id: d.id,
+      name: d.name,
+      kind: d.kind,
+      counts: countPorts(d.portCount, d.ports),
+      contractNos: [...new Set(d.ports.flatMap((p) => (p.contract ? [p.contract.contractNo] : [])))].sort(byThai),
+    })),
+    counts: countPorts(
+      s.bandwidthDevices.reduce((n, d) => n + d.portCount, 0),
+      s.bandwidthDevices.flatMap((d) => d.ports),
+    ),
+    contracts: [...contracts.values()].sort((a, b) => byThai(a.contractNo, b.contractNo)),
+    routes,
+  };
 }

@@ -1,8 +1,7 @@
 import type { TX } from "@/lib/db";
 import type { Saved } from "@/lib/sites/save";
-import { contractCircuits } from "./circuits";
 import { findBandwidthRoute } from "./route-key";
-import { circuitKey, type DeviceInput, type PortInput, type RouteInput } from "./validate";
+import { type DeviceInput, type PortInput, type RouteInput } from "./validate";
 
 /**
  * เขียนข้อมูลอุปกรณ์ Bandwidth / การใช้งาน port — ต้องเรียกใน auditedTransaction ด้วย tx เท่านั้น
@@ -46,7 +45,7 @@ export async function deleteDeviceTx(tx: TX, id: string): Promise<Saved<{ siteId
 
 /**
  * ตรวจเส้นทาง / คู่สัญญา / สัญญา: เส้นทางต้องมีและไม่ถูกซ่อน; สัญญา (ถ้ามี) ต้องมีรายการ BANDWIDTH ในฉบับล่าสุดที่ชี้เส้นทางนั้น
- * และเป็นของคู่สัญญานั้น; วงจรแบบเดิม (lineOrigin) ใช้เฉพาะ port ที่ยังไม่ผูกเส้นทาง — ถอดออกพร้อมหน้าวงจร
+ * และเป็นของคู่สัญญานั้น
  */
 async function portErrors(tx: TX, d: PortInput) {
   if (d.routeId) {
@@ -63,11 +62,6 @@ async function portErrors(tx: TX, d: PortInput) {
   if (!d.contractId) return null;
   const k = await tx.contract.findUnique({ where: { id: d.contractId }, select: { customerId: true } });
   if (!k || k.customerId !== d.ownerCustomerId) return { contractId: "สัญญานี้ไม่ใช่ของคู่สัญญาที่เลือก" };
-  if (d.lineOrigin && !d.routeId) {
-    const key = circuitKey(d.lineOrigin, d.lineDestination);
-    const circuits = (await contractCircuits(tx, [d.contractId])).get(d.contractId) ?? [];
-    if (!circuits.some((c) => c.key === key)) return { circuit: "ไม่พบวงจรนี้ในรายการ Bandwidth ของสัญญาฉบับล่าสุด" };
-  }
   return null;
 }
 

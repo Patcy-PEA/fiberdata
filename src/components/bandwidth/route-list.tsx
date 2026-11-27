@@ -38,7 +38,7 @@ export function RouteTotals({ rows, devices }: { rows: RouteRow[]; devices: { de
  * ตารางเดียวของหน้า Bandwidth — รูปแบบเดียวกับรายการเส้นทางของ Fiber optic/ท่อร้อยสาย: 1 แถว = 1 เส้นทางในทะเบียน,
  * กดได้ทั้งแถว (ไปหน้ารายละเอียดเส้นทาง) จึงไม่ใส่ลิงก์ซ้อนในแถว; จุดเดียวแสดงเฉพาะต้นทาง
  */
-export function RouteList({ rows, filtered }: { rows: RouteRow[]; filtered: boolean }) {
+export function RouteList({ rows, filtered, title }: { rows: RouteRow[]; filtered: boolean; title?: string }) {
   const noPort = rows.filter((r) => !r.portsUsed).length;
   if (!rows.length) {
     return (
@@ -52,7 +52,12 @@ export function RouteList({ rows, filtered }: { rows: RouteRow[]; filtered: bool
     );
   }
   return (
-    <section aria-label="รายการเส้นทาง Bandwidth" className={cn(card, "overflow-hidden")}>
+    <section aria-label={title ?? "รายการเส้นทาง Bandwidth"} className={cn(card, "overflow-hidden")}>
+      {title && (
+        <div className="border-b border-divider px-5 py-4">
+          <h2 className="text-lg font-semibold">{title}</h2>
+        </div>
+      )}
       <div className={`hidden border-b border-divider bg-brand-purple-soft px-5 py-3 text-sm font-medium text-ink-muted ${COLS}`}>
         <span>เส้นทาง (ต้นทาง → ปลายทาง)</span>
         <span className="text-center">เขต</span>

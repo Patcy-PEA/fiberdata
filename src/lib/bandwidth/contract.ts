@@ -1,7 +1,7 @@
 import type { FieldErrors, ParsedRevision } from "@/lib/contracts/validate";
 import type { TX } from "@/lib/db";
 import { siteKey } from "@/lib/sites/validate";
-import { siteKeyMap } from "./circuits";
+import { siteKeyMap } from "./site-key-map";
 import { findBandwidthRoute } from "./route-key";
 
 /**

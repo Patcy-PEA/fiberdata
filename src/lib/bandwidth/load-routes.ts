@@ -26,13 +26,17 @@ export type RouteRow = {
   sitesLinked: boolean;
 };
 
-export type RouteQuery = { q?: string; region?: string; contract?: string };
+export type RouteQuery = { q?: string; region?: string; contract?: string; /** เส้นทางที่ต้นทางหรือปลายทางผูกสถานที่นี้ (หน้าจุด /bandwidth/[siteId]) */ siteId?: string };
 
 /** รายการเส้นทาง Bandwidth (ไม่รวมที่ซ่อน) — client ใส่ transaction ได้ (ใช้ใน int test) */
 export async function listRoutes(query: RouteQuery, client: DB | TX = db): Promise<RouteRow[]> {
   const [routes, contracts] = await Promise.all([
     client.bandwidthRoute.findMany({
-      where: { deletedAt: null, ...(query.region ? { region: { code: query.region } } : {}) },
+      where: {
+        deletedAt: null,
+        ...(query.region ? { region: { code: query.region } } : {}),
+        ...(query.siteId ? { OR: [{ originSiteId: query.siteId }, { destinationSiteId: query.siteId }] } : {}),
+      },
       select: {
         id: true,
         origin: true,

@@ -8,7 +8,7 @@
  */
 import type { TX } from "@/lib/db";
 import { siteKey } from "@/lib/sites/validate";
-import { siteKeyMap } from "./circuits";
+import { siteKeyMap } from "./site-key-map";
 import { bandwidthRouteKey, findBandwidthRoute } from "./route-key";
 
 export async function backfillBandwidthRoutesTx(tx: TX): Promise<{ routes: number; lines: number; ports: number; unmatchedPorts: number }> {

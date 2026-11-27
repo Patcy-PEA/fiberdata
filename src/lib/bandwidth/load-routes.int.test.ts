@@ -93,6 +93,8 @@ describe.skipIf(!reachable)("listRoutes (DB)", () => {
       const b = rows.find((r) => r.id === plain.id)!;
       expect(a).toMatchObject({ portsUsed: 2, devices: 2, sitesLinked: true });
       expect(b).toMatchObject({ portsUsed: 0, devices: 0, sitesLinked: false });
+      // กรองด้วยสถานที่: เส้นทางที่ต้นทางหรือปลายทางผูกสถานที่นี้เท่านั้น
+      expect((await listRoutes({ q: TAG, siteId: site.id }, tx)).map((r) => r.id)).toEqual([linked.id]);
     });
   });
 

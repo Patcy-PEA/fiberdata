@@ -47,29 +47,12 @@ export type PortInput = {
   ownerCustomerId: string | null;
   ownerName: string | null;
   contractId: string | null;
-  /** เส้นทางในทะเบียน (BandwidthRoute) — port ใหม่ใช้ฟิลด์นี้ */
+  /** เส้นทางในทะเบียน (BandwidthRoute) — ไม่เขียน lineOrigin/lineDestination (คอลัมน์วงจรแบบเดิม อ่านอย่างเดียว) */
   routeId: string | null;
-  /** วงจรแบบเดิม (ข้อความ) — อ่านอย่างเดียวสำหรับหน้าวงจรเดิม; โค้ดใหม่ไม่เขียน (null) */
-  lineOrigin: string | null;
-  lineDestination: string | null;
   serviceType: BandwidthServiceType | null;
   serviceTypeOther: string | null;
   note: string | null;
 };
-
-/** ค่าของตัวเลือกวงจรในฟอร์ม = JSON [ต้นทาง, ปลายทาง|null] */
-export const circuitValue = (origin: string, destination: string | null) => JSON.stringify([origin, destination]);
-
-function parseCircuit(v: string): [string, string | null] | null {
-  try {
-    const x: unknown = JSON.parse(v);
-    if (Array.isArray(x) && typeof x[0] === "string" && x[0] && (x[1] === null || typeof x[1] === "string")) return [x[0], x[1] || null];
-  } catch {}
-  return null;
-}
-
-/** คีย์จับคู่วงจรของ port กับรายการ BANDWIDTH ในสัญญา (ไม่สนเว้นวรรค/ตัวพิมพ์) */
-export const circuitKey = (origin: string, destination: string | null) => `${normNode(origin)}|${normNode(destination ?? "")}`;
 
 export function parsePort(src: Source): Parsed<PortInput> {
   const errors: FieldErrors = {};
@@ -77,15 +60,11 @@ export function parsePort(src: Source): Parsed<PortInput> {
   let ownerCustomerId: string | null = null;
   let ownerName: string | null = null;
   let contractId: string | null = null;
-  let circuit: [string, string | null] | null = null;
   const routeId = orNull(text(src, "routeId"));
   if (ownerType === "CUSTOMER") {
     ownerCustomerId = orNull(text(src, "ownerCustomerId"));
     if (!ownerCustomerId) errors.ownerCustomerId = "เลือกคู่สัญญา";
     contractId = orNull(text(src, "contractId"));
-    const c = text(src, "circuit");
-    if (c && !contractId) errors.circuit = "เลือกสัญญาก่อนเลือกวงจร";
-    else if (c && !(circuit = parseCircuit(c))) errors.circuit = "วงจรไม่ถูกต้อง";
   } else if (ownerType === "PEA" || ownerType === "OTHER") {
     ownerName = orNull(text(src, "ownerName"));
     if (!ownerName) errors.ownerName = ownerType === "PEA" ? "ระบุระบบงานที่ใช้ port นี้" : "ระบุชื่อผู้ใช้งาน";
@@ -106,7 +85,7 @@ export function parsePort(src: Source): Parsed<PortInput> {
   if (Object.keys(errors).length) return { ok: false, errors };
   return {
     ok: true,
-    data: { ownerType, ownerCustomerId, ownerName, contractId, routeId, lineOrigin: circuit?.[0] ?? null, lineDestination: circuit?.[1] ?? null, serviceType, serviceTypeOther, note: orNull(note) },
+    data: { ownerType, ownerCustomerId, ownerName, contractId, routeId, serviceType, serviceTypeOther, note: orNull(note) },
   };
 }
 

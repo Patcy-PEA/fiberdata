@@ -42,8 +42,6 @@ const port = (o: Partial<PortInput> = {}): PortInput => ({
   ownerName: "INMS",
   contractId: null,
   routeId: null,
-  lineOrigin: null,
-  lineDestination: null,
   serviceType: null,
   serviceTypeOther: null,
   note: null,
@@ -58,16 +56,15 @@ const ok = <T extends object>(r: T) => {
 afterAll(() => db.$disconnect());
 
 describe.skipIf(!reachable)("bandwidth save (integration)", () => {
-  it("กำหนด port: ระบบงาน กฟภ. / คู่สัญญา+สัญญา+วงจร, ตรวจวงจรต้องอยู่ในสัญญา", async () => {
+  it("กำหนด port: ระบบงาน กฟภ. / คู่สัญญา+สัญญา, ตรวจคู่สัญญาต้องตรงกับสัญญา", async () => {
     await rolledBack(async (tx) => {
       const f = await fixture(tx);
       const { id } = ok(await createDeviceTx(tx, device(f.site.id), "test-tech"));
       ok(await setPortTx(tx, id, 7, port(), "test-tech"));
-      const contractPort = port({ ownerType: "CUSTOMER", ownerName: null, ownerCustomerId: f.customer.id, contractId: f.contract.id, lineOrigin: "บุรีรัมย์  1", lineDestination: "บุรีรัมย์ 2", serviceType: "L2VPN_P2P" });
+      const contractPort = port({ ownerType: "CUSTOMER", ownerName: null, ownerCustomerId: f.customer.id, contractId: f.contract.id, serviceType: "L2VPN_P2P" });
       ok(await setPortTx(tx, id, 3, contractPort, "test-tech"));
-      ok(await setPortTx(tx, id, 4, { ...contractPort, lineOrigin: "สนญ.", lineDestination: null }, "test-tech"));
+      ok(await setPortTx(tx, id, 4, contractPort, "test-tech"));
 
-      expect(await setPortTx(tx, id, 5, { ...contractPort, lineOrigin: "ไม่มีวงจรนี้" }, "test-tech")).toHaveProperty("errors.circuit");
       expect(await setPortTx(tx, id, 5, { ...contractPort, ownerCustomerId: f.other.id }, "test-tech")).toHaveProperty("errors.contractId");
       expect(await setPortTx(tx, id, 17, port(), "test-tech")).toHaveProperty("message");
 
@@ -96,12 +93,12 @@ describe.skipIf(!reachable)("bandwidth save (integration)", () => {
     });
   });
 
-  it("ลบสัญญา → port ตัดสัญญา/วงจรออก; ลบคู่สัญญา → port กลับเป็นว่าง", async () => {
+  it("ลบสัญญา → port ตัดสัญญา/วงจรแบบเดิม (lineOrigin) ออก; ลบคู่สัญญา → port กลับเป็นว่าง", async () => {
     await rolledBack(async (tx) => {
       const f = await fixture(tx);
       const { id } = ok(await createDeviceTx(tx, device(f.site.id), "test-tech"));
-      const p = port({ ownerType: "CUSTOMER", ownerName: null, ownerCustomerId: f.customer.id, contractId: f.contract.id, lineOrigin: "สนญ." });
-      ok(await setPortTx(tx, id, 1, p, "test-tech"));
+      // port เก่าที่ยังมีข้อความวงจรแบบเดิม (โค้ดใหม่ไม่เขียนคอลัมน์นี้ จึงสร้างตรง ๆ)
+      await tx.bandwidthPort.create({ data: { deviceId: id, portNo: 1, ownerType: "CUSTOMER", ownerCustomerId: f.customer.id, contractId: f.contract.id, lineOrigin: "สนญ.", updatedBy: "test" } });
       await deleteContractsTx(tx, [f.contract.id]);
       expect(await tx.bandwidthPort.findFirst({ where: { deviceId: id, portNo: 1 }, select: { ownerCustomerId: true, contractId: true, lineOrigin: true } })).toEqual({
         ownerCustomerId: f.customer.id,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { portHint } from "./standard";
-import { circuitKey, circuitValue, parseDevice, parsePort, parseRoute } from "./validate";
+import { parseDevice, parsePort, parseRoute } from "./validate";
 
 const src = (o: Record<string, string>) => ({ get: (k: string) => o[k] ?? null });
 
@@ -48,35 +48,24 @@ describe("parseDevice", () => {
 });
 
 describe("parsePort", () => {
-  it("คู่สัญญา + สัญญา + วงจร (ต้นทาง–ปลายทาง)", () => {
-    const r = parsePort(src({ ownerType: "CUSTOMER", ownerCustomerId: "c1", contractId: "k1", circuit: circuitValue("บุรีรัมย์ 1", "บุรีรัมย์ 2"), serviceType: "L2VPN_P2P" }));
+  it("คู่สัญญา + สัญญา + เส้นทาง (ไม่เขียนคอลัมน์วงจรแบบเดิม แม้ฟอร์มเก่าส่ง circuit มา)", () => {
+    const r = parsePort(src({ ownerType: "CUSTOMER", ownerCustomerId: "c1", contractId: "k1", routeId: "r1", circuit: "[\"A\",null]", serviceType: "L2VPN_P2P" }));
     expect(r).toEqual({
       ok: true,
-      data: { ownerType: "CUSTOMER", ownerCustomerId: "c1", ownerName: null, contractId: "k1", routeId: null, lineOrigin: "บุรีรัมย์ 1", lineDestination: "บุรีรัมย์ 2", serviceType: "L2VPN_P2P", serviceTypeOther: null, note: null },
+      data: { ownerType: "CUSTOMER", ownerCustomerId: "c1", ownerName: null, contractId: "k1", routeId: "r1", serviceType: "L2VPN_P2P", serviceTypeOther: null, note: null },
     });
   });
   it("routeId: ผูกเส้นทางได้ทั้ง port กฟภ. และคู่สัญญา (ไม่ต้องมีสัญญา)", () => {
     const a = parsePort(src({ ownerType: "PEA", ownerName: "INMS", routeId: " r1 " }));
-    expect(a.ok && a.data).toMatchObject({ routeId: "r1", contractId: null, lineOrigin: null, lineDestination: null });
+    expect(a.ok && a.data).toMatchObject({ routeId: "r1", contractId: null });
     const b = parsePort(src({ ownerType: "CUSTOMER", ownerCustomerId: "c1", contractId: "k1", routeId: "r1" }));
     expect(b.ok && b.data).toMatchObject({ routeId: "r1", contractId: "k1" });
   });
-  it("วงจรจุดเดียว (ไม่มีปลายทาง)", () => {
-    const r = parsePort(src({ ownerType: "CUSTOMER", ownerCustomerId: "c1", contractId: "k1", circuit: circuitValue("สนญ.", null) }));
-    expect(r.ok && [r.data.lineOrigin, r.data.lineDestination]).toEqual(["สนญ.", null]);
-  });
-  it("วงจรต้องมีสัญญา; ระบบงาน กฟภ. ต้องมีชื่อ; Other ต้องระบุ", () => {
-    const a = parsePort(src({ ownerType: "CUSTOMER", ownerCustomerId: "c1", circuit: circuitValue("A", null) }));
-    expect(!a.ok && a.errors.circuit).toBeTruthy();
+  it("ระบบงาน กฟภ. ต้องมีชื่อ; Other ต้องระบุ", () => {
     const b = parsePort(src({ ownerType: "PEA", serviceType: "OTHER" }));
     expect(!b.ok && Object.keys(b.errors).sort()).toEqual(["ownerName", "serviceTypeOther"]);
     const c = parsePort(src({ ownerType: "PEA", ownerName: "INMS", serviceType: "OTHER", serviceTypeOther: "MPLS-TP" }));
     expect(c.ok && c.data).toMatchObject({ ownerName: "INMS", serviceType: "OTHER", serviceTypeOther: "MPLS-TP", ownerCustomerId: null, contractId: null });
-    expect(parsePort(src({ ownerType: "CUSTOMER", ownerCustomerId: "c1", contractId: "k1", circuit: "{bad" })).ok).toBe(false);
-  });
-  it("circuitKey ไม่สนเว้นวรรค/ตัวพิมพ์", () => {
-    expect(circuitKey(" บุรีรัมย์  1", "DC")).toBe(circuitKey("บุรีรัมย์ 1", "dc"));
-    expect(circuitKey("A", null)).toBe(circuitKey("a", ""));
   });
 });
 

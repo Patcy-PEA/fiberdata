@@ -102,7 +102,6 @@ export async function saveRoutePort(routeId: string, isNew: boolean, _prev: Form
   const contractId = String(fd.get("contractId") ?? "").trim();
   fd.set("routeId", routeId);
   fd.delete("ownerCustomerId");
-  fd.delete("circuit");
   if (contractId) {
     const k = await db.contract.findUnique({ where: { id: contractId }, select: { customerId: true } });
     if (!k) return { errors: { contractId: "ไม่พบสัญญานี้" } };

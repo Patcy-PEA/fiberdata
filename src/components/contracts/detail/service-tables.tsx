@@ -1,7 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { ContractPort } from "@/lib/bandwidth/load";
-import { circuitKey } from "@/lib/bandwidth/validate";
 import { D, formatBaht, sum } from "@/lib/billing";
 import type { CoreAssignTarget } from "@/lib/contracts/load-cores";
 import type { LineItemRow } from "@/lib/contracts/load-detail";
@@ -87,7 +86,7 @@ function RouteName({ l, href }: { l: LineItemRow; href: string }) {
   );
 }
 
-/** port ของวงจรบนอุปกรณ์ในหน้า Bandwidth — ลิงก์ไปหน้าอุปกรณ์ */
+/** port ของเส้นทางบนอุปกรณ์ในหน้า Bandwidth — ลิงก์ไปหน้าอุปกรณ์ */
 function BandwidthPorts({ ports }: { ports: ContractPort[] }) {
   return (
     <p className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-ink-muted">
@@ -100,7 +99,7 @@ function BandwidthPorts({ ports }: { ports: ContractPort[] }) {
   );
 }
 
-function ServiceCard({ g, assign, bwPorts, bwPoints }: { g: ServiceGroup; assign?: Record<string, CoreAssignTarget>; bwPorts?: Record<string, ContractPort[]>; bwPoints?: Record<string, string> }) {
+function ServiceCard({ g, assign, bwPorts }: { g: ServiceGroup; assign?: Record<string, CoreAssignTarget>; bwPorts?: Record<string, ContractPort[]> }) {
   const spec = COLS[g.kind];
   const span = spec.cols.length + 1;
   return (
@@ -140,13 +139,13 @@ function ServiceCard({ g, assign, bwPorts, bwPoints }: { g: ServiceGroup; assign
                 <td className={cn(td, "pl-4 text-ink-subtle tabular-nums")}>{i + 1}</td>
                 <td className={td}>
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <RouteName l={r.line} href={g.kind === "BANDWIDTH" && bwPoints?.[r.line.id] ? `/bandwidth/${bwPoints[r.line.id]}` : r.href} />
+                    <RouteName l={r.line} href={r.href} />
                     {r.isNew && <span className={cn(pill, "h-5 bg-success/10 px-2 text-success")}>ใหม่</span>}
                   </div>
                   {g.kind === "ROUTE" && (r.line.cores.numbered.length > 0 || r.line.cores.pending > 0) && (
                     <CoreNumbers numbered={r.line.cores.numbered} pending={r.line.cores.pending} href={r.href} target={assign?.[r.line.id]} />
                   )}
-                  {g.kind === "BANDWIDTH" && bwPorts?.[circuitKey(r.line.origin, r.line.destination)] && <BandwidthPorts ports={bwPorts[circuitKey(r.line.origin, r.line.destination)]} />}
+                  {g.kind === "BANDWIDTH" && r.line.bandwidthRouteId && bwPorts?.[r.line.bandwidthRouteId] && <BandwidthPorts ports={bwPorts[r.line.bandwidthRouteId]} />}
                   {r.line.sharedWith.length > 0 && <p className="mt-1 text-xs break-words text-ink-muted">ใช้ร่วมกับ: {r.line.sharedWith.map((x) => x.companyName).join(", ")}</p>}
                   {!g.rateLabel && r.line.rate && <p className="mt-1 text-xs text-ink-muted tabular-nums">อัตรา {formatBaht(r.line.rate)} บาท</p>}
                 </td>
@@ -196,23 +195,20 @@ export function ServiceTables({
   title,
   assign,
   bwPorts,
-  bwPoints,
 }: {
   groups: ServiceGroup[];
   total: string;
   title: string;
   /** lineItemId → ข้อมูลแผงระบุเลข core (กบท. และ กบข./กดส.) */
   assign?: Record<string, CoreAssignTarget>;
-  /** circuitKey(ต้นทาง, ปลายทาง) → port ที่ผูกกับวงจรของสัญญานี้ */
+  /** bandwidthRouteId → port ของสัญญานี้ที่ผูกเส้นทางนั้น */
   bwPorts?: Record<string, ContractPort[]>;
-  /** lineItemId → id จุด Bandwidth (สถานที่) ของต้นทาง/ปลายทาง */
-  bwPoints?: Record<string, string>;
 }) {
   const diff = D(total).minus(sum(groups.map((g) => g.subtotal)));
   return (
     <div className="flex min-w-0 flex-col gap-3">
       {groups.map((g) => (
-        <ServiceCard key={g.serviceType} g={g} assign={assign} bwPorts={bwPorts} bwPoints={bwPoints} />
+        <ServiceCard key={g.serviceType} g={g} assign={assign} bwPorts={bwPorts} />
       ))}
       {!diff.isZero() && <p className="px-1 text-sm text-ink-muted tabular-nums">ส่วนต่างตามสัญญา {formatBaht(diff)} บาท</p>}
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-card bg-primary px-5 py-3.5 text-white">

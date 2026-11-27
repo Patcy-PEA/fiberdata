@@ -22,7 +22,13 @@ async function BandwidthContent({ searchParams }: { searchParams: PageProps<"/ba
   await connection(); // ข้อมูลสดทุก request
   const sp = await searchParams;
   const query = { q: one(sp.q), region: one(sp.r), contract: one(sp.contract) };
-  const [rows, { regions, contract }, totals] = await Promise.all([listRoutes(query), loadFilterOptions(query.contract), loadDeviceTotals()]);
+  const showAll = one(sp.all) === "1";
+  // ดึงรวมเส้นที่เลิกใช้แล้วมาครั้งเดียว: แสดงเฉพาะที่ยังใช้ (ค่าเริ่มต้น) แต่นับที่ซ่อนไว้ให้ปุ่มสลับ
+  const [found, { regions, contract }, totals] = await Promise.all([listRoutes({ ...query, all: true }), loadFilterOptions(query.contract), loadDeviceTotals()]);
+  const retired = found.filter((r) => r.retired).length;
+  const rows = showAll ? found : found.filter((r) => !r.retired);
+  const toggle = new URLSearchParams(Object.entries({ q: query.q, r: query.region, contract: query.contract }).filter((e): e is [string, string] => !!e[1]));
+  if (!showAll) toggle.set("all", "1");
   return (
     <div className="flex flex-col gap-4">
       <DeviceFilters regions={regions} />
@@ -32,6 +38,14 @@ async function BandwidthContent({ searchParams }: { searchParams: PageProps<"/ba
           <Link href={`/contracts/${contract.id}`} className="font-medium text-primary underline-offset-4 hover:underline">
             {contract.contractNo}
           </Link>
+        </p>
+      )}
+      {(retired > 0 || showAll) && (
+        <p className="text-sm text-ink-muted">
+          <Link href={`/bandwidth${toggle.size ? `?${toggle}` : ""}`} className="font-medium text-primary underline-offset-4 hover:underline">
+            {showAll ? "ซ่อนเส้นทางที่เลิกใช้แล้ว" : `แสดงเส้นทางที่เลิกใช้แล้ว (${retired})`}
+          </Link>{" "}
+          — เส้นทางที่เคยอยู่ในสัญญา แต่ตอนนี้ไม่มีสัญญาที่ใช้และไม่มี port
         </p>
       )}
       <RouteTotals rows={rows} devices={totals} />

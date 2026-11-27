@@ -68,6 +68,12 @@ describe.skipIf(!reachable)("bandwidth save (integration)", () => {
       expect(await setPortTx(tx, id, 5, { ...contractPort, ownerCustomerId: f.other.id }, "test-tech")).toHaveProperty("errors.contractId");
       expect(await setPortTx(tx, id, 17, port(), "test-tech")).toHaveProperty("message");
 
+      // port เก่าที่มีข้อความวงจรเดิม → ผู้ใช้บันทึกใหม่ = ล้าง lineOrigin/lineDestination (กัน backfill ผูกซ้ำตามข้อความเก่า)
+      await tx.bandwidthPort.create({ data: { deviceId: id, portNo: 9, ownerType: "OTHER", ownerName: "เก่า", contractId: f.contract.id, lineOrigin: "สนญ.", lineDestination: "บุรีรัมย์ 2", updatedBy: "test" } });
+      ok(await setPortTx(tx, id, 9, port({ ownerName: "ใหม่" }), "test-tech"));
+      expect(await tx.bandwidthPort.findFirstOrThrow({ where: { deviceId: id, portNo: 9 }, select: { ownerName: true, lineOrigin: true, lineDestination: true } })).toEqual({ ownerName: "ใหม่", lineOrigin: null, lineDestination: null });
+      await tx.bandwidthPort.delete({ where: { deviceId_portNo: { deviceId: id, portNo: 9 } } });
+
       // แก้ port เดิม = อัปเดตแถวเดิม ไม่สร้างซ้ำ
       ok(await setPortTx(tx, id, 7, port({ ownerName: "CSCS/SCPS" }), "test-tech"));
       const rows = await tx.bandwidthPort.findMany({ where: { deviceId: id }, orderBy: { portNo: "asc" }, select: { portNo: true, ownerName: true } });

@@ -24,9 +24,11 @@ export type RouteRow = {
   devices: number;
   /** อย่างน้อยหนึ่งปลายผูกสถานที่ในทะเบียนแล้ว */
   sitesLinked: boolean;
+  /** เลิกใช้แล้ว: เคยมีรายการสัญญาชี้ แต่ตอนนี้ไม่มีสัญญาที่ใช้และไม่มี port (เส้นที่สร้างมือ lineItems = 0 ไม่นับ) — ซ่อนจากรายการโดยปริยาย */
+  retired: boolean;
 };
 
-export type RouteQuery = { q?: string; region?: string; contract?: string; /** เส้นทางที่ต้นทางหรือปลายทางผูกสถานที่นี้ (หน้าจุด /bandwidth/[siteId]) */ siteId?: string };
+export type RouteQuery = { q?: string; region?: string; contract?: string; /** เส้นทางที่ต้นทางหรือปลายทางผูกสถานที่นี้ (หน้าจุด /bandwidth/[siteId]) */ siteId?: string; /** รวมเส้นทางที่เลิกใช้แล้ว (retired) ด้วย */ all?: boolean };
 
 /** รายการเส้นทาง Bandwidth (ไม่รวมที่ซ่อน) — client ใส่ transaction ได้ (ใช้ใน int test) */
 export async function listRoutes(query: RouteQuery, client: DB | TX = db): Promise<RouteRow[]> {
@@ -45,7 +47,7 @@ export async function listRoutes(query: RouteQuery, client: DB | TX = db): Promi
         destinationSiteId: true,
         province: true,
         region: { select: { code: true, office: true, sortOrder: true } },
-        _count: { select: { ports: true } },
+        _count: { select: { ports: true, lineItems: true } },
       },
     }),
     // ฉบับล่าสุดของแต่ละสัญญา (take: 1) — เส้นทางที่ฉบับเก่าเคยมีแต่ฉบับล่าสุดตัดออกแล้วไม่นับ
@@ -78,18 +80,21 @@ export async function listRoutes(query: RouteQuery, client: DB | TX = db): Promi
   return routes
     .map((r): RouteRow => {
       const ends = [...new Set([r.originSiteId, r.destinationSiteId].filter((s): s is string => !!s))];
+      const contractsOfRoute = contractsOf.get(r.id) ?? [];
       return {
         id: r.id,
         origin: r.origin,
         destination: r.destination,
         region: r.region ? regionRef(r.region) : null,
         province: r.province,
-        contracts: (contractsOf.get(r.id) ?? []).sort((a, b) => byThai(a.contractNo, b.contractNo)),
+        contracts: contractsOfRoute.sort((a, b) => byThai(a.contractNo, b.contractNo)),
         portsUsed: r._count.ports,
         devices: ends.reduce((n, s) => n + (devicesAt.get(s) ?? 0), 0),
         sitesLinked: ends.length > 0,
+        retired: r._count.lineItems > 0 && contractsOfRoute.length === 0 && r._count.ports === 0,
       };
     })
+    .filter((r) => query.all || !r.retired)
     .filter((r) => !query.contract || r.contracts.some((c) => c.id === query.contract))
     .filter((r) => !q || [r.origin, r.destination ?? "", ...r.contracts.flatMap((c) => [c.contractNo, c.companyName])].some((s) => s.toLowerCase().includes(q)))
     .sort((a, b) => byThai(a.origin, b.origin) || byThai(a.destination ?? "", b.destination ?? ""));
@@ -300,6 +305,7 @@ export async function getRoute(id: string, client: DB | TX = db): Promise<RouteD
     portsUsed: ports.length,
     devices,
     sitesLinked: siteIds.length > 0,
+    retired: r._count.lineItems > 0 && used.length === 0 && ports.length === 0,
   };
 }
 

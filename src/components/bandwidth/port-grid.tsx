@@ -234,7 +234,9 @@ function PortForm({ device, cell, options, onDone }: { device: Device; cell: Cel
   const [owner, setOwner] = useState<AssetOwnerType>(p?.ownerType ?? "CUSTOMER");
   const [customerId, setCustomerId] = useState(p?.ownerCustomer?.id ?? "");
   const [contractId, setContractId] = useState(p?.contract?.id ?? "");
-  const [routeId, setRouteId] = useState(p?.route?.id ?? "");
+  // เส้นทางเดิมของ port ที่ถูกซ่อนแล้วเลือกบันทึกไม่ได้ — เริ่มที่ "ไม่ผูก" เพื่อไม่ให้ส่งค่าที่ถูก disabled
+  const hiddenRoute = p?.route && !options.routes.some((r) => r.id === p.route!.id) ? p.route : null;
+  const [routeId, setRouteId] = useState(hiddenRoute ? "" : (p?.route?.id ?? ""));
   const [serviceType, setServiceType] = useState<BandwidthServiceType | "">(p?.serviceType ?? "");
 
   useEffect(() => {
@@ -307,7 +309,12 @@ function PortForm({ device, cell, options, onDone }: { device: Device; cell: Cel
           </Field>
         )}
 
-        <Field id="routeId" label="เส้นทาง" hint="ไม่บังคับ — ถ้าเลือกสัญญา เส้นทางต้องเป็นเส้นทางที่สัญญานั้นใช้อยู่" error={e.routeId}>
+        <Field
+          id="routeId"
+          label="เส้นทาง"
+          hint={hiddenRoute ? "เส้นทางนี้ถูกซ่อน — เลือก ‘ไม่ผูก’ หรือเส้นทางอื่นก่อนบันทึก" : "ไม่บังคับ — ถ้าเลือกสัญญา เส้นทางต้องเป็นเส้นทางที่สัญญานั้นใช้อยู่"}
+          error={e.routeId}
+        >
           <select {...fieldProps("routeId", e.routeId)} value={routeId} onChange={(x) => setRouteId(x.target.value)} className={cn(inputCls, "h-11 pr-8")}>
             <option value="">— ไม่ผูก —</option>
             {options.routes.map((r) => (
@@ -315,7 +322,11 @@ function PortForm({ device, cell, options, onDone }: { device: Device; cell: Cel
                 {routeText(r.origin, r.destination)}
               </option>
             ))}
-            {p?.route && !options.routes.some((r) => r.id === p.route!.id) && <option value={p.route.id}>{routeText(p.route.origin, p.route.destination)} (ถูกซ่อน)</option>}
+            {hiddenRoute && (
+              <option value={hiddenRoute.id} disabled>
+                {routeText(hiddenRoute.origin, hiddenRoute.destination)} (ถูกซ่อน)
+              </option>
+            )}
           </select>
         </Field>
 

@@ -65,8 +65,13 @@ describe.skipIf(!reachable)("listRoutes (DB)", () => {
       if (!("id" in hidden)) throw new Error("create failed");
       await tx.bandwidthRoute.update({ where: { id: hidden.id }, data: { deletedAt: new Date() } });
 
-      const rows = await listRoutes({ q: TAG }, tx);
-      expect(rows.map((r) => r.origin)).toEqual([X1, Z, Y]); // เรียงต้นทาง (ก, ค, จ); ไม่มีเส้นที่ซ่อน
+      // ค่าเริ่มต้นซ่อนเส้นที่เลิกใช้แล้ว (Y: ฉบับล่าสุดตัดออก, Z: สัญญายกเลิก — เคยมีรายการ แต่ไม่มีสัญญาที่ใช้/port); all: true แสดงครบ
+      const manual = await createRouteTx(tx, routeInput(`${TAG} สร้างมือ (ตัวอย่าง)`, null), "t"); // ไม่เคยมีรายการสัญญา = ไม่ใช่เส้นที่เลิกใช้
+      if (!("id" in manual)) throw new Error("create failed");
+      expect((await listRoutes({ q: TAG }, tx)).map((r) => r.origin)).toEqual([X1, `${TAG} สร้างมือ (ตัวอย่าง)`]);
+      const rows = await listRoutes({ q: TAG, all: true }, tx);
+      expect(rows.map((r) => r.origin)).toEqual([X1, Z, Y, `${TAG} สร้างมือ (ตัวอย่าง)`]); // เรียงต้นทาง (ก, ค, จ, ส); ไม่มีเส้นที่ซ่อน
+      expect(rows.map((r) => r.retired)).toEqual([false, true, true, false]);
       const [x, z, y] = rows;
       expect(x.destination).toBe(X2);
       expect(x.contracts.map((c) => c.contractNo)).toEqual(["บ.9961/2569", "บ.9962/2569"]);
@@ -95,6 +100,13 @@ describe.skipIf(!reachable)("listRoutes (DB)", () => {
       expect(b).toMatchObject({ portsUsed: 0, devices: 0, sitesLinked: false });
       // กรองด้วยสถานที่: เส้นทางที่ต้นทางหรือปลายทางผูกสถานที่นี้เท่านั้น
       expect((await listRoutes({ q: TAG, siteId: site.id }, tx)).map((r) => r.id)).toEqual([linked.id]);
+      // เส้นที่เลิกใช้แล้ว (เคยมีรายการสัญญาแต่ไม่มีสัญญา/port) ถูกซ่อนในหน้าจุดเช่นกัน เว้นแต่ all
+      const k = await create(tx, (await tx.customer.findFirstOrThrow({ select: { id: true } })).id, "บ.9956/2569", [bw({ origin: Y, destination: "" })]);
+      const old = (await listRoutes({ q: Y, all: true }, tx))[0];
+      await tx.bandwidthRoute.update({ where: { id: old.id }, data: { originSiteId: site.id } });
+      await tx.contract.update({ where: { id: k }, data: { status: "CANCELLED" } });
+      expect((await listRoutes({ q: TAG, siteId: site.id }, tx)).map((r) => r.id)).toEqual([linked.id]);
+      expect((await listRoutes({ q: TAG, siteId: site.id, all: true }, tx)).map((r) => r.id).sort()).toEqual([linked.id, old.id].sort());
     });
   });
 

@@ -73,8 +73,10 @@ export async function setPortTx(tx: TX, deviceId: string, portNo: number, d: Por
   const bad = await portErrors(tx, d);
   if (bad) return { errors: bad };
   const hit = await tx.bandwidthPort.findUnique({ where: { deviceId_portNo: { deviceId, portNo } }, select: { id: true } });
-  if (hit) await tx.bandwidthPort.update({ where: { id: hit.id }, data: { ...d, updatedBy: actor } });
-  else await tx.bandwidthPort.create({ data: { ...d, deviceId, portNo, updatedBy: actor } });
+  // การบันทึกของผู้ใช้แทนที่ข้อความวงจรเดิม (lineOrigin/lineDestination) — ไม่ล้างจะถูก backfill จับคู่ผูกเส้นทางซ้ำตามข้อความเก่า
+  const legacy = { lineOrigin: null, lineDestination: null };
+  if (hit) await tx.bandwidthPort.update({ where: { id: hit.id }, data: { ...d, ...legacy, updatedBy: actor } });
+  else await tx.bandwidthPort.create({ data: { ...d, ...legacy, deviceId, portNo, updatedBy: actor } });
   return { ok: true };
 }
 

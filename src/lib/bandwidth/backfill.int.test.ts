@@ -10,6 +10,7 @@ import { emptyLine, parseHeader, parseRevision, type LineDraft } from "@/lib/con
 import { db, type TX } from "@/lib/db";
 import { siteKey } from "@/lib/sites/validate";
 import { backfillBandwidthRoutesTx } from "./backfill";
+import { setPortTx } from "./save";
 
 class Rollback extends Error {}
 const kbt = { actor: "test-kbt", role: "KBT" as const, reason: "integration test" };
@@ -96,6 +97,20 @@ describe.skipIf(!reachable)("backfill เส้นทาง Bandwidth (DB)", () 
       expect((await get(wrongContract.id)).routeId).toBeNull();
       expect((await get(noContract.id)).routeId).toBeNull();
       expect((await get(unknown.id)).routeId).toBeNull();
+    });
+  });
+
+  it("port เก่าที่ผู้ใช้บันทึกใหม่ (ไม่ผูกเส้นทาง) แล้ว backfill ซ้ำ ต้องไม่ถูกผูกกลับตามข้อความเก่า", async () => {
+    await rolledBack(async (tx, customerId) => {
+      const a = await create(tx, customerId, "บ.9974/2569", [bw({})]);
+      await clearRoutes(tx, a);
+      const site = await tx.site.findFirstOrThrow({ select: { id: true } });
+      const dev = await tx.bandwidthDevice.create({ data: { siteId: site.id, kind: "ROUTER", name: "อุปกรณ์ทดสอบ (ตัวอย่าง)", portCount: 8, createdBy: "test" } });
+      const p = await tx.bandwidthPort.create({ data: { deviceId: dev.id, portNo: 1, ownerType: "CUSTOMER", ownerCustomerId: customerId, contractId: a, lineOrigin: "ทดสอบ BW ก (ตัวอย่าง)", lineDestination: "ทดสอบ BW ข (ตัวอย่าง)", updatedBy: "test" } });
+      // ผู้ใช้เปิด port นี้แล้วเลือก "ไม่ผูก" บันทึก
+      expect(await setPortTx(tx, dev.id, 1, { ownerType: "CUSTOMER", ownerCustomerId: customerId, ownerName: null, contractId: a, routeId: null, serviceType: null, serviceTypeOther: null, note: null }, "test")).toEqual({ ok: true });
+      expect((await backfillBandwidthRoutesTx(tx)).ports).toBe(0);
+      expect((await tx.bandwidthPort.findUniqueOrThrow({ where: { id: p.id } })).routeId).toBeNull();
     });
   });
 

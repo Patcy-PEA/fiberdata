@@ -6,8 +6,8 @@ import { afterAll, describe, expect, it } from "vitest";
 import { auditedTransaction } from "@/lib/audit";
 import { deleteContractsTx } from "@/lib/contracts/delete";
 import { db, type TX } from "@/lib/db";
-import { clearPortTx, createDeviceTx, deleteDeviceTx, movePortTx, setPortTx, updateDeviceTx } from "./save";
-import { type DeviceInput, type PortInput } from "./validate";
+import { clearPortTx, createDeviceTx, createRouteTx, deleteDeviceTx, deleteRouteTx, movePortTx, saveRoutePortTx, setPortTx, updateDeviceTx, updateRouteTx } from "./save";
+import { type DeviceInput, type PortInput, type RouteInput } from "./validate";
 
 class Rollback extends Error {}
 const tech = { actor: "test-tech", role: "TECH" as const, reason: "integration test" };
@@ -41,13 +41,13 @@ const port = (o: Partial<PortInput> = {}): PortInput => ({
   ownerCustomerId: null,
   ownerName: "INMS",
   contractId: null,
-  lineOrigin: null,
-  lineDestination: null,
+  routeId: null,
   serviceType: null,
   serviceTypeOther: null,
   note: null,
   ...o,
 });
+const route = (o: Partial<RouteInput> = {}): RouteInput => ({ origin: "ทดสอบ เส้นทาง ก (ตัวอย่าง)", destination: "ทดสอบ เส้นทาง ข (ตัวอย่าง)", originSiteId: null, destinationSiteId: null, regionId: null, province: null, district: null, note: null, ...o });
 const ok = <T extends object>(r: T) => {
   expect(r).toHaveProperty("ok", true);
   return r as Extract<T, { ok: true }>;
@@ -56,18 +56,23 @@ const ok = <T extends object>(r: T) => {
 afterAll(() => db.$disconnect());
 
 describe.skipIf(!reachable)("bandwidth save (integration)", () => {
-  it("กำหนด port: ระบบงาน กฟภ. / คู่สัญญา+สัญญา+วงจร, ตรวจวงจรต้องอยู่ในสัญญา", async () => {
+  it("กำหนด port: ระบบงาน กฟภ. / คู่สัญญา+สัญญา, ตรวจคู่สัญญาต้องตรงกับสัญญา", async () => {
     await rolledBack(async (tx) => {
       const f = await fixture(tx);
       const { id } = ok(await createDeviceTx(tx, device(f.site.id), "test-tech"));
       ok(await setPortTx(tx, id, 7, port(), "test-tech"));
-      const contractPort = port({ ownerType: "CUSTOMER", ownerName: null, ownerCustomerId: f.customer.id, contractId: f.contract.id, lineOrigin: "บุรีรัมย์  1", lineDestination: "บุรีรัมย์ 2", serviceType: "L2VPN_P2P" });
+      const contractPort = port({ ownerType: "CUSTOMER", ownerName: null, ownerCustomerId: f.customer.id, contractId: f.contract.id, serviceType: "L2VPN_P2P" });
       ok(await setPortTx(tx, id, 3, contractPort, "test-tech"));
-      ok(await setPortTx(tx, id, 4, { ...contractPort, lineOrigin: "สนญ.", lineDestination: null }, "test-tech"));
+      ok(await setPortTx(tx, id, 4, contractPort, "test-tech"));
 
-      expect(await setPortTx(tx, id, 5, { ...contractPort, lineOrigin: "ไม่มีวงจรนี้" }, "test-tech")).toHaveProperty("errors.circuit");
       expect(await setPortTx(tx, id, 5, { ...contractPort, ownerCustomerId: f.other.id }, "test-tech")).toHaveProperty("errors.contractId");
       expect(await setPortTx(tx, id, 17, port(), "test-tech")).toHaveProperty("message");
+
+      // port เก่าที่มีข้อความวงจรเดิม → ผู้ใช้บันทึกใหม่ = ล้าง lineOrigin/lineDestination (กัน backfill ผูกซ้ำตามข้อความเก่า)
+      await tx.bandwidthPort.create({ data: { deviceId: id, portNo: 9, ownerType: "OTHER", ownerName: "เก่า", contractId: f.contract.id, lineOrigin: "สนญ.", lineDestination: "บุรีรัมย์ 2", updatedBy: "test" } });
+      ok(await setPortTx(tx, id, 9, port({ ownerName: "ใหม่" }), "test-tech"));
+      expect(await tx.bandwidthPort.findFirstOrThrow({ where: { deviceId: id, portNo: 9 }, select: { ownerName: true, lineOrigin: true, lineDestination: true } })).toEqual({ ownerName: "ใหม่", lineOrigin: null, lineDestination: null });
+      await tx.bandwidthPort.delete({ where: { deviceId_portNo: { deviceId: id, portNo: 9 } } });
 
       // แก้ port เดิม = อัปเดตแถวเดิม ไม่สร้างซ้ำ
       ok(await setPortTx(tx, id, 7, port({ ownerName: "CSCS/SCPS" }), "test-tech"));
@@ -94,12 +99,12 @@ describe.skipIf(!reachable)("bandwidth save (integration)", () => {
     });
   });
 
-  it("ลบสัญญา → port ตัดสัญญา/วงจรออก; ลบคู่สัญญา → port กลับเป็นว่าง", async () => {
+  it("ลบสัญญา → port ตัดสัญญา/วงจรแบบเดิม (lineOrigin) ออก; ลบคู่สัญญา → port กลับเป็นว่าง", async () => {
     await rolledBack(async (tx) => {
       const f = await fixture(tx);
       const { id } = ok(await createDeviceTx(tx, device(f.site.id), "test-tech"));
-      const p = port({ ownerType: "CUSTOMER", ownerName: null, ownerCustomerId: f.customer.id, contractId: f.contract.id, lineOrigin: "สนญ." });
-      ok(await setPortTx(tx, id, 1, p, "test-tech"));
+      // port เก่าที่ยังมีข้อความวงจรแบบเดิม (โค้ดใหม่ไม่เขียนคอลัมน์นี้ จึงสร้างตรง ๆ)
+      await tx.bandwidthPort.create({ data: { deviceId: id, portNo: 1, ownerType: "CUSTOMER", ownerCustomerId: f.customer.id, contractId: f.contract.id, lineOrigin: "สนญ.", updatedBy: "test" } });
       await deleteContractsTx(tx, [f.contract.id]);
       expect(await tx.bandwidthPort.findFirst({ where: { deviceId: id, portNo: 1 }, select: { ownerCustomerId: true, contractId: true, lineOrigin: true } })).toEqual({
         ownerCustomerId: f.customer.id,
@@ -112,3 +117,190 @@ describe.skipIf(!reachable)("bandwidth save (integration)", () => {
   });
 });
 
+describe.skipIf(!reachable)("bandwidth route save (integration)", () => {
+  it("สร้างเส้นทาง key ซ้ำกับที่มีอยู่ → error ไม่สร้างซ้ำ", async () => {
+    await rolledBack(async (tx) => {
+      const { id } = ok(await createRouteTx(tx, route(), "test-tech"));
+      const before = await tx.bandwidthRoute.count();
+      // กลับทิศ + ต่างช่องว่าง/ตัวพิมพ์ = key เดียวกัน
+      const r = await createRouteTx(tx, route({ origin: " ทดสอบ เส้นทาง  ข (ตัวอย่าง)", destination: "ทดสอบ เส้นทาง ก (ตัวอย่าง)" }), "test-tech");
+      expect(r).toHaveProperty("errors.origin");
+      expect(await tx.bandwidthRoute.count()).toBe(before);
+      expect(await tx.bandwidthRoute.findUniqueOrThrow({ where: { id } })).toMatchObject({ deletedAt: null });
+    });
+  });
+
+  it("แก้ชื่อให้ key ชนเส้นทางอื่น → error", async () => {
+    await rolledBack(async (tx) => {
+      const a = ok(await createRouteTx(tx, route(), "test-tech")).id;
+      const b = ok(await createRouteTx(tx, route({ origin: "ทดสอบ เส้นทาง ค (ตัวอย่าง)", destination: null }), "test-tech")).id;
+      expect(await updateRouteTx(tx, b, route({ origin: "ทดสอบ เส้นทาง ข (ตัวอย่าง)", destination: "ทดสอบ เส้นทาง ก (ตัวอย่าง)" }))).toHaveProperty("errors.origin");
+      expect((await tx.bandwidthRoute.findUniqueOrThrow({ where: { id: b } })).origin).toBe("ทดสอบ เส้นทาง ค (ตัวอย่าง)");
+      // key ของตัวเองไม่นับชน + แก้ฟิลด์อื่นได้
+      ok(await updateRouteTx(tx, a, route({ note: "แก้หมายเหตุ", province: "บุรีรัมย์" })));
+      expect(await tx.bandwidthRoute.findUniqueOrThrow({ where: { id: a } })).toMatchObject({ note: "แก้หมายเหตุ", province: "บุรีรัมย์" });
+      expect(await updateRouteTx(tx, "ไม่มี-id", route())).toHaveProperty("message");
+    });
+  });
+
+  it("สร้างแล้วเส้นทางที่ซ่อนอยู่ key เดียวกันถูกนำกลับมา (deletedAt = null)", async () => {
+    await rolledBack(async (tx) => {
+      const hidden = await tx.bandwidthRoute.create({ data: { origin: "ทดสอบ เส้นทาง ข (ตัวอย่าง)", destination: "ทดสอบ เส้นทาง ก (ตัวอย่าง)", deletedAt: new Date() } });
+      const r = ok(await createRouteTx(tx, route({ note: "ใหม่" }), "test-tech"));
+      expect(r.id).toBe(hidden.id);
+      expect(await tx.bandwidthRoute.findUniqueOrThrow({ where: { id: hidden.id } })).toMatchObject({ deletedAt: null, origin: "ทดสอบ เส้นทาง ก (ตัวอย่าง)", note: "ใหม่" });
+    });
+  });
+
+  it("ลบเส้นทางที่ไม่มีอ้างอิง = ลบจริง (hidden: false)", async () => {
+    await rolledBack(async (tx) => {
+      const { id } = ok(await createRouteTx(tx, route(), "test-tech"));
+      expect(ok(await deleteRouteTx(tx, id)).hidden).toBe(false);
+      expect(await tx.bandwidthRoute.count({ where: { id } })).toBe(0);
+      expect(await deleteRouteTx(tx, id)).toHaveProperty("message");
+    });
+  });
+
+  it("ลบเส้นทางที่มีรายการสัญญาหรือ port อ้าง = ซ่อน (hidden: true)", async () => {
+    await rolledBack(async (tx) => {
+      const f = await fixture(tx);
+      const withLine = ok(await createRouteTx(tx, route(), "test-tech")).id;
+      const line = await tx.serviceLineItem.findFirstOrThrow({ where: { phase: { revision: { contractId: f.contract.id } } }, select: { id: true } });
+      await tx.serviceLineItem.update({ where: { id: line.id }, data: { bandwidthRouteId: withLine } });
+      const a = ok(await deleteRouteTx(tx, withLine));
+      expect(a.hidden).toBe(true);
+      expect((await tx.bandwidthRoute.findUniqueOrThrow({ where: { id: withLine } })).deletedAt).not.toBeNull();
+
+      const withPort = ok(await createRouteTx(tx, route({ origin: "ทดสอบ เส้นทาง ค (ตัวอย่าง)", destination: null }), "test-tech")).id;
+      const dev = ok(await createDeviceTx(tx, device(f.site.id), "test-tech")).id;
+      await tx.bandwidthPort.create({ data: { deviceId: dev, portNo: 1, ownerType: "PEA", ownerName: "INMS", routeId: withPort, updatedBy: "test" } });
+      expect(ok(await deleteRouteTx(tx, withPort)).hidden).toBe(true);
+      expect(await tx.bandwidthRoute.count({ where: { id: withPort } })).toBe(1);
+    });
+  });
+
+  it("ผูกสถานที่/เขตที่ไม่มีอยู่ → error", async () => {
+    await rolledBack(async (tx) => {
+      expect(await createRouteTx(tx, route({ originSiteId: "ไม่มี-site" }), "test-tech")).toHaveProperty("errors.originSiteId");
+      expect(await createRouteTx(tx, route({ destinationSiteId: "ไม่มี-site" }), "test-tech")).toHaveProperty("errors.destinationSiteId");
+      expect(await createRouteTx(tx, route({ regionId: "ไม่มี-region" }), "test-tech")).toHaveProperty("errors.regionId");
+      const f = await fixture(tx);
+      const { id } = ok(await createRouteTx(tx, route({ originSiteId: f.site.id }), "test-tech"));
+      expect(await updateRouteTx(tx, id, route({ originSiteId: f.site.id, destinationSiteId: "ไม่มี-site" }))).toHaveProperty("errors.destinationSiteId");
+    });
+  });
+});
+
+describe.skipIf(!reachable)("bandwidth port ผูกเส้นทาง (integration)", () => {
+  /** สัญญา fixture + เส้นทางที่รายการ BANDWIDTH ของสัญญาชี้อยู่ */
+  async function withRoute(tx: TX) {
+    const f = await fixture(tx);
+    const routeId = ok(await createRouteTx(tx, route(), "test-tech")).id;
+    const line = await tx.serviceLineItem.findFirstOrThrow({ where: { phase: { revision: { contractId: f.contract.id } } }, orderBy: { lineNo: "asc" }, select: { id: true } });
+    await tx.serviceLineItem.update({ where: { id: line.id }, data: { bandwidthRouteId: routeId } });
+    const dev = ok(await createDeviceTx(tx, device(f.site.id), "test-tech")).id;
+    return { ...f, routeId, dev };
+  }
+
+  it("setPort ปฏิเสธเส้นทางที่ไม่มี/ถูกซ่อน", async () => {
+    await rolledBack(async (tx) => {
+      const f = await withRoute(tx);
+      expect(await setPortTx(tx, f.dev, 1, port({ routeId: "ไม่มี-route" }), "test-tech")).toHaveProperty("errors.routeId");
+      ok(await setPortTx(tx, f.dev, 1, port({ routeId: f.routeId }), "test-tech"));
+      await tx.bandwidthRoute.update({ where: { id: f.routeId }, data: { deletedAt: new Date() } });
+      expect(await setPortTx(tx, f.dev, 2, port({ routeId: f.routeId }), "test-tech")).toHaveProperty("errors.routeId");
+    });
+  });
+
+  it("setPort ปฏิเสธสัญญาที่ไม่มีรายการชี้เส้นทางนี้", async () => {
+    await rolledBack(async (tx) => {
+      const f = await withRoute(tx);
+      const cust = { ownerType: "CUSTOMER" as const, ownerName: null, ownerCustomerId: f.customer.id };
+      ok(await setPortTx(tx, f.dev, 1, port({ ...cust, contractId: f.contract.id, routeId: f.routeId }), "test-tech"));
+      const stray = ok(await createRouteTx(tx, route({ origin: "ทดสอบ เส้นทาง ค (ตัวอย่าง)", destination: null }), "test-tech")).id;
+      expect(await setPortTx(tx, f.dev, 2, port({ ...cust, contractId: f.contract.id, routeId: stray }), "test-tech")).toHaveProperty("errors.contractId");
+      // เฉพาะฉบับล่าสุด: ฉบับใหม่ไม่มีรายการชี้เส้นทางนี้ → ปฏิเสธ
+      const rev1 = await tx.contractRevision.create({ data: { contractId: f.contract.id, revisionNo: 1, revisionType: "AMENDMENT" } });
+      await tx.revisionPhase.create({ data: { revisionId: rev1.id, phaseNo: 1, monthlyTotal: "0" } });
+      expect(await setPortTx(tx, f.dev, 3, port({ ...cust, contractId: f.contract.id, routeId: f.routeId }), "test-tech")).toHaveProperty("errors.contractId");
+    });
+  });
+
+  it("setPort ปฏิเสธ ownerCustomerId ที่ไม่ใช่คู่สัญญาของสัญญา", async () => {
+    await rolledBack(async (tx) => {
+      const f = await withRoute(tx);
+      const r = await setPortTx(tx, f.dev, 1, port({ ownerType: "CUSTOMER", ownerName: null, ownerCustomerId: f.other.id, contractId: f.contract.id, routeId: f.routeId }), "test-tech");
+      expect(r).toHaveProperty("errors.contractId");
+    });
+  });
+
+  it("port ของ กฟภ. ผูกเส้นทางได้โดยไม่มีสัญญา", async () => {
+    await rolledBack(async (tx) => {
+      const f = await withRoute(tx);
+      ok(await setPortTx(tx, f.dev, 1, port({ routeId: f.routeId }), "test-tech"));
+      // คู่สัญญาไม่มีสัญญาก็ผูกเส้นทางได้
+      ok(await setPortTx(tx, f.dev, 2, port({ ownerType: "CUSTOMER", ownerName: null, ownerCustomerId: f.customer.id, routeId: f.routeId }), "test-tech"));
+      expect(await tx.bandwidthPort.count({ where: { deviceId: f.dev, routeId: f.routeId, contractId: null } })).toBe(2);
+    });
+  });
+
+  it("ลบสัญญา → port ล้าง contractId แต่คง routeId", async () => {
+    await rolledBack(async (tx) => {
+      const f = await withRoute(tx);
+      ok(await setPortTx(tx, f.dev, 1, port({ ownerType: "CUSTOMER", ownerName: null, ownerCustomerId: f.customer.id, contractId: f.contract.id, routeId: f.routeId }), "test-tech"));
+      await deleteContractsTx(tx, [f.contract.id]);
+      expect(await tx.bandwidthPort.findFirstOrThrow({ where: { deviceId: f.dev, portNo: 1 }, select: { ownerCustomerId: true, contractId: true, routeId: true } })).toEqual({ ownerCustomerId: f.customer.id, contractId: null, routeId: f.routeId });
+    });
+  });
+
+  it("ลบคู่สัญญา → port ของคู่สัญญานั้นถูกลบ (ตามเดิม)", async () => {
+    await rolledBack(async (tx) => {
+      const f = await withRoute(tx);
+      ok(await setPortTx(tx, f.dev, 1, port({ ownerType: "CUSTOMER", ownerName: null, ownerCustomerId: f.customer.id, contractId: f.contract.id, routeId: f.routeId }), "test-tech"));
+      ok(await setPortTx(tx, f.dev, 2, port({ routeId: f.routeId }), "test-tech"));
+      await deleteContractsTx(tx, [f.contract.id], f.customer.id);
+      expect((await tx.bandwidthPort.findMany({ where: { deviceId: f.dev }, select: { portNo: true } })).map((p) => p.portNo)).toEqual([2]);
+    });
+  });
+});
+
+describe.skipIf(!reachable)("saveRoutePortTx (integration)", () => {
+  async function two(tx: TX) {
+    const f = await fixture(tx);
+    const a = ok(await createRouteTx(tx, route(), "test-tech")).id;
+    const b = ok(await createRouteTx(tx, route({ origin: "ทดสอบ เส้นทาง ค (ตัวอย่าง)", destination: null }), "test-tech")).id;
+    const dev = ok(await createDeviceTx(tx, device(f.site.id), "test-tech")).id;
+    return { a, b, dev };
+  }
+
+  it("เพิ่มใหม่ (isNew) ห้ามทับ port ที่มีผู้ใช้แล้ว", async () => {
+    await rolledBack(async (tx) => {
+      const f = await two(tx);
+      ok(await saveRoutePortTx(tx, f.a, true, f.dev, 1, port({ routeId: f.a }), "t"));
+      expect(await saveRoutePortTx(tx, f.a, true, f.dev, 1, port({ routeId: f.a }), "t")).toHaveProperty("errors.portNo");
+    });
+  });
+
+  it("แก้ไข (isNew=false) ต้องเป็น port ของเส้นทางนี้ — ของเส้นทางอื่น/ไม่มีเส้นทาง/ว่าง = error portNo ไม่แก้", async () => {
+    await rolledBack(async (tx) => {
+      const f = await two(tx);
+      await tx.bandwidthPort.create({ data: { deviceId: f.dev, portNo: 1, ownerType: "PEA", ownerName: "เดิม", routeId: f.b, updatedBy: "x" } });
+      await tx.bandwidthPort.create({ data: { deviceId: f.dev, portNo: 2, ownerType: "PEA", ownerName: "เดิม", updatedBy: "x" } }); // ยังไม่ผูกเส้นทาง
+      ok(await saveRoutePortTx(tx, f.a, true, f.dev, 3, port({ routeId: f.a }), "t"));
+      for (const portNo of [1, 2, 9]) expect(await saveRoutePortTx(tx, f.a, false, f.dev, portNo, port({ routeId: f.a, ownerName: "ใหม่" }), "t")).toHaveProperty("errors.portNo");
+      expect((await tx.bandwidthPort.findMany({ where: { deviceId: f.dev, ownerName: "ใหม่" } })).length).toBe(0);
+      ok(await saveRoutePortTx(tx, f.a, false, f.dev, 3, port({ routeId: f.a, ownerName: "ใหม่" }), "t"));
+      expect((await tx.bandwidthPort.findFirstOrThrow({ where: { deviceId: f.dev, portNo: 3 } })).ownerName).toBe("ใหม่");
+    });
+  });
+
+  it("เขียนไม่ได้เมื่อเส้นทางถูกซ่อน (ทั้งเพิ่มและแก้)", async () => {
+    await rolledBack(async (tx) => {
+      const f = await two(tx);
+      ok(await saveRoutePortTx(tx, f.a, true, f.dev, 1, port({ routeId: f.a }), "t"));
+      await tx.bandwidthRoute.update({ where: { id: f.a }, data: { deletedAt: new Date() } });
+      expect(await saveRoutePortTx(tx, f.a, true, f.dev, 2, port({ routeId: f.a }), "t")).toHaveProperty("errors.routeId");
+      expect(await saveRoutePortTx(tx, f.a, false, f.dev, 1, port({ routeId: f.a }), "t")).toHaveProperty("errors.routeId");
+    });
+  });
+});

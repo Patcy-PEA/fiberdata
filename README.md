@@ -9,6 +9,7 @@ powershell -File scripts/db-start.ps1   # เปิด PostgreSQL ในเค�
 npm install                              # รัน prisma generate ให้อัตโนมัติ
 npm run db:migrate                       # สร้าง/อัปเดตตาราง
 npm run db:seed                          # เขต/จังหวัด, อัตรา, สัญญาจริง 6 ฉบับจาก data/contracts (รันซ้ำได้)
+npm run db:backfill-bw-routes            # สร้างทะเบียนเส้นทาง Bandwidth จากรายการในสัญญา (รันหลัง seed ทุกครั้ง; รันซ้ำได้)
 npm run dev                              # http://localhost:3000
 ```
 

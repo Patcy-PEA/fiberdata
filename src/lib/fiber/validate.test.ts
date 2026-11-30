@@ -43,13 +43,16 @@ describe("parseCoreStatus", () => {
     expect(parseCoreStatus(src({ status: "PENDING", statusReason: "x" })).ok).toBe(false);
     expect(parseCoreStatus(src({})).ok).toBe(false);
   });
+  it("จอง: ตั้งเองไม่ได้อีก (จองผ่านหน้าการจองเท่านั้น)", () => {
+    expect(parseCoreStatus(src({ status: "RESERVED", statusReason: "จองให้งานทดสอบ" }))).toEqual({ ok: false, errors: { status: "กรุณาเลือกสถานะ" } });
+  });
   it("ว่าง: ไม่ต้องมีเหตุผล และล้างเหตุผล/ผู้ใช้ที่ส่งมา", () => {
     expect(parseCoreStatus(src({ status: "FREE", statusReason: "เดิม", usedBy: "เดิม" }))).toEqual({ ok: true, data: { status: "FREE", statusReason: null, usedBy: null } });
   });
-  it("จอง/ชำรุด: บังคับเหตุผล ไม่เก็บผู้ใช้", () => {
-    expect(parseCoreStatus(src({ status: "RESERVED", statusReason: " " }))).toMatchObject({ ok: false, errors: { statusReason: "กรุณาระบุเหตุผล" } });
+  it("ชำรุด: บังคับเหตุผล ไม่เก็บผู้ใช้", () => {
+    expect(parseCoreStatus(src({ status: "FAULTY", statusReason: " " }))).toMatchObject({ ok: false, errors: { statusReason: "กรุณาระบุเหตุผล" } });
     expect(parseCoreStatus(src({ status: "FAULTY", statusReason: "สายขาดช่วงเสาที่ 12", usedBy: "x" }))).toEqual({ ok: true, data: { status: "FAULTY", statusReason: "สายขาดช่วงเสาที่ 12", usedBy: null } });
-    expect(parseCoreStatus(src({ status: "RESERVED", statusReason: "ก".repeat(501) })).ok).toBe(false);
+    expect(parseCoreStatus(src({ status: "FAULTY", statusReason: "ก".repeat(501) })).ok).toBe(false);
   });
   it("กฟภ.ใช้เอง: บังคับทั้งผู้ใช้และเหตุผล", () => {
     expect(parseCoreStatus(src({ status: "PEA_INTERNAL", statusReason: "SCADA" }))).toMatchObject({ ok: false, errors: { usedBy: expect.any(String) } });

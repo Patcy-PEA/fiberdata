@@ -80,6 +80,59 @@ describe("notificationsForChange", () => {
     expect(notificationsForChange(ev({ model: "CoreAssignment", op: "create", after: { ...free, status: "FAULTY" } }), kbt, now)).toHaveLength(2);
   });
 
+  describe("การจอง (Reservation)", () => {
+    const res = { kind: "FIBER", orgName: "หน่วยงานตัวอย่าง", requesterName: "คุณตัวอย่าง", phone: "081-000-0000" };
+
+    it("กบข./กดส. จอง → แจ้ง กบท. 1 รายการ พร้อมลิงก์และข้อความรอผูกสัญญา", () => {
+      const ns = notificationsForChange(ev({ id: "r1", model: "Reservation", op: "create", after: res }), tech, now);
+      expect(ns).toHaveLength(1);
+      expect(ns[0]).toMatchObject({ recipientUnit: "KBT", type: "RESERVATION_CREATED", sendEmail: false });
+      expect(ns[0].payload).toMatchObject({ reservationId: "r1", kind: "FIBER", href: "/fiber?reservations=1" });
+      expect(ns[0].payload.text).toBe("กบข./กดส. จองให้ หน่วยงานตัวอย่าง (คุณตัวอย่าง โทร 081-000-0000) core Fiber — รอ กบท. ผูกสัญญา");
+    });
+
+    it("ไม่ใส่เบอร์เมื่อไม่ได้กรอก; Bandwidth ลิงก์ไป /bandwidth", () => {
+      const [n] = notificationsForChange(ev({ model: "Reservation", op: "create", after: { ...res, kind: "BANDWIDTH", phone: null } }), tech, now);
+      expect(n.payload.text).not.toMatch(/โทร/);
+      expect(n.payload.text).toMatch(/port Bandwidth/);
+      expect(n.payload.href).toBe("/bandwidth?reservations=1");
+    });
+
+    it("กบท. จอง → แจ้ง กบข. และ กดส. อย่างละ 1 (ไม่มีข้อความรอ กบท.)", () => {
+      const ns = notificationsForChange(ev({ model: "Reservation", op: "create", after: res }), kbt, now);
+      expect(ns.map((n) => n.recipientUnit)).toEqual(["KBK", "KDS"]);
+      expect(ns[0].type).toBe("RESERVATION_CREATED");
+      expect(ns[0].payload.text).toMatch(/^กบท\. จอง/);
+      expect(ns[0].payload.text).not.toMatch(/รอ กบท\./);
+    });
+
+    it("แก้ไข/ยกเลิก/ลบการจอง → ไม่แจ้ง", () => {
+      expect(notificationsForChange(ev({ model: "Reservation", op: "update", before: res, after: { ...res, status: "CANCELLED" } }), tech, now)).toEqual([]);
+      expect(notificationsForChange(ev({ model: "Reservation", op: "delete", before: res }), kbt, now)).toEqual([]);
+    });
+
+    it("core ที่อยู่ในการจอง (เข้า/ออก/ภายใน) → ไม่แจ้ง CORE_CHANGED; ที่ไม่มี reservationId ยังแจ้ง", () => {
+      const base = { segmentId: "s", coreNumber: 5, serviceLineItemId: null };
+      const enter = ev({ model: "CoreAssignment", op: "update", before: { ...base, status: "FREE", reservationId: null }, after: { ...base, status: "RESERVED", reservationId: "r1" } });
+      const leave = ev({ model: "CoreAssignment", op: "update", before: { ...base, status: "RESERVED", reservationId: "r1" }, after: { ...base, status: "FREE", reservationId: null } });
+      expect(notificationsForChange(enter, kbt, now)).toEqual([]);
+      expect(notificationsForChange(leave, kbt, now)).toEqual([]);
+      const plain = ev({ model: "CoreAssignment", op: "update", before: { ...base, status: "FREE", reservationId: null }, after: { ...base, status: "RESERVED", reservationId: null } });
+      expect(notificationsForChange(plain, kbt, now)).toHaveLength(2);
+      // ย้ายการจอง: core ปลายทางรับการจอง / ต้นทางคืนว่าง → ไม่แจ้งทั้งคู่
+      const moveIn = ev({ model: "CoreAssignment", op: "update", before: { ...base, coreNumber: 9, status: "FREE", reservationId: null }, after: { ...base, coreNumber: 9, status: "RESERVED", reservationId: "r1" } });
+      expect(notificationsForChange(moveIn, kbt, now)).toEqual([]);
+    });
+
+    it("core ใช้งานที่ผูกจากการจอง (คง reservationId) ถูกสัญญาคืนว่าง → แจ้ง กบข. และ กดส. ตามปกติ", () => {
+      const base = { segmentId: "s", coreNumber: 5 };
+      const freed = ev({ model: "CoreAssignment", op: "update", before: { ...base, status: "IN_USE", serviceLineItemId: "L", reservationId: "r1" }, after: { ...base, status: "FREE", serviceLineItemId: null, reservationId: null } });
+      expect(notificationsForChange(freed, kbt, now).map((n) => n.recipientUnit)).toEqual(["KBK", "KDS"]);
+      const kept = ev({ model: "CoreAssignment", op: "update", before: { ...base, status: "IN_USE", serviceLineItemId: "L", reservationId: "r1" }, after: { ...base, status: "FREE", serviceLineItemId: null, reservationId: "r1" } });
+      expect(notificationsForChange(kept, kbt, now)).toHaveLength(2);
+    });
+  });
+
   it("ยกเลิกสัญญา → กปร. + อีเมล; แก้ไขฟิลด์อื่นไม่แจ้ง", () => {
     const [n] = notificationsForChange(
       ev({ model: "Contract", op: "update", before: { status: "ACTIVE", contractNo: "บ.2/2569" }, after: { status: "CANCELLED", contractNo: "บ.2/2569" } }),

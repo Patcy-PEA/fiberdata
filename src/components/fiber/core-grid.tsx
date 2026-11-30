@@ -3,7 +3,10 @@
 import Link from "next/link";
 import { useActionState, useEffect, useState } from "react";
 import { setCoreStatus, type FormState } from "@/app/(app)/fiber/actions";
+import { createCoreReservation, moveReservedCore, releaseReservationItem, type FormState as ReservationState } from "@/app/(app)/reservations/actions";
+import { ConfirmDelete } from "@/components/customers/confirm-delete";
 import { Field, fieldProps, FormMessage, inputCls } from "@/components/customers/form-bits";
+import { ReservationForm } from "@/components/reservations/reservation-form";
 import { buttonVariants } from "@/components/ui/button";
 import { SheetClose } from "@/components/ui/sheet";
 import type { CoreStatus } from "@/generated/prisma/enums";
@@ -19,11 +22,15 @@ import { keepValues, panelBody, panelFooter, SidePanel } from "./side-panel";
 export const coreGridCls = "grid grid-cols-[repeat(auto-fill,minmax(44px,1fr))] gap-2";
 export const coreCellCls = "flex aspect-square min-h-11 w-full items-center justify-center rounded-control border text-sm font-semibold tabular-nums";
 
+type Customers = { id: string; companyName: string }[];
+
 const cellLabel = (c: CoreCell) =>
   `core ${c.number} — ${CORE_STATUS_LABEL[c.status]}${c.holder ? ` · ${c.holder.companyName} (${c.holder.contractNo})` : c.usedBy ? ` · ${c.usedBy}` : ""}`;
 
+/** core ว่างที่ไม่ผูกสัญญา — จองได้ / ย้ายการจองไปได้ */
+const isFree = (c: CoreCell) => c.status === "FREE" && !c.holder;
+
 const REASON_HINT: Partial<Record<CoreStatus, string>> = {
-  RESERVED: "เช่น จองให้คำขอใช้บริการเลขที่ … / งานขยายระบบ …",
   PEA_INTERNAL: "เช่น ใช้สื่อสาร SCADA / ระบบป้องกัน (Teleprotection)",
   FAULTY: "เช่น ผล OTDR พบจุดขาดที่ระยะ … km",
 };
@@ -36,31 +43,113 @@ const LEGEND: { status: CoreCell["status"]; key: keyof CoreCounts }[] = [
   { status: "FREE", key: "free" },
 ];
 
+const focusRing = "outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2";
+
 /**
  * core ทุกแกนของเส้นทาง ลงสีตามสถานะ (REQUIREMENTS §7) — กดดูรายละเอียดราย core
  * กบท. กำหนดสถานะได้เฉพาะ core ที่ไม่ได้ผูกกับสัญญา; "รอระบุ" ไม่มีเลข จึงไม่อยู่ในตารางนี้ (แสดงเป็นกล่องแยก)
+ * canReserve (กบท./กบข./กดส.): โหมด "เลือกจองหลาย core" เลือก core ว่างหลายแกนแล้วจองครั้งเดียว (spec §5)
  */
-export function CoreGrid({ segmentId, cells, counts, canSetStatus }: { segmentId: string; cells: CoreCell[]; counts: CoreCounts; canSetStatus: boolean }) {
+export function CoreGrid({
+  segmentId,
+  cells,
+  counts,
+  canSetStatus,
+  canReserve,
+  customers,
+}: {
+  segmentId: string;
+  cells: CoreCell[];
+  counts: CoreCounts;
+  canSetStatus: boolean;
+  canReserve: boolean;
+  customers: Customers;
+}) {
   const [openNo, setOpenNo] = useState<number | null>(null);
   const selected = cells.find((c) => c.number === openNo) ?? null;
+  const [picking, setPicking] = useState(false);
+  const [rawPicks, setPicks] = useState<number[]>([]);
+  // core ที่เลือกแล้วแต่ไม่ว่างอีกหลัง refresh (คนอื่นจอง/ผูกไปก่อน) ไม่นับและไม่ส่ง
+  const picks = rawPicks.filter((n) => cells.some((c) => c.number === n && isFree(c)));
+  const [reserving, setReserving] = useState(false);
+
+  const togglePicking = () => {
+    setPicking((p) => !p);
+    setPicks([]);
+  };
+  const togglePick = (n: number) => setPicks((p) => (p.includes(n) ? p.filter((x) => x !== n) : [...p, n].sort((a, b) => a - b)));
+  const reserved = () => {
+    setReserving(false);
+    setPicking(false);
+    setPicks([]);
+  };
 
   return (
     <>
-      <ul className={coreGridCls} aria-label={`core ทั้ง ${cells.length} แกน`}>
-        {cells.map((c) => (
-          <li key={c.number}>
-            <button
-              type="button"
-              onClick={() => setOpenNo(c.number)}
-              aria-label={cellLabel(c)}
-              title={cellLabel(c)}
-              className={cn(coreCellCls, CORE_CELL[c.status], "outline-none transition-shadow hover:shadow-card-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2")}
-            >
-              {c.number}
-            </button>
-          </li>
-        ))}
+      {canReserve && (
+        <div className="mb-3 flex justify-end">
+          <button type="button" aria-pressed={picking} onClick={togglePicking} className={cn(buttonVariants({ variant: "outline", size: "lg" }), picking && "border-brand-purple bg-brand-purple-soft text-primary")}>
+            {picking ? "เลิกเลือก" : "เลือกจองหลาย core"}
+          </button>
+        </div>
+      )}
+
+      <ul className={coreGridCls} aria-label={picking ? "เลือก core ว่างที่จะจอง" : `core ทั้ง ${cells.length} แกน`}>
+        {cells.map((c) => {
+          if (!picking)
+            return (
+              <li key={c.number}>
+                <button
+                  type="button"
+                  onClick={() => setOpenNo(c.number)}
+                  aria-label={cellLabel(c)}
+                  title={cellLabel(c)}
+                  className={cn(coreCellCls, CORE_CELL[c.status], focusRing, "transition-shadow hover:shadow-card-hover")}
+                >
+                  {c.number}
+                </button>
+              </li>
+            );
+          const free = isFree(c);
+          const on = picks.includes(c.number);
+          return (
+            <li key={c.number}>
+              <button
+                type="button"
+                aria-pressed={free ? on : undefined}
+                disabled={!free}
+                onClick={() => togglePick(c.number)}
+                aria-label={free ? `core ${c.number}` : `${cellLabel(c)} — จองไม่ได้`}
+                title={free ? `core ${c.number}` : cellLabel(c)}
+                className={cn(
+                  coreCellCls,
+                  focusRing,
+                  on ? cn(CORE_CELL.RESERVED, "ring-2 ring-brand-purple") : free ? cn(CORE_CELL.FREE, "hover:border-brand-purple") : cn(CORE_CELL[c.status], "cursor-not-allowed opacity-45"),
+                )}
+              >
+                {c.number}
+              </button>
+            </li>
+          );
+        })}
       </ul>
+
+      {picking && (
+        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-control border border-brand-purple/40 bg-brand-purple-soft px-4 py-3">
+          <p className="min-w-0 flex-1 basis-48 text-sm tabular-nums" aria-live="polite">
+            {picks.length ? (
+              <>
+                เลือกแล้ว <span className="font-semibold text-primary">{picks.length}</span> core <span className="text-ink-muted">· core {picks.join(", ")}</span>
+              </>
+            ) : (
+              <span className="text-ink-muted">กดเลือก core ว่างที่จะจอง</span>
+            )}
+          </p>
+          <button type="button" disabled={!picks.length} onClick={() => setReserving(true)} className={buttonVariants({ size: "lg" })}>
+            จอง {picks.length} core
+          </button>
+        </div>
+      )}
 
       <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm text-ink-muted">
         {LEGEND.filter((l) => counts[l.key] > 0 || l.status === "IN_USE" || l.status === "FREE").map((l) => (
@@ -72,18 +161,55 @@ export function CoreGrid({ segmentId, cells, counts, canSetStatus }: { segmentId
       </ul>
 
       <SidePanel open={selected !== null} onClose={() => setOpenNo(null)} eyebrow="รายละเอียด core" title={selected ? `core ${selected.number}` : "core"}>
-        {selected && <CorePanel key={selected.number} segmentId={segmentId} cell={selected} canSetStatus={canSetStatus} onDone={() => setOpenNo(null)} />}
+        {selected && (
+          // key รวมสถานะ — ปล่อย/ย้ายการจองแล้วฟอร์มเริ่มใหม่ตามสถานะใหม่
+          <CorePanel
+            key={`${selected.number}:${selected.status}`}
+            segmentId={segmentId}
+            cell={selected}
+            cells={cells}
+            canSetStatus={canSetStatus}
+            canReserve={canReserve}
+            onDone={() => setOpenNo(null)}
+          />
+        )}
       </SidePanel>
+
+      {canReserve && (
+        <SidePanel open={reserving} onClose={() => setReserving(false)} eyebrow={`core ${picks.join(", ")}`} title="จอง core">
+          {reserving && (
+            <ReservationForm action={createCoreReservation.bind(null, segmentId)} customers={customers} itemsText={`จอง core ${picks.join(", ")}`} submitLabel={`จอง ${picks.length} core`} onDone={reserved}>
+              <input type="hidden" name="cores" value={picks.join(",")} />
+            </ReservationForm>
+          )}
+        </SidePanel>
+      )}
     </>
   );
 }
 
-function CorePanel({ segmentId, cell, canSetStatus, onDone }: { segmentId: string; cell: CoreCell; canSetStatus: boolean; onDone: () => void }) {
+function CorePanel({
+  segmentId,
+  cell,
+  cells,
+  canSetStatus,
+  canReserve,
+  onDone,
+}: {
+  segmentId: string;
+  cell: CoreCell;
+  cells: CoreCell[];
+  canSetStatus: boolean;
+  canReserve: boolean;
+  onDone: () => void;
+}) {
   const [state, formAction, pending] = useActionState<FormState, FormData>(setCoreStatus.bind(null, segmentId, cell.number), {});
-  const editable = canSetStatus && !cell.holder;
+  // core ที่ถูกจองอยู่ — เปลี่ยนสถานะที่นี่ไม่ได้ (server ก็ปฏิเสธ) ย้าย/ปล่อยจากการจองแทน
+  const held = cell.status === "RESERVED" ? cell.reservation : null;
+  const editable = canSetStatus && !cell.holder && !held;
 
-  // ค่าในฟอร์มเป็น state — ส่งไม่ผ่านแล้วค่าที่กรอกยังอยู่
-  const [status, setStatus] = useState<CoreStatus>(cell.status);
+  // ค่าในฟอร์มเป็น state — ส่งไม่ผ่านแล้วค่าที่กรอกยังอยู่; สถานะเดิมที่ตั้งจากหน้านี้ไม่ได้ (จองแบบเก่า) → ยังไม่เลือก
+  const [status, setStatus] = useState<CoreStatus | null>(SETTABLE_CORE_STATUSES.includes(cell.status) ? cell.status : null);
   const [usedBy, setUsedBy] = useState(cell.usedBy ?? "");
   const [reason, setReason] = useState(cell.statusReason ?? "");
 
@@ -99,28 +225,53 @@ function CorePanel({ segmentId, cell, canSetStatus, onDone }: { segmentId: strin
           <CoreStatusBadge status={cell.status} />
         </dd>
       </div>
-      <div>
-        <dt className="mb-1 text-sm text-ink-muted">ผู้ใช้งาน</dt>
-        <dd>
-          {cell.holder ? (
-            <>
-              <span className="font-medium">{cell.holder.companyName}</span>
-              <Link href={`/contracts/${cell.holder.contractId}`} className="mt-0.5 block w-fit rounded-sm text-sm font-medium text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
-                สัญญา {cell.holder.contractNo}
-              </Link>
-            </>
-          ) : cell.usedBy ? (
-            <span className="font-medium break-words">{cell.usedBy}</span>
-          ) : (
-            <span className="text-ink-subtle">ไม่ได้ผูกกับสัญญา</span>
+      {held ? (
+        <>
+          <div>
+            <dt className="mb-1 text-sm text-ink-muted">หน่วยงานที่จอง</dt>
+            <dd className="font-medium break-words">{held.orgName}</dd>
+          </div>
+          <div>
+            <dt className="mb-1 text-sm text-ink-muted">ผู้ขอจอง</dt>
+            <dd className="break-words">{held.requesterName}</dd>
+          </div>
+          {held.phone && (
+            <div>
+              <dt className="mb-1 text-sm text-ink-muted">เบอร์ติดต่อ</dt>
+              <dd className="tabular-nums">{held.phone}</dd>
+            </div>
           )}
-        </dd>
-      </div>
-      {cell.statusReason && (
-        <div>
-          <dt className="mb-1 text-sm text-ink-muted">เหตุผล</dt>
-          <dd className="break-words whitespace-pre-line">{cell.statusReason}</dd>
-        </div>
+          <div>
+            <dt className="mb-1 text-sm text-ink-muted">เหตุผลการจอง</dt>
+            <dd className="break-words whitespace-pre-line">{held.reason}</dd>
+          </div>
+        </>
+      ) : (
+        <>
+          <div>
+            <dt className="mb-1 text-sm text-ink-muted">ผู้ใช้งาน</dt>
+            <dd>
+              {cell.holder ? (
+                <>
+                  <span className="font-medium">{cell.holder.companyName}</span>
+                  <Link href={`/contracts/${cell.holder.contractId}`} className="mt-0.5 block w-fit rounded-sm text-sm font-medium text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+                    สัญญา {cell.holder.contractNo}
+                  </Link>
+                </>
+              ) : cell.usedBy ? (
+                <span className="font-medium break-words">{cell.usedBy}</span>
+              ) : (
+                <span className="text-ink-subtle">ไม่ได้ผูกกับสัญญา</span>
+              )}
+            </dd>
+          </div>
+          {cell.statusReason && (
+            <div>
+              <dt className="mb-1 text-sm text-ink-muted">เหตุผล</dt>
+              <dd className="break-words whitespace-pre-line">{cell.statusReason}</dd>
+            </div>
+          )}
+        </>
       )}
       <div>
         <dt className="mb-1 text-sm text-ink-muted">ผล Loss ล่าสุด</dt>
@@ -136,6 +287,33 @@ function CorePanel({ segmentId, cell, canSetStatus, onDone }: { segmentId: strin
       </div>
     </dl>
   );
+
+  if (held) {
+    const manage = canReserve && cell.id;
+    return (
+      <>
+        <div className={panelBody}>
+          {info}
+          {canReserve && <MoveReserved segmentId={segmentId} from={cell.number} cells={cells} onDone={onDone} />}
+        </div>
+        <div className={panelFooter}>
+          <SheetClose className={buttonVariants({ variant: "outline", size: "lg" })}>ปิด</SheetClose>
+          {manage && (
+            <ConfirmDelete
+              action={() => releaseReservationItem(held.id, manage)}
+              title={`ปล่อย core ${cell.number}?`}
+              description={`core ${cell.number} จะกลับเป็นว่าง — ประวัติยังอยู่ใน audit log`}
+              trigger="ปล่อย core นี้"
+              confirmLabel="ยืนยันปล่อย"
+              pendingLabel="กำลังปล่อย…"
+              dismissLabel="ปิด"
+              triggerClassName={buttonVariants({ variant: "outline", size: "lg" })}
+            />
+          )}
+        </div>
+      </>
+    );
+  }
 
   if (!editable) {
     return (
@@ -184,7 +362,7 @@ function CorePanel({ segmentId, cell, canSetStatus, onDone }: { segmentId: strin
             <input {...fieldProps("usedBy", e.usedBy)} value={usedBy} onChange={(x) => setUsedBy(x.target.value)} maxLength={200} placeholder="เช่น กฟจ.ตัวอย่าง แผนกสื่อสาร" className={cn(inputCls, "h-11")} />
           </Field>
         )}
-        {status !== "FREE" && (
+        {status && status !== "FREE" && (
           <Field id="statusReason" label="เหตุผล" required error={e.statusReason}>
             <textarea
               {...fieldProps("statusReason", e.statusReason)}
@@ -207,6 +385,41 @@ function CorePanel({ segmentId, cell, canSetStatus, onDone }: { segmentId: strin
           {pending ? "กำลังบันทึก…" : "บันทึกสถานะ"}
         </button>
       </div>
+    </form>
+  );
+}
+
+/** ย้ายการจองของ core นี้ไป core ว่างแกนอื่น (เลขผิด/สลับแกน) */
+function MoveReserved({ segmentId, from, cells, onDone }: { segmentId: string; from: number; cells: CoreCell[]; onDone: () => void }) {
+  const [state, formAction, pending] = useActionState<ReservationState, FormData>(moveReservedCore.bind(null, segmentId, from), {});
+  const free = cells.filter(isFree);
+
+  useEffect(() => {
+    if (state.ok) onDone();
+  }, [state, onDone]);
+
+  if (!free.length) return <p className="border-t border-divider pt-5 text-sm text-ink-muted">ไม่มี core ว่างให้ย้ายการจองไป</p>;
+  const err = state.errors?.to;
+  return (
+    <form onSubmit={keepValues(formAction)} noValidate className="flex flex-col gap-3 border-t border-divider pt-5">
+      <FormMessage message={state.message} />
+      <Field id="to" label="ย้ายไป core" error={err}>
+        <div className="flex gap-2">
+          <select {...fieldProps("to", err)} defaultValue="" className={cn(inputCls, "h-11 min-w-0 flex-1 pr-8")}>
+            <option value="" disabled>
+              เลือก core ว่าง
+            </option>
+            {free.map((c) => (
+              <option key={c.number} value={c.number}>
+                core {c.number}
+              </option>
+            ))}
+          </select>
+          <button type="submit" disabled={pending} className={buttonVariants({ variant: "outline", size: "lg" })}>
+            {pending ? "กำลังย้าย…" : "ย้าย"}
+          </button>
+        </div>
+      </Field>
     </form>
   );
 }

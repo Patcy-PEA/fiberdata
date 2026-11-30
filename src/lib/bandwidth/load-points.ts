@@ -45,7 +45,7 @@ export async function getPoint(id: string): Promise<Point | null> {
             name: true,
             kind: true,
             portCount: true,
-            ports: { select: { ownerType: true, ownerCustomer: { select: { companyName: true } }, contract: { select: { id: true, contractNo: true, status: true } } } },
+            ports: { select: { ownerType: true, reservationId: true, contractId: true, ownerCustomer: { select: { companyName: true } }, contract: { select: { id: true, contractNo: true, status: true } } } },
           },
         },
       },

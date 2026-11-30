@@ -1,0 +1,100 @@
+/**
+ * Integration test กับฐานข้อมูลจริง (ต้องเปิด PostgreSQL + seed แล้ว) — rollback ทุกครั้ง ไม่ทิ้งข้อมูลไว้
+ */
+import "dotenv/config";
+import { afterAll, describe, expect, it, vi } from "vitest";
+import { auditedTransaction } from "@/lib/audit";
+import { db, type TX } from "@/lib/db";
+import { createSegmentTx } from "@/lib/fiber/save";
+import type { SegmentInput } from "@/lib/fiber/validate";
+import { bindPortTx, createCoreReservationTx, createPortReservationTx } from "./save";
+import type { ReservationInput } from "./validate";
+
+vi.mock("server-only", () => ({}));
+const { listReservations, loadOpenReservedPorts, reservationsOfDevice, reservationsOfSegment } = await import("./load");
+
+class Rollback extends Error {}
+const kbt = { actor: "test-kbt", role: "KBT" as const, reason: "integration test" };
+
+const reachable = await db.$queryRaw`SELECT 1`.then(() => true).catch(() => false);
+
+async function rolledBack(fn: (tx: TX) => Promise<void>) {
+  await expect(
+    auditedTransaction(kbt, async (tx) => {
+      await fn(tx);
+      throw new Rollback();
+    }),
+  ).rejects.toBeInstanceOf(Rollback);
+}
+
+const segment = (n: string): SegmentInput => ({
+  nodeA: `จุดทดสอบโหลดการจอง (ตัวอย่าง) ${n}ก`,
+  nodeB: `จุดทดสอบโหลดการจอง (ตัวอย่าง) ${n}ข`,
+  cableType: "ADSS",
+  fiberStandard: "G.652D",
+  totalCores: 12,
+  distanceKm: "1.000",
+  regionId: null,
+  province: "ราชบุรี",
+  district: "บ้านโป่ง",
+  note: null,
+});
+
+const input: ReservationInput = { requesterName: "ผู้ขอ (ตัวอย่าง)", phone: null, orgKind: "INTERNAL", orgName: "หน่วยงานตัวอย่าง", customerId: null, reason: "จองให้งานทดสอบ (ตัวอย่าง)" };
+
+function ok<T>(r: T): Extract<T, { ok: true }> {
+  if (!r || typeof r !== "object" || !("ok" in r)) throw new Error(`ไม่สำเร็จ: ${JSON.stringify(r)}`);
+  return r as Extract<T, { ok: true }>;
+}
+
+describe.skipIf(!reachable)("reservations load (DB)", () => {
+  afterAll(() => db.$disconnect());
+
+  it("listReservations / reservationsOfSegment / reservationsOfDevice / loadOpenReservedPorts", async () => {
+    await rolledBack(async (tx) => {
+      const a = ok(await createSegmentTx(tx, segment("A")));
+      const b = ok(await createSegmentTx(tx, segment("B")));
+      const coreRes = ok(await createCoreReservationTx(tx, a.id, [5, 6], input, "test-kbt")).id;
+      const otherRes = ok(await createCoreReservationTx(tx, b.id, [1], input, "test-kbt")).id;
+
+      const fiber = await listReservations("FIBER", tx);
+      const row = fiber.find((r) => r.id === coreRes)!;
+      expect(row).toMatchObject({ kind: "FIBER", status: "OPEN", orgName: input.orgName, phone: null, contract: null });
+      expect(row.items.map((i) => i.label)).toEqual([`core 5 · ${segment("A").nodeA} → ${segment("A").nodeB}`, `core 6 · ${segment("A").nodeA} → ${segment("A").nodeB}`]);
+      expect(row.items[0]).toMatchObject({ href: `/fiber/${a.id}`, open: true });
+      expect(fiber[0].createdAt.getTime()).toBeGreaterThanOrEqual(fiber[fiber.length - 1].createdAt.getTime());
+
+      const ofA = await reservationsOfSegment(a.id, tx);
+      expect(ofA.map((r) => r.id)).toEqual([coreRes]);
+      expect(ofA.map((r) => r.id)).not.toContain(otherRes);
+
+      // port: อุปกรณ์ + สัญญาตัวอย่างที่มีวงจร "สนญ."
+      const site = await tx.site.create({ data: { name: "สฟฟ.ทดสอบโหลดการจอง (ตัวอย่าง)", nameKey: `test-rsv-load-${Date.now()}` } });
+      const customer = await tx.customer.create({ data: { companyName: "บริษัท ตัวอย่างโหลดการจอง จำกัด" } });
+      const contract = await tx.contract.create({ data: { contractNo: `ทดสอบ-RSV-LOAD-${Date.now()}`, customerId: customer.id } });
+      const rev = await tx.contractRevision.create({ data: { contractId: contract.id, revisionNo: 0, revisionType: "ORIGINAL" } });
+      const phase = await tx.revisionPhase.create({ data: { revisionId: rev.id, phaseNo: 1, monthlyTotal: "4115" } });
+      const route = await tx.bandwidthRoute.create({ data: { origin: "สนญ. (ทดสอบโหลดการจอง)", originSiteId: site.id }, select: { id: true } });
+      await tx.serviceLineItem.create({ data: { phaseId: phase.id, lineNo: 1, serviceType: "BANDWIDTH", bandwidthRouteId: route.id, origin: "สนญ.", destination: null, quantity: "2", quantityUnit: "MBPS", monthlyAmount: "4115" } });
+      const dev = await tx.bandwidthDevice.create({ data: { siteId: site.id, kind: "ROUTER", name: "อุปกรณ์ทดสอบ (ตัวอย่าง)", portCount: 8, createdBy: "test-kbt" }, select: { id: true } });
+      const portRes = ok(await createPortReservationTx(tx, dev.id, [3, 4], { ...input, orgKind: "EXTERNAL", customerId: customer.id }, "test-kbt")).id;
+      ok(await bindPortTx(tx, dev.id, 4, { routeId: route.id, contractId: contract.id }, "test-kbt"));
+
+      const bw = await listReservations("BANDWIDTH", tx);
+      const prow = bw.find((r) => r.id === portRes)!;
+      expect(prow.items.map((i) => [i.label, i.open])).toEqual([
+        [`port 3 · ${site.name} · อุปกรณ์ทดสอบ (ตัวอย่าง)`, true],
+        [`port 4 · ${site.name} · อุปกรณ์ทดสอบ (ตัวอย่าง)`, false],
+      ]);
+      expect(prow.items[0].href).toBe(`/bandwidth/devices/${dev.id}`);
+      expect(prow).toMatchObject({ customerId: customer.id, contract: { id: contract.id, contractNo: contract.contractNo } });
+      expect(bw.some((r) => r.id === coreRes)).toBe(false);
+      expect(fiber.some((r) => r.id === portRes)).toBe(false);
+
+      expect((await reservationsOfDevice(dev.id, tx)).map((r) => r.id)).toEqual([portRes]);
+
+      const reserved = (await loadOpenReservedPorts(tx)).filter((p) => p.deviceId === dev.id);
+      expect(reserved).toEqual([{ deviceId: dev.id, portNo: 3, deviceName: "อุปกรณ์ทดสอบ (ตัวอย่าง)", siteName: site.name, reservationId: portRes, orgName: customer.companyName, customerId: customer.id }]);
+    });
+  });
+});

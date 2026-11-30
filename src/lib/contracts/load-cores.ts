@@ -1,6 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
-import type { CoreCell, Holder, LineCores } from "@/lib/fiber/load";
+import { coreReservationSelect, emptyCoreCell, type CoreCell, type Holder, type LineCores } from "@/lib/fiber/load";
 
 /** ข้อมูลที่แผง "ระบุเลข core" ในหน้าสัญญาต้องใช้ — มาจากเส้นทาง (FiberSegment) ของรายการนั้นที่เดียว */
 export type CoreAssignTarget = {
@@ -34,8 +34,10 @@ export async function loadCoreAssignTargets(lineItemIds: string[]): Promise<Reco
       coreAssignments: {
         orderBy: { coreNumber: "asc" },
         select: {
+          id: true,
           coreNumber: true,
           status: true,
+          reservation: coreReservationSelect,
           statusReason: true,
           usedBy: true,
           serviceLineItem: {
@@ -65,10 +67,10 @@ export async function loadCoreAssignTargets(lineItemIds: string[]): Promise<Reco
         else line.numbers.push(a.coreNumber);
         lines.set(li.id, line);
       }
-      if (a.coreNumber != null) cells.set(a.coreNumber, { number: a.coreNumber, status: a.status, holder, lastLoss: null, statusReason: a.statusReason, usedBy: a.usedBy });
+      if (a.coreNumber != null) cells.set(a.coreNumber, { number: a.coreNumber, id: a.id, status: a.status, holder, lastLoss: null, statusReason: a.statusReason, usedBy: a.usedBy, reservation: a.reservation });
     }
     // core ที่ไม่มีแถวในฐานข้อมูล (ข้อมูลไม่ครบ) แสดงเป็นว่าง — แบบเดียวกับหน้าเส้นทาง
-    const grid = Array.from({ length: s.totalCores }, (_, i) => cells.get(i + 1) ?? { number: i + 1, status: "FREE" as const, holder: null, lastLoss: null, statusReason: null, usedBy: null });
+    const grid = Array.from({ length: s.totalCores }, (_, i) => cells.get(i + 1) ?? emptyCoreCell(i + 1));
     for (const line of lines.values()) {
       out[line.lineItemId] = { segmentId: s.id, route: `${s.nodeA} → ${s.nodeB}`, line: { ...line, numbers: line.numbers.sort((a, b) => a - b) }, cells: grid };
     }

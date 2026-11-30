@@ -1,0 +1,21 @@
+import type {
+  ReservationKind,
+  ReservationOrgKind,
+  ReservationStatus,
+} from "@/generated/prisma/enums";
+
+export const RESERVATION_KIND_LABEL: Record<ReservationKind, string> = {
+  FIBER: "Fiber",
+  BANDWIDTH: "Bandwidth",
+};
+
+export const ORG_KIND_LABEL: Record<ReservationOrgKind, string> = {
+  INTERNAL: "ภายใน กฟภ.",
+  EXTERNAL: "ภายนอก",
+};
+
+export const RESERVATION_STATUS_LABEL: Record<ReservationStatus, string> = {
+  OPEN: "รอผูกสัญญา",
+  LINKED: "ผูกสัญญาแล้ว",
+  CANCELLED: "ยกเลิก",
+};

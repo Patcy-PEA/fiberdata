@@ -6,6 +6,7 @@ import { Suspense } from "react";
 import { SegmentFilters } from "@/components/fiber/segment-filters";
 import { SegmentList } from "@/components/fiber/segment-list";
 import { ListSkeleton } from "@/components/fiber/skeleton";
+import { ReservationsButton } from "@/components/reservations/reservations-button";
 import { navItem } from "@/components/shell/nav";
 import { PageHeader } from "@/components/shell/page-header";
 import { buttonVariants } from "@/components/ui/button";
@@ -48,7 +49,18 @@ async function AddButton() {
 export default function FiberPage({ searchParams }: PageProps<"/fiber">) {
   return (
     <>
-      <PageHeader title={item.label} description={item.description} actions={<AddButton />} />
+      <PageHeader
+        title={item.label}
+        description={item.description}
+        actions={
+          <>
+            <Suspense fallback={null}>
+              <ReservationsButton kind="FIBER" />
+            </Suspense>
+            <AddButton />
+          </>
+        }
+      />
       <Suspense fallback={<ListSkeleton />}>
         <FiberContent searchParams={searchParams} />
       </Suspense>

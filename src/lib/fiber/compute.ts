@@ -126,7 +126,8 @@ export function planLineCores(rows: CoreRow[], lineItemId: string, numbers: numb
     const row = rows.find((r) => r.coreNumber === n);
     if (!row) return { ok: false, error: `ไม่พบ core ${n} ในเส้นทางนี้` };
     if (row.serviceLineItemId === lineItemId) continue;
-    if (row.status !== "FREE" || row.serviceLineItemId) return { ok: false, error: `core ${n} ไม่ว่าง` };
+    // core ที่จองไว้ผูกสัญญาได้เหมือน core ว่าง (การจองตามไปเป็น LINKED)
+    if (!["FREE", "RESERVED"].includes(row.status) || row.serviceLineItemId) return { ok: false, error: `core ${n} ไม่ว่าง` };
     plan.claim.push(row.id);
   }
   const keep = new Set(wanted);

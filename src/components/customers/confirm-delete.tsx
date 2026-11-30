@@ -15,6 +15,9 @@ export function ConfirmDelete({
   triggerClassName,
   triggerLabel,
   blocked = false,
+  confirmLabel = "ยืนยันลบ",
+  pendingLabel = "กำลังลบ…",
+  dismissLabel = "ยกเลิก",
 }: {
   action: (prev: FormState) => Promise<FormState>;
   title: string;
@@ -25,6 +28,10 @@ export function ConfirmDelete({
   triggerLabel?: string;
   /** ลบไม่ได้ — แสดงคำอธิบายอย่างเดียว ไม่มีปุ่มยืนยัน */
   blocked?: boolean;
+  /** ข้อความปุ่มยืนยัน/ระหว่างทำ/ปิดกล่อง (ค่าเริ่มต้นเป็นแบบ "ลบ") — ใช้เมื่อการกระทำไม่ใช่การลบ */
+  confirmLabel?: string;
+  pendingLabel?: string;
+  dismissLabel?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [state, formAction, pending] = useActionState(action, {});
@@ -44,10 +51,10 @@ export function ConfirmDelete({
         )}
         <form action={formAction} className="flex justify-end gap-2">
           <button type="button" onClick={() => setOpen(false)} className={buttonVariants({ variant: "outline" })}>
-            {blocked ? "ปิด" : "ยกเลิก"}
+            {blocked ? "ปิด" : dismissLabel}
           </button>
           {!blocked && (<button type="submit" disabled={pending} className={cn(buttonVariants(), "bg-danger text-white hover:bg-danger/85")}>
-            {pending ? "กำลังลบ…" : "ยืนยันลบ"}
+            {pending ? pendingLabel : confirmLabel}
           </button>)}
         </form>
       </PopoverContent>

@@ -36,7 +36,7 @@ function Stats({ p }: { p: Point }) {
   const c = p.counts;
   const stats = [
     { label: "อุปกรณ์", value: p.devices.length, unit: p.devices.length ? deviceSummary(p.devices) : "ตัว", dot: null },
-    { label: "port ทั้งหมด", value: c.total, unit: `ใช้งาน ${c.total - c.free} · ว่าง ${c.free}`, dot: "bg-primary" },
+    { label: "port ทั้งหมด", value: c.total, unit: `ใช้งาน ${c.total - c.free - c.reserved} · ว่าง ${c.free}`, dot: "bg-primary" },
     { label: "สัญญาที่ใช้จุดนี้", value: p.contracts.length, unit: "ฉบับ", dot: null },
     { label: "เส้นทางที่ปลายผูกจุดนี้", value: p.routes.length, unit: "เส้นทาง", dot: "bg-svc-bw" },
   ];
@@ -77,7 +77,7 @@ function Devices({ p }: { p: Point }) {
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
                   <p className="font-semibold break-words text-primary">{d.name}</p>
                   <p className="text-sm text-ink-muted tabular-nums">
-                    {DEVICE_KIND_LABEL[d.kind]} · {d.counts.total} port · ใช้งาน {d.counts.total - d.counts.free} · ว่าง {d.counts.free}
+                    {DEVICE_KIND_LABEL[d.kind]} · {d.counts.total} port · ใช้งาน {d.counts.total - d.counts.free - d.counts.reserved} · ว่าง {d.counts.free}
                   </p>
                   <PortBar counts={d.counts} />
                   <p className="text-sm break-words text-ink-muted">{d.contractNos.length ? `สัญญา: ${d.contractNos.join(", ")}` : "ยังไม่มี port ที่ผูกกับสัญญา"}</p>

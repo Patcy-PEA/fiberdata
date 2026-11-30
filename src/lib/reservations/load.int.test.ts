@@ -120,6 +120,11 @@ describe.skipIf(!reachable)("reservations load (DB)", () => {
 
       const rows = new Map((await reservationsOfSegment(a.id, tx)).map((r) => [r.id, r]));
       // เลือกให้ไม่เกินจำนวนที่รอระบุ (2 จาก 3 core ที่จอง)
+      // ใบที่ยังรอ กบข. ยืนยันยังผูกไม่ได้ → ไม่มีคำแนะนำ
+      expect(rows.get(ext)!.suggestions).toEqual([]);
+      ok(await confirmReservationTx(tx, ext, "test-tech"));
+      rows.clear();
+      for (const r of await reservationsOfSegment(a.id, tx)) rows.set(r.id, r);
       expect(rows.get(ext)!.suggestions).toEqual([{ href: `/fiber/${a.id}?assign=${line.id}&cores=7,8`, contractNo: contract.contractNo, pending: 2, cores: [7, 8] }]);
       for (const id of [typed, wrong, internal]) expect(rows.get(id)!.suggestions).toEqual([]);
     });

@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { countCores, filterSegments, formatKm, planLineCores, planResize, resolveRegionId, totalsOf, type CoreRow, type SegmentListItem } from "./compute";
+import { countCores, filterSegments, formatKm, isClaimableCore, planLineCores, planResize, resolveRegionId, totalsOf, type CoreRow, type SegmentListItem } from "./compute";
 
-const free = (n: number): CoreRow => ({ id: `c${n}`, coreNumber: n, status: "FREE", serviceLineItemId: null });
-const used = (n: number, line: string): CoreRow => ({ id: `c${n}`, coreNumber: n, status: "IN_USE", serviceLineItemId: line });
-const pending = (id: string, line: string): CoreRow => ({ id, coreNumber: null, status: "PENDING", serviceLineItemId: line });
+const free = (n: number): CoreRow => ({ id: `c${n}`, coreNumber: n, status: "FREE", serviceLineItemId: null, reservationId: null });
+const used = (n: number, line: string): CoreRow => ({ id: `c${n}`, coreNumber: n, status: "IN_USE", serviceLineItemId: line, reservationId: null });
+const pending = (id: string, line: string): CoreRow => ({ id, coreNumber: null, status: "PENDING", serviceLineItemId: line, reservationId: null });
 const allFree = (total: number) => Array.from({ length: total }, (_, i) => free(i + 1));
 
 describe("countCores", () => {
@@ -99,6 +99,14 @@ describe("planLineCores", () => {
     r[10] = used(11, "L");
     expect(planLineCores(r, "L", [], 24)).toEqual({ ok: true, plan: { claim: [], release: ["c4", "c11"], removePending: [], createPending: 2 } });
   });
+  it("core ที่จอง: รอ กบข. ยืนยันผูกไม่ได้; ยืนยันแล้ว (ใช้งานไม่มีสัญญา) และจองแบบเดิมผูกได้", () => {
+    const r = [...rows];
+    r[4] = { ...free(5), status: "RESERVED", reservationId: "r1" };
+    r[5] = { ...free(6), status: "IN_USE", reservationId: "r1" };
+    r[6] = { ...free(7), status: "RESERVED" };
+    expect(planLineCores(r, "L", [5], 24)).toEqual({ ok: false, error: "core 5 ไม่ว่าง" });
+    expect(planLineCores(r, "L", [6, 7], 24)).toMatchObject({ ok: true, plan: { claim: ["c6", "c7"] } });
+  });
   it("ปฏิเสธ: เกินจำนวนที่สัญญาขอ / core ไม่ว่าง / นอกช่วง / ซ้ำ / รายการไม่มี core ในเส้นทางนี้", () => {
     const r = [...rows];
     r[4] = used(5, "อื่น");
@@ -155,5 +163,21 @@ describe("resolveRegionId", () => {
     expect(resolveRegionId("บุรีรัมย์", "เมือง", rules)).toBe("กฟฉ.3");
     expect(resolveRegionId("ไม่มีจังหวัดนี้", null, rules)).toBeNull();
     expect(resolveRegionId(null, "ทดสอบ", rules)).toBeNull();
+  });
+});
+
+describe("isClaimableCore", () => {
+  it("ว่าง / จองแบบเดิม / ใบภายนอกที่ยืนยันแล้ว = ผูกได้", () => {
+    expect(isClaimableCore(free(1))).toBe(true);
+    expect(isClaimableCore({ ...free(1), status: "RESERVED" })).toBe(true);
+    expect(isClaimableCore({ ...free(1), status: "IN_USE", reservationId: "r1" })).toBe(true);
+  });
+  it("รอยืนยัน / ผูกสัญญาแล้ว / ใช้งานไม่มีการจอง / กฟภ.ใช้เอง / ชำรุด = ผูกไม่ได้", () => {
+    expect(isClaimableCore({ ...free(1), status: "RESERVED", reservationId: "r1" })).toBe(false);
+    expect(isClaimableCore(used(1, "L"))).toBe(false);
+    expect(isClaimableCore({ ...used(1, "L"), reservationId: "r1" })).toBe(false);
+    expect(isClaimableCore({ ...free(1), status: "IN_USE" })).toBe(false);
+    expect(isClaimableCore({ ...free(1), status: "PEA_INTERNAL" })).toBe(false);
+    expect(isClaimableCore({ ...free(1), status: "FAULTY" })).toBe(false);
   });
 });

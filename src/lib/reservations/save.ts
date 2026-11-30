@@ -46,7 +46,7 @@ export async function createCoreReservationTx(tx: TX, segmentId: string, numbers
   if (!seg) return MISSING_SEGMENT;
   const org = await resolveOrgName(tx, input);
   if ("errors" in org) return org;
-  const rows = await tx.coreAssignment.findMany({ where: { segmentId }, select: { id: true, coreNumber: true, status: true, serviceLineItemId: true } });
+  const rows = await tx.coreAssignment.findMany({ where: { segmentId }, select: { id: true, coreNumber: true, status: true, serviceLineItemId: true, reservationId: true } });
   const planned = planReserveCores(rows, numbers, seg.totalCores);
   if (!planned.ok) return { errors: { cores: planned.error } };
 

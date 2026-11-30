@@ -3,6 +3,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import type { ReservationKind, ReservationOrgKind, ReservationStatus } from "@/generated/prisma/enums";
 import { db, type DB, type TX } from "@/lib/db";
 import type { SegmentFile } from "@/lib/fiber/load";
+import { isHeldCore } from "./compute";
 
 /** รายการที่จอง 1 รายการ (core หรือ port) — id = id ของแถว CoreAssignment / BandwidthPort (ใช้ปล่อยรายการ) */
 export type ReservationItem = { id: string; label: string; href: string; open: boolean };
@@ -45,7 +46,7 @@ const rowSelect = {
   createdBy: true,
   contractId: true,
   documents: { orderBy: { uploadedAt: "desc" }, select: { id: true, title: true, fileName: true, mimeType: true, sizeBytes: true, uploadedAt: true } },
-  cores: { orderBy: { coreNumber: "asc" }, select: { id: true, coreNumber: true, status: true, segment: { select: { id: true, nodeA: true, nodeB: true } } } },
+  cores: { orderBy: { coreNumber: "asc" }, select: { id: true, coreNumber: true, status: true, reservationId: true, serviceLineItemId: true, segment: { select: { id: true, nodeA: true, nodeB: true } } } },
   ports: { orderBy: { portNo: "asc" }, select: { id: true, portNo: true, contractId: true, device: { select: { id: true, name: true, site: { select: { name: true } } } } } },
 } satisfies Prisma.ReservationSelect;
 
@@ -68,8 +69,9 @@ function toRow({ cores, ports, contractId, documents, ...r }: Raw, contractNos: 
  */
 async function lineSuggestions(client: Client, rows: Raw[]): Promise<Map<string, ReservationSuggestion[]>> {
   const out = new Map<string, ReservationSuggestion[]>();
-  const held = (r: Raw) => r.cores.filter((c) => c.status === "RESERVED" && c.coreNumber != null);
-  const want = rows.filter((r) => r.kind === "FIBER" && r.status === "OPEN" && r.customerId && held(r).length > 0);
+  // เฉพาะใบที่ กบข. ยืนยันแล้ว (core ที่รอยืนยันผูกสัญญาไม่ได้)
+  const held = (r: Raw) => r.cores.filter((c) => isHeldCore(c) && c.coreNumber != null);
+  const want = rows.filter((r) => r.kind === "FIBER" && r.status === "CONFIRMED" && r.customerId && held(r).length > 0);
   if (!want.length) return out;
   const pending = await client.coreAssignment.findMany({
     where: {

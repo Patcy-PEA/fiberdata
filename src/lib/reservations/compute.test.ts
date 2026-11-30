@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { CoreRow } from "@/lib/fiber/compute";
 import { canConfirm, canReserve, isHeldCore, isPendingCore, planReserveCores, planReservePorts, portOwnerOf, reservationStatus } from "./compute";
 
-const core = (n: number, p: Partial<CoreRow> = {}): CoreRow => ({ id: `c${n}`, coreNumber: n, status: "FREE", serviceLineItemId: null, ...p });
+const core = (n: number, p: Partial<CoreRow> = {}): CoreRow => ({ id: `c${n}`, coreNumber: n, status: "FREE", serviceLineItemId: null, reservationId: null, ...p });
 const rows = [core(1), core(2), core(3), core(4), core(5, { status: "RESERVED" }), core(6, { status: "IN_USE", serviceLineItemId: "li1" }), core(7, { serviceLineItemId: "li2" })];
 
 describe("canReserve", () => {

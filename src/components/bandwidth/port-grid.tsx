@@ -4,7 +4,7 @@ import { Trash2, Zap } from "lucide-react";
 import Link from "next/link";
 import { useActionState, useEffect, useState } from "react";
 import { clearPort, movePort, setPort, type FormState } from "@/app/(app)/bandwidth/actions";
-import { createPortReservation, releaseReservationItem } from "@/app/(app)/reservations/actions";
+import { createObservedPortUsage, createPortReservation, releaseReservationItem } from "@/app/(app)/reservations/actions";
 import { ConfirmDelete } from "@/components/customers/confirm-delete";
 import { Field, fieldProps, FormMessage, inputCls } from "@/components/customers/form-bits";
 import { keepValues, panelBody, panelFooter, SidePanel } from "@/components/fiber/side-panel";
@@ -314,7 +314,7 @@ function PortPanel({
   const p = cell.port;
   const held = heldOf(p);
   // port ว่าง: กำหนดผู้ใช้งาน (ค่าเริ่มต้น) หรือ จอง — เหมือนตัวเลือก "จอง" ในแผง core
-  const [mode, setMode] = useState<"use" | "reserve">("use");
+  const [mode, setMode] = useState<"use" | "reserve" | "observed">("use");
   const freeChoice = !p && canReserve ? <FreeModeChoice value={mode} onChange={setMode} /> : null;
   // port ที่ใบจองถืออยู่ — ไม่ใช้ฟอร์มกำหนดผู้ใช้งาน; ย้ายเลข (เฉพาะรอยืนยัน)/ยกเลิกจองจากที่นี่ ผูกสัญญาทำที่หน้าเส้นทาง
   if (p && held) {
@@ -347,9 +347,19 @@ function PortPanel({
       </>
     );
   }
-  if (!p && canReserve && mode === "reserve") {
+  if (!p && canReserve && mode !== "use") {
+    const seen = mode === "observed";
     return (
-      <ReservationForm action={createPortReservation.bind(null, device.id)} customers={customers} itemsText={`จอง port ${cell.no}`} submitLabel="จอง port นี้" onDone={onDone} header={freeChoice} withFiles>
+      <ReservationForm
+        action={seen ? createObservedPortUsage.bind(null, device.id) : createPortReservation.bind(null, device.id)}
+        customers={customers}
+        itemsText={seen ? `บันทึกว่า port ${cell.no} มีหน่วยงานภายนอกใช้อยู่` : `จอง port ${cell.no}`}
+        submitLabel={seen ? "บันทึกการใช้งาน" : "จอง port นี้"}
+        onDone={onDone}
+        header={freeChoice}
+        observed={seen}
+        withFiles
+      >
         <input type="hidden" name="ports" value={String(cell.no)} />
       </ReservationForm>
     );
@@ -391,7 +401,8 @@ function PortPanel({
   );
 }
 
-function FreeModeChoice({ value, onChange }: { value: "use" | "reserve"; onChange: (v: "use" | "reserve") => void }) {
+type FreeMode = "use" | "reserve" | "observed";
+function FreeModeChoice({ value, onChange }: { value: FreeMode; onChange: (v: FreeMode) => void }) {
   return (
     <fieldset className="flex flex-col gap-2">
       <legend className="mb-1 text-sm font-medium">การใช้ port</legend>
@@ -400,6 +411,7 @@ function FreeModeChoice({ value, onChange }: { value: "use" | "reserve"; onChang
           [
             ["use", "กำหนดผู้ใช้งาน"],
             ["reserve", "จอง"],
+            ["observed", "หน่วยงานภายนอกใช้อยู่"],
           ] as const
         ).map(([v, label]) => (
           <label key={v} className={choice}>

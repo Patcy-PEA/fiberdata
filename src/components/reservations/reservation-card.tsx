@@ -11,7 +11,7 @@ import { keepValues, panelBody, panelFooter, SidePanel } from "@/components/fibe
 import { buttonVariants } from "@/components/ui/button";
 import { SheetClose } from "@/components/ui/sheet";
 import { formatDateTimeBE } from "@/lib/format";
-import { ORG_KIND_LABEL, RESERVATION_STATUS_LABEL } from "@/lib/reservations/labels";
+import { ORG_KIND_LABEL, reservationStatusText } from "@/lib/reservations/labels";
 import type { ReservationItem, ReservationRow } from "@/lib/reservations/load";
 import { cn } from "@/lib/utils";
 import { ReservationForm } from "./reservation-form";
@@ -21,7 +21,7 @@ type Customers = { id: string; companyName: string }[];
 // สีป้ายสถานะ: รอยืนยัน = สีของ core "จอง", ยืนยันแล้ว/ผูกแล้ว = สีของ core "ใช้งาน", ยกเลิก = สีของ core "ว่าง"
 export const STATUS_TONE: Record<ReservationRow["status"], string> = { OPEN: CORE_CELL.RESERVED, CONFIRMED: CORE_CELL.IN_USE, LINKED: CORE_CELL.IN_USE, CANCELLED: CORE_CELL.FREE };
 /** ใบภายนอกที่ยืนยันแล้วยังต้องผูกสัญญา — ภายในไม่มีสัญญาให้ผูก */
-export const statusText = (r: ReservationRow) => (r.status === "CONFIRMED" && r.orgKind === "EXTERNAL" ? "ยืนยันแล้ว · รอผูกสัญญา" : RESERVATION_STATUS_LABEL[r.status]);
+export const statusText = reservationStatusText;
 /** ใบที่ยังถือ core/port อยู่ (รอยืนยัน หรือยืนยันแล้วรอผูกสัญญา) — แก้/ยกเลิก/แนบไฟล์ได้ */
 export const isActive = (r: ReservationRow) => r.status === "OPEN" || (r.status === "CONFIRMED" && r.items.some((i) => i.open));
 const link = "text-primary underline-offset-4 hover:underline";
@@ -68,7 +68,9 @@ export function ReservationCard({
       </p>
       <p className="text-sm break-words whitespace-pre-line text-ink-muted">{row.reason}</p>
       {row.status === "OPEN" && !mayConfirm && <p className="text-sm text-ink-muted">รอ กบข./กดส. ยืนยันก่อน core/port จึงเป็นสถานะใช้งาน และจึงผูกสัญญาได้</p>}
-      {row.confirmedAt && <p className="text-sm text-ink-muted">กบข./กดส. ยืนยันแล้วเมื่อ {formatDateTimeBE(row.confirmedAt)}</p>}
+      {row.confirmedAt && (
+        <p className="text-sm text-ink-muted">{row.observed ? `บันทึกการใช้งานเมื่อ ${formatDateTimeBE(row.confirmedAt)} โดย ${row.confirmedBy ?? "-"}` : `กบข./กดส. ยืนยันแล้วเมื่อ ${formatDateTimeBE(row.confirmedAt)}`}</p>
+      )}
       {deciding && (
         <div className="flex flex-wrap items-center gap-2 rounded-control border border-brand-purple/40 bg-brand-purple-soft px-3 py-2.5">
           <p className="min-w-0 flex-1 basis-44 text-sm">ยืนยันแล้ว: ภายใน → กฟภ.ใช้เอง, ภายนอก → ใช้งาน (รอผูกสัญญา)</p>
@@ -135,10 +137,10 @@ export function ReservationCard({
           </button>
           <ConfirmDelete
             action={() => cancelReservation(row.id)}
-            title="ยกเลิกการจองนี้?"
-            description="รายการที่จองไว้ทั้งหมดจะกลับเป็นว่าง — ประวัติยังอยู่ใน audit log"
-            trigger="ยกเลิกการจอง"
-            confirmLabel="ยืนยันยกเลิกการจอง"
+            title={row.observed ? "ยกเลิกการบันทึกนี้?" : "ยกเลิกการจองนี้?"}
+            description={row.observed ? "core/port ที่บันทึกไว้ทั้งหมดจะกลับเป็นว่าง — ประวัติยังอยู่ใน audit log" : "รายการที่จองไว้ทั้งหมดจะกลับเป็นว่าง — ประวัติยังอยู่ใน audit log"}
+            trigger={row.observed ? "ยกเลิกการบันทึก" : "ยกเลิกการจอง"}
+            confirmLabel={row.observed ? "ยืนยันยกเลิกการบันทึก" : "ยืนยันยกเลิกการจอง"}
             pendingLabel="กำลังยกเลิก…"
             dismissLabel="ไม่ยกเลิก"
             triggerClassName={cn(outlineLg, "text-danger")}

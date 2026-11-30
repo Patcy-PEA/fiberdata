@@ -4,7 +4,7 @@ import { Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useActionState, useEffect, useState } from "react";
 import { setCoreStatus, type FormState } from "@/app/(app)/fiber/actions";
-import { createCoreReservation, moveReservedCore, releaseReservationItem, type FormState as ReservationState } from "@/app/(app)/reservations/actions";
+import { createCoreReservation, createObservedCoreUsage, moveReservedCore, releaseReservationItem, type FormState as ReservationState } from "@/app/(app)/reservations/actions";
 import { ConfirmDelete } from "@/components/customers/confirm-delete";
 import { Field, fieldProps, FormMessage, inputCls } from "@/components/customers/form-bits";
 import { ReservationForm } from "@/components/reservations/reservation-form";
@@ -221,7 +221,7 @@ function CorePanel({
   const reservable = canReserve && isFree(cell);
 
   // ค่าในฟอร์มเป็น state — ส่งไม่ผ่านแล้วค่าที่กรอกยังอยู่; สถานะเดิมที่ตั้งจากหน้านี้ไม่ได้ (จองแบบเก่า) → ยังไม่เลือก
-  const [status, setStatus] = useState<CoreStatus | "RESERVE" | null>(editable ? (SETTABLE_CORE_STATUSES.includes(cell.status) ? cell.status : null) : "RESERVE");
+  const [status, setStatus] = useState<CoreStatus | "RESERVE" | "OBSERVED" | null>(editable ? (SETTABLE_CORE_STATUSES.includes(cell.status) ? cell.status : null) : "RESERVE");
   const [usedBy, setUsedBy] = useState(cell.usedBy ?? "");
   const [reason, setReason] = useState(cell.statusReason ?? "");
 
@@ -348,18 +348,19 @@ function CorePanel({
   }
 
   const e = state.errors ?? {};
-  const reserveMode = status === "RESERVE";
+  const reserveMode = status === "RESERVE" || status === "OBSERVED";
+  const observedMode = status === "OBSERVED";
   const picker = (
     <fieldset className="flex flex-col gap-2 border-t border-divider pt-5" aria-describedby={e.status ? "status-error" : undefined}>
       <legend className="float-left mb-2 w-full text-sm font-medium">กำหนดสถานะ</legend>
       <div className="grid grid-cols-2 gap-2">
-        {[...(editable ? SETTABLE_CORE_STATUSES : []), ...(reservable ? (["RESERVE"] as const) : [])].map((s) => (
+        {[...(editable ? SETTABLE_CORE_STATUSES : []), ...(reservable ? (["RESERVE", "OBSERVED"] as const) : [])].map((s) => (
           <label
             key={s}
             className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-control border border-input bg-surface px-3.5 text-sm has-checked:border-brand-purple has-checked:bg-brand-purple-soft has-checked:font-semibold has-checked:text-primary has-focus-visible:ring-2 has-focus-visible:ring-ring"
           >
             <input type="radio" name={reserveMode ? undefined : "status"} value={s} checked={status === s} onChange={() => setStatus(s)} className="accent-primary" />
-            {s === "RESERVE" ? "จอง" : CORE_STATUS_LABEL[s]}
+            {s === "RESERVE" ? "จอง" : s === "OBSERVED" ? "หน่วยงานภายนอกใช้อยู่" : CORE_STATUS_LABEL[s]}
           </label>
         ))}
       </div>
@@ -373,10 +374,11 @@ function CorePanel({
   if (reserveMode)
     return (
       <ReservationForm
-        action={createCoreReservation.bind(null, segmentId)}
+        action={observedMode ? createObservedCoreUsage.bind(null, segmentId) : createCoreReservation.bind(null, segmentId)}
         customers={customers}
-        itemsText={`จอง core ${cell.number}`}
-        submitLabel="จอง core นี้"
+        itemsText={observedMode ? `บันทึกว่า core ${cell.number} มีหน่วยงานภายนอกใช้อยู่` : `จอง core ${cell.number}`}
+        submitLabel={observedMode ? "บันทึกการใช้งาน" : "จอง core นี้"}
+        observed={observedMode}
         onDone={onDone}
         withFiles
         header={
@@ -415,7 +417,7 @@ function CorePanel({
           </Field>
         )}
         <p className="text-sm leading-relaxed text-ink-muted">
-          “ใช้งาน” และ “รอระบุ” มาจากรายการบริการในสัญญา จึงไม่ได้ตั้งจากหน้านี้ — การเปลี่ยนสถานะจะแจ้ง กบข./กดส. และบันทึกเหตุผลในประวัติ
+          “ใช้งาน” ตามสัญญาและ “รอระบุ” มาจากรายการบริการในสัญญา จึงไม่ได้ตั้งจากหน้านี้ — หน่วยงานภายนอกที่ใช้อยู่แล้วแต่ยังไม่มีสัญญา ให้เลือก “หน่วยงานภายนอกใช้อยู่” (ผูกสัญญาภายหลังได้) การเปลี่ยนสถานะจะแจ้ง กบข./กดส. และบันทึกเหตุผลในประวัติ
         </p>
       </div>
       <div className={panelFooter}>

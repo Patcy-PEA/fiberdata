@@ -1,6 +1,6 @@
 "use client";
 
-import { Zap } from "lucide-react";
+import { Trash2, Zap } from "lucide-react";
 import Link from "next/link";
 import { useActionState, useEffect, useState } from "react";
 import { clearPort, movePort, setPort, type FormState } from "@/app/(app)/bandwidth/actions";
@@ -187,6 +187,7 @@ export function PortGrid({
             options={options}
             canReserve={canReserve}
             freePorts={cells.filter((c) => !c.port).map((c) => c.no)}
+            customers={customers}
             onDone={() => setOpenNo(null)}
           />
         )}
@@ -293,6 +294,7 @@ function PortPanel({
   options,
   canReserve,
   freePorts,
+  customers,
   onDone,
 }: {
   device: Device;
@@ -300,10 +302,14 @@ function PortPanel({
   options: PortOptions | null;
   canReserve: boolean;
   freePorts: number[];
+  customers: Customers;
   onDone: () => void;
 }) {
   const p = cell.port;
   const held = heldOf(p);
+  // port ว่าง: กำหนดผู้ใช้งาน (ค่าเริ่มต้น) หรือ จอง — เหมือนตัวเลือก "จอง" ในแผง core
+  const [mode, setMode] = useState<"use" | "reserve">("use");
+  const freeChoice = !p && canReserve ? <FreeModeChoice value={mode} onChange={setMode} /> : null;
   // port ที่จองไว้ — ไม่ใช้ฟอร์มกำหนดผู้ใช้งาน; ย้าย/ปล่อยจากการจอง (ผูกสัญญาทำที่หน้าวงจร)
   if (p && held) {
     return (
@@ -321,17 +327,25 @@ function PortPanel({
           {canReserve && (
             <ConfirmDelete
               action={() => releaseReservationItem(held.id, p.id)}
-              title={`ปล่อย port ${cell.no}?`}
+              title={`ยกเลิกจอง port ${cell.no}?`}
               description={`port ${cell.no} จะกลับเป็นว่าง — ประวัติยังอยู่ใน audit log`}
-              trigger="ปล่อย port นี้"
-              confirmLabel="ยืนยันปล่อย"
-              pendingLabel="กำลังปล่อย…"
+              trigger={<Trash2 className="size-5" aria-hidden="true" />}
+              triggerLabel={`ยกเลิกจอง port ${cell.no}`}
+              confirmLabel="ยืนยันยกเลิกจอง"
+              pendingLabel="กำลังยกเลิก…"
               dismissLabel="ปิด"
-              triggerClassName={buttonVariants({ variant: "outline", size: "lg" })}
+              triggerClassName={cn(buttonVariants({ variant: "outline", size: "icon-lg" }), "text-danger hover:text-danger")}
             />
           )}
         </div>
       </>
+    );
+  }
+  if (!p && canReserve && mode === "reserve") {
+    return (
+      <ReservationForm action={createPortReservation.bind(null, device.id)} customers={customers} itemsText={`จอง port ${cell.no}`} submitLabel="จอง port นี้" onDone={onDone} header={freeChoice}>
+        <input type="hidden" name="ports" value={String(cell.no)} />
+      </ReservationForm>
     );
   }
   if (!options) {
@@ -346,6 +360,7 @@ function PortPanel({
   }
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto [&>*]:shrink-0">
+      {freeChoice && <div className="px-6 pt-5">{freeChoice}</div>}
       {p && (
         <div className="flex flex-col gap-4 border-b border-divider px-6 py-5">
           <PortInfo p={p} />
@@ -367,6 +382,27 @@ function PortPanel({
       )}
       <PortForm device={device} cell={cell} options={options} onDone={onDone} />
     </div>
+  );
+}
+
+function FreeModeChoice({ value, onChange }: { value: "use" | "reserve"; onChange: (v: "use" | "reserve") => void }) {
+  return (
+    <fieldset className="flex flex-col gap-2">
+      <legend className="mb-1 text-sm font-medium">การใช้ port</legend>
+      <div className="grid grid-cols-2 gap-2">
+        {(
+          [
+            ["use", "กำหนดผู้ใช้งาน"],
+            ["reserve", "จอง"],
+          ] as const
+        ).map(([v, label]) => (
+          <label key={v} className={choice}>
+            <input type="radio" checked={value === v} onChange={() => onChange(v)} className="accent-primary" />
+            {label}
+          </label>
+        ))}
+      </div>
+    </fieldset>
   );
 }
 

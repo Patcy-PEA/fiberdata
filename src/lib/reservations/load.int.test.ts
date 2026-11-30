@@ -97,4 +97,27 @@ describe.skipIf(!reachable)("reservations load (DB)", () => {
       expect(reserved).toEqual([{ deviceId: dev.id, portNo: 3, deviceName: "อุปกรณ์ทดสอบ (ตัวอย่าง)", siteName: site.name, reservationId: portRes, orgName: customer.companyName, customerId: customer.id }]);
     });
   });
+  it("suggestions: ใบจองภายนอกที่เลือกคู่สัญญาเดิม → แนะนำสัญญาเดียวกันที่รอระบุ core บนเส้นทางนั้น (ภายใน/ชื่อพิมพ์เอง/คู่สัญญาอื่น ไม่แนะนำ)", async () => {
+    await rolledBack(async (tx) => {
+      const a = ok(await createSegmentTx(tx, segment("S")));
+      const customer = await tx.customer.create({ data: { companyName: "บริษัท ตัวอย่างแนะนำผูก จำกัด" } });
+      const other = await tx.customer.create({ data: { companyName: "บริษัท ตัวอย่างอื่น จำกัด" } });
+      const contract = await tx.contract.create({ data: { contractNo: `ทดสอบ-RSV-SUG-${Date.now()}`, customerId: customer.id } });
+      const rev = await tx.contractRevision.create({ data: { contractId: contract.id, revisionNo: 0, revisionType: "ORIGINAL" } });
+      const phase = await tx.revisionPhase.create({ data: { revisionId: rev.id, phaseNo: 1, monthlyTotal: "1000" } });
+      const line = await tx.serviceLineItem.create({ data: { phaseId: phase.id, lineNo: 1, serviceType: "DARK_FIBER", fiberSegmentId: a.id, origin: "จุดทดสอบ", quantity: "2", quantityUnit: "CORE", monthlyAmount: "1000" } });
+      // รอระบุ 2 core (แถวไม่มีเลข)
+      await tx.coreAssignment.createMany({ data: [0, 1].map(() => ({ segmentId: a.id, serviceLineItemId: line.id, status: "PENDING" as const })) });
+
+      const ext = ok(await createCoreReservationTx(tx, a.id, [7, 8, 9], { ...input, orgKind: "EXTERNAL", orgName: customer.companyName, customerId: customer.id }, "test-kbt")).id;
+      const typed = ok(await createCoreReservationTx(tx, a.id, [10], { ...input, orgKind: "EXTERNAL", orgName: "ชื่อพิมพ์เอง (ตัวอย่าง)" }, "test-kbt")).id;
+      const wrong = ok(await createCoreReservationTx(tx, a.id, [11], { ...input, orgKind: "EXTERNAL", orgName: other.companyName, customerId: other.id }, "test-kbt")).id;
+      const internal = ok(await createCoreReservationTx(tx, a.id, [12], input, "test-kbt")).id;
+
+      const rows = new Map((await reservationsOfSegment(a.id, tx)).map((r) => [r.id, r]));
+      // เลือกให้ไม่เกินจำนวนที่รอระบุ (2 จาก 3 core ที่จอง)
+      expect(rows.get(ext)!.suggestions).toEqual([{ href: `/fiber/${a.id}?assign=${line.id}&cores=7,8`, contractNo: contract.contractNo, pending: 2, cores: [7, 8] }]);
+      for (const id of [typed, wrong, internal]) expect(rows.get(id)!.suggestions).toEqual([]);
+    });
+  });
 });

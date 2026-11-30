@@ -74,7 +74,8 @@ export async function updateReservation(id: string, _prev: FormState, fd: FormDa
   if (!actor) return READ_ONLY;
   const parsed = parseReservation(fd);
   if (!parsed.ok) return { errors: parsed.errors };
-  return run(actor, "updateReservation", "แก้ไขรายละเอียดการจอง", (tx) => updateReservationTx(tx, id, parsed.data));
+  const remove = fd.getAll("remove").map(String).filter(Boolean);
+  return run(actor, "updateReservation", remove.length ? `แก้ไขการจอง (ยกเลิกจอง ${remove.length} รายการ)` : "แก้ไขรายละเอียดการจอง", (tx) => updateReservationTx(tx, id, parsed.data, remove));
 }
 
 export async function cancelReservation(id: string): Promise<FormState> {
@@ -86,7 +87,7 @@ export async function cancelReservation(id: string): Promise<FormState> {
 export async function releaseReservationItem(reservationId: string, itemId: string): Promise<FormState> {
   const actor = await reserver();
   if (!actor) return READ_ONLY;
-  return run(actor, "releaseReservationItem", "ปล่อยรายการที่จอง", (tx) => releaseItemTx(tx, reservationId, itemId));
+  return run(actor, "releaseReservationItem", "ยกเลิกจองบางรายการ", (tx) => releaseItemTx(tx, reservationId, itemId));
 }
 
 export async function moveReservedCore(segmentId: string, from: number, _prev: FormState, fd: FormData): Promise<FormState> {

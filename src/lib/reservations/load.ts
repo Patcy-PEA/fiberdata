@@ -6,6 +6,9 @@ import { db, type DB, type TX } from "@/lib/db";
 /** รายการที่จอง 1 รายการ (core หรือ port) — id = id ของแถว CoreAssignment / BandwidthPort (ใช้ปล่อยรายการ) */
 export type ReservationItem = { id: string; label: string; href: string; open: boolean };
 
+/** สัญญาของคู่สัญญาเดียวกันที่ยังรอระบุ core บนเส้นทางที่จองไว้ — href เปิดแผงระบุเลข core พร้อมเลือก core ที่จองไว้ให้ */
+export type ReservationSuggestion = { href: string; contractNo: string; pending: number; cores: number[] };
+
 export type ReservationRow = {
   id: string;
   kind: ReservationKind;
@@ -20,6 +23,7 @@ export type ReservationRow = {
   createdBy: string;
   contract: { id: string; contractNo: string } | null;
   items: ReservationItem[];
+  suggestions: ReservationSuggestion[];
 };
 
 type Client = TX | DB;
@@ -43,7 +47,7 @@ const rowSelect = {
 
 type Raw = Prisma.ReservationGetPayload<{ select: typeof rowSelect }>;
 
-function toRow({ cores, ports, contractId, ...r }: Raw, contractNos: Map<string, string>): ReservationRow {
+function toRow({ cores, ports, contractId, ...r }: Raw, contractNos: Map<string, string>, suggestions: ReservationSuggestion[]): ReservationRow {
   const items: ReservationItem[] = [
     ...cores.flatMap((c) =>
       c.coreNumber == null ? [] : [{ id: c.id, label: `core ${c.coreNumber} · ${c.segment.nodeA} → ${c.segment.nodeB}`, href: `/fiber/${c.segment.id}`, open: c.status === "RESERVED" }],
@@ -51,7 +55,46 @@ function toRow({ cores, ports, contractId, ...r }: Raw, contractNos: Map<string,
     ...ports.map((p) => ({ id: p.id, label: `port ${p.portNo} · ${p.device.site.name} · ${p.device.name}`, href: `/bandwidth/devices/${p.device.id}`, open: !p.contractId })),
   ];
   const contractNo = contractId && contractNos.get(contractId);
-  return { ...r, contract: contractId && contractNo ? { id: contractId, contractNo } : null, items };
+  return { ...r, contract: contractId && contractNo ? { id: contractId, contractNo } : null, items, suggestions };
+}
+
+/**
+ * ใบจอง Fiber ที่ยังเปิดและเลือกคู่สัญญาเดิมไว้ → หา "รอระบุ" (core ไม่มีเลข) ของสัญญาคู่สัญญาเดียวกันบนเส้นทางเดียวกับ core ที่จอง
+ * shortcut: จับคู่ด้วย customerId อย่างเดียว (ใบจองที่พิมพ์ชื่อเองไม่มีคำแนะนำ)
+ */
+async function lineSuggestions(client: Client, rows: Raw[]): Promise<Map<string, ReservationSuggestion[]>> {
+  const out = new Map<string, ReservationSuggestion[]>();
+  const held = (r: Raw) => r.cores.filter((c) => c.status === "RESERVED" && c.coreNumber != null);
+  const want = rows.filter((r) => r.kind === "FIBER" && r.status === "OPEN" && r.customerId && held(r).length > 0);
+  if (!want.length) return out;
+  const pending = await client.coreAssignment.findMany({
+    where: {
+      coreNumber: null,
+      segmentId: { in: [...new Set(want.flatMap((r) => held(r).map((c) => c.segment.id)))] },
+      serviceLineItem: { phase: { revision: { contract: { customerId: { in: [...new Set(want.map((r) => r.customerId!))] } } } } },
+    },
+    select: { segmentId: true, serviceLineItemId: true, serviceLineItem: { select: { phase: { select: { revision: { select: { contract: { select: { contractNo: true, customerId: true } } } } } } } } },
+  });
+  const lines = new Map<string, { segmentId: string; contractNo: string; customerId: string; pending: number }>();
+  for (const a of pending) {
+    const k = a.serviceLineItem!.phase.revision.contract;
+    const line = lines.get(a.serviceLineItemId!) ?? { segmentId: a.segmentId, contractNo: k.contractNo, customerId: k.customerId, pending: 0 };
+    line.pending++;
+    lines.set(a.serviceLineItemId!, line);
+  }
+  for (const r of want) {
+    const list: ReservationSuggestion[] = [];
+    for (const [lineItemId, l] of lines) {
+      if (l.customerId !== r.customerId) continue;
+      const cores = held(r)
+        .filter((c) => c.segment.id === l.segmentId)
+        .map((c) => c.coreNumber!)
+        .slice(0, l.pending);
+      if (cores.length) list.push({ href: `/fiber/${l.segmentId}?assign=${lineItemId}&cores=${cores.join(",")}`, contractNo: l.contractNo, pending: l.pending, cores });
+    }
+    if (list.length) out.set(r.id, list);
+  }
+  return out;
 }
 
 /** เลขสัญญาอ่านแยกอีก query — ใส่ relation to-one ร่วมกับ cores/ports ทำให้ Prisma ยิง query ซ้อนบน client เดียวใน transaction (pg เตือน deprecation) */
@@ -60,7 +103,8 @@ async function find(client: Client, where: Prisma.ReservationWhereInput): Promis
   const ids = [...new Set(rows.flatMap((r) => (r.contractId ? [r.contractId] : [])))];
   const contracts = ids.length ? await client.contract.findMany({ where: { id: { in: ids } }, select: { id: true, contractNo: true } }) : [];
   const contractNos = new Map(contracts.map((k) => [k.id, k.contractNo]));
-  return rows.map((r) => toRow(r, contractNos));
+  const suggestions = await lineSuggestions(client, rows);
+  return rows.map((r) => toRow(r, contractNos, suggestions.get(r.id) ?? []));
 }
 
 /** การจองทั้งหมดของฝั่งนั้น (ทุกสถานะ ใหม่ก่อน) */

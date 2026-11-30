@@ -2,6 +2,7 @@
 
 import { Clock3 } from "lucide-react";
 import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useActionState, useEffect, useState } from "react";
 import { assignLineCores, type FormState } from "@/app/(app)/fiber/actions";
 import { FormMessage } from "@/components/customers/form-bits";
@@ -19,7 +20,22 @@ import { panelBody, panelFooter, SidePanel } from "./side-panel";
  * กบท. และ กบข./กดส. ระบุ/แก้เลข core จริงของแต่ละรายการได้จากที่นี่ (REQUIREMENTS §2)
  */
 export function LineCoresPanel({ segmentId, lines, cells, canAssign }: { segmentId: string; lines: LineCores[]; cells: CoreCell[]; canAssign: boolean }) {
-  const [openId, setOpenId] = useState<string | null>(null);
+  // ?assign=<รายการบริการ>&cores=10,11 (จากคำแนะนำในใบจอง) → เปิดแผงระบุเลข core พร้อมเลือก core ที่จองไว้ให้
+  const params = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  const wantId = params.get("assign");
+  const wantCores = (params.get("cores") ?? "").split(",").map(Number).filter((n) => Number.isInteger(n) && n > 0);
+  const [openId, setOpenId] = useState<string | null>(wantId);
+  const [prevWant, setPrevWant] = useState(wantId);
+  if (wantId !== prevWant) {
+    setPrevWant(wantId);
+    if (wantId) setOpenId(wantId);
+  }
+  const close = () => {
+    setOpenId(null);
+    if (wantId) router.replace(pathname, { scroll: false });
+  };
   const selected = lines.find((l) => l.lineItemId === openId) ?? null;
   const waiting = lines.filter((l) => l.pending > 0);
   const assigned = lines.filter((l) => l.pending === 0);
@@ -85,8 +101,8 @@ export function LineCoresPanel({ segmentId, lines, cells, canAssign }: { segment
       )}
 
       {canAssign && (
-        <SidePanel open={selected !== null} onClose={() => setOpenId(null)} eyebrow={selected ? `${selected.companyName} · ${selected.contractNo}` : undefined} title="ระบุเลข core">
-          {selected && <AssignForm key={selected.lineItemId} segmentId={segmentId} line={selected} cells={cells} onDone={() => setOpenId(null)} />}
+        <SidePanel open={selected !== null} onClose={close} eyebrow={selected ? `${selected.companyName} · ${selected.contractNo}` : undefined} title="ระบุเลข core">
+          {selected && <AssignForm key={selected.lineItemId} segmentId={segmentId} line={selected} cells={cells} initialPick={selected.lineItemId === wantId ? wantCores : undefined} onDone={close} />}
         </SidePanel>
       )}
     </>
@@ -94,10 +110,26 @@ export function LineCoresPanel({ segmentId, lines, cells, canAssign }: { segment
 }
 
 /** ฟอร์มเลือกเลข core ของรายการ 1 รายการ — ใช้ทั้งในหน้าเส้นทางและแผงในหน้าสัญญา */
-export function AssignForm({ segmentId, line, cells, onDone }: { segmentId: string; line: LineCores; cells: CoreCell[]; onDone: () => void }) {
+export function AssignForm({
+  segmentId,
+  line,
+  cells,
+  initialPick,
+  onDone,
+}: {
+  segmentId: string;
+  line: LineCores;
+  cells: CoreCell[];
+  /** core ที่จองไว้ซึ่งเลือกให้ก่อน (เพิ่มจากเลขเดิม ไม่เกินจำนวนที่สัญญาใช้) */
+  initialPick?: number[];
+  onDone: () => void;
+}) {
   const [state, formAction, pending] = useActionState<FormState, FormData>(assignLineCores.bind(null, segmentId, line.lineItemId), {});
-  const [picked, setPicked] = useState<number[]>(line.numbers);
   const quota = line.numbers.length + line.pending;
+  const [picked, setPicked] = useState<number[]>(() => {
+    const extra = (initialPick ?? []).filter((n) => !line.numbers.includes(n) && cells.some((c) => c.number === n && c.status === "RESERVED" && !c.holder));
+    return [...line.numbers, ...extra].slice(0, quota).sort((a, b) => a - b);
+  });
   const full = picked.length >= quota;
   // จองให้หน่วยงานอื่นแต่ผูกกับรายการนี้ — เตือนอย่างเดียว ไม่ห้าม (เช่น ชื่อสะกดต่างกัน)
   const otherOrgs = [

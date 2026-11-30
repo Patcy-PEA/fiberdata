@@ -119,7 +119,7 @@ describe.skipIf(!reachable)("ผูกสัญญากับ core ที่จ
       const rid = await t.reserveForA([5]);
       const before = await t.core(5);
       const FREE = { status: "FREE" as const, statusReason: null, usedBy: null };
-      expect(await setCoreStatusTx(tx, t.segmentId, 5, FREE)).toEqual({ message: "core 5 ถูกจองอยู่ — ปล่อย core จากรายการจองก่อน (ไม่ใช่เปลี่ยนสถานะที่นี่)" });
+      expect(await setCoreStatusTx(tx, t.segmentId, 5, FREE)).toEqual({ message: "core 5 ถูกจองอยู่ — ยกเลิกจอง core นี้ก่อน (ไม่ใช่เปลี่ยนสถานะที่นี่)" });
       expect(await setCoreStatusTx(tx, t.segmentId, 5, { status: "FAULTY", statusReason: "ทดสอบ", usedBy: null })).toMatchObject({ message: expect.stringContaining("ถูกจองอยู่") });
       expect(await t.core(5)).toEqual(before);
       expect(await t.reservation(rid)).toEqual({ status: "OPEN", contractId: null });

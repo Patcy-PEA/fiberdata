@@ -1,5 +1,6 @@
 "use client";
 
+import { Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useActionState, useEffect, useState } from "react";
 import { setCoreStatus, type FormState } from "@/app/(app)/fiber/actions";
@@ -306,13 +307,14 @@ function CorePanel({
           {manage && (
             <ConfirmDelete
               action={() => releaseReservationItem(held.id, manage)}
-              title={`ปล่อย core ${cell.number}?`}
+              title={`ยกเลิกจอง core ${cell.number}?`}
               description={`core ${cell.number} จะกลับเป็นว่าง — ประวัติยังอยู่ใน audit log`}
-              trigger="ปล่อย core นี้"
-              confirmLabel="ยืนยันปล่อย"
-              pendingLabel="กำลังปล่อย…"
+              trigger={<Trash2 className="size-5" aria-hidden="true" />}
+              triggerLabel={`ยกเลิกจอง core ${cell.number}`}
+              confirmLabel="ยืนยันยกเลิกจอง"
+              pendingLabel="กำลังยกเลิก…"
               dismissLabel="ปิด"
-              triggerClassName={buttonVariants({ variant: "outline", size: "lg" })}
+              triggerClassName={cn(buttonVariants({ variant: "outline", size: "icon-lg" }), "text-danger hover:text-danger")}
             />
           )}
         </div>

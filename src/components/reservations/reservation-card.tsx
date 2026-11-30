@@ -2,37 +2,41 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { cancelReservation, releaseReservationItem, updateReservation } from "@/app/(app)/reservations/actions";
+import { cancelReservation, updateReservation } from "@/app/(app)/reservations/actions";
 import { ConfirmDelete } from "@/components/customers/confirm-delete";
 import { CORE_CELL } from "@/components/fiber/core-tone";
 import { SidePanel } from "@/components/fiber/side-panel";
 import { buttonVariants } from "@/components/ui/button";
 import { ORG_KIND_LABEL, RESERVATION_STATUS_LABEL } from "@/lib/reservations/labels";
-import type { ReservationRow } from "@/lib/reservations/load";
+import type { ReservationItem, ReservationRow } from "@/lib/reservations/load";
 import { cn } from "@/lib/utils";
 import { ReservationForm } from "./reservation-form";
 
 type Customers = { id: string; companyName: string }[];
 
 // สีป้ายสถานะ: รอผูกสัญญา = สีของ core "จอง", ผูกแล้ว = สีของ core "ใช้งาน", ยกเลิก = สีของ core "ว่าง"
-const STATUS_TONE: Record<ReservationRow["status"], string> = { OPEN: CORE_CELL.RESERVED, LINKED: CORE_CELL.IN_USE, CANCELLED: CORE_CELL.FREE };
+export const STATUS_TONE: Record<ReservationRow["status"], string> = { OPEN: CORE_CELL.RESERVED, LINKED: CORE_CELL.IN_USE, CANCELLED: CORE_CELL.FREE };
+/** หน่วยงานภายในไม่มีสัญญาให้ผูก — ใบที่ยังเปิดจึงเป็น "จองอยู่" ไม่ใช่ "รอผูกสัญญา" */
+export const statusText = (r: ReservationRow) => (r.status === "OPEN" && r.orgKind === "INTERNAL" ? "จองอยู่" : RESERVATION_STATUS_LABEL[r.status]);
 const link = "text-primary underline-offset-4 hover:underline";
 const outlineLg = buttonVariants({ variant: "outline", size: "lg" });
 
-export function ReservationCard({ row, customers, canEdit }: { row: ReservationRow; customers: Customers; canEdit: boolean }) {
+export function StatusBadge({ row }: { row: ReservationRow }) {
+  return <span className={cn("inline-flex h-6 shrink-0 items-center rounded-full border px-2.5 text-xs font-medium whitespace-nowrap", STATUS_TONE[row.status])}>{statusText(row)}</span>;
+}
+
+export function ReservationCard({ row, customers, canEdit, flat = false }: { row: ReservationRow; customers: Customers; canEdit: boolean; flat?: boolean }) {
   const [editing, setEditing] = useState(false);
   const editable = canEdit && row.status === "OPEN";
 
   return (
-    <article className="flex flex-col gap-3 rounded-card border border-border bg-card px-4 py-4 shadow-card">
+    <article className={cn("flex flex-col gap-3", !flat && "rounded-card border border-border bg-card px-4 py-4 shadow-card")}>
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
-          <h3 className="font-semibold break-words">{row.orgName}</h3>
+          <h3 className={cn("font-semibold break-words", flat && "text-lg")}>{row.orgName}</h3>
           <p className="text-sm text-ink-muted">{ORG_KIND_LABEL[row.orgKind]}</p>
         </div>
-        <span className={cn("inline-flex h-6 shrink-0 items-center rounded-full border px-2.5 text-xs font-medium whitespace-nowrap", STATUS_TONE[row.status])}>
-          {RESERVATION_STATUS_LABEL[row.status]}
-        </span>
+        <StatusBadge row={row} />
       </div>
       <p className="text-sm break-words">
         ผู้ขอ {row.requesterName}
@@ -47,26 +51,27 @@ export function ReservationCard({ row, customers, canEdit }: { row: ReservationR
           </Link>
         </p>
       )}
+      {editable && row.suggestions.length > 0 && (
+        <ul className="flex flex-col gap-2" aria-label="สัญญาที่รอระบุ core">
+          {row.suggestions.map((g) => (
+            <li key={g.href} className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-control border border-brand-gold/50 bg-brand-gold/10 px-3 py-2.5">
+              <p className="min-w-0 flex-1 basis-44 text-sm leading-relaxed">
+                แนะนำ: สัญญา <span className="font-semibold">{g.contractNo}</span> ของคู่สัญญานี้ รอระบุ <span className="font-semibold tabular-nums">{g.pending}</span> core
+              </p>
+              <Link href={g.href} className={cn(buttonVariants({ size: "lg" }), "shrink-0")}>
+                ผูกด้วย core {g.cores.join(", ")}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
       {row.items.length > 0 && (
-        <ul className="flex flex-col gap-1 border-t border-divider pt-3 text-sm">
+        <ul className="flex flex-col gap-1.5 border-t border-divider pt-3 text-sm">
           {row.items.map((it) => (
-            <li key={it.id} className="flex items-center justify-between gap-2">
-              <Link href={it.href} className={cn(link, "min-w-0 break-words")}>
+            <li key={it.id}>
+              <Link href={it.href} className={cn(link, "break-words")}>
                 {it.label}
               </Link>
-              {canEdit && it.open && (
-                <ConfirmDelete
-                  action={() => releaseReservationItem(row.id, it.id)}
-                  title="ปล่อยรายการนี้?"
-                  description={`${it.label} จะกลับเป็นว่าง — ประวัติยังอยู่ใน audit log`}
-                  trigger="ปล่อย"
-                  triggerLabel={`ปล่อย ${it.label}`}
-                  confirmLabel="ยืนยันปล่อย"
-                  pendingLabel="กำลังปล่อย…"
-                  dismissLabel="ปิด"
-                  triggerClassName={outlineLg}
-                />
-              )}
             </li>
           ))}
         </ul>
@@ -74,7 +79,7 @@ export function ReservationCard({ row, customers, canEdit }: { row: ReservationR
       {editable && (
         <div className="flex flex-wrap justify-end gap-2 border-t border-divider pt-3">
           <button type="button" onClick={() => setEditing(true)} className={outlineLg}>
-            แก้รายละเอียด
+            แก้ไข
           </button>
           <ConfirmDelete
             action={() => cancelReservation(row.id)}
@@ -84,17 +89,19 @@ export function ReservationCard({ row, customers, canEdit }: { row: ReservationR
             confirmLabel="ยืนยันยกเลิกการจอง"
             pendingLabel="กำลังยกเลิก…"
             dismissLabel="ไม่ยกเลิก"
-            triggerClassName={outlineLg}
+            triggerClassName={cn(outlineLg, "text-danger")}
           />
-          <SidePanel open={editing} onClose={() => setEditing(false)} eyebrow={row.orgName} title="แก้รายละเอียดการจอง">
-            <ReservationForm
-              action={updateReservation.bind(null, row.id)}
-              customers={customers}
-              initial={{ requesterName: row.requesterName, phone: row.phone, orgKind: row.orgKind, orgName: row.orgName, customerId: row.customerId, reason: row.reason }}
-              itemsText={row.items.map((i) => i.label).join(" · ")}
-              submitLabel="บันทึก"
-              onDone={() => setEditing(false)}
-            />
+          <SidePanel open={editing} onClose={() => setEditing(false)} eyebrow={row.orgName} title="แก้ไขการจอง">
+            {editing && (
+              <ReservationForm
+                action={updateReservation.bind(null, row.id)}
+                customers={customers}
+                initial={{ requesterName: row.requesterName, phone: row.phone, orgKind: row.orgKind, orgName: row.orgName, customerId: row.customerId, reason: row.reason }}
+                header={<ItemChecklist items={row.items.filter((i) => i.open)} />}
+                submitLabel="บันทึก"
+                onDone={() => setEditing(false)}
+              />
+            )}
           </SidePanel>
         </div>
       )}
@@ -102,8 +109,39 @@ export function ReservationCard({ row, customers, canEdit }: { row: ReservationR
   );
 }
 
-/** การจองที่ยังรอผูกสัญญา (หน้าสัญญา/เส้นทาง/อุปกรณ์) — title = คำนำหน้าหัวข้อ; ไม่มีแถว → ไม่แสดง */
-export function OpenReservationsSection({ rows, customers, canEdit, title = "จองรอผูกสัญญา" }: { rows: ReservationRow[]; customers: Customers; canEdit: boolean; title?: string }) {
+/** รายการที่ยังจองอยู่ — เอาติ๊กออก = ยกเลิกจองรายการนั้นตอนบันทึก (ส่งเป็น hidden "remove") */
+function ItemChecklist({ items }: { items: ReservationItem[] }) {
+  const [removed, setRemoved] = useState<string[]>([]);
+  if (!items.length) return null;
+  const toggle = (id: string) => setRemoved((r) => (r.includes(id) ? r.filter((x) => x !== id) : [...r, id]));
+  const all = removed.length === items.length;
+  return (
+    <fieldset className="flex flex-col gap-2">
+      <legend className="mb-1 text-sm font-medium">รายการที่จอง</legend>
+      <p className="text-sm text-ink-muted">เอาติ๊กออกเพื่อยกเลิกจองรายการนั้น (กลับเป็นว่างเมื่อกดบันทึก)</p>
+      {items.map((it) => (
+        <label
+          key={it.id}
+          className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-control border border-input bg-surface px-3.5 py-2 text-sm has-checked:border-brand-purple has-checked:bg-brand-purple-soft has-focus-visible:ring-2 has-focus-visible:ring-ring"
+        >
+          <input type="checkbox" checked={!removed.includes(it.id)} onChange={() => toggle(it.id)} className="size-4 shrink-0 accent-primary" />
+          <span className={cn("min-w-0 break-words", removed.includes(it.id) && "text-ink-muted line-through")}>{it.label}</span>
+        </label>
+      ))}
+      {removed.map((id) => (
+        <input key={id} type="hidden" name="remove" value={id} />
+      ))}
+      {all && (
+        <p role="status" className="rounded-control border border-danger/40 bg-danger/5 px-3 py-2 text-sm text-danger">
+          เอาออกทุกรายการ — บันทึกแล้วการจองนี้จะเป็น “ยกเลิก”
+        </p>
+      )}
+    </fieldset>
+  );
+}
+
+/** การจองที่ยังเปิด (หน้าเส้นทาง/อุปกรณ์) — ภายนอก = รอผูกสัญญา, ภายใน = จองอยู่ — title = คำนำหน้าหัวข้อ; ไม่มีแถว → ไม่แสดง */
+export function OpenReservationsSection({ rows, customers, canEdit, title = "การจองที่ยังเปิด" }: { rows: ReservationRow[]; customers: Customers; canEdit: boolean; title?: string }) {
   const open = rows.filter((r) => r.status === "OPEN");
   if (open.length === 0) return null;
   return (

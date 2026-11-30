@@ -96,7 +96,8 @@ export async function bindPortTx(tx: TX, deviceId: string, portNo: number, bind:
 }
 
 /** แก้ข้อมูลการจองที่ยังเปิด — core/port ที่ยังเปิดตามไปด้วย; รายการที่ผูกสัญญาแล้วไม่แตะ */
-export async function updateReservationTx(tx: TX, id: string, input: ReservationInput): Promise<Saved> {
+/** แก้รายละเอียดการจอง + ยกเลิกจองบางรายการ (remove = id แถว core/port) ใน tx เดียว — เอาออกครบทุกรายการ = การจองเป็น "ยกเลิก" */
+export async function updateReservationTx(tx: TX, id: string, input: ReservationInput, remove: string[] = []): Promise<Saved> {
   const r = await tx.reservation.findUnique({ where: { id }, select: { status: true } });
   if (!r) return MISSING_RESERVATION;
   if (r.status !== "OPEN") return NOT_OPEN;
@@ -108,6 +109,11 @@ export async function updateReservationTx(tx: TX, id: string, input: Reservation
   for (const c of cores) await tx.coreAssignment.update({ where: { id: c.id }, data: { statusReason: input.reason, usedBy: org.orgName } });
   const ports = await tx.bandwidthPort.findMany({ where: { reservationId: id, contractId: null }, select: { id: true } });
   for (const p of ports) await tx.bandwidthPort.update({ where: { id: p.id }, data: portOwnerOf({ ...input, orgName: org.orgName }) });
+  for (const itemId of remove) {
+    const r = await releaseItemTx(tx, id, itemId);
+    // ย้อนทั้ง tx (รวมรายละเอียดที่แก้) — ไม่บันทึกครึ่งเดียว
+    if ("message" in r) throw new ReservationConflict(r.message);
+  }
   return { ok: true };
 }
 

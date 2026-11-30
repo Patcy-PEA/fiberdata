@@ -117,7 +117,7 @@ export async function setCoreStatusTx(tx: TX, segmentId: string, coreNumber: num
   const row = await tx.coreAssignment.findFirst({ where: { segmentId, coreNumber }, select: { id: true, serviceLineItemId: true, reservationId: true } });
   if (row?.serviceLineItemId) return { message: `core ${coreNumber} ใช้งานตามสัญญาอยู่ — เปลี่ยนได้จากการแก้ไขสัญญา` };
   // core ของการจองเปลี่ยนที่นี่ไม่ได้ ไม่งั้น reservationId ค้างและการจองไม่ตามไป
-  if (row?.reservationId) return { message: `core ${coreNumber} ถูกจองอยู่ — ปล่อย core จากรายการจองก่อน (ไม่ใช่เปลี่ยนสถานะที่นี่)` };
+  if (row?.reservationId) return { message: `core ${coreNumber} ถูกจองอยู่ — ยกเลิกจอง core นี้ก่อน (ไม่ใช่เปลี่ยนสถานะที่นี่)` };
   if (row) await tx.coreAssignment.update({ where: { id: row.id }, data: d });
   else await tx.coreAssignment.create({ data: { segmentId, coreNumber, ...d } });
   return { ok: true };

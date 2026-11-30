@@ -190,6 +190,22 @@ describe.skipIf(!reachable)("reservations save (DB)", () => {
     });
   });
 
+  it("แก้ไขพร้อมเอาบางรายการออก: แก้รายละเอียด + คืน core ที่เอาออกใน tx เดียว; id ผิด → ย้อนทั้งหมด", async () => {
+    await rolledBack(async (tx) => {
+      const { core, reserve, status } = await setup(tx);
+      const id = await reserve([4, 5]);
+      const other = await reserve([7]);
+      const changed = { ...input, reason: "เหตุผลใหม่ (ตัวอย่าง)" };
+      expect(await updateReservationTx(tx, id, changed, [(await core(4)).id])).toEqual({ ok: true });
+      expect(await core(4)).toMatchObject({ status: "FREE", reservationId: null });
+      expect(await core(5)).toMatchObject({ status: "RESERVED", reservationId: id, statusReason: "เหตุผลใหม่ (ตัวอย่าง)" });
+      expect(await status(id)).toBe("OPEN");
+      // รายการของใบจองอื่น → throw (action ย้อน tx ทั้งก้อน)
+      await expect(updateReservationTx(tx, id, input, [(await core(7)).id])).rejects.toBeInstanceOf(ReservationConflict);
+      expect(await status(other)).toBe("OPEN");
+    });
+  });
+
   it("(e) ยกเลิกการจอง: ปล่อยครบ + CANCELLED", async () => {
     await rolledBack(async (tx) => {
       const { core, reserve, status } = await setup(tx);

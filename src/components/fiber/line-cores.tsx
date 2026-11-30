@@ -109,6 +109,9 @@ export function LineCoresPanel({ segmentId, lines, cells, canAssign }: { segment
   );
 }
 
+/** core ที่จองไว้และผูกสัญญาได้: "จอง" แบบเดิม (ไม่มีการจอง) หรือใบภายนอกที่ กบข. ยืนยันแล้ว (ใช้งาน ไม่มีสัญญา) — ตรงกับ isClaimableCore ฝั่ง server */
+const claimableHeld = (c: CoreCell) => !c.holder && ((c.status === "RESERVED" && !c.reservation) || (c.status === "IN_USE" && !!c.reservation));
+
 /** ฟอร์มเลือกเลข core ของรายการ 1 รายการ — ใช้ทั้งในหน้าเส้นทางและแผงในหน้าสัญญา */
 export function AssignForm({
   segmentId,
@@ -127,13 +130,13 @@ export function AssignForm({
   const [state, formAction, pending] = useActionState<FormState, FormData>(assignLineCores.bind(null, segmentId, line.lineItemId), {});
   const quota = line.numbers.length + line.pending;
   const [picked, setPicked] = useState<number[]>(() => {
-    const extra = (initialPick ?? []).filter((n) => !line.numbers.includes(n) && cells.some((c) => c.number === n && c.status === "RESERVED" && !c.holder));
+    const extra = (initialPick ?? []).filter((n) => !line.numbers.includes(n) && cells.some((c) => c.number === n && claimableHeld(c)));
     return [...line.numbers, ...extra].slice(0, quota).sort((a, b) => a - b);
   });
   const full = picked.length >= quota;
   // จองให้หน่วยงานอื่นแต่ผูกกับรายการนี้ — เตือนอย่างเดียว ไม่ห้าม (เช่น ชื่อสะกดต่างกัน)
   const otherOrgs = [
-    ...new Set(cells.flatMap((c) => (c.status === "RESERVED" && !c.holder && c.reservation && c.reservation.orgName !== line.companyName && picked.includes(c.number) ? [c.reservation.orgName] : []))),
+    ...new Set(cells.flatMap((c) => (claimableHeld(c) && c.reservation && c.reservation.orgName !== line.companyName && picked.includes(c.number) ? [c.reservation.orgName] : []))),
   ];
 
   useEffect(() => {
@@ -149,17 +152,22 @@ export function AssignForm({
       <div className={panelBody}>
         <FormMessage message={state.message ?? state.errors?.cores} />
         <p className="text-sm leading-relaxed text-ink-muted">
-          สัญญาใช้ <span className="font-semibold text-ink">{quota} core</span> ในเส้นทางนี้ — เลือกเลข core ที่ใช้งานจริง (เลือกได้เฉพาะ core ว่าง core ที่จองไว้ และ core เดิมของรายการนี้) ที่ยังไม่เลือกคงเป็น “รอระบุ”
+          สัญญาใช้ <span className="font-semibold text-ink">{quota} core</span> ในเส้นทางนี้ — เลือกเลข core ที่ใช้งานจริง (เลือกได้เฉพาะ core ว่าง core ที่ กบข. ยืนยันการจองแล้ว และ core เดิมของรายการนี้ — core ที่รอยืนยันเลือกไม่ได้) ที่ยังไม่เลือกคงเป็น “รอระบุ”
         </p>
         <ul className={coreGridCls} aria-label="เลือกเลข core">
           {cells.map((c) => {
             const own = c.holder?.lineItemId === line.lineItemId;
             const on = picked.includes(c.number);
-            // core ที่จองไว้ (ยังไม่ผูกสัญญา) ผูกกับรายการนี้ได้ — การจองเป็น "ผูกแล้ว"
-            const held = c.status === "RESERVED" && !c.holder;
+            // core ที่จองไว้ซึ่งผูกได้ (จองแบบเดิม / ใบที่ยืนยันแล้ว) — การจองเป็น "ผูกแล้ว"; รอยืนยันเลือกไม่ได้
+            const held = claimableHeld(c);
+            const waiting = c.status === "RESERVED" && !!c.reservation;
             const selectable = own || held || (c.status === "FREE" && !c.holder);
             const disabled = !selectable || (!on && full);
-            const label = held ? `core ${c.number} — จอง${c.reservation ? `: ${c.reservation.orgName}` : ""}` : `core ${c.number}${selectable ? "" : ` — ${CORE_STATUS_LABEL[c.status]} เลือกไม่ได้`}`;
+            const label = held
+              ? `core ${c.number} — จอง${c.reservation ? `: ${c.reservation.orgName}` : ""}`
+              : waiting
+                ? `core ${c.number} — รอ กบข. ยืนยัน เลือกไม่ได้`
+                : `core ${c.number}${selectable ? "" : ` — ${CORE_STATUS_LABEL[c.status]} เลือกไม่ได้`}`;
             return (
               <li key={c.number}>
                 <button

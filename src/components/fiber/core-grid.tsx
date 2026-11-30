@@ -25,8 +25,13 @@ export const coreCellCls = "flex aspect-square min-h-11 w-full items-center just
 
 type Customers = { id: string; companyName: string }[];
 
+/** core ที่ใบจองถืออยู่โดยยังไม่มีสัญญา (รอยืนยัน = จอง, ยืนยันแล้ว = ใช้งาน) */
+const heldOf = (c: CoreCell) => (c.reservation && !c.holder && (c.status === "RESERVED" || c.status === "IN_USE") ? c.reservation : null);
+/** core ของใบที่ยังรอ กบข. ยืนยัน */
+const isPending = (c: CoreCell) => c.status === "RESERVED" && !!c.reservation;
+
 const cellLabel = (c: CoreCell) =>
-  `core ${c.number} — ${CORE_STATUS_LABEL[c.status]}${c.holder ? ` · ${c.holder.companyName} (${c.holder.contractNo})` : c.usedBy ? ` · ${c.usedBy}` : ""}`;
+  `core ${c.number} — ${CORE_STATUS_LABEL[c.status]}${c.holder ? ` · ${c.holder.companyName} (${c.holder.contractNo})` : c.usedBy ? ` · ${c.usedBy}` : ""}${isPending(c) ? " · รอ กบข. ยืนยัน" : ""}`;
 
 /** core ว่างที่ไม่ผูกสัญญา — จองได้ / ย้ายการจองไปได้ */
 const isFree = (c: CoreCell) => c.status === "FREE" && !c.holder;
@@ -208,8 +213,9 @@ function CorePanel({
   onDone: () => void;
 }) {
   const [state, formAction, pending] = useActionState<FormState, FormData>(setCoreStatus.bind(null, segmentId, cell.number), {});
-  // core ที่ถูกจองอยู่ — เปลี่ยนสถานะที่นี่ไม่ได้ (server ก็ปฏิเสธ) ย้าย/ปล่อยจากการจองแทน
-  const held = cell.status === "RESERVED" ? cell.reservation : null;
+  // core ที่ใบจองถืออยู่ (รอยืนยัน/ยืนยันแล้วไม่มีสัญญา) — เปลี่ยนสถานะที่นี่ไม่ได้ (server ก็ปฏิเสธ) จัดการผ่านการจองแทน
+  const held = heldOf(cell);
+  const waiting = isPending(cell);
   const editable = canSetStatus && !cell.holder && !held;
   // จอง = ตัวเลือกหนึ่งของ "กำหนดสถานะ" (เฉพาะ core ว่างที่ไม่ผูกสัญญา)
   const reservable = canReserve && isFree(cell);
@@ -299,8 +305,11 @@ function CorePanel({
     return (
       <>
         <div className={panelBody}>
+          <p className="rounded-control bg-brand-purple-soft px-4 py-3 text-sm leading-relaxed text-ink-muted">
+            {waiting ? "รอ กบข./กดส. ยืนยันการจอง — ยืนยันหรือไม่รับได้จากปุ่ม “การจอง”" : "กบข./กดส. ยืนยันแล้ว — core นี้ใช้งานอยู่ รอ กบท. ผูกสัญญา"}
+          </p>
           {info}
-          {canReserve && <MoveReserved segmentId={segmentId} from={cell.number} cells={cells} onDone={onDone} />}
+          {canReserve && waiting && <MoveReserved segmentId={segmentId} from={cell.number} cells={cells} onDone={onDone} />}
         </div>
         <div className={panelFooter}>
           <SheetClose className={buttonVariants({ variant: "outline", size: "lg" })}>ปิด</SheetClose>

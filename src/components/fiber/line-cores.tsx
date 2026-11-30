@@ -9,6 +9,7 @@ import { FormMessage } from "@/components/customers/form-bits";
 import { buttonVariants } from "@/components/ui/button";
 import { SheetClose } from "@/components/ui/sheet";
 import { CORE_STATUS_LABEL } from "@/lib/fiber/labels";
+import { isOwnHold } from "@/lib/fiber/match";
 import type { CoreCell, LineCores } from "@/lib/fiber/load";
 import { cn } from "@/lib/utils";
 import { coreCellCls, coreGridCls } from "./core-grid";
@@ -134,6 +135,7 @@ export function AssignForm({
     return [...line.numbers, ...extra].slice(0, quota).sort((a, b) => a - b);
   });
   const full = picked.length >= quota;
+  const ownCount = cells.filter((c) => claimableHeld(c) && isOwnHold(c, line.companyName)).length;
   // จองให้หน่วยงานอื่นแต่ผูกกับรายการนี้ — เตือนอย่างเดียว ไม่ห้าม (เช่น ชื่อสะกดต่างกัน)
   const otherOrgs = [
     ...new Set(cells.flatMap((c) => (claimableHeld(c) && c.reservation && c.reservation.orgName !== line.companyName && picked.includes(c.number) ? [c.reservation.orgName] : []))),
@@ -163,8 +165,9 @@ export function AssignForm({
             const waiting = c.status === "RESERVED" && !!c.reservation;
             const selectable = own || held || (c.status === "FREE" && !c.holder);
             const disabled = !selectable || (!on && full);
+            const ownHold = held && isOwnHold(c, line.companyName);
             const label = held
-              ? `core ${c.number} — จอง${c.reservation ? `: ${c.reservation.orgName}` : ""}`
+              ? `core ${c.number} — จอง${c.reservation ? `: ${c.reservation.orgName}` : ""}${ownHold ? " — ของคู่สัญญานี้" : ""}`
               : waiting
                 ? `core ${c.number} — รอ กบข. ยืนยัน เลือกไม่ได้`
                 : `core ${c.number}${selectable ? "" : ` — ${CORE_STATUS_LABEL[c.status]} เลือกไม่ได้`}`;
@@ -179,18 +182,25 @@ export function AssignForm({
                   title={held ? label : undefined}
                   className={cn(
                     coreCellCls,
-                    "outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+                    "relative outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
                     on ? CORE_CELL.IN_USE : selectable ? cn(held ? CORE_CELL.RESERVED : CORE_CELL.FREE, !full && "hover:border-brand-purple") : cn(CORE_CELL[c.status], "opacity-45"),
                     disabled && selectable && "opacity-45",
                     disabled && "cursor-not-allowed",
                   )}
                 >
                   {c.number}
+                  {ownHold && <span aria-hidden="true" className="absolute top-1 right-1 size-2 rounded-full bg-brand-gold" />}
                 </button>
               </li>
             );
           })}
         </ul>
+        {ownCount > 0 && (
+          <p className="flex items-center gap-2 text-sm text-ink-muted">
+            <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-brand-gold" />
+            core ที่จอง/ใช้อยู่ของ {line.companyName}
+          </p>
+        )}
         <p className="text-sm tabular-nums" aria-live="polite">
           เลือกแล้ว <span className="font-semibold text-primary">{picked.length}</span> / {quota} core
           {picked.length > 0 && <span className="text-ink-muted"> · core {picked.join(", ")}</span>}

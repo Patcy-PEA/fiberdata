@@ -26,6 +26,14 @@ export type ReservationInput = {
   reason: string;
 };
 
+/** เหตุผลที่ กบข. ไม่รับการจอง (บังคับ ≤ 500 ตัวอักษร) */
+export function parseDecisionNote(src: Source): { ok: true; note: string } | { ok: false; errors: FieldErrors } {
+  const note = textBlock(src, "note");
+  if (!note) return { ok: false, errors: { note: "ระบุเหตุผลที่ไม่รับ" } };
+  if (note.length > 500) return { ok: false, errors: { note: "เหตุผลยาวเกิน 500 ตัวอักษร" } };
+  return { ok: true, note };
+}
+
 export function parseReservation(src: Source): Parsed<ReservationInput> {
   const errors: FieldErrors = {};
   const requesterName = text(src, "requesterName");

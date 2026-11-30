@@ -5,11 +5,11 @@ import "dotenv/config";
 import { afterAll, describe, expect, it } from "vitest";
 import { auditedTransaction } from "@/lib/audit";
 import { db, type TX } from "@/lib/db";
-import { createSegmentTx } from "@/lib/fiber/save";
+import { createSegmentTx, setCoreStatusTx } from "@/lib/fiber/save";
 import type { SegmentInput } from "@/lib/fiber/validate";
 import { clearPortTx, movePortTx, setPortTx } from "@/lib/bandwidth/save";
 import { deleteContractsTx } from "@/lib/contracts/delete";
-import { ReservationConflict, attachReservationFileTx, bindPortTx, deleteReservationFileTx, updateReservationFileTx, cancelReservationTx, createCoreReservationTx, createPortReservationTx, moveReservedCoreTx, releaseItemTx, reservationIdsOfCoresTx, reservationIdsOfPortsTx, syncReservationsTx, updateReservationTx } from "./save";
+import { ReservationConflict, attachReservationFileTx, bindPortTx, confirmReservationTx, rejectReservationTx, deleteReservationFileTx, updateReservationFileTx, cancelReservationTx, createCoreReservationTx, createPortReservationTx, moveReservedCoreTx, releaseItemTx, reservationIdsOfCoresTx, reservationIdsOfPortsTx, syncReservationsTx, updateReservationTx } from "./save";
 import type { ReservationInput } from "./validate";
 
 class Rollback extends Error {}
@@ -394,6 +394,8 @@ describe.skipIf(!reachable)("reservations save (DB)", () => {
     await rolledBack(async (tx) => {
       const f = await portSetup(tx);
       const id = await f.reserve([3, 4]);
+      await tx.reservation.update({ where: { id }, data: { orgKind: "EXTERNAL" } });
+      expect(await confirmReservationTx(tx, id, "test-tech")).toEqual({ ok: true });
       expect(await bindPortTx(tx, f.dev, 5, line(f), "test-kbt")).toEqual({ message: "port นี้ไม่ได้จองไว้" });
       const other = await tx.bandwidthRoute.create({ data: { origin: "เส้นทางอื่น (ทดสอบจอง)", originSiteId: f.site.id }, select: { id: true } });
       expect(await bindPortTx(tx, f.dev, 3, { ...line(f), routeId: other.id }, "test-kbt")).toHaveProperty("errors.contractId");
@@ -406,7 +408,7 @@ describe.skipIf(!reachable)("reservations save (DB)", () => {
 
       expect(await bindPortTx(tx, f.dev, 3, line(f), "test-tech")).toEqual({ ok: true });
       expect(await f.port(3)).toMatchObject({ ownerType: "CUSTOMER", ownerCustomerId: f.customer.id, ownerName: null, contractId: f.contract.id, routeId: f.route.id, lineOrigin: null, lineDestination: null, reservationId: id, updatedBy: "test-tech" });
-      expect(await tx.reservation.findUniqueOrThrow({ where: { id } })).toMatchObject({ status: "OPEN", contractId: f.contract.id });
+      expect(await tx.reservation.findUniqueOrThrow({ where: { id } })).toMatchObject({ status: "CONFIRMED", contractId: f.contract.id });
       expect(await bindPortTx(tx, f.dev, 3, line(f), "test-kbt")).toEqual({ message: "port นี้ไม่ได้จองไว้" });
 
       expect(await bindPortTx(tx, f.dev, 4, line(f), "test-kbt")).toEqual({ ok: true });
@@ -426,15 +428,17 @@ describe.skipIf(!reachable)("reservations save (DB)", () => {
     });
   });
 
-  it("ลบสัญญา: port ที่จองแล้วผูกสัญญาถูกตัดสัญญา → นับเป็นเปิดอีกครั้ง การจอง OPEN + contractId ว่าง", async () => {
+  it("ลบสัญญา: port ที่จองแล้วผูกสัญญาถูกตัดสัญญา → ใบกลับเป็นยืนยันแล้วรอผูก (CONFIRMED) + contractId ว่าง", async () => {
     await rolledBack(async (tx) => {
       const f = await portSetup(tx);
       const id = await f.reserve([3]);
+      await tx.reservation.update({ where: { id }, data: { orgKind: "EXTERNAL" } });
+      expect(await confirmReservationTx(tx, id, "test-tech")).toEqual({ ok: true });
       await bindPortTx(tx, f.dev, 3, line(f), "test-kbt");
       expect(await f.status(id)).toBe("LINKED");
       await deleteContractsTx(tx, [f.contract.id]);
       expect(await f.port(3)).toMatchObject({ reservationId: id, contractId: null });
-      expect(await tx.reservation.findUniqueOrThrow({ where: { id } })).toMatchObject({ status: "OPEN", contractId: null });
+      expect(await tx.reservation.findUniqueOrThrow({ where: { id } })).toMatchObject({ status: "CONFIRMED", contractId: null });
     });
   });
 
@@ -442,11 +446,147 @@ describe.skipIf(!reachable)("reservations save (DB)", () => {
     await rolledBack(async (tx) => {
       const f = await portSetup(tx);
       const id = await f.reserve([3]);
+      await tx.reservation.update({ where: { id }, data: { orgKind: "EXTERNAL" } });
+      expect(await confirmReservationTx(tx, id, "test-tech")).toEqual({ ok: true });
       await bindPortTx(tx, f.dev, 3, line(f), "test-kbt");
       await deleteContractsTx(tx, [f.contract.id], f.customer.id);
       expect(await tx.bandwidthPort.count({ where: { deviceId: f.dev } })).toBe(0);
       expect(await tx.reservation.findUniqueOrThrow({ where: { id } })).toMatchObject({ status: "LINKED", contractId: null });
       expect(await reservationIdsOfPortsTx(tx, { deviceId: f.dev })).toEqual([]);
+    });
+  });
+  // ───────── การยืนยันโดย กบข. (Task 2) ─────────
+  const ext = (customerId: string | null = null): ReservationInput => ({ ...input, orgKind: "EXTERNAL", orgName: "บริษัท ตัวอย่างยืนยัน จำกัด", customerId });
+  async function reserveAs(tx: TX, segmentId: string, numbers: number[], i: ReservationInput) {
+    const res = await createCoreReservationTx(tx, segmentId, numbers, i, "test-kbt");
+    if (!("ok" in res)) throw new Error("จองไม่สำเร็จ");
+    return res.id;
+  }
+  const rsv = (tx: TX, id: string) => tx.reservation.findUniqueOrThrow({ where: { id } });
+
+  it("ยืนยันใบภายนอก: core เป็นใช้งานไม่มีสัญญา คงการจอง/ชื่อหน่วยงาน/เหตุผล ใบ CONFIRMED", async () => {
+    await rolledBack(async (tx) => {
+      const { segmentId, core } = await setup(tx);
+      const id = await reserveAs(tx, segmentId, [3, 4], ext());
+      expect(await confirmReservationTx(tx, id, "test-tech")).toEqual({ ok: true });
+      for (const n of [3, 4])
+        expect(await core(n)).toMatchObject({ status: "IN_USE", serviceLineItemId: null, reservationId: id, usedBy: "บริษัท ตัวอย่างยืนยัน จำกัด", statusReason: input.reason });
+      expect(await rsv(tx, id)).toMatchObject({ status: "CONFIRMED", confirmedBy: "test-tech", confirmedAt: expect.any(Date) });
+    });
+  });
+
+  it("ยืนยันใบภายใน: core เป็น กฟภ.ใช้เอง ล้างการจอง ใบ CONFIRMED และ กบท. ตั้งสถานะต่อได้", async () => {
+    await rolledBack(async (tx) => {
+      const { segmentId, core, reserve } = await setup(tx);
+      const id = await reserve([5]);
+      expect(await confirmReservationTx(tx, id, "test-tech")).toEqual({ ok: true });
+      expect(await core(5)).toMatchObject({ status: "PEA_INTERNAL", reservationId: null, usedBy: input.orgName, statusReason: input.reason });
+      expect(await rsv(tx, id)).toMatchObject({ status: "CONFIRMED" });
+      expect(await setCoreStatusTx(tx, segmentId, 5, { status: "FREE", statusReason: null, usedBy: null })).toEqual({ ok: true });
+      expect(await rsv(tx, id)).toMatchObject({ status: "CONFIRMED" });
+    });
+  });
+
+  it("ยืนยันซ้ำ / ยืนยันใบที่ยกเลิกแล้ว → ข้อความ ไม่เปลี่ยนอะไร", async () => {
+    await rolledBack(async (tx) => {
+      const { segmentId, core, reserve } = await setup(tx);
+      const id = await reserveAs(tx, segmentId, [3], ext());
+      expect(await confirmReservationTx(tx, id, "test-tech")).toEqual({ ok: true });
+      expect(await confirmReservationTx(tx, id, "test-tech")).toMatchObject({ message: expect.any(String) });
+      expect(await core(3)).toMatchObject({ status: "IN_USE", reservationId: id });
+      const gone = await reserve([6]);
+      expect(await cancelReservationTx(tx, gone)).toEqual({ ok: true });
+      expect(await confirmReservationTx(tx, gone, "test-tech")).toMatchObject({ message: expect.any(String) });
+      expect(await rsv(tx, gone)).toMatchObject({ status: "CANCELLED", confirmedAt: null });
+    });
+  });
+
+  it("race: core ของใบถูกปล่อยไประหว่างยืนยัน → ReservationConflict ใบยังรอยืนยัน", async () => {
+    await rolledBack(async (tx) => {
+      const { segmentId, core } = await setup(tx);
+      const id = await reserveAs(tx, segmentId, [7, 8], ext());
+      const snapshot = await tx.coreAssignment.findMany({ where: { reservationId: id }, select: { id: true } });
+      expect(await releaseItemTx(tx, id, (await core(8)).id)).toEqual({ ok: true });
+      const stale = staleTx(tx, "coreAssignment", "findMany", async () => snapshot);
+      const err = await inSavepoint(tx, () => confirmReservationTx(stale, id, "test-tech"));
+      expect(err).toBeInstanceOf(ReservationConflict);
+      expect(await core(7)).toMatchObject({ status: "RESERVED", reservationId: id });
+      expect(await rsv(tx, id)).toMatchObject({ status: "OPEN", confirmedAt: null });
+    });
+  });
+
+  it("ไม่รับ: คืน core เป็นว่าง เก็บเหตุผล ใบ CANCELLED; เหตุผลว่าง/ใบยืนยันแล้ว → ปฏิเสธ", async () => {
+    await rolledBack(async (tx) => {
+      const { segmentId, core, reserve } = await setup(tx);
+      const id = await reserve([2, 3]);
+      expect(await rejectReservationTx(tx, id, "   ")).toMatchObject({ message: expect.any(String) });
+      expect(await core(2)).toMatchObject({ status: "RESERVED", reservationId: id });
+      expect(await rejectReservationTx(tx, id, "core ชำรุด (ตัวอย่าง)")).toEqual({ ok: true });
+      for (const n of [2, 3]) expect(await core(n)).toMatchObject({ status: "FREE", reservationId: null, usedBy: null, statusReason: null });
+      expect(await rsv(tx, id)).toMatchObject({ status: "CANCELLED", decisionNote: "core ชำรุด (ตัวอย่าง)" });
+      const done = await reserveAs(tx, segmentId, [9], ext());
+      expect(await confirmReservationTx(tx, done, "test-tech")).toEqual({ ok: true });
+      expect(await rejectReservationTx(tx, done, "ไม่ใช้แล้ว")).toMatchObject({ message: expect.any(String) });
+      expect(await core(9)).toMatchObject({ status: "IN_USE", reservationId: done });
+    });
+  });
+
+  it("ยกเลิกใบภายนอกที่ยืนยันแล้วซึ่งบางแกนผูกสัญญาไปแล้ว → คืนเฉพาะที่ไม่ผูก ใบ LINKED", async () => {
+    await rolledBack(async (tx) => {
+      const { segmentId, core } = await setup(tx);
+      const id = await reserveAs(tx, segmentId, [4, 5, 6], ext());
+      expect(await confirmReservationTx(tx, id, "test-tech")).toEqual({ ok: true });
+      const customer = await tx.customer.create({ data: { companyName: "บริษัท ตัวอย่างผูกบางส่วน จำกัด" } });
+      const contract = await tx.contract.create({ data: { contractNo: `ทดสอบ-RSV-CONF-${Date.now()}`, customerId: customer.id } });
+      const rev = await tx.contractRevision.create({ data: { contractId: contract.id, revisionNo: 0, revisionType: "ORIGINAL" } });
+      const phase = await tx.revisionPhase.create({ data: { revisionId: rev.id, phaseNo: 1, monthlyTotal: "1000" } });
+      const line = await tx.serviceLineItem.create({
+        data: { phaseId: phase.id, lineNo: 1, serviceType: "DARK_FIBER", fiberSegmentId: segmentId, origin: "จุดทดสอบ", quantity: "1", quantityUnit: "CORE", monthlyAmount: "1000" },
+      });
+      await tx.coreAssignment.update({ where: { id: (await core(4)).id }, data: { serviceLineItemId: line.id, statusReason: null, usedBy: null } });
+      expect(await cancelReservationTx(tx, id)).toEqual({ ok: true });
+      expect(await core(4)).toMatchObject({ status: "IN_USE", serviceLineItemId: line.id, reservationId: id });
+      for (const n of [5, 6]) expect(await core(n)).toMatchObject({ status: "FREE", reservationId: null });
+      expect(await rsv(tx, id)).toMatchObject({ status: "LINKED", contractId: contract.id });
+    });
+  });
+
+  it("ใบยืนยันแล้ว: แก้ไข/ยกเลิกจองบางแกนได้ แต่ย้ายเลขไม่ได้", async () => {
+    await rolledBack(async (tx) => {
+      const { segmentId, core } = await setup(tx);
+      const id = await reserveAs(tx, segmentId, [10, 11], ext());
+      expect(await confirmReservationTx(tx, id, "test-tech")).toEqual({ ok: true });
+      expect(await moveReservedCoreTx(tx, segmentId, 10, 1)).toMatchObject({ message: "ย้ายเลขได้เฉพาะการจองที่รอยืนยัน" });
+      expect(await updateReservationTx(tx, id, { ...ext(), reason: "เหตุผลใหม่ (ตัวอย่าง)" }, [(await core(11)).id])).toEqual({ ok: true });
+      expect(await core(10)).toMatchObject({ status: "IN_USE", reservationId: id, statusReason: "เหตุผลใหม่ (ตัวอย่าง)" });
+      expect(await core(11)).toMatchObject({ status: "FREE", reservationId: null });
+      expect(await rsv(tx, id)).toMatchObject({ status: "CONFIRMED" });
+    });
+  });
+
+  it("port: ยืนยันภายนอกคงแถว / ยืนยันภายในล้างการจอง / ผูกใบที่ยังไม่ยืนยันไม่ได้ / ไม่รับลบแถว", async () => {
+    await rolledBack(async (tx) => {
+      const site = await tx.site.create({ data: { name: "สฟฟ.ทดสอบยืนยัน (ตัวอย่าง)", nameKey: `test-rsv-conf-${Date.now()}` } });
+      const dev = await tx.bandwidthDevice.create({ data: { siteId: site.id, kind: "ROUTER", name: "อุปกรณ์ทดสอบยืนยัน (ตัวอย่าง)", portCount: 8, createdBy: "test-kbt" }, select: { id: true } });
+      const port = (n: number) => tx.bandwidthPort.findUnique({ where: { deviceId_portNo: { deviceId: dev.id, portNo: n } } });
+      const mk = async (n: number[], i: ReservationInput) => {
+        const r = await createPortReservationTx(tx, dev.id, n, i, "test-kbt");
+        if (!("ok" in r)) throw new Error("จอง port ไม่สำเร็จ");
+        return r.id;
+      };
+      const a = await mk([1], ext());
+      expect(await bindPortTx(tx, dev.id, 1, { routeId: "ไม่มีจริง", contractId: "ไม่มีจริง" }, "test-kbt")).toMatchObject({ message: "การจองนี้ยังไม่ได้รับการยืนยันจาก กบข." });
+      expect(await confirmReservationTx(tx, a, "test-tech")).toEqual({ ok: true });
+      expect(await port(1)).toMatchObject({ reservationId: a, contractId: null, ownerType: "OTHER" });
+      expect(await rsv(tx, a)).toMatchObject({ status: "CONFIRMED" });
+      const b = await mk([2], input);
+      expect(await confirmReservationTx(tx, b, "test-tech")).toEqual({ ok: true });
+      expect(await port(2)).toMatchObject({ reservationId: null, ownerType: "PEA" });
+      expect(await rsv(tx, b)).toMatchObject({ status: "CONFIRMED" });
+      const c = await mk([3], ext());
+      expect(await rejectReservationTx(tx, c, "port เสีย (ตัวอย่าง)")).toEqual({ ok: true });
+      expect(await port(3)).toBeNull();
+      expect(await rsv(tx, c)).toMatchObject({ status: "CANCELLED", decisionNote: "port เสีย (ตัวอย่าง)" });
     });
   });
 });

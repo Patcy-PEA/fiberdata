@@ -3,7 +3,7 @@ import type { TX } from "@/lib/db";
 import type { Saved } from "@/lib/fiber/save";
 import type { FieldErrors } from "@/lib/fiber/validate";
 import { deviceAtRouteEndError, portErrors } from "@/lib/bandwidth/port-check";
-import { planReserveCores, planReservePorts, portOwnerOf, reservationStatus } from "./compute";
+import { isHeldCore, planReserveCores, planReservePorts, portOwnerOf, reservationStatus } from "./compute";
 import type { PendingUpload } from "@/lib/documents/save";
 import type { ReservationInput } from "./validate";
 
@@ -82,8 +82,9 @@ export async function createPortReservationTx(tx: TX, deviceId: string, numbers:
 
 /** ผูก port ที่จองไว้กับเส้นทางของสัญญา — contractId ต้องมีรายการ Bandwidth ที่ชี้เส้นทางนั้น; อุปกรณ์ต้องอยู่ที่ปลายเส้นทาง; เจ้าของเป็นคู่สัญญา; การจองคำนวณสถานะใหม่ */
 export async function bindPortTx(tx: TX, deviceId: string, portNo: number, bind: { routeId: string; contractId: string }, actor: string): Promise<Saved> {
-  const p = await tx.bandwidthPort.findUnique({ where: { deviceId_portNo: { deviceId, portNo } }, select: { id: true, reservationId: true, contractId: true } });
+  const p = await tx.bandwidthPort.findUnique({ where: { deviceId_portNo: { deviceId, portNo } }, select: { id: true, reservationId: true, contractId: true, reservation: { select: { confirmedAt: true } } } });
   if (!p?.reservationId || p.contractId) return { message: "port นี้ไม่ได้จองไว้" };
+  if (!p.reservation?.confirmedAt) return { message: "การจองนี้ยังไม่ได้รับการยืนยันจาก กบข." };
   const end = await deviceAtRouteEndError(tx, bind.routeId, deviceId);
   if (end) return { errors: { deviceId: end } };
   const k = await tx.contract.findUnique({ where: { id: bind.contractId }, select: { customerId: true } });
@@ -101,12 +102,12 @@ export async function bindPortTx(tx: TX, deviceId: string, portNo: number, bind:
 export async function updateReservationTx(tx: TX, id: string, input: ReservationInput, remove: string[] = []): Promise<Saved> {
   const r = await tx.reservation.findUnique({ where: { id }, select: { status: true } });
   if (!r) return MISSING_RESERVATION;
-  if (r.status !== "OPEN") return NOT_OPEN;
+  if (r.status !== "OPEN" && r.status !== "CONFIRMED") return NOT_OPEN;
   const org = await resolveOrgName(tx, input);
   if ("errors" in org) return org;
 
   await tx.reservation.update({ where: { id }, data: reservationData(input, org.orgName) });
-  const cores = await tx.coreAssignment.findMany({ where: { reservationId: id, status: "RESERVED" }, select: { id: true } });
+  const cores = await tx.coreAssignment.findMany({ where: { reservationId: id, serviceLineItemId: null, status: { in: ["RESERVED", "IN_USE"] } }, select: { id: true } });
   for (const c of cores) await tx.coreAssignment.update({ where: { id: c.id }, data: { statusReason: input.reason, usedBy: org.orgName } });
   const ports = await tx.bandwidthPort.findMany({ where: { reservationId: id, contractId: null }, select: { id: true } });
   for (const p of ports) await tx.bandwidthPort.update({ where: { id: p.id }, data: portOwnerOf({ ...input, orgName: org.orgName }) });
@@ -121,8 +122,7 @@ export async function updateReservationTx(tx: TX, id: string, input: Reservation
 /** ปล่อยรายการที่ยังเปิดทั้งหมดของการจอง (ที่ผูกสัญญาแล้วคงไว้) */
 export async function cancelReservationTx(tx: TX, id: string): Promise<Saved> {
   if (!(await tx.reservation.findUnique({ where: { id }, select: { id: true } }))) return MISSING_RESERVATION;
-  for (const c of await tx.coreAssignment.findMany({ where: { reservationId: id, status: "RESERVED" }, select: { id: true } }))
-    await tx.coreAssignment.update({ where: { id: c.id }, data: FREED_CORE });
+  for (const c of await tx.coreAssignment.findMany({ where: { reservationId: id, serviceLineItemId: null, status: { in: ["RESERVED", "IN_USE"] } }, select: { id: true } })) await tx.coreAssignment.update({ where: { id: c.id }, data: FREED_CORE });
   for (const p of await tx.bandwidthPort.findMany({ where: { reservationId: id, contractId: null }, select: { id: true } })) await tx.bandwidthPort.delete({ where: { id: p.id } });
   await syncReservationsTx(tx, [id]);
   return { ok: true };
@@ -130,7 +130,7 @@ export async function cancelReservationTx(tx: TX, id: string): Promise<Saved> {
 
 /** ปล่อย core หรือ port 1 รายการของการจอง (itemId = id ของแถว) — เฉพาะที่ยังเปิด */
 export async function releaseItemTx(tx: TX, reservationId: string, itemId: string): Promise<Saved> {
-  const core = await tx.coreAssignment.findFirst({ where: { id: itemId, reservationId, status: "RESERVED" }, select: { id: true } });
+  const core = await tx.coreAssignment.findFirst({ where: { id: itemId, reservationId, serviceLineItemId: null, status: { in: ["RESERVED", "IN_USE"] } }, select: { id: true } });
   const port = core ? null : await tx.bandwidthPort.findFirst({ where: { id: itemId, reservationId, contractId: null }, select: { id: true } });
   if (core) await tx.coreAssignment.update({ where: { id: core.id }, data: FREED_CORE });
   else if (port) await tx.bandwidthPort.delete({ where: { id: port.id } });
@@ -145,6 +145,7 @@ export async function moveReservedCoreTx(tx: TX, segmentId: string, from: number
   if (!seg) return MISSING_SEGMENT;
   if (!Number.isInteger(to) || to < 1 || to > seg.totalCores) return { message: `เส้นทางนี้มี core 1–${seg.totalCores}` };
   const src = await tx.coreAssignment.findFirst({ where: { segmentId, coreNumber: from }, select: { id: true, status: true, reservationId: true, statusReason: true, usedBy: true } });
+  if (src?.status === "IN_USE" && src.reservationId) return { message: "ย้ายเลขได้เฉพาะการจองที่รอยืนยัน" };
   if (src?.status !== "RESERVED" || !src.reservationId) return { message: `core ${from} ไม่ได้ถูกจองไว้` };
   const dst = await tx.coreAssignment.findFirst({ where: { segmentId, coreNumber: to }, select: { id: true, status: true, serviceLineItemId: true, reservationId: true } });
   if (!dst || dst.status !== "FREE" || dst.serviceLineItemId || dst.reservationId) return { message: `core ${to} ไม่ว่าง` };
@@ -160,6 +161,44 @@ export async function moveReservedCoreTx(tx: TX, segmentId: string, from: number
  * คำนวณสถานะการจองใหม่จากรายการที่ผูกอยู่ — open (core จอง + port ยังไม่ผูกสัญญา) / bound (core ใช้งาน + port ผูกสัญญาแล้ว)
  * contractId = สัญญาของรายการที่ผูก; เขียนเมื่อค่าเปลี่ยนเท่านั้น
  */
+const NOT_PENDING = { message: "การจองนี้ไม่ได้รอยืนยันแล้ว (ยืนยัน/ยกเลิก/ผูกสัญญาไปแล้ว)" } as const;
+
+/**
+ * กบข./กดส. ยืนยันการจอง (ทั้งใบ) — ภายนอก: core จอง → ใช้งาน (ไม่มีสัญญา คงการจอง) port คงไว้;
+ * ภายใน: core → กฟภ.ใช้เอง และล้าง reservationId ทั้ง core/port (กลายเป็นรายการปกติ)
+ * core ที่อ่านได้ต้องยังเป็น "จอง" ของใบนี้ตอนเขียน ไม่งั้นโยน ReservationConflict ย้อนทั้ง tx
+ */
+export async function confirmReservationTx(tx: TX, id: string, actor: string): Promise<Saved> {
+  const r = await tx.reservation.findUnique({ where: { id }, select: { status: true, confirmedAt: true, orgKind: true } });
+  if (!r) return MISSING_RESERVATION;
+  if (r.status !== "OPEN" || r.confirmedAt) return NOT_PENDING;
+  const ids = (await tx.coreAssignment.findMany({ where: { reservationId: id, status: "RESERVED" }, select: { id: true } })).map((c) => c.id);
+  const internal = r.orgKind === "INTERNAL";
+  const moved = await tx.coreAssignment.updateMany({
+    where: { id: { in: ids }, reservationId: id, status: "RESERVED" },
+    data: internal ? { status: "PEA_INTERNAL", reservationId: null } : { status: "IN_USE" },
+  });
+  if (moved.count !== ids.length) throw new ReservationConflict("core ของการจองนี้ถูกเปลี่ยนไประหว่างยืนยัน — โหลดหน้าใหม่แล้วลองอีกครั้ง");
+  if (internal) await tx.bandwidthPort.updateMany({ where: { reservationId: id, contractId: null }, data: { reservationId: null } });
+  await tx.reservation.update({ where: { id }, data: { confirmedAt: new Date(), confirmedBy: actor } });
+  await syncReservationsTx(tx, [id]);
+  return { ok: true };
+}
+
+/** กบข./กดส. ไม่รับการจองที่ยังรอยืนยัน — คืน core/port ทั้งใบ เก็บเหตุผล (ผู้ตัดสินอยู่ใน audit log) */
+export async function rejectReservationTx(tx: TX, id: string, note: string): Promise<Saved> {
+  const why = note.trim();
+  if (!why) return { message: "ระบุเหตุผลที่ไม่รับ" };
+  const r = await tx.reservation.findUnique({ where: { id }, select: { status: true, confirmedAt: true } });
+  if (!r) return MISSING_RESERVATION;
+  if (r.status !== "OPEN" || r.confirmedAt) return NOT_PENDING;
+  await tx.coreAssignment.updateMany({ where: { reservationId: id, status: "RESERVED" }, data: FREED_CORE });
+  await tx.bandwidthPort.deleteMany({ where: { reservationId: id, contractId: null } });
+  await tx.reservation.update({ where: { id }, data: { decisionNote: why } });
+  await syncReservationsTx(tx, [id]);
+  return { ok: true };
+}
+
 /** แนบเอกสารกับใบจอง (ใช้ร่วมทั้งใบ) — แนบได้ทุกสถานะที่ใบยังมีอยู่ */
 export async function attachReservationFileTx(tx: TX, reservationId: string, file: PendingUpload, title: string | null, uploadedBy: string): Promise<Saved<{ id: string }>> {
   if (!(await tx.reservation.findUnique({ where: { id: reservationId }, select: { id: true } }))) return MISSING_RESERVATION;
@@ -195,17 +234,19 @@ export async function syncReservationsTx(tx: TX, ids: string[]): Promise<void> {
       select: {
         status: true,
         contractId: true,
-        cores: { select: { status: true, serviceLineItem: { select: { phase: { select: { revision: { select: { contractId: true } } } } } } } },
+        orgKind: true,
+        confirmedAt: true,
+        cores: { select: { status: true, reservationId: true, serviceLineItemId: true, serviceLineItem: { select: { phase: { select: { revision: { select: { contractId: true } } } } } } } },
         ports: { select: { contractId: true } },
       },
     });
     if (!r) continue;
     const bound: (string | null)[] = [
-      ...r.cores.filter((c) => c.status === "IN_USE").map((c) => c.serviceLineItem?.phase.revision.contractId ?? null),
+      ...r.cores.filter((c) => c.status === "IN_USE" && c.serviceLineItemId).map((c) => c.serviceLineItem?.phase.revision.contractId ?? null),
       ...r.ports.filter((p) => p.contractId).map((p) => p.contractId),
     ];
-    const open = r.cores.filter((c) => c.status === "RESERVED").length + r.ports.filter((p) => !p.contractId).length;
-    const status = reservationStatus({ held: open, bound: bound.length, confirmed: false, internal: false, current: r.status });
+    const held = r.cores.filter(isHeldCore).length + r.ports.filter((p) => !p.contractId).length;
+    const status = reservationStatus({ held, bound: bound.length, confirmed: r.confirmedAt != null, internal: r.orgKind === "INTERNAL", current: r.status });
     // LINKED ที่สัญญาจบแล้ว (ไม่เหลือรายการ) คงสัญญาเดิมไว้เป็นประวัติ
     const contractId = bound.length || status !== "LINKED" ? (bound.find((c) => c) ?? null) : r.contractId;
     if (status !== r.status || contractId !== r.contractId) await tx.reservation.update({ where: { id }, data: { status, contractId } });

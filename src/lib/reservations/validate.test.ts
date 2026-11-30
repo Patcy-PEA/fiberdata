@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseReservation } from "./validate";
+import { parseDecisionNote, parseReservation } from "./validate";
 
 const src = (o: Record<string, string>) => ({ get: (n: string) => o[n] });
 const base = { requesterName: "  สมชาย   ใจดี ", phone: "02-123 4567", orgKind: "EXTERNAL", orgName: " บริษัท  ก ", customerId: "c1", reason: " ขอจองไว้ก่อน " };
@@ -45,5 +45,18 @@ describe("parseReservation", () => {
     expect(r.ok).toBe(false);
     expect(!r.ok && r.errors.reason).toBeTruthy();
     expect(parseReservation(src({ ...base, reason: "ก".repeat(500) })).ok).toBe(true);
+  });
+});
+
+describe("parseDecisionNote", () => {
+  const fd = (note?: string) => ({ get: (n: string) => (n === "note" ? (note ?? null) : null) });
+  it("ตัดช่องว่าง คืนเหตุผล", () => {
+    expect(parseDecisionNote(fd("  core ชำรุด  "))).toEqual({ ok: true, note: "core ชำรุด" });
+  });
+  it("ว่าง/ช่องว่างล้วน/ไม่ส่งมา → error", () => {
+    for (const v of ["", "   ", undefined]) expect(parseDecisionNote(fd(v))).toEqual({ ok: false, errors: { note: "ระบุเหตุผลที่ไม่รับ" } });
+  });
+  it("ยาวเกิน 500 → error", () => {
+    expect(parseDecisionNote(fd("ก".repeat(501)))).toMatchObject({ ok: false, errors: { note: expect.any(String) } });
   });
 });

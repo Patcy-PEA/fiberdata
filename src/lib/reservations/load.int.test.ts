@@ -7,7 +7,7 @@ import { auditedTransaction } from "@/lib/audit";
 import { db, type TX } from "@/lib/db";
 import { createSegmentTx } from "@/lib/fiber/save";
 import type { SegmentInput } from "@/lib/fiber/validate";
-import { bindPortTx, createCoreReservationTx, createPortReservationTx } from "./save";
+import { bindPortTx, confirmReservationTx, createCoreReservationTx, createPortReservationTx } from "./save";
 import type { ReservationInput } from "./validate";
 
 vi.mock("server-only", () => ({}));
@@ -81,6 +81,7 @@ describe.skipIf(!reachable)("reservations load (DB)", () => {
       await tx.serviceLineItem.create({ data: { phaseId: phase.id, lineNo: 1, serviceType: "BANDWIDTH", bandwidthRouteId: route.id, origin: "สนญ.", destination: null, quantity: "2", quantityUnit: "MBPS", monthlyAmount: "4115" } });
       const dev = await tx.bandwidthDevice.create({ data: { siteId: site.id, kind: "ROUTER", name: "อุปกรณ์ทดสอบ (ตัวอย่าง)", portCount: 8, createdBy: "test-kbt" }, select: { id: true } });
       const portRes = ok(await createPortReservationTx(tx, dev.id, [3, 4], { ...input, orgKind: "EXTERNAL", customerId: customer.id }, "test-kbt")).id;
+      ok(await confirmReservationTx(tx, portRes, "test-tech"));
       ok(await bindPortTx(tx, dev.id, 4, { routeId: route.id, contractId: contract.id }, "test-kbt"));
 
       const bw = await listReservations("BANDWIDTH", tx);

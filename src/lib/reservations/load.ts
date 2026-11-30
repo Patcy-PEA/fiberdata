@@ -117,8 +117,8 @@ export const listReservations = (kind: ReservationKind, client: Client = db) => 
 /** การจองที่มี core ในเส้นทางนี้ (ทุกสถานะ — หน้าเส้นทางกรองเอง) */
 export const reservationsOfSegment = (segmentId: string, client: Client = db) => find(client, { cores: { some: { segmentId } } });
 
-/** การจองที่ยังเปิดและมี port ในอุปกรณ์นี้ */
-export const reservationsOfDevice = (deviceId: string, client: Client = db) => find(client, { status: "OPEN", ports: { some: { deviceId } } });
+/** การจองที่ยังถือ port ในอุปกรณ์นี้ (รอยืนยัน / ยืนยันแล้วรอผูกสัญญา) */
+export const reservationsOfDevice = (deviceId: string, client: Client = db) => find(client, { status: { in: ["OPEN", "CONFIRMED"] }, ports: { some: { deviceId } } });
 
 const byThai = (a: string, b: string) => a.localeCompare(b, "th", { numeric: true });
 

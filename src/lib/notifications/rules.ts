@@ -27,7 +27,9 @@ export type NotificationType =
   | "CONTRACT_AMENDED"
   | "CONTRACT_EXPIRING"
   | "OTDR_DUE"
-  | "RESERVATION_CREATED";
+  | "RESERVATION_CREATED"
+  | "RESERVATION_CONFIRMED"
+  | "RESERVATION_REJECTED";
 
 export const RATE_NOTICE_DAYS = 30;
 export const EXPIRY_THRESHOLDS = [90, 60] as const;
@@ -120,29 +122,32 @@ export function notificationsForChange(e: ChangeEvent, actor: AuditActor, now: D
     }
 
     case "Reservation": {
-      // แจ้งเฉพาะตอนสร้าง — แก้ไข/ยกเลิก/ผูกสัญญา/ย้ายไม่แจ้ง (ตัวเลขรายการไม่ใส่ในข้อความ)
-      if (e.op !== "create") return [];
+      // แจ้งตอนสร้าง (รอ กบข. ยืนยัน), ตอน กบข. ยืนยัน และตอนไม่รับ — แก้ไข/ยกเลิก/ผูกสัญญา/ย้ายไม่แจ้ง (ตัวเลขรายการไม่ใส่ในข้อความ)
       const what = row.kind === "BANDWIDTH" ? "port Bandwidth" : "core Fiber";
-      const by = `${row.orgName} (${row.requesterName}${row.phone ? ` โทร ${row.phone}` : ""})`;
       const href = row.kind === "BANDWIDTH" ? "/bandwidth?reservations=1" : "/fiber?reservations=1";
       const payload = (text: string) => ({ text, reservationId: e.id, kind: row.kind, href });
-      if (actor.role === "KBT") {
-        return toTech({ type: "RESERVATION_CREATED", sendEmail: false, payload: payload(`กบท. จองให้ ${by} ${what}`) });
+      if (e.op === "create") {
+        const by = `${row.orgName} (${row.requesterName}${row.phone ? ` โทร ${row.phone}` : ""})`;
+        if (actor.role === "KBT") return toTech({ type: "RESERVATION_CREATED", sendEmail: false, payload: payload(`กบท. ขอจองให้ ${by} ${what} — รอ กบข. ยืนยัน`) });
+        return [{ recipientUnit: "KBT", type: "RESERVATION_CREATED", sendEmail: false, payload: payload(`กบข./กดส. จองให้ ${by} ${what} — รอ กบข. ยืนยัน`) }];
       }
-      return [
-        {
-          recipientUnit: "KBT",
-          type: "RESERVATION_CREATED",
-          sendEmail: false,
-          payload: payload(`กบข./กดส. จองให้ ${by} ${what} — รอ กบท. ผูกสัญญา`),
-        },
-      ];
+      if (e.op !== "update") return [];
+      if (!e.before?.confirmedAt && e.after?.confirmedAt) {
+        const then = row.orgKind === "INTERNAL" ? "เป็น กฟภ.ใช้เอง" : "ใช้งานแล้ว รอ กบท. ผูกสัญญา";
+        return [{ recipientUnit: "KBT", type: "RESERVATION_CONFIRMED", sendEmail: false, payload: payload(`กบข./กดส. ยืนยันการจอง ${what} ของ ${row.orgName} — ${then}`) }];
+      }
+      if (!e.before?.decisionNote && e.after?.decisionNote) {
+        return [{ recipientUnit: "KBT", type: "RESERVATION_REJECTED", sendEmail: false, payload: payload(`กบข./กดส. ไม่รับการจอง ${what} ของ ${row.orgName} — ${String(e.after.decisionNote)}`) }];
+      }
+      return [];
     }
 
     case "CoreAssignment": {
       // core ที่ถูกจองไว้ (เข้า/ออก/ย้าย/ผูกสัญญา) แจ้งรวมที่ Reservation ครั้งเดียว — ไม่แจ้งราย core
       // core ที่ผูกสัญญาแล้วยังเก็บ reservationId ไว้เป็นประวัติ → สัญญาคืน core นั้นยังแจ้งตามปกติ
-      if ((e.before?.status === "RESERVED" && e.before?.reservationId) || (row.status === "RESERVED" && row.reservationId)) return [];
+      // + core ของใบที่ยืนยันแล้ว (ใช้งานไม่มีสัญญา คง reservationId) ถูกผูกสัญญา/ยกเลิก — สถานะการจองแจ้งที่ Reservation แล้ว
+      const heldBefore = !!e.before?.reservationId && !e.before?.serviceLineItemId && (e.before?.status === "RESERVED" || e.before?.status === "IN_USE");
+      if (heldBefore || (row.status === "RESERVED" && row.reservationId)) return [];
       // กบท. กำหนดสถานะ core → แจ้งฝ่ายเทคนิค (ฝ่ายเทคนิคแก้เองไม่ต้องแจ้งตัวเอง)
       if (actor.role !== "KBT" || !changed(e, new Set(["status", "coreNumber", "serviceLineItemId"]))) return [];
       // สร้าง/ลบ core ว่าง (FREE) หรือ core รอระบุ (PENDING) = โครงสร้างของช่วงสายหรือรายการบริการ

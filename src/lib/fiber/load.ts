@@ -70,10 +70,10 @@ export async function listSegments(query: FiberQuery): Promise<{ items: SegmentL
 
 export type Holder = { lineItemId: string; contractId: string; contractNo: string; companyName: string };
 
-export type CoreReservation = { id: string; orgName: string; requesterName: string; phone: string | null; reason: string };
+export type CoreReservation = { id: string; orgName: string; requesterName: string; phone: string | null; reason: string; confirmedAt: Date | null };
 
 /** select ของการจองที่แสดงใน CoreCell (ใช้ร่วมกับ contracts/load-cores) */
-export const coreReservationSelect = { select: { id: true, orgName: true, requesterName: true, phone: true, reason: true } } as const;
+export const coreReservationSelect = { select: { id: true, orgName: true, requesterName: true, phone: true, reason: true, confirmedAt: true } } as const;
 
 /** ช่อง core ที่ไม่มีแถวในฐานข้อมูล (ข้อมูลไม่ครบ) แสดงเป็นว่าง */
 export const emptyCoreCell = (number: number): CoreCell => ({ number, id: null, status: "FREE", holder: null, lastLoss: null, statusReason: null, usedBy: null, reservation: null });

@@ -5,7 +5,7 @@ import { db, type DB, type TX } from "@/lib/db";
 import type { SegmentFile } from "@/lib/fiber/load";
 import { isHeldCore } from "./compute";
 
-/** รายการที่จอง 1 รายการ (core หรือ port) — id = id ของแถว CoreAssignment / BandwidthPort (ใช้ปล่อยรายการ) */
+/** รายการที่จอง 1 รายการ (core หรือ port) — id = id ของแถว; open = ใบยังถืออยู่ (ไม่มีสัญญา) ยกเลิกจองได้ */
 export type ReservationItem = { id: string; label: string; href: string; open: boolean };
 
 /** สัญญาของคู่สัญญาเดียวกันที่ยังรอระบุ core บนเส้นทางที่จองไว้ — href เปิดแผงระบุเลข core พร้อมเลือก core ที่จองไว้ให้ */
@@ -23,6 +23,11 @@ export type ReservationRow = {
   reason: string;
   createdAt: Date;
   createdBy: string;
+  /** กบข./กดส. ยืนยันเมื่อ/โดย (ว่าง = รอยืนยัน) */
+  confirmedAt: Date | null;
+  confirmedBy: string | null;
+  /** เหตุผลที่ไม่รับ */
+  decisionNote: string | null;
   contract: { id: string; contractNo: string } | null;
   items: ReservationItem[];
   suggestions: ReservationSuggestion[];
@@ -44,6 +49,9 @@ const rowSelect = {
   reason: true,
   createdAt: true,
   createdBy: true,
+  confirmedAt: true,
+  confirmedBy: true,
+  decisionNote: true,
   contractId: true,
   documents: { orderBy: { uploadedAt: "desc" }, select: { id: true, title: true, fileName: true, mimeType: true, sizeBytes: true, uploadedAt: true } },
   cores: { orderBy: { coreNumber: "asc" }, select: { id: true, coreNumber: true, status: true, reservationId: true, serviceLineItemId: true, segment: { select: { id: true, nodeA: true, nodeB: true } } } },
@@ -55,7 +63,7 @@ type Raw = Prisma.ReservationGetPayload<{ select: typeof rowSelect }>;
 function toRow({ cores, ports, contractId, documents, ...r }: Raw, contractNos: Map<string, string>, suggestions: ReservationSuggestion[]): ReservationRow {
   const items: ReservationItem[] = [
     ...cores.flatMap((c) =>
-      c.coreNumber == null ? [] : [{ id: c.id, label: `core ${c.coreNumber} · ${c.segment.nodeA} → ${c.segment.nodeB}`, href: `/fiber/${c.segment.id}`, open: c.status === "RESERVED" }],
+      c.coreNumber == null ? [] : [{ id: c.id, label: `core ${c.coreNumber} · ${c.segment.nodeA} → ${c.segment.nodeB}`, href: `/fiber/${c.segment.id}`, open: isHeldCore(c) }],
     ),
     ...ports.map((p) => ({ id: p.id, label: `port ${p.portNo} · ${p.device.site.name} · ${p.device.name}`, href: `/bandwidth/devices/${p.device.id}`, open: !p.contractId })),
   ];
@@ -135,7 +143,8 @@ export type ReservedPort = { deviceId: string; portNo: number; deviceName: strin
 /** port ที่จองไว้และยังไม่ผูกสัญญา (ทุกอุปกรณ์) — ให้หน้าวงจรเลือก "ใช้ port ที่จองไว้" */
 export async function loadOpenReservedPorts(client: Client = db): Promise<ReservedPort[]> {
   const rows = await client.bandwidthPort.findMany({
-    where: { reservationId: { not: null }, contractId: null },
+    // เฉพาะใบที่ กบข. ยืนยันแล้ว (port ที่รอยืนยันผูกสัญญาไม่ได้)
+    where: { contractId: null, reservation: { confirmedAt: { not: null } } },
     select: { deviceId: true, portNo: true, device: { select: { name: true, site: { select: { name: true } } } }, reservation: { select: { id: true, orgName: true, customerId: true } } },
   });
   return rows

@@ -62,6 +62,7 @@ describe.skipIf(!reachable)("reservations load (DB)", () => {
       expect(row).toMatchObject({ kind: "FIBER", status: "OPEN", orgName: input.orgName, phone: null, contract: null });
       expect(row.items.map((i) => i.label)).toEqual([`core 5 · ${segment("A").nodeA} → ${segment("A").nodeB}`, `core 6 · ${segment("A").nodeA} → ${segment("A").nodeB}`]);
       expect(row.items[0]).toMatchObject({ href: `/fiber/${a.id}`, open: true });
+      expect(row).toMatchObject({ confirmedAt: null, confirmedBy: null, decisionNote: null });
       expect(fiber[0].createdAt.getTime()).toBeGreaterThanOrEqual(fiber[fiber.length - 1].createdAt.getTime());
 
       await tx.document.create({ data: { kind: "OTHER", title: "หนังสือขอจอง", fileKey: `test-rsv-load-${Date.now()}.pdf`, fileName: "จอง.pdf", mimeType: "application/pdf", sizeBytes: 10, uploadedBy: "test-kbt", reservationId: coreRes } });
@@ -97,6 +98,9 @@ describe.skipIf(!reachable)("reservations load (DB)", () => {
 
       expect((await reservationsOfDevice(dev.id, tx)).map((r) => r.id)).toEqual([portRes]);
 
+      // port ของใบที่ยังรอยืนยันไม่อยู่ในตัวเลือก "ใช้ port ที่จองไว้"
+      const waiting = ok(await createPortReservationTx(tx, dev.id, [6], { ...input, orgKind: "EXTERNAL", customerId: customer.id }, "test-kbt")).id;
+      expect((await loadOpenReservedPorts(tx)).some((p) => p.reservationId === waiting)).toBe(false);
       const reserved = (await loadOpenReservedPorts(tx)).filter((p) => p.deviceId === dev.id);
       expect(reserved).toEqual([{ deviceId: dev.id, portNo: 3, deviceName: "อุปกรณ์ทดสอบ (ตัวอย่าง)", siteName: site.name, reservationId: portRes, orgName: customer.companyName, customerId: customer.id }]);
     });
@@ -127,6 +131,19 @@ describe.skipIf(!reachable)("reservations load (DB)", () => {
       for (const r of await reservationsOfSegment(a.id, tx)) rows.set(r.id, r);
       expect(rows.get(ext)!.suggestions).toEqual([{ href: `/fiber/${a.id}?assign=${line.id}&cores=7,8`, contractNo: contract.contractNo, pending: 2, cores: [7, 8] }]);
       for (const id of [typed, wrong, internal]) expect(rows.get(id)!.suggestions).toEqual([]);
+    });
+  });
+  it("ใบยืนยันแล้ว: core ใช้งานที่ถืออยู่ยังเป็นรายการเปิด; ภายในที่ยืนยันแล้วไม่มีรายการ", async () => {
+    await rolledBack(async (tx) => {
+      const a = ok(await createSegmentTx(tx, segment("C")));
+      const ext = ok(await createCoreReservationTx(tx, a.id, [2, 3], { ...input, orgKind: "EXTERNAL", orgName: "บริษัท ยืนยันแล้ว (ตัวอย่าง)" }, "test-kbt")).id;
+      const inside = ok(await createCoreReservationTx(tx, a.id, [4], input, "test-kbt")).id;
+      ok(await confirmReservationTx(tx, ext, "test-tech"));
+      ok(await confirmReservationTx(tx, inside, "test-tech"));
+      const rows = new Map((await listReservations("FIBER", tx)).map((r) => [r.id, r]));
+      expect(rows.get(ext)).toMatchObject({ status: "CONFIRMED", confirmedBy: "test-tech", confirmedAt: expect.any(Date) });
+      expect(rows.get(ext)!.items.map((i) => i.open)).toEqual([true, true]);
+      expect(rows.get(inside)).toMatchObject({ status: "CONFIRMED", items: [] });
     });
   });
 });

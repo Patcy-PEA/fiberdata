@@ -138,7 +138,7 @@ export function ReservationCard({
           <ConfirmDelete
             action={() => cancelReservation(row.id)}
             title={row.observed ? "ยกเลิกการบันทึกนี้?" : "ยกเลิกการจองนี้?"}
-            description={row.observed ? "core/port ที่บันทึกไว้ทั้งหมดจะกลับเป็นว่าง — ประวัติยังอยู่ใน audit log" : "รายการที่จองไว้ทั้งหมดจะกลับเป็นว่าง — ประวัติยังอยู่ใน audit log"}
+            description={row.observed ? "core/port ที่บันทึกไว้และยังไม่ผูกสัญญาจะกลับเป็นว่าง — ประวัติยังอยู่ใน audit log" : "รายการที่จองไว้และยังไม่ผูกสัญญาจะกลับเป็นว่าง — ประวัติยังอยู่ใน audit log"}
             trigger={row.observed ? "ยกเลิกการบันทึก" : "ยกเลิกการจอง"}
             confirmLabel={row.observed ? "ยืนยันยกเลิกการบันทึก" : "ยืนยันยกเลิกการจอง"}
             pendingLabel="กำลังยกเลิก…"
@@ -150,6 +150,7 @@ export function ReservationCard({
               <ReservationForm
                 action={updateReservation.bind(null, row.id)}
                 customers={customers}
+                observed={row.observed}
                 initial={{ requesterName: row.requesterName, phone: row.phone, orgKind: row.orgKind, orgName: row.orgName, customerId: row.customerId, reason: row.reason }}
                 header={<ItemChecklist items={row.items.filter((i) => i.open)} />}
                 submitLabel="บันทึก"

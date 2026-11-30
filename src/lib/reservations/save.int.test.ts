@@ -703,4 +703,26 @@ describe.skipIf(!reachable)("reservations save (DB)", () => {
       expect(await rsv(tx, res.id)).toMatchObject({ status: "LINKED", contractId: contract.id });
     });
   });
+
+  it("แก้ไขใบที่ยืนยันแล้ว/พบใช้งานอยู่แล้ว: เปลี่ยนเป็นหน่วยงานภายในไม่ได้ (core ใช้งานจะค้างไม่มีสัญญา); ใบรอยืนยันเปลี่ยนได้", async () => {
+    await rolledBack(async (tx) => {
+      const { segmentId, core } = await setup(tx);
+      const seen = await createCoreReservationTx(tx, segmentId, [3], ext(), "test-tech", { observed: true });
+      if (!("ok" in seen)) throw new Error("บันทึกไม่สำเร็จ");
+      const msg = { errors: { orgKind: "ใบที่ยืนยันแล้วเปลี่ยนประเภทหน่วยงานไม่ได้ — ยกเลิกแล้วบันทึกใหม่" } };
+      expect(await updateReservationTx(tx, seen.id, input)).toEqual(msg);
+      expect(await rsv(tx, seen.id)).toMatchObject({ orgKind: "EXTERNAL", status: "CONFIRMED" });
+      expect(await core(3)).toMatchObject({ status: "IN_USE", reservationId: seen.id });
+      // ใบจองภายนอกที่ กบข. ยืนยันแล้ว — ช่องโหว่เดียวกัน
+      const booked = await reserveAs(tx, segmentId, [4], ext());
+      expect(await confirmReservationTx(tx, booked, "tech-a")).toEqual({ ok: true });
+      expect(await updateReservationTx(tx, booked, input)).toEqual(msg);
+      // แก้ชนิดเดิม (ภายนอก) ยังได้
+      expect(await updateReservationTx(tx, booked, { ...ext(), reason: "แก้เหตุผล (ตัวอย่าง)" })).toEqual({ ok: true });
+      // ใบที่ยังรอยืนยัน เปลี่ยนภายใน/ภายนอกได้ตามเดิม
+      const waiting = await reserveAs(tx, segmentId, [5], ext());
+      expect(await updateReservationTx(tx, waiting, input)).toEqual({ ok: true });
+      expect(await rsv(tx, waiting)).toMatchObject({ orgKind: "INTERNAL", status: "OPEN" });
+    });
+  });
 });

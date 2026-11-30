@@ -111,9 +111,11 @@ export async function bindPortTx(tx: TX, deviceId: string, portNo: number, bind:
 /** แก้ข้อมูลการจองที่ยังเปิด — core/port ที่ยังเปิดตามไปด้วย; รายการที่ผูกสัญญาแล้วไม่แตะ */
 /** แก้รายละเอียดการจอง + ยกเลิกจองบางรายการ (remove = id แถว core/port) ใน tx เดียว — เอาออกครบทุกรายการ = การจองเป็น "ยกเลิก" */
 export async function updateReservationTx(tx: TX, id: string, input: ReservationInput, remove: string[] = []): Promise<Saved> {
-  const r = await tx.reservation.findUnique({ where: { id }, select: { status: true } });
+  const r = await tx.reservation.findUnique({ where: { id }, select: { status: true, orgKind: true, confirmedAt: true } });
   if (!r) return MISSING_RESERVATION;
   if (r.status !== "OPEN" && r.status !== "CONFIRMED") return NOT_OPEN;
+  // ใบที่ยืนยันแล้ว/พบใช้งานอยู่แล้วเปลี่ยนภายนอก→ภายในไม่ได้ — core ใช้งานจะค้างโดยไม่มีสัญญา (ให้ยกเลิกแล้วบันทึกใหม่)
+  if (r.confirmedAt && input.orgKind !== r.orgKind) return { errors: { orgKind: "ใบที่ยืนยันแล้วเปลี่ยนประเภทหน่วยงานไม่ได้ — ยกเลิกแล้วบันทึกใหม่" } };
   const org = await resolveOrgName(tx, input);
   if ("errors" in org) return org;
 

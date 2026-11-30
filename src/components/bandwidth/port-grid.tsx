@@ -196,7 +196,7 @@ export function PortGrid({
       {canReserve && (
         <SidePanel open={reserving} onClose={() => setReserving(false)} eyebrow={`port ${picks.join(", ")}`} title="จอง port">
           {reserving && (
-            <ReservationForm action={createPortReservation.bind(null, device.id)} customers={customers} itemsText={`จอง port ${picks.join(", ")}`} submitLabel={`จอง ${picks.length} port`} onDone={reserved}>
+            <ReservationForm action={createPortReservation.bind(null, device.id)} customers={customers} itemsText={`จอง port ${picks.join(", ")}`} submitLabel={`จอง ${picks.length} port`} onDone={reserved} withFiles>
               <input type="hidden" name="ports" value={picks.join(",")} />
             </ReservationForm>
           )}
@@ -343,7 +343,7 @@ function PortPanel({
   }
   if (!p && canReserve && mode === "reserve") {
     return (
-      <ReservationForm action={createPortReservation.bind(null, device.id)} customers={customers} itemsText={`จอง port ${cell.no}`} submitLabel="จอง port นี้" onDone={onDone} header={freeChoice}>
+      <ReservationForm action={createPortReservation.bind(null, device.id)} customers={customers} itemsText={`จอง port ${cell.no}`} submitLabel="จอง port นี้" onDone={onDone} header={freeChoice} withFiles>
         <input type="hidden" name="ports" value={String(cell.no)} />
       </ReservationForm>
     );

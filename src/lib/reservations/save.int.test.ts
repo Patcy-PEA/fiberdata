@@ -9,7 +9,7 @@ import { createSegmentTx } from "@/lib/fiber/save";
 import type { SegmentInput } from "@/lib/fiber/validate";
 import { clearPortTx, movePortTx, setPortTx } from "@/lib/bandwidth/save";
 import { deleteContractsTx } from "@/lib/contracts/delete";
-import { ReservationConflict, bindPortTx, cancelReservationTx, createCoreReservationTx, createPortReservationTx, moveReservedCoreTx, releaseItemTx, reservationIdsOfCoresTx, reservationIdsOfPortsTx, syncReservationsTx, updateReservationTx } from "./save";
+import { ReservationConflict, attachReservationFileTx, bindPortTx, deleteReservationFileTx, updateReservationFileTx, cancelReservationTx, createCoreReservationTx, createPortReservationTx, moveReservedCoreTx, releaseItemTx, reservationIdsOfCoresTx, reservationIdsOfPortsTx, syncReservationsTx, updateReservationTx } from "./save";
 import type { ReservationInput } from "./validate";
 
 class Rollback extends Error {}
@@ -203,6 +203,27 @@ describe.skipIf(!reachable)("reservations save (DB)", () => {
       // รายการของใบจองอื่น → throw (action ย้อน tx ทั้งก้อน)
       await expect(updateReservationTx(tx, id, input, [(await core(7)).id])).rejects.toBeInstanceOf(ReservationConflict);
       expect(await status(other)).toBe("OPEN");
+    });
+  });
+
+  it("เอกสารแนบของใบจอง: แนบ/แก้คำอธิบาย/ลบ ได้เฉพาะของใบนั้น และผูกกับใบ (ไม่ใช่ราย core)", async () => {
+    await rolledBack(async (tx) => {
+      const { reserve } = await setup(tx);
+      const id = await reserve([4, 5]);
+      const other = await reserve([7]);
+      const up = { key: `test-rsv-doc-${Date.now()}.pdf`, fileName: "หนังสือขอจอง.pdf", mimeType: "application/pdf", sizeBytes: 1234 };
+      const a = await attachReservationFileTx(tx, id, up, "หนังสือขอจอง", "test-kbt");
+      if (!("ok" in a)) throw new Error("แนบไม่สำเร็จ");
+      expect(await tx.document.findUniqueOrThrow({ where: { id: a.id } })).toMatchObject({ kind: "OTHER", reservationId: id, title: "หนังสือขอจอง", fileName: up.fileName });
+      expect(await attachReservationFileTx(tx, "ไม่มีจริง", { ...up, key: up.key + "x" }, null, "test-kbt")).toMatchObject({ message: expect.any(String) });
+
+      expect(await updateReservationFileTx(tx, other, a.id, "ของใบอื่น")).toMatchObject({ message: expect.any(String) });
+      expect(await updateReservationFileTx(tx, id, a.id, "แก้แล้ว")).toEqual({ ok: true });
+      expect((await tx.document.findUniqueOrThrow({ where: { id: a.id } })).title).toBe("แก้แล้ว");
+
+      expect(await deleteReservationFileTx(tx, other, a.id)).toMatchObject({ message: expect.any(String) });
+      expect(await deleteReservationFileTx(tx, id, a.id)).toEqual({ ok: true, fileKey: up.key });
+      expect(await tx.document.findUnique({ where: { id: a.id } })).toBeNull();
     });
   });
 

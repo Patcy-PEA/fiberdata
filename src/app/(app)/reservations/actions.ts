@@ -2,12 +2,26 @@
 
 import { refresh } from "next/cache";
 import { auditedTransaction } from "@/lib/audit";
+import type { PendingUpload } from "@/lib/documents/save";
+import { removeStoredFile, storeUpload } from "@/lib/documents/form-upload";
 import { getCurrentUser } from "@/lib/auth";
 import type { TX } from "@/lib/db";
 import type { Saved } from "@/lib/fiber/save";
-import { parseCoreNumbers } from "@/lib/fiber/validate";
+import { parseCoreNumbers, parseDocTitle } from "@/lib/fiber/validate";
 import { canReserve } from "@/lib/reservations/compute";
-import { ReservationConflict, bindPortTx, cancelReservationTx, createCoreReservationTx, createPortReservationTx, moveReservedCoreTx, releaseItemTx, updateReservationTx } from "@/lib/reservations/save";
+import {
+  ReservationConflict,
+  attachReservationFileTx,
+  bindPortTx,
+  cancelReservationTx,
+  createCoreReservationTx,
+  createPortReservationTx,
+  deleteReservationFileTx,
+  moveReservedCoreTx,
+  releaseItemTx,
+  updateReservationFileTx,
+  updateReservationTx,
+} from "@/lib/reservations/save";
 import { parseReservation, type FieldErrors } from "@/lib/reservations/validate";
 
 /** ผลของ action ที่ใช้กับ useActionState */
@@ -49,6 +63,44 @@ async function run(actor: Actor, what: string, reason: string, fn: (tx: TX, acto
   return stateOf(result);
 }
 
+/** เก็บไฟล์ที่แนบมากับฟอร์มจอง (ช่อง files หลายไฟล์ ไม่บังคับ) — ผิดข้อกำหนดไฟล์ใดไฟล์หนึ่ง = ไม่เก็บเลย */
+async function storeAll(fd: FormData): Promise<{ uploads: PendingUpload[] } | { error: string }> {
+  const uploads: PendingUpload[] = [];
+  for (const f of fd.getAll("files")) {
+    if (f instanceof File && f.size === 0) continue; // ไม่ได้เลือกไฟล์
+    const stored = await storeUpload(f);
+    if ("error" in stored) {
+      await Promise.all(uploads.map((u) => removeStoredFile(u.key)));
+      return { error: `${f instanceof File ? f.name : "ไฟล์"}: ${stored.error}` };
+    }
+    uploads.push(stored.upload);
+  }
+  return { uploads };
+}
+
+/** สร้างใบจอง + แนบไฟล์ใน tx เดียว — ไม่สำเร็จ ลบไฟล์ที่เก็บไว้แล้วทิ้ง */
+async function createWithFiles(
+  actor: Actor,
+  what: string,
+  reason: string,
+  fd: FormData,
+  create: (tx: TX, actor: string) => Promise<Saved<{ id: string }>>,
+): Promise<FormState> {
+  const stored = await storeAll(fd);
+  if ("error" in stored) return { errors: { files: stored.error } };
+  const state = await run(actor, what, reason, async (tx, by) => {
+    const r = await create(tx, by);
+    if (!("ok" in r)) return r;
+    for (const u of stored.uploads) {
+      const a = await attachReservationFileTx(tx, r.id, u, null, by);
+      if (!("ok" in a)) throw new ReservationConflict("message" in a ? a.message : "แนบเอกสารไม่สำเร็จ");
+    }
+    return { ok: true };
+  });
+  if (!state.ok) await Promise.all(stored.uploads.map((u) => removeStoredFile(u.key)));
+  return state;
+}
+
 export async function createCoreReservation(segmentId: string, _prev: FormState, fd: FormData): Promise<FormState> {
   const actor = await reserver();
   if (!actor) return READ_ONLY;
@@ -56,7 +108,7 @@ export async function createCoreReservation(segmentId: string, _prev: FormState,
   if (!numbers) return BAD_CORES;
   const parsed = parseReservation(fd);
   if (!parsed.ok) return { errors: parsed.errors };
-  return run(actor, "createCoreReservation", `จอง core ${numbers.join(", ")}`, (tx, actor) => createCoreReservationTx(tx, segmentId, numbers, parsed.data, actor));
+  return createWithFiles(actor, "createCoreReservation", `จอง core ${numbers.join(", ")}`, fd, (tx, by) => createCoreReservationTx(tx, segmentId, numbers, parsed.data, by));
 }
 
 export async function createPortReservation(deviceId: string, _prev: FormState, fd: FormData): Promise<FormState> {
@@ -66,7 +118,7 @@ export async function createPortReservation(deviceId: string, _prev: FormState, 
   if (!numbers) return BAD_PORTS;
   const parsed = parseReservation(fd);
   if (!parsed.ok) return { errors: parsed.errors };
-  return run(actor, "createPortReservation", `จอง port ${numbers.join(", ")}`, (tx, actor) => createPortReservationTx(tx, deviceId, numbers, parsed.data, actor));
+  return createWithFiles(actor, "createPortReservation", `จอง port ${numbers.join(", ")}`, fd, (tx, by) => createPortReservationTx(tx, deviceId, numbers, parsed.data, by));
 }
 
 export async function updateReservation(id: string, _prev: FormState, fd: FormData): Promise<FormState> {
@@ -96,6 +148,40 @@ export async function moveReservedCore(segmentId: string, from: number, _prev: F
   const to = Number(fd.get("to"));
   if (!Number.isInteger(to) || to < 1) return { errors: { to: "เลือก core ปลายทาง" } };
   return run(actor, "moveReservedCore", `ย้ายการจอง core ${from} → ${to}`, (tx) => moveReservedCoreTx(tx, segmentId, from, to));
+}
+
+/** แนบเอกสารกับใบจอง (กบท. + กบข./กดส.) */
+export async function attachReservationFile(reservationId: string, _prev: FormState, fd: FormData): Promise<FormState> {
+  const actor = await reserver();
+  if (!actor) return READ_ONLY;
+  const parsed = parseDocTitle(fd);
+  if (!parsed.ok) return { errors: parsed.errors };
+  const stored = await storeUpload(fd.get("file"));
+  if ("error" in stored) return { errors: { file: stored.error } };
+  const state = await run(actor, "attachReservationFile", "แนบเอกสารการจอง", (tx, by) => attachReservationFileTx(tx, reservationId, stored.upload, parsed.data.title, by));
+  if (!state.ok) await removeStoredFile(stored.upload.key);
+  return state;
+}
+
+export async function updateReservationFile(reservationId: string, documentId: string, _prev: FormState, fd: FormData): Promise<FormState> {
+  const actor = await reserver();
+  if (!actor) return READ_ONLY;
+  const parsed = parseDocTitle(fd);
+  if (!parsed.ok) return { errors: parsed.errors };
+  return run(actor, "updateReservationFile", "แก้คำอธิบายเอกสารการจอง", (tx) => updateReservationFileTx(tx, reservationId, documentId, parsed.data.title));
+}
+
+export async function deleteReservationFile(reservationId: string, documentId: string): Promise<FormState> {
+  const actor = await reserver();
+  if (!actor) return READ_ONLY;
+  let fileKey: string | undefined;
+  const state = await run(actor, "deleteReservationFile", "ลบเอกสารการจอง", async (tx) => {
+    const r = await deleteReservationFileTx(tx, reservationId, documentId);
+    if ("ok" in r) fileKey = r.fileKey;
+    return r;
+  });
+  if (state.ok && fileKey) await removeStoredFile(fileKey);
+  return state;
 }
 
 export async function bindReservedPort(routeId: string, deviceId: string, portNo: number, contractId: string): Promise<FormState> {

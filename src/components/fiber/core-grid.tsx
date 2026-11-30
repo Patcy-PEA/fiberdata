@@ -180,7 +180,7 @@ export function CoreGrid({
       {canReserve && (
         <SidePanel open={reserving} onClose={() => setReserving(false)} eyebrow={`core ${picks.join(", ")}`} title="จอง core">
           {reserving && (
-            <ReservationForm action={createCoreReservation.bind(null, segmentId)} customers={customers} itemsText={`จอง core ${picks.join(", ")}`} submitLabel={`จอง ${picks.length} core`} onDone={reserved}>
+            <ReservationForm action={createCoreReservation.bind(null, segmentId)} customers={customers} itemsText={`จอง core ${picks.join(", ")}`} submitLabel={`จอง ${picks.length} core`} onDone={reserved} withFiles>
               <input type="hidden" name="cores" value={picks.join(",")} />
             </ReservationForm>
           )}
@@ -369,6 +369,7 @@ function CorePanel({
         itemsText={`จอง core ${cell.number}`}
         submitLabel="จอง core นี้"
         onDone={onDone}
+        withFiles
         header={
           <>
             {info}

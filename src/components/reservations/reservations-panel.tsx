@@ -12,12 +12,14 @@ import type { ReservationRow } from "@/lib/reservations/load";
 import { cn } from "@/lib/utils";
 import { ReservationCard, StatusBadge } from "./reservation-card";
 
-/** แท็บ: ใบภายนอกที่ยังเปิด = งานที่ กบท. ต้องตามผูกสัญญา แยกจากหน่วยงานภายใน (ไม่มีสัญญา) */
+/**
+ * แท็บ: ทั้งหมด (ค่าเริ่มต้น) = ใบที่ยังจองอยู่; ใบภายนอกที่ยังเปิด = งานที่ กบท. ต้องตามผูกสัญญา แยกจากหน่วยงานภายใน (ไม่มีสัญญา)
+ * ใบที่ผูกสัญญาแล้ว/ยกเลิกแล้วไม่แสดง — ประวัติอยู่ใน audit log
+ */
 const TABS = [
+  { key: "ALL", label: "ทั้งหมด", match: (r: ReservationRow) => r.status === "OPEN" },
   { key: "WAIT", label: "รอผูกสัญญา", match: (r: ReservationRow) => r.status === "OPEN" && r.orgKind === "EXTERNAL" },
   { key: "INTERNAL", label: "ภายใน กฟภ.", match: (r: ReservationRow) => r.status === "OPEN" && r.orgKind === "INTERNAL" },
-  { key: "LINKED", label: "ผูกสัญญาแล้ว", match: (r: ReservationRow) => r.status === "LINKED" },
-  { key: "CANCELLED", label: "ยกเลิก", match: (r: ReservationRow) => r.status === "CANCELLED" },
 ] as const;
 type TabKey = (typeof TABS)[number]["key"];
 
@@ -66,7 +68,7 @@ export function ReservationsPanel({
     router.replace(q ? `${pathname}?${q}` : pathname, { scroll: false });
   };
 
-  const [tab, setTab] = useState<TabKey>("WAIT");
+  const [tab, setTab] = useState<TabKey>("ALL");
   const [query, setQuery] = useState("");
   const [pickedId, setPickedId] = useState<string | null>(null);
   // จอมือถือ: แสดงทีละหน้า (รายการ → รายละเอียด)
@@ -117,7 +119,7 @@ export function ReservationsPanel({
 
         <div className="min-h-0 flex-1 md:grid md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
           <ul className={cn("h-full overflow-y-auto border-divider md:border-r", showDetail && "hidden md:block")} aria-label="รายการการจอง">
-            {shown.length === 0 && <li className="px-6 py-10 text-center text-sm text-ink-muted">{q ? "ไม่พบการจองที่ตรงกับคำค้น" : "ไม่มีการจองในสถานะนี้"}</li>}
+            {shown.length === 0 && <li className="px-6 py-10 text-center text-sm text-ink-muted">{q ? "ไม่พบการจองที่ตรงกับคำค้น" : "ไม่มีการจองที่ยังจองอยู่"}</li>}
             {shown.map((r) => {
               const days = Math.floor((now - new Date(r.createdAt).getTime()) / DAY);
               const stale = r.status === "OPEN" && days > STALE_DAYS;
@@ -145,7 +147,7 @@ export function ReservationsPanel({
                         <Link2 className="size-3.5 text-brand-gold" aria-hidden="true" /> มีสัญญาแนะนำให้ผูก
                       </span>
                     )}
-                    {tab !== "WAIT" && tab !== "INTERNAL" && (
+                    {tab === "ALL" && (
                       <span className="mt-1">
                         <StatusBadge row={r} />
                       </span>
@@ -154,6 +156,7 @@ export function ReservationsPanel({
                 </li>
               );
             })}
+            <li className="px-6 py-3 text-xs text-ink-muted">ใบที่ผูกสัญญาหรือยกเลิกแล้วไม่แสดงที่นี่ — ประวัติดูได้ใน audit log</li>
           </ul>
 
           <div className={cn("h-full overflow-y-auto px-6 py-5", !showDetail && "hidden md:block")}>

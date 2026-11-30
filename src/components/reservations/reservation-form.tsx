@@ -4,6 +4,7 @@ import { useActionState, useEffect, useState, type ReactNode } from "react";
 import type { FormState } from "@/app/(app)/reservations/actions";
 import { CustomerCombobox } from "@/components/contracts/form/customer-combobox";
 import { Field, fieldProps, FormMessage, inputCls } from "@/components/customers/form-bits";
+import { ACCEPT, FILE_HINT } from "@/components/fiber/file-bits";
 import { keepValues, panelBody, panelFooter } from "@/components/fiber/side-panel";
 import { buttonVariants } from "@/components/ui/button";
 import { SheetClose } from "@/components/ui/sheet";
@@ -22,6 +23,7 @@ export function ReservationForm({
   submitLabel,
   onDone,
   header,
+  withFiles = false,
   children,
 }: {
   action: (prev: FormState, fd: FormData) => Promise<FormState>;
@@ -30,6 +32,8 @@ export function ReservationForm({
   itemsText?: string;
   submitLabel: string;
   onDone: () => void;
+  /** แสดงช่องแนบเอกสาร (ตอนสร้างใบจอง — แนบได้หลายไฟล์ ไม่บังคับ) */
+  withFiles?: boolean;
   /** ส่วนบนของแผง (เช่น ข้อมูล core + ตัวเลือกสถานะ) — แสดงก่อนช่องกรอก */
   header?: ReactNode;
   /** hidden input เพิ่มเติม (เช่น cores) */
@@ -116,6 +120,17 @@ export function ReservationForm({
             className={cn(inputCls, "h-11 disabled:cursor-not-allowed disabled:bg-muted disabled:text-ink-muted")}
           />
         </Field>
+        {withFiles && (
+          <Field id="files" label="เอกสารแนบ (ไม่บังคับ)" hint={FILE_HINT} error={e.files}>
+            <input
+              {...fieldProps("files", e.files, FILE_HINT)}
+              type="file"
+              multiple
+              accept={ACCEPT}
+              className={cn(inputCls, "h-auto py-2.5 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-brand-purple-tint file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-primary")}
+            />
+          </Field>
+        )}
         <Field id="reason" label="เหตุผลการจอง" required error={e.reason}>
           <textarea {...fieldProps("reason", e.reason)} defaultValue={initial?.reason ?? ""} rows={3} maxLength={500} className={cn(inputCls, "min-h-24 py-2.5 leading-relaxed")} />
         </Field>

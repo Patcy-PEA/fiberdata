@@ -4,6 +4,7 @@ import type { Saved } from "@/lib/fiber/save";
 import type { FieldErrors } from "@/lib/fiber/validate";
 import { deviceAtRouteEndError, portErrors } from "@/lib/bandwidth/port-check";
 import { planReserveCores, planReservePorts, portOwnerOf, reservationStatus } from "./compute";
+import type { PendingUpload } from "@/lib/documents/save";
 import type { ReservationInput } from "./validate";
 
 /**
@@ -159,6 +160,34 @@ export async function moveReservedCoreTx(tx: TX, segmentId: string, from: number
  * คำนวณสถานะการจองใหม่จากรายการที่ผูกอยู่ — open (core จอง + port ยังไม่ผูกสัญญา) / bound (core ใช้งาน + port ผูกสัญญาแล้ว)
  * contractId = สัญญาของรายการที่ผูก; เขียนเมื่อค่าเปลี่ยนเท่านั้น
  */
+/** แนบเอกสารกับใบจอง (ใช้ร่วมทั้งใบ) — แนบได้ทุกสถานะที่ใบยังมีอยู่ */
+export async function attachReservationFileTx(tx: TX, reservationId: string, file: PendingUpload, title: string | null, uploadedBy: string): Promise<Saved<{ id: string }>> {
+  if (!(await tx.reservation.findUnique({ where: { id: reservationId }, select: { id: true } }))) return MISSING_RESERVATION;
+  const doc = await tx.document.create({
+    data: { kind: "OTHER", title, fileKey: file.key, fileName: file.fileName, mimeType: file.mimeType, sizeBytes: file.sizeBytes, uploadedBy, reservationId },
+    select: { id: true },
+  });
+  return { ok: true, id: doc.id };
+}
+
+const NO_FILE = { message: "ไม่พบไฟล์นี้ อาจถูกลบไปแล้ว" } as const;
+
+/** แก้คำอธิบายของเอกสารแนบ (ไฟล์เองไม่เปลี่ยน) */
+export async function updateReservationFileTx(tx: TX, reservationId: string, documentId: string, title: string | null): Promise<Saved> {
+  const doc = await tx.document.findUnique({ where: { id: documentId }, select: { reservationId: true } });
+  if (doc?.reservationId !== reservationId) return NO_FILE;
+  await tx.document.update({ where: { id: documentId }, data: { title } });
+  return { ok: true };
+}
+
+/** ลบเอกสารแนบของใบจอง — คืน fileKey ให้ผู้เรียกลบไฟล์จริงหลัง commit */
+export async function deleteReservationFileTx(tx: TX, reservationId: string, documentId: string): Promise<Saved<{ fileKey: string }>> {
+  const doc = await tx.document.findUnique({ where: { id: documentId }, select: { reservationId: true, fileKey: true } });
+  if (doc?.reservationId !== reservationId) return NO_FILE;
+  await tx.document.delete({ where: { id: documentId } });
+  return { ok: true, fileKey: doc.fileKey };
+}
+
 export async function syncReservationsTx(tx: TX, ids: string[]): Promise<void> {
   for (const id of ids) {
     const r = await tx.reservation.findUnique({

@@ -64,6 +64,9 @@ describe.skipIf(!reachable)("reservations load (DB)", () => {
       expect(row.items[0]).toMatchObject({ href: `/fiber/${a.id}`, open: true });
       expect(fiber[0].createdAt.getTime()).toBeGreaterThanOrEqual(fiber[fiber.length - 1].createdAt.getTime());
 
+      await tx.document.create({ data: { kind: "OTHER", title: "หนังสือขอจอง", fileKey: `test-rsv-load-${Date.now()}.pdf`, fileName: "จอง.pdf", mimeType: "application/pdf", sizeBytes: 10, uploadedBy: "test-kbt", reservationId: coreRes } });
+      expect((await listReservations("FIBER", tx)).find((r) => r.id === coreRes)!.files).toMatchObject([{ title: "หนังสือขอจอง", fileName: "จอง.pdf", sizeBytes: 10 }]);
+
       const ofA = await reservationsOfSegment(a.id, tx);
       expect(ofA.map((r) => r.id)).toEqual([coreRes]);
       expect(ofA.map((r) => r.id)).not.toContain(otherRes);

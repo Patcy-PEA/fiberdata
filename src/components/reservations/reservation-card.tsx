@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { cancelReservation, updateReservation } from "@/app/(app)/reservations/actions";
+import { attachReservationFile, cancelReservation, deleteReservationFile, updateReservation, updateReservationFile } from "@/app/(app)/reservations/actions";
 import { ConfirmDelete } from "@/components/customers/confirm-delete";
 import { CORE_CELL } from "@/components/fiber/core-tone";
+import { SegmentFiles } from "@/components/fiber/segment-files";
 import { SidePanel } from "@/components/fiber/side-panel";
 import { buttonVariants } from "@/components/ui/button";
 import { ORG_KIND_LABEL, RESERVATION_STATUS_LABEL } from "@/lib/reservations/labels";
@@ -75,6 +76,15 @@ export function ReservationCard({ row, customers, canEdit, flat = false }: { row
             </li>
           ))}
         </ul>
+      )}
+      {(row.files.length > 0 || editable) && (
+        <SegmentFiles
+          route={row.orgName}
+          subject="การจอง"
+          files={row.files}
+          canEdit={editable}
+          actions={{ attach: attachReservationFile.bind(null, row.id), update: updateReservationFile.bind(null, row.id), remove: deleteReservationFile.bind(null, row.id) }}
+        />
       )}
       {editable && (
         <div className="flex flex-wrap justify-end gap-2 border-t border-divider pt-3">

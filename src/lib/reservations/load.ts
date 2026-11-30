@@ -2,6 +2,7 @@ import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
 import type { ReservationKind, ReservationOrgKind, ReservationStatus } from "@/generated/prisma/enums";
 import { db, type DB, type TX } from "@/lib/db";
+import type { SegmentFile } from "@/lib/fiber/load";
 
 /** รายการที่จอง 1 รายการ (core หรือ port) — id = id ของแถว CoreAssignment / BandwidthPort (ใช้ปล่อยรายการ) */
 export type ReservationItem = { id: string; label: string; href: string; open: boolean };
@@ -24,6 +25,8 @@ export type ReservationRow = {
   contract: { id: string; contractNo: string } | null;
   items: ReservationItem[];
   suggestions: ReservationSuggestion[];
+  /** เอกสารแนบของใบจอง (ใหม่ก่อน) */
+  files: SegmentFile[];
 };
 
 type Client = TX | DB;
@@ -41,13 +44,14 @@ const rowSelect = {
   createdAt: true,
   createdBy: true,
   contractId: true,
+  documents: { orderBy: { uploadedAt: "desc" }, select: { id: true, title: true, fileName: true, mimeType: true, sizeBytes: true, uploadedAt: true } },
   cores: { orderBy: { coreNumber: "asc" }, select: { id: true, coreNumber: true, status: true, segment: { select: { id: true, nodeA: true, nodeB: true } } } },
   ports: { orderBy: { portNo: "asc" }, select: { id: true, portNo: true, contractId: true, device: { select: { id: true, name: true, site: { select: { name: true } } } } } },
 } satisfies Prisma.ReservationSelect;
 
 type Raw = Prisma.ReservationGetPayload<{ select: typeof rowSelect }>;
 
-function toRow({ cores, ports, contractId, ...r }: Raw, contractNos: Map<string, string>, suggestions: ReservationSuggestion[]): ReservationRow {
+function toRow({ cores, ports, contractId, documents, ...r }: Raw, contractNos: Map<string, string>, suggestions: ReservationSuggestion[]): ReservationRow {
   const items: ReservationItem[] = [
     ...cores.flatMap((c) =>
       c.coreNumber == null ? [] : [{ id: c.id, label: `core ${c.coreNumber} · ${c.segment.nodeA} → ${c.segment.nodeB}`, href: `/fiber/${c.segment.id}`, open: c.status === "RESERVED" }],
@@ -55,7 +59,7 @@ function toRow({ cores, ports, contractId, ...r }: Raw, contractNos: Map<string,
     ...ports.map((p) => ({ id: p.id, label: `port ${p.portNo} · ${p.device.site.name} · ${p.device.name}`, href: `/bandwidth/devices/${p.device.id}`, open: !p.contractId })),
   ];
   const contractNo = contractId && contractNos.get(contractId);
-  return { ...r, contract: contractId && contractNo ? { id: contractId, contractNo } : null, items, suggestions };
+  return { ...r, contract: contractId && contractNo ? { id: contractId, contractNo } : null, items, suggestions, files: documents };
 }
 
 /**

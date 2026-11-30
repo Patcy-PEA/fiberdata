@@ -764,8 +764,9 @@ model Reservation {
   createdAt     DateTime           @default(now())
   updatedAt     DateTime           @updatedAt
 
-  cores CoreAssignment[]
-  ports BandwidthPort[]
+  cores     CoreAssignment[]
+  ports     BandwidthPort[]
+  documents Document[]
 
   @@index([kind, status])
 }
@@ -838,6 +839,9 @@ model Document {
   site           Site?             @relation(fields: [siteId], references: [id])
   siteAssetId    String?
   siteAsset      SiteAsset?        @relation(fields: [siteAssetId], references: [id])
+  /// เอกสารแนบของการจอง (ใช้ร่วมทั้งใบ — ไม่ซ้ำต่อ core/port)
+  reservationId  String?
+  reservation    Reservation?      @relation(fields: [reservationId], references: [id])
 
   lossRecords CoreLossRecord[]
 
@@ -847,4 +851,5 @@ model Document {
   @@index([conduitRouteId])
   @@index([siteId])
   @@index([siteAssetId])
+  @@index([reservationId])
 }

@@ -1,13 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-import { attachReservationFile, cancelReservation, deleteReservationFile, updateReservation, updateReservationFile } from "@/app/(app)/reservations/actions";
+import { useActionState, useEffect, useState } from "react";
+import { attachReservationFile, cancelReservation, confirmReservation, deleteReservationFile, rejectReservation, updateReservation, updateReservationFile, type FormState } from "@/app/(app)/reservations/actions";
 import { ConfirmDelete } from "@/components/customers/confirm-delete";
+import { Field, fieldProps, FormMessage, inputCls } from "@/components/customers/form-bits";
 import { CORE_CELL } from "@/components/fiber/core-tone";
 import { SegmentFiles } from "@/components/fiber/segment-files";
-import { SidePanel } from "@/components/fiber/side-panel";
+import { keepValues, panelBody, panelFooter, SidePanel } from "@/components/fiber/side-panel";
 import { buttonVariants } from "@/components/ui/button";
+import { SheetClose } from "@/components/ui/sheet";
+import { formatDateTimeBE } from "@/lib/format";
 import { ORG_KIND_LABEL, RESERVATION_STATUS_LABEL } from "@/lib/reservations/labels";
 import type { ReservationItem, ReservationRow } from "@/lib/reservations/load";
 import { cn } from "@/lib/utils";
@@ -15,10 +18,12 @@ import { ReservationForm } from "./reservation-form";
 
 type Customers = { id: string; companyName: string }[];
 
-// สีป้ายสถานะ: รอผูกสัญญา = สีของ core "จอง", ผูกแล้ว = สีของ core "ใช้งาน", ยกเลิก = สีของ core "ว่าง"
+// สีป้ายสถานะ: รอยืนยัน = สีของ core "จอง", ยืนยันแล้ว/ผูกแล้ว = สีของ core "ใช้งาน", ยกเลิก = สีของ core "ว่าง"
 export const STATUS_TONE: Record<ReservationRow["status"], string> = { OPEN: CORE_CELL.RESERVED, CONFIRMED: CORE_CELL.IN_USE, LINKED: CORE_CELL.IN_USE, CANCELLED: CORE_CELL.FREE };
-/** หน่วยงานภายในไม่มีสัญญาให้ผูก — ใบที่ยังเปิดจึงเป็น "จองอยู่" ไม่ใช่ "รอผูกสัญญา" */
-export const statusText = (r: ReservationRow) => (r.status === "OPEN" && r.orgKind === "INTERNAL" ? "จองอยู่" : RESERVATION_STATUS_LABEL[r.status]);
+/** ใบภายนอกที่ยืนยันแล้วยังต้องผูกสัญญา — ภายในไม่มีสัญญาให้ผูก */
+export const statusText = (r: ReservationRow) => (r.status === "CONFIRMED" && r.orgKind === "EXTERNAL" ? "ยืนยันแล้ว · รอผูกสัญญา" : RESERVATION_STATUS_LABEL[r.status]);
+/** ใบที่ยังถือ core/port อยู่ (รอยืนยัน หรือยืนยันแล้วรอผูกสัญญา) — แก้/ยกเลิก/แนบไฟล์ได้ */
+export const isActive = (r: ReservationRow) => r.status === "OPEN" || (r.status === "CONFIRMED" && r.items.some((i) => i.open));
 const link = "text-primary underline-offset-4 hover:underline";
 const outlineLg = buttonVariants({ variant: "outline", size: "lg" });
 
@@ -26,9 +31,24 @@ export function StatusBadge({ row }: { row: ReservationRow }) {
   return <span className={cn("inline-flex h-6 shrink-0 items-center rounded-full border px-2.5 text-xs font-medium whitespace-nowrap", STATUS_TONE[row.status])}>{statusText(row)}</span>;
 }
 
-export function ReservationCard({ row, customers, canEdit, flat = false }: { row: ReservationRow; customers: Customers; canEdit: boolean; flat?: boolean }) {
+export function ReservationCard({
+  row,
+  customers,
+  canEdit,
+  mayConfirm,
+  flat = false,
+}: {
+  row: ReservationRow;
+  customers: Customers;
+  canEdit: boolean;
+  /** กบข./กดส.: ยืนยัน/ไม่รับใบที่รอยืนยัน */
+  mayConfirm: boolean;
+  flat?: boolean;
+}) {
   const [editing, setEditing] = useState(false);
-  const editable = canEdit && row.status === "OPEN";
+  const [rejecting, setRejecting] = useState(false);
+  const editable = canEdit && isActive(row);
+  const deciding = mayConfirm && row.status === "OPEN";
 
   return (
     <article className={cn("flex flex-col gap-3", !flat && "rounded-card border border-border bg-card px-4 py-4 shadow-card")}>
@@ -44,6 +64,20 @@ export function ReservationCard({ row, customers, canEdit, flat = false }: { row
         {row.phone && <span className="text-ink-muted"> · {row.phone}</span>}
       </p>
       <p className="text-sm break-words whitespace-pre-line text-ink-muted">{row.reason}</p>
+      {row.status === "OPEN" && !mayConfirm && <p className="text-sm text-ink-muted">รอ กบข./กดส. ยืนยันก่อน core/port จึงเป็นสถานะใช้งาน และจึงผูกสัญญาได้</p>}
+      {row.confirmedAt && <p className="text-sm text-ink-muted">กบข./กดส. ยืนยันแล้วเมื่อ {formatDateTimeBE(row.confirmedAt)}</p>}
+      {deciding && (
+        <div className="flex flex-wrap items-center gap-2 rounded-control border border-brand-purple/40 bg-brand-purple-soft px-3 py-2.5">
+          <p className="min-w-0 flex-1 basis-44 text-sm">ยืนยันแล้ว: ภายใน → กฟภ.ใช้เอง, ภายนอก → ใช้งาน (รอผูกสัญญา)</p>
+          <ConfirmButton id={row.id} />
+          <button type="button" onClick={() => setRejecting(true)} className={cn(outlineLg, "text-danger")}>
+            ไม่รับ
+          </button>
+          <SidePanel open={rejecting} onClose={() => setRejecting(false)} eyebrow={row.orgName} title="ไม่รับการจอง">
+            {rejecting && <RejectForm id={row.id} onDone={() => setRejecting(false)} />}
+          </SidePanel>
+        </div>
+      )}
       {row.contract && (
         <p className="text-sm">
           สัญญา{" "}
@@ -52,7 +86,7 @@ export function ReservationCard({ row, customers, canEdit, flat = false }: { row
           </Link>
         </p>
       )}
-      {editable && row.suggestions.length > 0 && (
+      {editable && row.status === "CONFIRMED" && row.suggestions.length > 0 && (
         <ul className="flex flex-col gap-2" aria-label="สัญญาที่รอระบุ core">
           {row.suggestions.map((g) => (
             <li key={g.href} className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-control border border-brand-gold/50 bg-brand-gold/10 px-3 py-2.5">
@@ -119,6 +153,49 @@ export function ReservationCard({ row, customers, canEdit, flat = false }: { row
   );
 }
 
+/** ปุ่มยืนยันการจองทั้งใบ (กบข./กดส.) */
+function ConfirmButton({ id }: { id: string }) {
+  const [state, formAction, pending] = useActionState<FormState>(() => confirmReservation(id), {});
+  return (
+    <form action={formAction} className="flex flex-col items-end gap-1">
+      <button type="submit" disabled={pending} className={buttonVariants({ size: "lg" })}>
+        {pending ? "กำลังยืนยัน…" : "ยืนยันการจอง"}
+      </button>
+      {state.message && (
+        <p role="alert" className="text-sm text-danger">
+          {state.message}
+        </p>
+      )}
+    </form>
+  );
+}
+
+/** ไม่รับการจอง — ต้องระบุเหตุผล (แจ้ง กบท.) */
+function RejectForm({ id, onDone }: { id: string; onDone: () => void }) {
+  const [state, formAction, pending] = useActionState<FormState, FormData>(rejectReservation.bind(null, id), {});
+  const e = state.errors ?? {};
+  useEffect(() => {
+    if (state.ok) onDone();
+  }, [state, onDone]);
+  return (
+    <form onSubmit={keepValues(formAction)} noValidate className="flex min-h-0 flex-1 flex-col">
+      <div className={panelBody}>
+        <FormMessage message={state.message} />
+        <p className="text-sm text-ink-muted">core/port ที่จองไว้จะกลับเป็นว่าง และ กบท. จะได้รับแจ้งพร้อมเหตุผล</p>
+        <Field id="note" label="เหตุผลที่ไม่รับ" required error={e.note}>
+          <textarea {...fieldProps("note", e.note)} rows={3} maxLength={500} placeholder="เช่น core ชำรุด / ต้องสำรองไว้ใช้งานระบบป้องกัน" className={cn(inputCls, "min-h-24 py-2.5 leading-relaxed")} />
+        </Field>
+      </div>
+      <div className={panelFooter}>
+        <SheetClose className={outlineLg}>ยกเลิก</SheetClose>
+        <button type="submit" disabled={pending} className={cn(buttonVariants({ size: "lg" }), "bg-danger text-white hover:bg-danger/85")}>
+          {pending ? "กำลังบันทึก…" : "ไม่รับการจอง"}
+        </button>
+      </div>
+    </form>
+  );
+}
+
 /** รายการที่ยังจองอยู่ — เอาติ๊กออก = ยกเลิกจองรายการนั้นตอนบันทึก (ส่งเป็น hidden "remove") */
 function ItemChecklist({ items }: { items: ReservationItem[] }) {
   const [removed, setRemoved] = useState<string[]>([]);
@@ -150,9 +227,21 @@ function ItemChecklist({ items }: { items: ReservationItem[] }) {
   );
 }
 
-/** การจองที่ยังเปิด (หน้าเส้นทาง/อุปกรณ์) — ภายนอก = รอผูกสัญญา, ภายใน = จองอยู่ — title = คำนำหน้าหัวข้อ; ไม่มีแถว → ไม่แสดง */
-export function OpenReservationsSection({ rows, customers, canEdit, title = "การจองที่ยังเปิด" }: { rows: ReservationRow[]; customers: Customers; canEdit: boolean; title?: string }) {
-  const open = rows.filter((r) => r.status === "OPEN");
+/** การจองที่ยังถือ core/port (หน้าเส้นทาง/อุปกรณ์): รอยืนยัน + ยืนยันแล้วรอผูกสัญญา — ไม่มีแถว → ไม่แสดง */
+export function OpenReservationsSection({
+  rows,
+  customers,
+  canEdit,
+  mayConfirm,
+  title = "การจองที่ยังเปิด",
+}: {
+  rows: ReservationRow[];
+  customers: Customers;
+  canEdit: boolean;
+  mayConfirm: boolean;
+  title?: string;
+}) {
+  const open = rows.filter(isActive);
   if (open.length === 0) return null;
   return (
     <section aria-labelledby="open-reservations-title" className="flex flex-col gap-3">
@@ -160,7 +249,7 @@ export function OpenReservationsSection({ rows, customers, canEdit, title = "ก
         {title} {open.length} รายการ
       </h2>
       {open.map((r) => (
-        <ReservationCard key={r.id} row={r} customers={customers} canEdit={canEdit} />
+        <ReservationCard key={r.id} row={r} customers={customers} canEdit={canEdit} mayConfirm={mayConfirm} />
       ))}
     </section>
   );

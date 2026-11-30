@@ -10,16 +10,16 @@ import type { ReservationKind } from "@/generated/prisma/enums";
 import { RESERVATION_KIND_LABEL } from "@/lib/reservations/labels";
 import type { ReservationRow } from "@/lib/reservations/load";
 import { cn } from "@/lib/utils";
-import { ReservationCard, StatusBadge } from "./reservation-card";
+import { isActive, ReservationCard, StatusBadge } from "./reservation-card";
 
 /**
- * แท็บ: ทั้งหมด (ค่าเริ่มต้น) = ใบที่ยังจองอยู่; ใบภายนอกที่ยังเปิด = งานที่ กบท. ต้องตามผูกสัญญา แยกจากหน่วยงานภายใน (ไม่มีสัญญา)
- * ใบที่ผูกสัญญาแล้ว/ยกเลิกแล้วไม่แสดง — ประวัติอยู่ใน audit log
+ * แท็บ: ทั้งหมด (ค่าเริ่มต้น) = ใบที่ยังถือ core/port; รอ กบข. ยืนยัน = งานของ กบข.; รอผูกสัญญา = ใบภายนอกที่ยืนยันแล้ว (งานของ กบท.)
+ * ใบที่ผูกสัญญาแล้ว/ยกเลิก/ภายในที่ยืนยันแล้วไม่แสดง — ประวัติอยู่ใน audit log
  */
 const TABS = [
-  { key: "ALL", label: "ทั้งหมด", match: (r: ReservationRow) => r.status === "OPEN" },
-  { key: "WAIT", label: "รอผูกสัญญา", match: (r: ReservationRow) => r.status === "OPEN" && r.orgKind === "EXTERNAL" },
-  { key: "INTERNAL", label: "ภายใน กฟภ.", match: (r: ReservationRow) => r.status === "OPEN" && r.orgKind === "INTERNAL" },
+  { key: "ALL", label: "ทั้งหมด", match: (r: ReservationRow) => isActive(r) },
+  { key: "WAIT_CONFIRM", label: "รอ กบข. ยืนยัน", match: (r: ReservationRow) => r.status === "OPEN" },
+  { key: "WAIT_CONTRACT", label: "รอผูกสัญญา", match: (r: ReservationRow) => r.status === "CONFIRMED" && r.orgKind === "EXTERNAL" && isActive(r) },
 ] as const;
 type TabKey = (typeof TABS)[number]["key"];
 
@@ -42,11 +42,14 @@ export function ReservationsPanel({
   rows,
   customers,
   canEdit,
+  mayConfirm,
 }: {
   kind: ReservationKind;
   rows: ReservationRow[];
   customers: { id: string; companyName: string }[];
   canEdit: boolean;
+  /** กบข./กดส. — ปุ่มนับงานรอยืนยัน; บทบาทอื่นนับรอผูกสัญญา */
+  mayConfirm: boolean;
 }) {
   const params = useSearchParams();
   const router = useRouter();
@@ -85,8 +88,13 @@ export function ReservationsPanel({
 
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} aria-label={`การจอง — รอผูกสัญญา ${counts.WAIT} รายการ`} className={buttonVariants({ variant: "outline", size: "lg" })}>
-        การจอง ({counts.WAIT})
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-label={mayConfirm ? `การจอง — รอ กบข. ยืนยัน ${counts.WAIT_CONFIRM} รายการ` : `การจอง — รอผูกสัญญา ${counts.WAIT_CONTRACT} รายการ`}
+        className={buttonVariants({ variant: "outline", size: "lg" })}
+      >
+        การจอง ({mayConfirm ? counts.WAIT_CONFIRM : counts.WAIT_CONTRACT})
       </button>
       <SidePanel open={open} onClose={close} title={`การจอง ${RESERVATION_KIND_LABEL[kind]}`} wide>
         <div className="flex flex-wrap items-center gap-2 border-b border-divider px-6 py-3">
@@ -142,7 +150,7 @@ export function ReservationsPanel({
                       </span>
                     </span>
                     <span className="text-sm break-words text-ink-muted">{itemsSummary(r)}</span>
-                    {r.status === "OPEN" && r.suggestions.length > 0 && (
+                    {r.status === "CONFIRMED" && r.suggestions.length > 0 && (
                       <span className="flex items-center gap-1 text-xs font-medium text-ink">
                         <Link2 className="size-3.5 text-brand-gold" aria-hidden="true" /> มีสัญญาแนะนำให้ผูก
                       </span>
@@ -164,7 +172,7 @@ export function ReservationsPanel({
               <ArrowLeft className="size-4" aria-hidden="true" /> รายการ
             </button>
             {picked ? (
-              <ReservationCard key={picked.id} row={picked} customers={customers} canEdit={canEdit} flat />
+              <ReservationCard key={picked.id} row={picked} customers={customers} canEdit={canEdit} mayConfirm={mayConfirm} flat />
             ) : (
               <p className="py-10 text-center text-sm text-ink-muted">เลือกการจองจากรายการ</p>
             )}

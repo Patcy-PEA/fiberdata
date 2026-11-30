@@ -41,7 +41,14 @@ const reservationData = (i: ReservationInput, orgName: string) => ({
   reason: i.reason,
 });
 
-export async function createCoreReservationTx(tx: TX, segmentId: string, numbers: number[], input: ReservationInput, actor: string): Promise<Saved<{ id: string }>> {
+/** observed = พบว่าหน่วยงานภายนอกใช้อยู่แล้ว: ใบยืนยันแล้วทันที (confirmedBy = ผู้บันทึก) core เป็น "ใช้งาน" ไม่ผ่านขั้น กบข. ยืนยัน; รับเฉพาะหน่วยงานภายนอก */
+export type CreateOpts = { observed?: boolean };
+const OBSERVED_EXTERNAL_ONLY = { errors: { orgKind: "บันทึกการใช้งานได้เฉพาะหน่วยงานภายนอก" } } as const;
+const observedData = (observed: boolean, actor: string) => (observed ? { observed: true, confirmedAt: new Date(), confirmedBy: actor } : {});
+
+export async function createCoreReservationTx(tx: TX, segmentId: string, numbers: number[], input: ReservationInput, actor: string, opts: CreateOpts = {}): Promise<Saved<{ id: string }>> {
+  const observed = !!opts.observed;
+  if (observed && input.orgKind !== "EXTERNAL") return OBSERVED_EXTERNAL_ONLY;
   const seg = await tx.fiberSegment.findFirst({ where: { id: segmentId, deletedAt: null }, select: { totalCores: true } });
   if (!seg) return MISSING_SEGMENT;
   const org = await resolveOrgName(tx, input);
@@ -50,17 +57,20 @@ export async function createCoreReservationTx(tx: TX, segmentId: string, numbers
   const planned = planReserveCores(rows, numbers, seg.totalCores);
   if (!planned.ok) return { errors: { cores: planned.error } };
 
-  const r = await tx.reservation.create({ data: { kind: "FIBER", ...reservationData(input, org.orgName), createdBy: actor }, select: { id: true } });
+  const r = await tx.reservation.create({ data: { kind: "FIBER", ...reservationData(input, org.orgName), ...observedData(observed, actor), createdBy: actor }, select: { id: true } });
   for (const [i, id] of planned.plan.ids.entries()) {
-    const claimed = await tx.coreAssignment.updateMany({ where: { id, ...CLAIMABLE }, data: { status: "RESERVED", reservationId: r.id, statusReason: input.reason, usedBy: org.orgName } });
+    const claimed = await tx.coreAssignment.updateMany({ where: { id, ...CLAIMABLE }, data: { status: observed ? "IN_USE" : "RESERVED", reservationId: r.id, statusReason: input.reason, usedBy: org.orgName } });
     if (claimed.count !== 1) throw new ReservationConflict(`core ${numbers[i]} ไม่ว่าง`);
   }
+  if (observed) await syncReservationsTx(tx, [r.id]);
   return { ok: true, id: r.id };
 }
 
 const MISSING_DEVICE = { message: "ไม่พบอุปกรณ์นี้ อาจถูกลบไปแล้ว" };
 
-export async function createPortReservationTx(tx: TX, deviceId: string, numbers: number[], input: ReservationInput, actor: string): Promise<Saved<{ id: string }>> {
+export async function createPortReservationTx(tx: TX, deviceId: string, numbers: number[], input: ReservationInput, actor: string, opts: CreateOpts = {}): Promise<Saved<{ id: string }>> {
+  const observed = !!opts.observed;
+  if (observed && input.orgKind !== "EXTERNAL") return OBSERVED_EXTERNAL_ONLY;
   const dev = await tx.bandwidthDevice.findUnique({ where: { id: deviceId }, select: { portCount: true } });
   if (!dev) return MISSING_DEVICE;
   const org = await resolveOrgName(tx, input);
@@ -69,7 +79,7 @@ export async function createPortReservationTx(tx: TX, deviceId: string, numbers:
   const planned = planReservePorts(dev.portCount, used, numbers);
   if (!planned.ok) return { errors: { ports: planned.error } };
 
-  const r = await tx.reservation.create({ data: { kind: "BANDWIDTH", ...reservationData(input, org.orgName), createdBy: actor }, select: { id: true } });
+  const r = await tx.reservation.create({ data: { kind: "BANDWIDTH", ...reservationData(input, org.orgName), ...observedData(observed, actor), createdBy: actor }, select: { id: true } });
   for (const portNo of planned.plan.numbers)
     await tx.bandwidthPort
       .create({ data: { deviceId, portNo, reservationId: r.id, ...portOwnerOf({ ...input, orgName: org.orgName }), note: input.reason, updatedBy: actor } })
@@ -77,6 +87,7 @@ export async function createPortReservationTx(tx: TX, deviceId: string, numbers:
         // unique [deviceId, portNo]: tx อื่นใช้ port นี้ไประหว่างอ่านกับเขียน
         throw (e as { code?: string }).code === "P2002" ? new ReservationConflict(`port ${portNo} ไม่ว่าง`) : e;
       });
+  if (observed) await syncReservationsTx(tx, [r.id]);
   return { ok: true, id: r.id };
 }
 

@@ -146,4 +146,22 @@ describe.skipIf(!reachable)("reservations load (DB)", () => {
       expect(rows.get(inside)).toMatchObject({ status: "CONFIRMED", items: [] });
     });
   });
+  it("ใบพบใช้งานอยู่แล้ว (observed): แถวมี observed=true, คำแนะนำผูกสัญญาขึ้นได้; ใบจองธรรมดา observed=false", async () => {
+    await rolledBack(async (tx) => {
+      const a = ok(await createSegmentTx(tx, segment("O")));
+      const customer = await tx.customer.create({ data: { companyName: "บริษัท ตัวอย่างพบใช้งาน จำกัด" } });
+      const contract = await tx.contract.create({ data: { contractNo: `ทดสอบ-RSV-OBSL-${Date.now()}`, customerId: customer.id } });
+      const rev = await tx.contractRevision.create({ data: { contractId: contract.id, revisionNo: 0, revisionType: "ORIGINAL" } });
+      const phase = await tx.revisionPhase.create({ data: { revisionId: rev.id, phaseNo: 1, monthlyTotal: "1000" } });
+      const line = await tx.serviceLineItem.create({ data: { phaseId: phase.id, lineNo: 1, serviceType: "DARK_FIBER", fiberSegmentId: a.id, origin: "จุดทดสอบ", quantity: "2", quantityUnit: "CORE", monthlyAmount: "1000" } });
+      await tx.coreAssignment.createMany({ data: [0, 1].map(() => ({ segmentId: a.id, serviceLineItemId: line.id, status: "PENDING" as const })) });
+      const ext = { ...input, orgKind: "EXTERNAL" as const, orgName: customer.companyName, customerId: customer.id };
+      const seen = ok(await createCoreReservationTx(tx, a.id, [3, 4], ext, "test-tech", { observed: true })).id;
+      const plain = ok(await createCoreReservationTx(tx, a.id, [5], input, "test-kbt")).id;
+      const rows = new Map((await reservationsOfSegment(a.id, tx)).map((r) => [r.id, r]));
+      expect(rows.get(seen)).toMatchObject({ observed: true, status: "CONFIRMED", confirmedBy: "test-tech" });
+      expect(rows.get(seen)!.suggestions).toEqual([{ href: `/fiber/${a.id}?assign=${line.id}&cores=3,4`, contractNo: contract.contractNo, pending: 2, cores: [3, 4] }]);
+      expect(rows.get(plain)).toMatchObject({ observed: false });
+    });
+  });
 });

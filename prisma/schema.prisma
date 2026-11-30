@@ -766,6 +766,8 @@ model Reservation {
   confirmedBy   String?
   /// เหตุผลที่ กบข. ไม่รับการจอง
   decisionNote  String?
+  /// พบว่าหน่วยงานภายนอกใช้อยู่แล้ว (ยังไม่มีสัญญา) — บันทึกเป็นใบที่ยืนยันแล้วทันที ไม่ใช่การจองล่วงหน้า
+  observed      Boolean            @default(false)
   createdBy     String
   createdAt     DateTime           @default(now())
   updatedAt     DateTime           @updatedAt

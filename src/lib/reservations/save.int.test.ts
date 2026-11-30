@@ -619,4 +619,88 @@ describe.skipIf(!reachable)("reservations save (DB)", () => {
       expect(await rsv(tx, b)).toMatchObject({ status: "CANCELLED", confirmedAt: null });
     });
   });
+
+  // ───────── พบการใช้งานอยู่แล้ว (observed) ─────────
+  const obs = { observed: true } as const;
+
+  it("observed core: ใช้งานทันที ไม่มีรายการบริการ คงการจอง/ชื่อหน่วยงาน/เหตุผล ใบ CONFIRMED + observed", async () => {
+    await rolledBack(async (tx) => {
+      const { segmentId, core } = await setup(tx);
+      const res = await createCoreReservationTx(tx, segmentId, [3, 4], ext(), "test-tech", obs);
+      if (!("ok" in res)) throw new Error("บันทึกไม่สำเร็จ");
+      for (const n of [3, 4]) expect(await core(n)).toMatchObject({ status: "IN_USE", serviceLineItemId: null, reservationId: res.id, usedBy: "บริษัท ตัวอย่างยืนยัน จำกัด", statusReason: input.reason });
+      expect(await rsv(tx, res.id)).toMatchObject({ status: "CONFIRMED", observed: true, confirmedBy: "test-tech", confirmedAt: expect.any(Date) });
+    });
+  });
+
+  it("observed ด้วยหน่วยงานภายใน → ปฏิเสธ ไม่เกิดใบและ core ไม่เปลี่ยน", async () => {
+    await rolledBack(async (tx) => {
+      const { segmentId, core } = await setup(tx);
+      const before = await tx.reservation.count();
+      expect(await createCoreReservationTx(tx, segmentId, [3], input, "test-tech", obs)).toEqual({ errors: { orgKind: "บันทึกการใช้งานได้เฉพาะหน่วยงานภายนอก" } });
+      expect(await core(3)).toMatchObject({ status: "FREE", reservationId: null });
+      expect(await tx.reservation.count()).toBe(before);
+    });
+  });
+
+  it("observed บน core ที่ไม่ว่าง (รอยืนยัน/ชำรุด) → core N ไม่ว่าง ไม่เขียนทับ", async () => {
+    await rolledBack(async (tx) => {
+      const { segmentId, core, reserve } = await setup(tx);
+      const waiting = await reserve([5]);
+      expect(await createCoreReservationTx(tx, segmentId, [5], ext(), "test-tech", obs)).toEqual({ errors: { cores: "core 5 ไม่ว่าง" } });
+      expect(await core(5)).toMatchObject({ status: "RESERVED", reservationId: waiting });
+      expect(await setCoreStatusTx(tx, segmentId, 6, { status: "FAULTY", statusReason: "ชำรุด (ตัวอย่าง)", usedBy: null })).toEqual({ ok: true });
+      expect(await createCoreReservationTx(tx, segmentId, [6], ext(), "test-tech", obs)).toEqual({ errors: { cores: "core 6 ไม่ว่าง" } });
+    });
+  });
+
+  it("race: observed core ที่ tx อื่นแย่งไปแล้ว (อ่านได้ค่าเก่าว่าง) → ReservationConflict ไม่เกิดใบ", async () => {
+    await rolledBack(async (tx) => {
+      const { segmentId, core, reserve } = await setup(tx);
+      const winner = await reserve([7]);
+      const snapshot = (await tx.coreAssignment.findMany({ where: { segmentId }, select: { id: true, coreNumber: true, status: true, serviceLineItemId: true, reservationId: true } })).map((r) =>
+        r.coreNumber === 7 ? { ...r, status: "FREE" as const, reservationId: null } : r,
+      );
+      const before = await tx.reservation.count();
+      const stale = staleTx(tx, "coreAssignment", "findMany", async () => snapshot);
+      const err = await inSavepoint(tx, () => createCoreReservationTx(stale, segmentId, [8, 7], ext(), "test-tech", obs));
+      expect(err).toBeInstanceOf(ReservationConflict);
+      expect(await core(7)).toMatchObject({ status: "RESERVED", reservationId: winner });
+      expect(await core(8)).toMatchObject({ status: "FREE", reservationId: null });
+      expect(await tx.reservation.count()).toBe(before);
+    });
+  });
+
+  it("observed port: แถวคงอยู่ เจ้าของ OTHER/CUSTOMER มีการจอง ใบ CONFIRMED; ภายในถูกปฏิเสธ", async () => {
+    await rolledBack(async (tx) => {
+      const site = await tx.site.create({ data: { name: "สฟฟ.ทดสอบพบใช้งาน (ตัวอย่าง)", nameKey: `test-rsv-obs-${Date.now()}` } });
+      const dev = await tx.bandwidthDevice.create({ data: { siteId: site.id, kind: "ROUTER", name: "อุปกรณ์ทดสอบพบใช้งาน (ตัวอย่าง)", portCount: 8, createdBy: "test-kbt" }, select: { id: true } });
+      const res = await createPortReservationTx(tx, dev.id, [2], ext(), "test-tech", obs);
+      if (!("ok" in res)) throw new Error("บันทึก port ไม่สำเร็จ");
+      expect(await tx.bandwidthPort.findUnique({ where: { deviceId_portNo: { deviceId: dev.id, portNo: 2 } } })).toMatchObject({ reservationId: res.id, contractId: null, ownerType: "OTHER", ownerName: "บริษัท ตัวอย่างยืนยัน จำกัด" });
+      expect(await rsv(tx, res.id)).toMatchObject({ status: "CONFIRMED", observed: true, confirmedBy: "test-tech" });
+      expect(await createPortReservationTx(tx, dev.id, [3], input, "test-tech", obs)).toEqual({ errors: { orgKind: "บันทึกการใช้งานได้เฉพาะหน่วยงานภายนอก" } });
+      expect(await tx.bandwidthPort.count({ where: { deviceId: dev.id, portNo: 3 } })).toBe(0);
+    });
+  });
+
+  it("ยกเลิกใบ observed ที่ core 1 ใน 3 ผูกสัญญาไปแล้ว → คืนเฉพาะที่ไม่ผูก ใบ LINKED", async () => {
+    await rolledBack(async (tx) => {
+      const { segmentId, core } = await setup(tx);
+      const res = await createCoreReservationTx(tx, segmentId, [4, 5, 6], ext(), "test-tech", obs);
+      if (!("ok" in res)) throw new Error("บันทึกไม่สำเร็จ");
+      const customer = await tx.customer.create({ data: { companyName: "บริษัท ตัวอย่างผูกบางส่วน (observed) จำกัด" } });
+      const contract = await tx.contract.create({ data: { contractNo: `ทดสอบ-RSV-OBS-${Date.now()}`, customerId: customer.id } });
+      const rev = await tx.contractRevision.create({ data: { contractId: contract.id, revisionNo: 0, revisionType: "ORIGINAL" } });
+      const phase = await tx.revisionPhase.create({ data: { revisionId: rev.id, phaseNo: 1, monthlyTotal: "1000" } });
+      const line = await tx.serviceLineItem.create({
+        data: { phaseId: phase.id, lineNo: 1, serviceType: "DARK_FIBER", fiberSegmentId: segmentId, origin: "จุดทดสอบ", quantity: "1", quantityUnit: "CORE", monthlyAmount: "1000" },
+      });
+      await tx.coreAssignment.update({ where: { id: (await core(4)).id }, data: { serviceLineItemId: line.id, statusReason: null, usedBy: null } });
+      expect(await cancelReservationTx(tx, res.id)).toEqual({ ok: true });
+      expect(await core(4)).toMatchObject({ status: "IN_USE", serviceLineItemId: line.id, reservationId: res.id });
+      for (const n of [5, 6]) expect(await core(n)).toMatchObject({ status: "FREE", reservationId: null });
+      expect(await rsv(tx, res.id)).toMatchObject({ status: "LINKED", contractId: contract.id });
+    });
+  });
 });

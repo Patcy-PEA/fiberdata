@@ -28,6 +28,8 @@ export type ReservationRow = {
   confirmedBy: string | null;
   /** เหตุผลที่ไม่รับ */
   decisionNote: string | null;
+  /** พบว่าหน่วยงานภายนอกใช้อยู่แล้ว (ไม่ใช่การจองล่วงหน้า) */
+  observed: boolean;
   contract: { id: string; contractNo: string } | null;
   items: ReservationItem[];
   suggestions: ReservationSuggestion[];
@@ -52,6 +54,7 @@ const rowSelect = {
   confirmedAt: true,
   confirmedBy: true,
   decisionNote: true,
+  observed: true,
   contractId: true,
   documents: { orderBy: { uploadedAt: "desc" }, select: { id: true, title: true, fileName: true, mimeType: true, sizeBytes: true, uploadedAt: true } },
   cores: { orderBy: { coreNumber: "asc" }, select: { id: true, coreNumber: true, status: true, reservationId: true, serviceLineItemId: true, segment: { select: { id: true, nodeA: true, nodeB: true } } } },

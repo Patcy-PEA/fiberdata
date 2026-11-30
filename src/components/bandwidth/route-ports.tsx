@@ -42,7 +42,7 @@ export function RoutePorts({
   ports: RoutePort[];
   devices: AssignDevice[];
   contracts: RouteContract[];
-  /** port ที่จองไว้และยังไม่ผูกสัญญา (ทุกอุปกรณ์) */
+  /** port ที่ กบข. ยืนยันการจองแล้วและยังไม่ผูกสัญญา (ทุกอุปกรณ์) — port ที่รอยืนยันผูกไม่ได้ */
   reserved: ReservedPort[];
   canEdit: boolean;
 }) {
@@ -239,7 +239,7 @@ function ReservedPicker({ routeId, contracts, rows, onDone }: { routeId: string;
               </option>
             ))}
           </select>
-          {!sorted.length && <p className="text-sm text-ink-muted">ไม่มี port ที่จองไว้ในอุปกรณ์ปลายเส้นทางนี้</p>}
+          {!sorted.length && <p className="text-sm text-ink-muted">ไม่มี port ที่ กบข. ยืนยันการจองแล้วในอุปกรณ์ปลายเส้นทางนี้ (port ที่รอยืนยันผูกไม่ได้)</p>}
           <ul className="flex flex-col gap-2 empty:hidden">
             {sorted.map((r) => {
               const match = !!customerId && r.customerId === customerId;

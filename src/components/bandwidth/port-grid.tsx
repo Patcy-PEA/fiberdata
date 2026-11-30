@@ -33,10 +33,15 @@ const serviceText = (p: PortRow) => (p.serviceType ? (p.serviceType === "OTHER" 
 
 /** การจองที่ port ยังถือไว้อยู่ (จองแล้วยังไม่ผูกสัญญา) */
 const heldOf = (p: PortRow | null) => (p?.reservation && !p.contract ? p.reservation : null);
+/** port ของใบที่ยังรอ กบข. ยืนยัน (สี "จอง"); ใบที่ยืนยันแล้วแสดงสีตามผู้ใช้งาน */
+const pendingOf = (p: PortRow | null) => {
+  const h = heldOf(p);
+  return h && !h.confirmedAt ? h : null;
+};
 
 const cellLabel = (c: Cell) => {
   const held = heldOf(c.port);
-  if (held) return `${portName(c)} — จอง: ${held.orgName}`;
+  if (held) return held.confirmedAt ? `${portName(c)} — ยืนยันแล้ว: ${held.orgName} (รอผูกสัญญา)` : `${portName(c)} — จอง: ${held.orgName} (รอ กบข. ยืนยัน)`;
   return `${portName(c)} — ${c.port ? `${PORT_OWNER_LABEL[c.port.ownerType]}: ${ownerText(c.port)}${c.port.contract ? ` (${c.port.contract.contractNo})` : ""}` : `ว่าง${c.hint ? ` · แนะนำ ${c.hint.label}` : ""}`}`;
 };
 
@@ -102,10 +107,11 @@ export function PortGrid({
       <ul className="grid grid-cols-[repeat(auto-fill,minmax(176px,1fr))] gap-2" aria-label={picking ? "เลือก port ว่างที่จะจอง" : `port ทั้ง ${device.portCount} port`}>
         {cells.map((c) => {
           const held = !!heldOf(c.port);
+          const waiting = !!pendingOf(c.port);
           const free = !c.port;
           const on = picking && picks.includes(c.no);
-          const tone = on ? cn(PORT_CELL.RESERVED, "ring-2 ring-brand-purple") : PORT_CELL[held ? "RESERVED" : (c.port?.ownerType ?? "FREE")];
-          const dark = c.port && !held && c.port.ownerType !== "OTHER";
+          const tone = on ? cn(PORT_CELL.RESERVED, "ring-2 ring-brand-purple") : PORT_CELL[waiting ? "RESERVED" : (c.port?.ownerType ?? "FREE")];
+          const dark = c.port && !waiting && c.port.ownerType !== "OTHER";
           return (
             <li key={c.no}>
               <button
@@ -132,7 +138,7 @@ export function PortGrid({
                   <>
                     <span className="line-clamp-2 font-medium break-words">{held ? c.port.reservation!.orgName : ownerText(c.port)}</span>
                     {held ? (
-                      <span className="truncate text-xs text-ink-muted">จอง</span>
+                      <span className={cn("truncate text-xs", dark ? "text-white/80" : "text-ink-muted")}>{waiting ? "จอง · รอ กบข. ยืนยัน" : "ยืนยันแล้ว · รอผูกสัญญา"}</span>
                     ) : (c.port.contract || serviceText(c.port) || (!c.port.route && c.port.lineOrigin)) && (
                       <span className={cn("truncate text-xs", dark ? "text-white/80" : "text-ink-muted")}>{[c.port.contract?.contractNo, serviceText(c.port), !c.port.route && c.port.lineOrigin ? "ยังไม่ผูกเส้นทาง" : null].filter(Boolean).join(" · ")}</span>
                     )}
@@ -213,7 +219,7 @@ function PortInfo({ p }: { p: PortRow }) {
       <dl className="flex flex-col gap-4">
         <div>
           <dt className="mb-1 text-sm text-ink-muted">สถานะ</dt>
-          <dd className="font-medium">จอง (ยังไม่ผูกสัญญา)</dd>
+          <dd className="font-medium">{held.confirmedAt ? "กบข./กดส. ยืนยันแล้ว — ใช้งาน รอผูกสัญญา" : "จอง — รอ กบข./กดส. ยืนยัน"}</dd>
         </div>
         <div>
           <dt className="mb-1 text-sm text-ink-muted">หน่วยงานที่จอง</dt>
@@ -310,13 +316,13 @@ function PortPanel({
   // port ว่าง: กำหนดผู้ใช้งาน (ค่าเริ่มต้น) หรือ จอง — เหมือนตัวเลือก "จอง" ในแผง core
   const [mode, setMode] = useState<"use" | "reserve">("use");
   const freeChoice = !p && canReserve ? <FreeModeChoice value={mode} onChange={setMode} /> : null;
-  // port ที่จองไว้ — ไม่ใช้ฟอร์มกำหนดผู้ใช้งาน; ย้าย/ปล่อยจากการจอง (ผูกสัญญาทำที่หน้าวงจร)
+  // port ที่ใบจองถืออยู่ — ไม่ใช้ฟอร์มกำหนดผู้ใช้งาน; ย้ายเลข (เฉพาะรอยืนยัน)/ยกเลิกจองจากที่นี่ ผูกสัญญาทำที่หน้าเส้นทาง
   if (p && held) {
     return (
       <>
         <div className={panelBody}>
           <PortInfo p={p} />
-          {canReserve && (
+          {canReserve && !held.confirmedAt && (
             <div className="border-t border-divider pt-5">
               <MovePort deviceId={device.id} from={cell.no} freePorts={freePorts} onDone={onDone} />
             </div>

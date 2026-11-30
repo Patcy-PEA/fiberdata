@@ -162,6 +162,8 @@ export async function moveReservedCoreTx(tx: TX, segmentId: string, from: number
  * contractId = สัญญาของรายการที่ผูก; เขียนเมื่อค่าเปลี่ยนเท่านั้น
  */
 const NOT_PENDING = { message: "การจองนี้ไม่ได้รอยืนยันแล้ว (ยืนยัน/ยกเลิก/ผูกสัญญาไปแล้ว)" } as const;
+/** ใบที่ยังรอยืนยันจริง ณ ตอนเขียน */
+const PENDING_ROW = (id: string) => ({ id, status: "OPEN" as const, confirmedAt: null, decisionNote: null });
 
 /**
  * กบข./กดส. ยืนยันการจอง (ทั้งใบ) — ภายนอก: core จอง → ใช้งาน (ไม่มีสัญญา คงการจอง) port คงไว้;
@@ -172,6 +174,9 @@ export async function confirmReservationTx(tx: TX, id: string, actor: string): P
   const r = await tx.reservation.findUnique({ where: { id }, select: { status: true, confirmedAt: true, orgKind: true } });
   if (!r) return MISSING_RESERVATION;
   if (r.status !== "OPEN" || r.confirmedAt) return NOT_PENDING;
+  // ยึดใบก่อนด้วย update แบบมีเงื่อนไข (row lock) — คนที่สองที่ยืนยัน/ไม่รับ/ยกเลิกพร้อมกันได้ 0 แถว
+  const won = await tx.reservation.updateMany({ where: PENDING_ROW(id), data: { confirmedAt: new Date(), confirmedBy: actor } });
+  if (won.count !== 1) return NOT_PENDING;
   const ids = (await tx.coreAssignment.findMany({ where: { reservationId: id, status: "RESERVED" }, select: { id: true } })).map((c) => c.id);
   const internal = r.orgKind === "INTERNAL";
   const moved = await tx.coreAssignment.updateMany({
@@ -180,7 +185,6 @@ export async function confirmReservationTx(tx: TX, id: string, actor: string): P
   });
   if (moved.count !== ids.length) throw new ReservationConflict("core ของการจองนี้ถูกเปลี่ยนไประหว่างยืนยัน — โหลดหน้าใหม่แล้วลองอีกครั้ง");
   if (internal) await tx.bandwidthPort.updateMany({ where: { reservationId: id, contractId: null }, data: { reservationId: null } });
-  await tx.reservation.update({ where: { id }, data: { confirmedAt: new Date(), confirmedBy: actor } });
   await syncReservationsTx(tx, [id]);
   return { ok: true };
 }
@@ -192,9 +196,12 @@ export async function rejectReservationTx(tx: TX, id: string, note: string): Pro
   const r = await tx.reservation.findUnique({ where: { id }, select: { status: true, confirmedAt: true } });
   if (!r) return MISSING_RESERVATION;
   if (r.status !== "OPEN" || r.confirmedAt) return NOT_PENDING;
-  await tx.coreAssignment.updateMany({ where: { reservationId: id, status: "RESERVED" }, data: FREED_CORE });
+  const won = await tx.reservation.updateMany({ where: PENDING_ROW(id), data: { decisionNote: why } });
+  if (won.count !== 1) return NOT_PENDING;
+  const ids = (await tx.coreAssignment.findMany({ where: { reservationId: id, status: "RESERVED" }, select: { id: true } })).map((c) => c.id);
+  const freed = await tx.coreAssignment.updateMany({ where: { id: { in: ids }, reservationId: id, status: "RESERVED" }, data: FREED_CORE });
+  if (freed.count !== ids.length) throw new ReservationConflict("core ของการจองนี้ถูกเปลี่ยนไประหว่างไม่รับ — โหลดหน้าใหม่แล้วลองอีกครั้ง");
   await tx.bandwidthPort.deleteMany({ where: { reservationId: id, contractId: null } });
-  await tx.reservation.update({ where: { id }, data: { decisionNote: why } });
   await syncReservationsTx(tx, [id]);
   return { ok: true };
 }

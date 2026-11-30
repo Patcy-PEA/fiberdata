@@ -111,8 +111,8 @@ describe.skipIf(!reachable)("reservations save (DB)", () => {
   /** tx ที่ <model>.<method> คืนค่าที่อ่านไว้ก่อน (จำลอง tx อื่นแย่ง core/port ไประหว่างอ่านกับเขียน) */
   const staleTx = (
     tx: TX,
-    model: "coreAssignment" | "bandwidthPort",
-    method: "findMany" | "findFirst",
+    model: "coreAssignment" | "bandwidthPort" | "reservation",
+    method: "findMany" | "findFirst" | "findUnique",
     fake: (args: { where: { coreNumber?: number } }, real: () => Promise<unknown>) => Promise<unknown>,
   ) => {
     const bind = (o: object, k: string | symbol) => {
@@ -587,6 +587,36 @@ describe.skipIf(!reachable)("reservations save (DB)", () => {
       expect(await rejectReservationTx(tx, c, "port เสีย (ตัวอย่าง)")).toEqual({ ok: true });
       expect(await port(3)).toBeNull();
       expect(await rsv(tx, c)).toMatchObject({ status: "CANCELLED", decisionNote: "port เสีย (ตัวอย่าง)" });
+    });
+  });
+
+  it("race: ยืนยัน/ไม่รับซ้อนกัน (อ่านใบได้ค่าเก่าว่ายังรอยืนยัน) → คนที่สองได้ข้อความ ไม่เขียนทับ", async () => {
+    await rolledBack(async (tx) => {
+      const { segmentId, core } = await setup(tx);
+      const staleOpen = () =>
+        staleTx(tx, "reservation", "findUnique", async (_args, real) => ({ ...((await real()) as object), status: "OPEN", confirmedAt: null, decisionNote: null }));
+
+      // port ล้วน: ยืนยันซ้อน (ไม่มี core ให้ตรวจจำนวน)
+      const site = await tx.site.create({ data: { name: "สฟฟ.ทดสอบยืนยันซ้อน (ตัวอย่าง)", nameKey: `test-rsv-race-${Date.now()}` } });
+      const dev = await tx.bandwidthDevice.create({ data: { siteId: site.id, kind: "ROUTER", name: "อุปกรณ์ทดสอบซ้อน (ตัวอย่าง)", portCount: 8, createdBy: "test-kbt" }, select: { id: true } });
+      const pr = await createPortReservationTx(tx, dev.id, [1], ext(), "test-kbt");
+      if (!("ok" in pr)) throw new Error("จอง port ไม่สำเร็จ");
+      expect(await confirmReservationTx(tx, pr.id, "tech-a")).toEqual({ ok: true });
+      expect(await confirmReservationTx(staleOpen(), pr.id, "tech-b")).toMatchObject({ message: expect.any(String) });
+      expect(await rsv(tx, pr.id)).toMatchObject({ status: "CONFIRMED", confirmedBy: "tech-a" });
+
+      // ยืนยันก่อน แล้วไม่รับซ้อน → ไม่มีเหตุผลค้างบนใบที่ใช้งานจริง
+      const a = await reserveAs(tx, segmentId, [2], ext());
+      expect(await confirmReservationTx(tx, a, "tech-a")).toEqual({ ok: true });
+      expect(await rejectReservationTx(staleOpen(), a, "ไม่รับ (ซ้อน)")).toMatchObject({ message: expect.any(String) });
+      expect(await rsv(tx, a)).toMatchObject({ status: "CONFIRMED", decisionNote: null });
+      expect(await core(2)).toMatchObject({ status: "IN_USE", reservationId: a });
+
+      // ยกเลิกก่อน แล้วยืนยันซ้อน → ใบยังยกเลิก ไม่ได้ confirmedAt
+      const b = await reserveAs(tx, segmentId, [3], { ...input });
+      expect(await cancelReservationTx(tx, b)).toEqual({ ok: true });
+      expect(await confirmReservationTx(staleOpen(), b, "tech-a")).toMatchObject({ message: expect.any(String) });
+      expect(await rsv(tx, b)).toMatchObject({ status: "CANCELLED", confirmedAt: null });
     });
   });
 });

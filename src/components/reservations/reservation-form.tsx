@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useState, type ReactNode } from "react";
 import type { FormState } from "@/app/(app)/reservations/actions";
+import { CustomerCombobox } from "@/components/contracts/form/customer-combobox";
 import { Field, fieldProps, FormMessage, inputCls } from "@/components/customers/form-bits";
 import { keepValues, panelBody, panelFooter } from "@/components/fiber/side-panel";
 import { buttonVariants } from "@/components/ui/button";
@@ -20,6 +21,7 @@ export function ReservationForm({
   itemsText,
   submitLabel,
   onDone,
+  header,
   children,
 }: {
   action: (prev: FormState, fd: FormData) => Promise<FormState>;
@@ -28,6 +30,8 @@ export function ReservationForm({
   itemsText?: string;
   submitLabel: string;
   onDone: () => void;
+  /** ส่วนบนของแผง (เช่น ข้อมูล core + ตัวเลือกสถานะ) — แสดงก่อนช่องกรอก */
+  header?: ReactNode;
   /** hidden input เพิ่มเติม (เช่น cores) */
   children?: ReactNode;
 }) {
@@ -46,6 +50,7 @@ export function ReservationForm({
     <form onSubmit={keepValues(formAction)} noValidate className="flex min-h-0 flex-1 flex-col">
       {children}
       <div className={panelBody}>
+        {header}
         {/* เลข core/port ไม่มีช่องแก้ในฟอร์มนี้ — ข้อผิดพลาดของมันแสดงเป็นข้อความรวม */}
         <FormMessage message={state.message ?? e.cores ?? e.ports} />
         {itemsText && <p className="text-sm break-words text-ink-muted">{itemsText}</p>}
@@ -57,7 +62,7 @@ export function ReservationForm({
         </Field>
         <fieldset className="flex flex-col gap-1.5" aria-describedby={e.orgKind ? "orgKind-error" : undefined}>
           <legend className="mb-1.5 text-sm font-medium">
-            หน่วยงาน
+            หน่วยงานที่ใช้งาน
             <span className="text-danger" aria-hidden="true">
               {" "}
               *
@@ -81,15 +86,20 @@ export function ReservationForm({
           )}
         </fieldset>
         {orgKind === "EXTERNAL" && (
-          <Field id="customerId" label="คู่สัญญา" error={e.customerId}>
-            <select {...fieldProps("customerId", e.customerId)} value={customerId} onChange={(x) => setCustomerId(x.target.value)} className={cn(inputCls, "h-11 pr-8")}>
-              <option value="">ไม่ใช่คู่สัญญาเดิม — พิมพ์ชื่อเอง</option>
-              {customers.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.companyName}
-                </option>
-              ))}
-            </select>
+          <Field id="customerId" label="คู่สัญญา (พิมพ์ค้นหา)" error={e.customerId}>
+            <input type="hidden" name="customerId" value={customerId} />
+            <CustomerCombobox
+              id="customerId"
+              customers={customers}
+              value={customerId}
+              onChange={setCustomerId}
+              onCreate={(typed) => {
+                setCustomerId("");
+                setOrgName(typed);
+              }}
+              invalid={!!e.customerId}
+              createText={(t) => (t ? `ใช้ชื่อ “${t}” (ไม่ใช่คู่สัญญาเดิม)` : "ไม่ใช่คู่สัญญาเดิม — พิมพ์ชื่อเอง")}
+            />
           </Field>
         )}
         <Field id="orgName" label="ชื่อหน่วยงาน" required error={e.orgName}>

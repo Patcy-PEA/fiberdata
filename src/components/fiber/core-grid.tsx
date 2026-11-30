@@ -48,7 +48,7 @@ const focusRing = "outline-none focus-visible:ring-2 focus-visible:ring-ring foc
 /**
  * core ทุกแกนของเส้นทาง ลงสีตามสถานะ (REQUIREMENTS §7) — กดดูรายละเอียดราย core
  * กบท. กำหนดสถานะได้เฉพาะ core ที่ไม่ได้ผูกกับสัญญา; "รอระบุ" ไม่มีเลข จึงไม่อยู่ในตารางนี้ (แสดงเป็นกล่องแยก)
- * canReserve (กบท./กบข./กดส.): โหมด "เลือกจองหลาย core" เลือก core ว่างหลายแกนแล้วจองครั้งเดียว (spec §5)
+ * canReserve (กบท./กบข./กดส.): จอง 1 core: กด core → "กำหนดสถานะ" เลือก "จอง"; จองหลาย core: ปุ่ม "เลือกจองหลาย core" (spec §5)
  */
 export function CoreGrid({
   segmentId,
@@ -170,6 +170,7 @@ export function CoreGrid({
             cells={cells}
             canSetStatus={canSetStatus}
             canReserve={canReserve}
+            customers={customers}
             onDone={() => setOpenNo(null)}
           />
         )}
@@ -194,6 +195,7 @@ function CorePanel({
   cells,
   canSetStatus,
   canReserve,
+  customers,
   onDone,
 }: {
   segmentId: string;
@@ -201,15 +203,18 @@ function CorePanel({
   cells: CoreCell[];
   canSetStatus: boolean;
   canReserve: boolean;
+  customers: Customers;
   onDone: () => void;
 }) {
   const [state, formAction, pending] = useActionState<FormState, FormData>(setCoreStatus.bind(null, segmentId, cell.number), {});
   // core ที่ถูกจองอยู่ — เปลี่ยนสถานะที่นี่ไม่ได้ (server ก็ปฏิเสธ) ย้าย/ปล่อยจากการจองแทน
   const held = cell.status === "RESERVED" ? cell.reservation : null;
   const editable = canSetStatus && !cell.holder && !held;
+  // จอง = ตัวเลือกหนึ่งของ "กำหนดสถานะ" (เฉพาะ core ว่างที่ไม่ผูกสัญญา)
+  const reservable = canReserve && isFree(cell);
 
   // ค่าในฟอร์มเป็น state — ส่งไม่ผ่านแล้วค่าที่กรอกยังอยู่; สถานะเดิมที่ตั้งจากหน้านี้ไม่ได้ (จองแบบเก่า) → ยังไม่เลือก
-  const [status, setStatus] = useState<CoreStatus | null>(SETTABLE_CORE_STATUSES.includes(cell.status) ? cell.status : null);
+  const [status, setStatus] = useState<CoreStatus | "RESERVE" | null>(editable ? (SETTABLE_CORE_STATUSES.includes(cell.status) ? cell.status : null) : "RESERVE");
   const [usedBy, setUsedBy] = useState(cell.usedBy ?? "");
   const [reason, setReason] = useState(cell.statusReason ?? "");
 
@@ -315,7 +320,7 @@ function CorePanel({
     );
   }
 
-  if (!editable) {
+  if (!editable && !reservable) {
     return (
       <>
         <div className={panelBody}>
@@ -332,30 +337,52 @@ function CorePanel({
   }
 
   const e = state.errors ?? {};
+  const reserveMode = status === "RESERVE";
+  const picker = (
+    <fieldset className="flex flex-col gap-2 border-t border-divider pt-5" aria-describedby={e.status ? "status-error" : undefined}>
+      <legend className="float-left mb-2 w-full text-sm font-medium">กำหนดสถานะ</legend>
+      <div className="grid grid-cols-2 gap-2">
+        {[...(editable ? SETTABLE_CORE_STATUSES : []), ...(reservable ? (["RESERVE"] as const) : [])].map((s) => (
+          <label
+            key={s}
+            className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-control border border-input bg-surface px-3.5 text-sm has-checked:border-brand-purple has-checked:bg-brand-purple-soft has-checked:font-semibold has-checked:text-primary has-focus-visible:ring-2 has-focus-visible:ring-ring"
+          >
+            <input type="radio" name={reserveMode ? undefined : "status"} value={s} checked={status === s} onChange={() => setStatus(s)} className="accent-primary" />
+            {s === "RESERVE" ? "จอง" : CORE_STATUS_LABEL[s]}
+          </label>
+        ))}
+      </div>
+      {e.status && (
+        <p id="status-error" className="text-sm text-danger">
+          {e.status}
+        </p>
+      )}
+    </fieldset>
+  );
+  if (reserveMode)
+    return (
+      <ReservationForm
+        action={createCoreReservation.bind(null, segmentId)}
+        customers={customers}
+        itemsText={`จอง core ${cell.number}`}
+        submitLabel="จอง core นี้"
+        onDone={onDone}
+        header={
+          <>
+            {info}
+            {picker}
+          </>
+        }
+      >
+        <input type="hidden" name="cores" value={String(cell.number)} />
+      </ReservationForm>
+    );
   return (
     <form onSubmit={keepValues(formAction)} noValidate className="flex min-h-0 flex-1 flex-col">
       <div className={panelBody}>
         {info}
         <FormMessage message={state.message} />
-        <fieldset className="flex flex-col gap-2 border-t border-divider pt-5" aria-describedby={e.status ? "status-error" : undefined}>
-          <legend className="float-left mb-2 w-full text-sm font-medium">กำหนดสถานะ</legend>
-          <div className="grid grid-cols-2 gap-2">
-            {SETTABLE_CORE_STATUSES.map((s) => (
-              <label
-                key={s}
-                className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-control border border-input bg-surface px-3.5 text-sm has-checked:border-brand-purple has-checked:bg-brand-purple-soft has-checked:font-semibold has-checked:text-primary has-focus-visible:ring-2 has-focus-visible:ring-ring"
-              >
-                <input type="radio" name="status" value={s} checked={status === s} onChange={() => setStatus(s)} className="accent-primary" />
-                {CORE_STATUS_LABEL[s]}
-              </label>
-            ))}
-          </div>
-          {e.status && (
-            <p id="status-error" className="text-sm text-danger">
-              {e.status}
-            </p>
-          )}
-        </fieldset>
+        {picker}
 
         {status === "PEA_INTERNAL" && (
           <Field id="usedBy" label="ผู้ใช้งาน (หน่วยงาน/ผู้รับผิดชอบ)" required error={e.usedBy}>

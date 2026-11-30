@@ -8,21 +8,23 @@ import { getCurrentUser } from "@/lib/auth";
 import type { TX } from "@/lib/db";
 import type { Saved } from "@/lib/fiber/save";
 import { parseCoreNumbers, parseDocTitle } from "@/lib/fiber/validate";
-import { canReserve } from "@/lib/reservations/compute";
+import { canConfirm, canReserve } from "@/lib/reservations/compute";
 import {
   ReservationConflict,
   attachReservationFileTx,
   bindPortTx,
   cancelReservationTx,
+  confirmReservationTx,
   createCoreReservationTx,
   createPortReservationTx,
   deleteReservationFileTx,
   moveReservedCoreTx,
+  rejectReservationTx,
   releaseItemTx,
   updateReservationFileTx,
   updateReservationTx,
 } from "@/lib/reservations/save";
-import { parseReservation, type FieldErrors } from "@/lib/reservations/validate";
+import { parseDecisionNote, parseReservation, type FieldErrors } from "@/lib/reservations/validate";
 
 /** ผลของ action ที่ใช้กับ useActionState */
 export type FormState = { ok?: boolean; errors?: FieldErrors; message?: string };
@@ -39,6 +41,15 @@ async function reserver() {
   return { actor: user.id, role: user.role, unit: user.unit };
 }
 type Actor = NonNullable<Awaited<ReturnType<typeof reserver>>>;
+
+const CONFIRM_ONLY: FormState = { message: "การยืนยัน/ไม่รับการจองทำได้เฉพาะ กบข./กดส." };
+
+/** ยืนยัน/ไม่รับการจอง: เฉพาะ กบข./กดส. (spec 2026-11-30) */
+async function confirmer(): Promise<Actor | null> {
+  const user = await getCurrentUser();
+  if (!canConfirm(user.role)) return null;
+  return { actor: user.id, role: user.role, unit: user.unit };
+}
 
 function stateOf(result: Saved | undefined): FormState {
   if (!result) return FAILED;
@@ -140,6 +151,22 @@ export async function releaseReservationItem(reservationId: string, itemId: stri
   const actor = await reserver();
   if (!actor) return READ_ONLY;
   return run(actor, "releaseReservationItem", "ยกเลิกจองบางรายการ", (tx) => releaseItemTx(tx, reservationId, itemId));
+}
+
+/** กบข./กดส. ยืนยันการจองทั้งใบ — core/port เป็นสถานะใช้งานจริง */
+export async function confirmReservation(id: string): Promise<FormState> {
+  const actor = await confirmer();
+  if (!actor) return CONFIRM_ONLY;
+  return run(actor, "confirmReservation", "ยืนยันการจอง", (tx, by) => confirmReservationTx(tx, id, by));
+}
+
+/** กบข./กดส. ไม่รับการจอง (ต้องมีเหตุผล) — คืน core/port ทั้งใบ */
+export async function rejectReservation(id: string, _prev: FormState, fd: FormData): Promise<FormState> {
+  const actor = await confirmer();
+  if (!actor) return CONFIRM_ONLY;
+  const parsed = parseDecisionNote(fd);
+  if (!parsed.ok) return { errors: parsed.errors };
+  return run(actor, "rejectReservation", "ไม่รับการจอง", (tx) => rejectReservationTx(tx, id, parsed.note));
 }
 
 export async function moveReservedCore(segmentId: string, from: number, _prev: FormState, fd: FormData): Promise<FormState> {

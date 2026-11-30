@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CoreRow } from "@/lib/fiber/compute";
-import { canReserve, planReserveCores, planReservePorts, portOwnerOf, reservationStatus } from "./compute";
+import { canConfirm, canReserve, isHeldCore, isPendingCore, planReserveCores, planReservePorts, portOwnerOf, reservationStatus } from "./compute";
 
 const core = (n: number, p: Partial<CoreRow> = {}): CoreRow => ({ id: `c${n}`, coreNumber: n, status: "FREE", serviceLineItemId: null, ...p });
 const rows = [core(1), core(2), core(3), core(4), core(5, { status: "RESERVED" }), core(6, { status: "IN_USE", serviceLineItemId: "li1" }), core(7, { serviceLineItemId: "li2" })];
@@ -14,16 +14,51 @@ describe("canReserve", () => {
 });
 
 describe("reservationStatus", () => {
-  it("open>0 → OPEN; bound>0 → LINKED; ไม่งั้น CANCELLED", () => {
-    expect(reservationStatus(1, 0)).toBe("OPEN");
-    expect(reservationStatus(1, 2)).toBe("OPEN");
-    expect(reservationStatus(0, 2)).toBe("LINKED");
-    expect(reservationStatus(0, 0)).toBe("CANCELLED");
+  const st = (held: number, bound: number, confirmed: boolean, internal = false, current?: "OPEN" | "CONFIRMED" | "LINKED" | "CANCELLED") =>
+    reservationStatus({ held, bound, confirmed, internal, current });
+  it("ยังถือรายการ: รอยืนยัน → OPEN, ยืนยันแล้ว → CONFIRMED (รวมผูกบางส่วน)", () => {
+    expect(st(2, 0, false)).toBe("OPEN");
+    expect(st(2, 0, true)).toBe("CONFIRMED");
+    expect(st(2, 1, true)).toBe("CONFIRMED");
   });
-  it("เคย LINKED แล้วสัญญาจบ (ไม่เหลือรายการ) → ยัง LINKED; ไม่เคยผูก → CANCELLED", () => {
-    expect(reservationStatus(0, 0, "LINKED")).toBe("LINKED");
-    expect(reservationStatus(0, 0, "OPEN")).toBe("CANCELLED");
-    expect(reservationStatus(1, 0, "LINKED")).toBe("OPEN");
+  it("ไม่เหลือรายการ: ผูกแล้ว/เคย LINKED → LINKED", () => {
+    expect(st(0, 2, true)).toBe("LINKED");
+    expect(st(0, 0, true, false, "LINKED")).toBe("LINKED");
+  });
+  it("ไม่เหลือรายการ: ภายในที่ยืนยันแล้ว → CONFIRMED ถาวร", () => {
+    expect(st(0, 0, true, true)).toBe("CONFIRMED");
+    expect(st(0, 0, true, true, "CONFIRMED")).toBe("CONFIRMED");
+  });
+  it("ไม่เหลือรายการ: ภายนอกที่ยืนยันแล้วถูกยกเลิก / ไม่เคยยืนยัน → CANCELLED", () => {
+    expect(st(0, 0, true, false)).toBe("CANCELLED");
+    expect(st(0, 0, false)).toBe("CANCELLED");
+    expect(st(0, 0, false, true)).toBe("CANCELLED");
+  });
+});
+
+describe("canConfirm", () => {
+  it("เฉพาะ TECH", () => {
+    expect(canConfirm("TECH")).toBe(true);
+    expect(canConfirm("KBT")).toBe(false);
+    expect(canConfirm("EXEC")).toBe(false);
+  });
+});
+
+describe("isHeldCore / isPendingCore", () => {
+  const c = (status: "RESERVED" | "IN_USE" | "PEA_INTERNAL" | "FREE", reservationId: string | null, serviceLineItemId: string | null = null) => ({ status, reservationId, serviceLineItemId });
+  it("RESERVED + การจอง = รอยืนยันและถืออยู่", () => {
+    expect(isPendingCore(c("RESERVED", "r1"))).toBe(true);
+    expect(isHeldCore(c("RESERVED", "r1"))).toBe(true);
+  });
+  it("IN_USE ไม่มีสัญญา + การจอง = ถืออยู่ (ยืนยันแล้ว) ไม่ใช่รอยืนยัน", () => {
+    expect(isHeldCore(c("IN_USE", "r1"))).toBe(true);
+    expect(isPendingCore(c("IN_USE", "r1"))).toBe(false);
+  });
+  it("ผูกสัญญาแล้ว / จองแบบเดิม / กฟภ.ใช้เอง / ว่าง = ไม่ใช่ทั้งคู่", () => {
+    for (const x of [c("IN_USE", "r1", "li1"), c("RESERVED", null), c("PEA_INTERNAL", null), c("FREE", null)]) {
+      expect(isHeldCore(x)).toBe(false);
+      expect(isPendingCore(x)).toBe(false);
+    }
   });
 });
 

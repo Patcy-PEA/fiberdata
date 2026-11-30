@@ -205,7 +205,7 @@ export async function syncReservationsTx(tx: TX, ids: string[]): Promise<void> {
       ...r.ports.filter((p) => p.contractId).map((p) => p.contractId),
     ];
     const open = r.cores.filter((c) => c.status === "RESERVED").length + r.ports.filter((p) => !p.contractId).length;
-    const status = reservationStatus(open, bound.length, r.status);
+    const status = reservationStatus({ held: open, bound: bound.length, confirmed: false, internal: false, current: r.status });
     // LINKED ที่สัญญาจบแล้ว (ไม่เหลือรายการ) คงสัญญาเดิมไว้เป็นประวัติ
     const contractId = bound.length || status !== "LINKED" ? (bound.find((c) => c) ?? null) : r.contractId;
     if (status !== r.status || contractId !== r.contractId) await tx.reservation.update({ where: { id }, data: { status, contractId } });

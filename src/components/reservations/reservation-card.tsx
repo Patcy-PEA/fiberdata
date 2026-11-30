@@ -16,7 +16,7 @@ import { ReservationForm } from "./reservation-form";
 type Customers = { id: string; companyName: string }[];
 
 // สีป้ายสถานะ: รอผูกสัญญา = สีของ core "จอง", ผูกแล้ว = สีของ core "ใช้งาน", ยกเลิก = สีของ core "ว่าง"
-export const STATUS_TONE: Record<ReservationRow["status"], string> = { OPEN: CORE_CELL.RESERVED, LINKED: CORE_CELL.IN_USE, CANCELLED: CORE_CELL.FREE };
+export const STATUS_TONE: Record<ReservationRow["status"], string> = { OPEN: CORE_CELL.RESERVED, CONFIRMED: CORE_CELL.IN_USE, LINKED: CORE_CELL.IN_USE, CANCELLED: CORE_CELL.FREE };
 /** หน่วยงานภายในไม่มีสัญญาให้ผูก — ใบที่ยังเปิดจึงเป็น "จองอยู่" ไม่ใช่ "รอผูกสัญญา" */
 export const statusText = (r: ReservationRow) => (r.status === "OPEN" && r.orgKind === "INTERNAL" ? "จองอยู่" : RESERVATION_STATUS_LABEL[r.status]);
 const link = "text-primary underline-offset-4 hover:underline";

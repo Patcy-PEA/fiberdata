@@ -740,7 +740,8 @@ enum ReservationOrgKind {
 }
 
 enum ReservationStatus {
-  OPEN
+  OPEN // รอ กบข. ยืนยัน (core/port ถูกกันเป็น "จอง")
+  CONFIRMED // กบข. ยืนยันแล้ว: ภายนอกรอผูกสัญญา / ภายใน (ถาวร)
   LINKED
   CANCELLED
 }
@@ -760,6 +761,11 @@ model Reservation {
   status        ReservationStatus  @default(OPEN)
   contractId    String?
   contract      Contract?          @relation(fields: [contractId], references: [id], onDelete: SetNull)
+  /// กบข./กดส. ยืนยันการจองเมื่อ (ว่าง = รอยืนยัน)
+  confirmedAt   DateTime?
+  confirmedBy   String?
+  /// เหตุผลที่ กบข. ไม่รับการจอง
+  decisionNote  String?
   createdBy     String
   createdAt     DateTime           @default(now())
   updatedAt     DateTime           @updatedAt

@@ -37,6 +37,7 @@ export function ReservationCard({
   canEdit,
   mayConfirm,
   flat = false,
+  short = false,
 }: {
   row: ReservationRow;
   customers: Customers;
@@ -44,6 +45,8 @@ export function ReservationCard({
   /** กบข./กดส.: ยืนยัน/ไม่รับใบที่รอยืนยัน */
   mayConfirm: boolean;
   flat?: boolean;
+  /** อยู่ในหน้าของเส้นทาง/อุปกรณ์นั้นอยู่แล้ว — แสดงรายการแค่ "core 1" ไม่ซ้ำชื่อเส้นทาง */
+  short?: boolean;
 }) {
   const [editing, setEditing] = useState(false);
   const [rejecting, setRejecting] = useState(false);
@@ -101,15 +104,20 @@ export function ReservationCard({
         </ul>
       )}
       {row.items.length > 0 && (
-        <ul className="flex flex-col gap-1.5 border-t border-divider pt-3 text-sm">
-          {row.items.map((it) => (
-            <li key={it.id}>
-              <Link href={it.href} className={cn(link, "break-words")}>
-                {it.label}
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <div className="flex flex-col gap-1.5 border-t border-divider pt-3 text-sm">
+          <h4 className="font-medium">
+            รายการที่จอง <span className="tabular-nums">{row.items.length}</span> รายการ
+          </h4>
+          <ul className="flex flex-col gap-1.5">
+            {row.items.map((it) => (
+              <li key={it.id}>
+                <Link href={it.href} className={cn(link, "break-words")}>
+                  {short ? it.label.split(" · ")[0] : it.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       {(row.files.length > 0 || editable) && (
         <SegmentFiles
@@ -249,7 +257,7 @@ export function OpenReservationsSection({
         {title} {open.length} รายการ
       </h2>
       {open.map((r) => (
-        <ReservationCard key={r.id} row={r} customers={customers} canEdit={canEdit} mayConfirm={mayConfirm} />
+        <ReservationCard key={r.id} row={r} customers={customers} canEdit={canEdit} mayConfirm={mayConfirm} short />
       ))}
     </section>
   );

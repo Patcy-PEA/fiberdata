@@ -48,7 +48,7 @@ export function ReservationsPanel({
   rows: ReservationRow[];
   customers: { id: string; companyName: string }[];
   canEdit: boolean;
-  /** กบข./กดส. — ปุ่มนับงานรอยืนยัน; บทบาทอื่นนับรอผูกสัญญา */
+  /** กบข./กดส. — เห็นปุ่มยืนยัน/ไม่รับ ในรายละเอียดใบ */
   mayConfirm: boolean;
 }) {
   const params = useSearchParams();
@@ -91,10 +91,10 @@ export function ReservationsPanel({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        aria-label={mayConfirm ? `การจอง — รอ กบข. ยืนยัน ${counts.WAIT_CONFIRM} รายการ` : `การจอง — รอผูกสัญญา ${counts.WAIT_CONTRACT} รายการ`}
+        aria-label={`การจอง — ทั้งหมด ${counts.ALL} รายการ (รอ กบข. ยืนยัน ${counts.WAIT_CONFIRM}, รอผูกสัญญา ${counts.WAIT_CONTRACT})`}
         className={buttonVariants({ variant: "outline", size: "lg" })}
       >
-        การจอง ({mayConfirm ? counts.WAIT_CONFIRM : counts.WAIT_CONTRACT})
+        การจอง ({counts.ALL})
       </button>
       <SidePanel open={open} onClose={close} title={`การจอง ${RESERVATION_KIND_LABEL[kind]}`} wide>
         <div className="flex flex-wrap items-center gap-2 border-b border-divider px-6 py-3">

@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useState } from "react";
 import { cancelReservation, cancelUsageItem, releaseReservationItem, type FormState } from "@/app/(app)/reservations/actions";
 import { Field, fieldProps, FormMessage, inputCls } from "@/components/customers/form-bits";
 import { keepValues, panelBody, panelFooter, SidePanel } from "@/components/fiber/side-panel";
@@ -29,32 +29,30 @@ type Cfg = {
 
 function CancelWithReason(c: Cfg) {
   const [open, setOpen] = useState(false);
+  // ปิดแผงทันทีที่ action สำเร็จ (ก่อนข้อมูลที่รีเฟรชมาถึง) — ไม่งั้นแผง core ที่เปลี่ยนเป็นว่างแล้วโผล่ตัวเลือกกำหนดสถานะขึ้นมา
+  const run = async (prev: FormState, fd: FormData) => {
+    const r = await c.action(prev, fd);
+    if (r.ok) {
+      setOpen(false);
+      c.onDone?.();
+    }
+    return r;
+  };
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} aria-label={c.ariaLabel} className={cn(buttonVariants({ variant: "outline", size: "lg" }), "text-danger hover:text-danger")}>
         {c.trigger}
       </button>
       <SidePanel open={open} onClose={() => setOpen(false)} eyebrow={c.orgName} title={c.title}>
-        {open && (
-          <ReasonForm
-            {...c}
-            onDone={() => {
-              setOpen(false);
-              c.onDone?.();
-            }}
-          />
-        )}
+        {open && <ReasonForm {...c} action={run} />}
       </SidePanel>
     </>
   );
 }
 
-function ReasonForm({ hint, fieldLabel, placeholder, submitLabel, pendingLabel, dismissLabel, action, onDone }: Cfg & { onDone: () => void }) {
+function ReasonForm({ hint, fieldLabel, placeholder, submitLabel, pendingLabel, dismissLabel, action }: Cfg) {
   const [state, formAction, pending] = useActionState<FormState, FormData>(action, {});
   const e = state.errors ?? {};
-  useEffect(() => {
-    if (state.ok) onDone();
-  }, [state, onDone]);
   return (
     <form onSubmit={keepValues(formAction)} noValidate className="flex min-h-0 flex-1 flex-col">
       <div className={panelBody}>

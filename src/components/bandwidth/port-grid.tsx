@@ -353,7 +353,7 @@ function PortPanel({
       <ReservationForm
         action={seen ? createObservedPortUsage.bind(null, device.id) : createPortReservation.bind(null, device.id)}
         customers={customers}
-        itemsText={seen ? `บันทึกว่า port ${cell.no} มีหน่วยงานภายนอกใช้อยู่` : `จอง port ${cell.no}`}
+        itemsText={seen ? `บันทึกว่า port ${cell.no} มีบริษัทใช้งานอยู่` : `จอง port ${cell.no}`}
         submitLabel={seen ? "บันทึกการใช้งาน" : "จอง port นี้"}
         onDone={onDone}
         header={freeChoice}
@@ -411,7 +411,7 @@ function FreeModeChoice({ value, onChange }: { value: FreeMode; onChange: (v: Fr
           [
             ["use", "กำหนดผู้ใช้งาน"],
             ["reserve", "จอง"],
-            ["observed", "หน่วยงานภายนอกใช้อยู่"],
+            ["observed", "บริษัทใช้งาน"],
           ] as const
         ).map(([v, label]) => (
           <label key={v} className={choice}>

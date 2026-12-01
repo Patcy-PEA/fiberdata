@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { useActionState, useEffect, useState } from "react";
 import { attachReservationFile, cancelReservation, confirmReservation, deleteReservationFile, rejectReservation, updateReservation, updateReservationFile, type FormState } from "@/app/(app)/reservations/actions";
@@ -60,10 +61,15 @@ export function ReservationCard({
           <h3 className={cn("font-semibold break-words", flat && "text-lg")}>{row.orgName}</h3>
           <p className="text-sm text-ink-muted">{ORG_KIND_LABEL[row.orgKind]}</p>
         </div>
-        <StatusBadge row={row} />
+        {/* ในหมวดรายการใช้ป้ายประเภทเดียวกับแถวด้านนอก (kindOf) ให้ตรงกัน */}
+        {short ? (
+          <span className={cn("inline-flex h-6 shrink-0 items-center rounded-full border px-2.5 text-xs font-medium whitespace-nowrap", kindOf(row).tone)}>{kindOf(row).text}</span>
+        ) : (
+          <StatusBadge row={row} />
+        )}
       </div>
       <p className="text-sm break-words">
-        ผู้ขอ {row.requesterName}
+        {row.observed ? "ผู้บันทึก" : "ผู้ขอ"} {row.requesterName}
         {row.phone && <span className="text-ink-muted"> · {row.phone}</span>}
       </p>
       <p className="text-sm break-words whitespace-pre-line text-ink-muted">{row.reason}</p>
@@ -108,7 +114,7 @@ export function ReservationCard({
       {row.items.length > 0 && (
         <div className="flex flex-col gap-1.5 border-t border-divider pt-3 text-sm">
           <h4 className="font-medium">
-            รายการที่จอง <span className="tabular-nums">{row.items.length}</span> รายการ
+            {row.observed ? "รายการที่ใช้งาน" : "รายการที่จอง"} <span className="tabular-nums">{row.items.length}</span> รายการ
           </h4>
           <ul className="flex flex-col gap-1.5">
             {row.items.map((it) => (
@@ -124,7 +130,7 @@ export function ReservationCard({
       {(row.files.length > 0 || editable) && (
         <SegmentFiles
           route={row.orgName}
-          subject="การจอง"
+          subject={row.observed ? "การใช้งาน" : "การจอง"}
           files={row.files}
           canEdit={editable}
           actions={{ attach: attachReservationFile.bind(null, row.id), update: updateReservationFile.bind(null, row.id), remove: deleteReservationFile.bind(null, row.id) }}
@@ -238,30 +244,53 @@ function ItemChecklist({ items }: { items: ReservationItem[] }) {
   );
 }
 
-/** การจองที่ยังถือ core/port (หน้าเส้นทาง/อุปกรณ์): รอยืนยัน + ยืนยันแล้วรอผูกสัญญา — ไม่มีแถว → ไม่แสดง */
-export function OpenReservationsSection({
-  rows,
-  customers,
-  canEdit,
-  mayConfirm,
-  title = "การจองที่ยังเปิด",
-}: {
-  rows: ReservationRow[];
-  customers: Customers;
-  canEdit: boolean;
-  mayConfirm: boolean;
-  title?: string;
-}) {
-  const open = rows.filter(isActive);
+/** ประเภทของใบที่ยังถือ core/port — แยกด้วยสีป้าย: รอยืนยัน (ม่วง) · จองยืนยันแล้วรอผูกสัญญา (ทอง) · บริษัทใช้งานอยู่แล้ว (น้ำเงินเข้ม) */
+const kindOf = (r: ReservationRow) =>
+  r.observed
+    ? { text: "ใช้งานอยู่ · รอผูกสัญญา", tone: CORE_CELL.IN_USE, order: 2 }
+    : r.status === "OPEN"
+      ? { text: "รอ กบข. ยืนยัน", tone: CORE_CELL.RESERVED, order: 0 }
+      : { text: "จอง · รอผูกสัญญา", tone: "border-brand-gold/60 bg-brand-gold/15 text-ink", order: 1 };
+
+/**
+ * ใบที่ยังถือ core/port (หน้าเส้นทาง/อุปกรณ์) เป็นรายการสรุปแถวละใบ มีป้ายประเภทท้ายแถว —
+ * กดแถวเพื่อดูรายละเอียดและจัดการ (ยืนยัน/แก้ไข/ยกเลิก/แนบไฟล์/ผูกสัญญา) ในแผงข้าง; ไม่มีแถว → ไม่แสดง
+ */
+export function OpenReservationsSection({ rows, customers, canEdit, mayConfirm }: { rows: ReservationRow[]; customers: Customers; canEdit: boolean; mayConfirm: boolean }) {
+  const [openId, setOpenId] = useState<string | null>(null);
+  // เรียงตามงานที่ต้องทำก่อน: รอยืนยัน → รอผูกสัญญา → บริษัทใช้งาน
+  const open = rows.filter(isActive).sort((a, b) => kindOf(a).order - kindOf(b).order);
   if (open.length === 0) return null;
+  const picked = open.find((r) => r.id === openId) ?? null; // ยกเลิก/ผูกสัญญาแล้วแถวหาย → แผงปิดเอง
   return (
-    <section aria-labelledby="open-reservations-title" className="flex flex-col gap-3">
+    <section aria-labelledby="open-reservations-title" className="flex flex-col gap-2">
       <h2 id="open-reservations-title" className="text-lg font-semibold">
-        {title} {open.length} รายการ
+        การจองและการใช้งาน {open.length} รายการ
       </h2>
-      {open.map((r) => (
-        <ReservationCard key={r.id} row={r} customers={customers} canEdit={canEdit} mayConfirm={mayConfirm} short />
-      ))}
+      <ul className="divide-y divide-divider overflow-hidden rounded-card border border-border bg-card shadow-card">
+        {open.map((r) => {
+          const kind = kindOf(r);
+          return (
+            <li key={r.id}>
+              <button type="button" onClick={() => setOpenId(r.id)} className="flex min-h-14 w-full items-center gap-3 px-4 py-2.5 text-left outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium">{r.orgName}</span>
+                  <span className="block truncate text-sm text-ink-muted tabular-nums">{r.items.map((it) => it.label.split(" · ")[0]).join(", ")}</span>
+                </span>
+                <span className={cn("inline-flex h-6 shrink-0 items-center rounded-full border px-2.5 text-xs font-medium whitespace-nowrap", kind.tone)}>{kind.text}</span>
+                <ChevronRight className="size-4 shrink-0 text-ink-subtle" aria-hidden="true" />
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      <SidePanel open={picked !== null} onClose={() => setOpenId(null)} eyebrow={picked ? kindOf(picked).text : undefined} title={picked?.orgName ?? "การจอง"}>
+        {picked && (
+          <div className={panelBody}>
+            <ReservationCard row={picked} customers={customers} canEdit={canEdit} mayConfirm={mayConfirm} short flat />
+          </div>
+        )}
+      </SidePanel>
     </section>
   );
 }

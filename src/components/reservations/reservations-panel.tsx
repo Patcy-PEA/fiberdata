@@ -36,7 +36,7 @@ function itemsSummary(r: ReservationRow) {
   return `${word} ${heads.map((h) => h.slice(word.length + 1)).join(", ")} · ${places[0]}${places.length > 1 ? ` (+${places.length - 1} แห่ง)` : ""}`;
 }
 
-/** ปุ่ม "การจอง (n)" + หน้าต่างรายการจองของฝั่งนั้น — เปิดเองเมื่อ URL มี ?reservations=1 (ลิงก์จากการแจ้งเตือน) */
+/** ปุ่ม "รอดำเนินการ (n)" + หน้าต่างรายการจองของฝั่งนั้น — เปิดเองเมื่อ URL มี ?reservations=1 (ลิงก์จากการแจ้งเตือน) */
 export function ReservationsPanel({
   kind,
   rows,
@@ -91,12 +91,12 @@ export function ReservationsPanel({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        aria-label={`การจอง — ทั้งหมด ${counts.ALL} รายการ (รอ กบข. ยืนยัน ${counts.WAIT_CONFIRM}, รอผูกสัญญา ${counts.WAIT_CONTRACT})`}
+        aria-label={`รอดำเนินการ — ทั้งหมด ${counts.ALL} รายการ (รอ กบข. ยืนยัน ${counts.WAIT_CONFIRM}, รอผูกสัญญา ${counts.WAIT_CONTRACT})`}
         className={buttonVariants({ variant: "outline", size: "lg" })}
       >
-        การจอง ({counts.ALL})
+        รอดำเนินการ ({counts.ALL})
       </button>
-      <SidePanel open={open} onClose={close} title={`การจอง ${RESERVATION_KIND_LABEL[kind]}`} wide>
+      <SidePanel open={open} onClose={close} title={`รอดำเนินการ ${RESERVATION_KIND_LABEL[kind]}`} wide>
         <div className="flex flex-wrap items-center gap-2 border-b border-divider px-6 py-3">
           <div className="flex flex-wrap gap-1.5" role="group" aria-label="สถานะการจอง">
             {TABS.map((t) => (

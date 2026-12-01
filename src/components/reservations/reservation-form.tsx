@@ -61,7 +61,7 @@ export function ReservationForm({
         {/* เลข core/port ไม่มีช่องแก้ในฟอร์มนี้ — ข้อผิดพลาดของมันแสดงเป็นข้อความรวม */}
         <FormMessage message={state.message ?? e.cores ?? e.ports} />
         {itemsText && <p className="text-sm break-words text-ink-muted">{itemsText}</p>}
-        <Field id="requesterName" label={observed ? "ชื่อผู้ติดต่อ" : "ชื่อผู้ขอจอง"} required error={e.requesterName}>
+        <Field id="requesterName" label={observed ? "ชื่อผู้บันทึก" : "ชื่อผู้ขอจอง"} required error={e.requesterName}>
           <input {...fieldProps("requesterName", e.requesterName)} defaultValue={initial?.requesterName ?? ""} maxLength={200} autoComplete="off" className={cn(inputCls, "h-11")} />
         </Field>
         <Field id="phone" label="เบอร์ติดต่อ (ไม่บังคับ)" error={e.phone}>

@@ -52,8 +52,18 @@ describe("parsePort", () => {
     const r = parsePort(src({ ownerType: "CUSTOMER", ownerCustomerId: "c1", contractId: "k1", routeId: "r1", circuit: "[\"A\",null]", serviceType: "L2VPN_P2P" }));
     expect(r).toEqual({
       ok: true,
-      data: { ownerType: "CUSTOMER", ownerCustomerId: "c1", ownerName: null, contractId: "k1", routeId: "r1", serviceType: "L2VPN_P2P", serviceTypeOther: null, note: null },
+      data: { status: "IN_USE", ownerType: "CUSTOMER", ownerCustomerId: "c1", ownerName: null, contractId: "k1", routeId: "r1", serviceType: "L2VPN_P2P", serviceTypeOther: null, note: null },
     });
+  });
+  it("ชำรุด/จอง: ไม่มีผู้ใช้/สัญญา/service type, ต้องมีเหตุผล; ผูกเส้นทางได้เฉพาะ จอง", () => {
+    const f = parsePort(src({ status: "FAULTY", note: "port ไหม้", ownerType: "PEA", ownerName: "x", contractId: "k1", routeId: "r1", serviceType: "L3VPN" }));
+    expect(f).toEqual({ ok: true, data: { status: "FAULTY", ownerType: null, ownerCustomerId: null, ownerName: null, contractId: null, routeId: null, serviceType: null, serviceTypeOther: null, note: "port ไหม้" } });
+    const r = parsePort(src({ status: "RESERVED", note: "จองให้ บ.ตัวอย่าง", routeId: "r1" }));
+    expect(r.ok && r.data).toMatchObject({ status: "RESERVED", ownerType: null, routeId: "r1", note: "จองให้ บ.ตัวอย่าง" });
+    const noReason = parsePort(src({ status: "FAULTY" }));
+    expect(!noReason.ok && Object.keys(noReason.errors)).toEqual(["note"]);
+    const bad = parsePort(src({ status: "FREE" }));
+    expect(!bad.ok && Object.keys(bad.errors)).toEqual(["status"]);
   });
   it("routeId: ผูกเส้นทางได้ทั้ง port กฟภ. และคู่สัญญา (ไม่ต้องมีสัญญา)", () => {
     const a = parsePort(src({ ownerType: "PEA", ownerName: "INMS", routeId: " r1 " }));

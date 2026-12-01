@@ -1,7 +1,7 @@
 /**
  * ตรวจและแปลงข้อมูลจากฟอร์มอุปกรณ์ Bandwidth / การใช้งาน port (pure — มี unit test)
  */
-import type { AssetOwnerType, BandwidthDeviceKind, BandwidthServiceType } from "@/generated/prisma/enums";
+import type { AssetOwnerType, BandwidthDeviceKind, BandwidthPortStatus, BandwidthServiceType } from "@/generated/prisma/enums";
 import { normNode } from "@/lib/contracts/routes";
 import type { FieldErrors, Parsed } from "@/lib/sites/validate";
 import { DEFAULT_PORTS, MAX_PORTS, SERVICE_TYPES } from "./standard";
@@ -43,7 +43,9 @@ export function parseDevice(src: Source): Parsed<DeviceInput> {
 }
 
 export type PortInput = {
-  ownerType: AssetOwnerType;
+  /** IN_USE (มีผู้ใช้ — ownerType บังคับ) | RESERVED จอง | FAULTY ชำรุด (สองอย่างหลังไม่มีผู้ใช้ ต้องระบุเหตุผลใน note) */
+  status: BandwidthPortStatus;
+  ownerType: AssetOwnerType | null;
   ownerCustomerId: string | null;
   ownerName: string | null;
   contractId: string | null;
@@ -56,6 +58,17 @@ export type PortInput = {
 
 export function parsePort(src: Source): Parsed<PortInput> {
   const errors: FieldErrors = {};
+  // ไม่ส่ง status = IN_USE (ฟอร์มเดิมของหน้าอุปกรณ์ไม่มีช่องนี้)
+  const status = (text(src, "status") || "IN_USE") as BandwidthPortStatus;
+  if (status !== "IN_USE" && status !== "RESERVED" && status !== "FAULTY") return { ok: false, errors: { status: "สถานะ port ไม่ถูกต้อง" } };
+  if (status !== "IN_USE") {
+    // ชำรุด/จอง: ไม่มีผู้ใช้/สัญญา/service type — เหตุผล (note) บังคับ; เส้นทางผูกได้เฉพาะ "จอง" (จองให้เส้นทางนั้น)
+    const reason = textBlock(src, "note");
+    if (!reason) errors.note = status === "FAULTY" ? "ระบุอาการ/เหตุผลที่ชำรุด" : "ระบุว่าจองให้ใคร/เพื่ออะไร";
+    else if (reason.length > 500) errors.note = "หมายเหตุยาวเกิน 500 ตัวอักษร";
+    if (Object.keys(errors).length) return { ok: false, errors };
+    return { ok: true, data: { status, ownerType: null, ownerCustomerId: null, ownerName: null, contractId: null, routeId: status === "RESERVED" ? orNull(text(src, "routeId")) : null, serviceType: null, serviceTypeOther: null, note: reason } };
+  }
   const ownerType = text(src, "ownerType") as AssetOwnerType;
   let ownerCustomerId: string | null = null;
   let ownerName: string | null = null;
@@ -85,7 +98,7 @@ export function parsePort(src: Source): Parsed<PortInput> {
   if (Object.keys(errors).length) return { ok: false, errors };
   return {
     ok: true,
-    data: { ownerType, ownerCustomerId, ownerName, contractId, routeId, serviceType, serviceTypeOther, note: orNull(note) },
+    data: { status, ownerType, ownerCustomerId, ownerName, contractId, routeId, serviceType, serviceTypeOther, note: orNull(note) },
   };
 }
 

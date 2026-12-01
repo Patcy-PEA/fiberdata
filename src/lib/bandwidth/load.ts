@@ -1,23 +1,25 @@
 import "server-only";
-import type { AssetOwnerType, BandwidthServiceType, ContractStatus } from "@/generated/prisma/enums";
+import type { AssetOwnerType, BandwidthPortStatus, BandwidthServiceType, ContractStatus } from "@/generated/prisma/enums";
+import { portState, type PortState } from "./port-state";
 import type { RegionRef } from "@/lib/customers/compute";
 import { db } from "@/lib/db";
 
 const regionRef = (r: { code: string; office: string; sortOrder: number }): RegionRef => ({ code: r.code, office: r.office, index: r.sortOrder });
 const byThai = (a: string, b: string) => a.localeCompare(b, "th", { numeric: true });
 
-export type PortCounts = { total: number; customer: number; pea: number; other: number; free: number };
+export type PortCounts = { total: number; customer: number; pea: number; other: number; reserved: number; faulty: number; free: number };
 
-export function countPorts(total: number, ports: { ownerType: AssetOwnerType }[]): PortCounts {
-  const n = (t: AssetOwnerType) => ports.filter((p) => p.ownerType === t).length;
-  return { total, customer: n("CUSTOMER"), pea: n("PEA"), other: n("OTHER"), free: Math.max(0, total - ports.length) };
+export function countPorts(total: number, ports: { status: BandwidthPortStatus; ownerType: AssetOwnerType | null }[]): PortCounts {
+  const n = (t: PortState) => ports.filter((p) => portState(p) === t).length;
+  return { total, customer: n("CUSTOMER"), pea: n("PEA"), other: n("OTHER"), reserved: n("RESERVED"), faulty: n("FAULTY"), free: Math.max(0, total - ports.length) };
 }
 
 // ───────────── รายละเอียด ─────────────
 
 export type PortRow = {
   portNo: number;
-  ownerType: AssetOwnerType;
+  status: BandwidthPortStatus;
+  ownerType: AssetOwnerType | null;
   ownerCustomer: { id: string; companyName: string } | null;
   ownerName: string | null;
   contract: { id: string; contractNo: string; status: ContractStatus } | null;
@@ -51,6 +53,7 @@ export async function getDevice(id: string) {
         orderBy: { portNo: "asc" },
         select: {
           portNo: true,
+          status: true,
           ownerType: true,
           ownerName: true,
           ownerCustomer: { select: { id: true, companyName: true } },
@@ -125,7 +128,7 @@ export async function loadSiteDevices(siteId: string) {
   const devices = await db.bandwidthDevice.findMany({
     where: { siteId },
     orderBy: { createdAt: "asc" },
-    select: { id: true, name: true, kind: true, portCount: true, ports: { select: { ownerType: true } } },
+    select: { id: true, name: true, kind: true, portCount: true, ports: { select: { status: true, ownerType: true } } },
   });
   return devices.map((d) => ({ id: d.id, name: d.name, kind: d.kind, counts: countPorts(d.portCount, d.ports) }));
 }

@@ -123,6 +123,13 @@ enum BandwidthDeviceKind {
   ACCESS_SWITCH // Access Switch (OT Switch)
 }
 
+/// สถานะ port ที่มีแถวอยู่ — ว่าง = ไม่มีแถว; IN_USE = มีผู้ใช้ (ดู ownerType), RESERVED = จอง, FAULTY = ชำรุด (สองสถานะหลังไม่มีผู้ใช้)
+enum BandwidthPortStatus {
+  IN_USE
+  RESERVED
+  FAULTY
+}
+
 /// ประเภทบริการของ port
 enum BandwidthServiceType {
   L3VPN
@@ -670,8 +677,9 @@ model BandwidthPort {
   deviceId         String
   device           BandwidthDevice       @relation(fields: [deviceId], references: [id])
   portNo           Int
-  /// PEA = ระบบงานภายใน กฟภ. (ownerName), CUSTOMER = คู่สัญญา (ownerCustomerId, contractId ไม่บังคับ), OTHER = กรอกชื่อเอง
-  ownerType        AssetOwnerType
+  status           BandwidthPortStatus   @default(IN_USE)
+  /// PEA = ระบบงานภายใน กฟภ. (ownerName), CUSTOMER = คู่สัญญา (ownerCustomerId, contractId ไม่บังคับ), OTHER = กรอกชื่อเอง — null เมื่อ status เป็น RESERVED/FAULTY
+  ownerType        AssetOwnerType?
   ownerCustomerId  String?
   ownerCustomer    Customer?             @relation(fields: [ownerCustomerId], references: [id])
   ownerName        String?

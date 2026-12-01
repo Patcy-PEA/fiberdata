@@ -11,6 +11,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { SheetClose } from "@/components/ui/sheet";
 import type { AssetOwnerType, BandwidthDeviceKind, BandwidthServiceType } from "@/generated/prisma/enums";
 import type { PortCounts, PortOptions, PortRow } from "@/lib/bandwidth/load";
+import { PORT_STATE_LABEL, portState } from "@/lib/bandwidth/port-state";
 import { PORT_OWNER_LABEL, portHint, SERVICE_TYPE_LABEL, SERVICE_TYPES, type PortHint } from "@/lib/bandwidth/standard";
 import { formatDateTimeBE } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -24,12 +25,13 @@ const choice =
   "flex min-h-11 cursor-pointer items-center gap-2 rounded-control border border-input bg-surface px-3 text-sm has-checked:border-brand-purple has-checked:bg-brand-purple-soft has-checked:font-semibold has-checked:text-primary has-focus-visible:ring-2 has-focus-visible:ring-ring";
 
 const portName = (c: Cell) => `port ${c.no}${c.hint?.alt ? ` (${c.hint.alt})` : ""}`;
-const ownerText = (p: PortRow) => (p.ownerType === "CUSTOMER" ? (p.ownerCustomer?.companyName ?? "คู่สัญญา") : (p.ownerName ?? PORT_OWNER_LABEL[p.ownerType]));
+const ownerText = (p: PortRow) =>
+  p.status !== "IN_USE" ? PORT_STATE_LABEL[portState(p)] : p.ownerType === "CUSTOMER" ? (p.ownerCustomer?.companyName ?? "คู่สัญญา") : (p.ownerName ?? PORT_OWNER_LABEL[p.ownerType ?? "OTHER"]);
 const routeText = (o: string, d: string | null) => (d ? `${o} → ${d}` : `${o} (จุดเดียว)`);
 const serviceText = (p: PortRow) => (p.serviceType ? (p.serviceType === "OTHER" ? (p.serviceTypeOther ?? "อื่น ๆ") : SERVICE_TYPE_LABEL[p.serviceType]) : null);
 
 const cellLabel = (c: Cell) =>
-  `${portName(c)} — ${c.port ? `${PORT_OWNER_LABEL[c.port.ownerType]}: ${ownerText(c.port)}${c.port.contract ? ` (${c.port.contract.contractNo})` : ""}` : `ว่าง${c.hint ? ` · แนะนำ ${c.hint.label}` : ""}`}`;
+  `${portName(c)} — ${c.port ? (c.port.status === "IN_USE" ? `${PORT_OWNER_LABEL[c.port.ownerType ?? "OTHER"]}: ${ownerText(c.port)}${c.port.contract ? ` (${c.port.contract.contractNo})` : ""}` : `${ownerText(c.port)}${c.port.note ? `: ${c.port.note}` : ""}`) : `ว่าง${c.hint ? ` · แนะนำ ${c.hint.label}` : ""}`}`;
 
 /** port ทุกช่องของอุปกรณ์ ลงสีตามผู้ใช้งาน — กดเพื่อดู/กำหนดว่าใครใช้ (port ว่างแสดงชื่อแนะนำตามมาตรฐาน กฟภ. เป็นตัวอักษรจาง) */
 export function PortGrid({ device, ports, counts, options }: { device: Device; ports: PortRow[]; counts: PortCounts; options: PortOptions | null }) {
@@ -41,6 +43,8 @@ export function PortGrid({ device, ports, counts, options }: { device: Device; p
     ["CUSTOMER", "คู่สัญญา", counts.customer],
     ["PEA", "ระบบงาน กฟภ.", counts.pea],
     ["OTHER", "อื่น ๆ", counts.other],
+    ["RESERVED", "จอง", counts.reserved],
+    ["FAULTY", "ชำรุด", counts.faulty],
     ["FREE", "ว่าง", counts.free],
   ] as const;
 
@@ -48,8 +52,9 @@ export function PortGrid({ device, ports, counts, options }: { device: Device; p
     <>
       <ul className="grid grid-cols-[repeat(auto-fill,minmax(176px,1fr))] gap-2" aria-label={`port ทั้ง ${device.portCount} port`}>
         {cells.map((c) => {
-          const tone = PORT_CELL[c.port?.ownerType ?? "FREE"];
-          const dark = c.port && c.port.ownerType !== "OTHER";
+          const state = portState(c.port);
+          const tone = PORT_CELL[state];
+          const dark = state !== "FREE" && state !== "OTHER" && state !== "RESERVED";
           return (
             <li key={c.no}>
               <button
@@ -116,7 +121,7 @@ function PortInfo({ p }: { p: PortRow }) {
   return (
     <dl className="flex flex-col gap-4">
       <div>
-        <dt className="mb-1 text-sm text-ink-muted">ผู้ใช้งาน · {PORT_OWNER_LABEL[p.ownerType]}</dt>
+        <dt className="mb-1 text-sm text-ink-muted">{p.status === "IN_USE" ? `ผู้ใช้งาน · ${PORT_OWNER_LABEL[p.ownerType ?? "OTHER"]}` : "สถานะ"}</dt>
         <dd className="font-medium break-words">{ownerText(p)}</dd>
         {p.contract && (
           <dd>

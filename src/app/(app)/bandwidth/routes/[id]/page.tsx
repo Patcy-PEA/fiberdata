@@ -46,7 +46,7 @@ function Info({ label, children, className }: { label: string; children: React.R
   );
 }
 
-const mbpsText = (k: RouteContract) => (k.mbps ? `${Number(k.mbps).toLocaleString("en-US", { maximumFractionDigits: 2 })} Mbps${(k.circuitCount ?? 1) > 1 ? ` × ${k.circuitCount} วงจร` : ""}` : null);
+const mbpsText = (k: RouteContract) => (k.mbps ? `${Number(k.mbps).toLocaleString("en-US", { maximumFractionDigits: 2 })} Mbps · ${k.circuitCount ?? 1} วงจร` : null);
 
 /** ต้นทาง/ปลายทางที่ผูกสถานที่ในทะเบียน → ลิงก์ไปหน้าสถานที่; ยังไม่ผูก → บอกให้กดแก้ไขเพื่อเชื่อม */
 function End({ name, site, canEdit }: { name: string; site: { id: string; name: string } | null; canEdit: boolean }) {

@@ -104,9 +104,10 @@ export async function saveRoutePortTx(tx: TX, routeId: string, isNew: boolean, d
     if (!("ok" in dev)) return dev;
     deviceId = dev.id;
   }
-  const hit = await tx.bandwidthPort.findUnique({ where: { deviceId_portNo: { deviceId, portNo } }, select: { routeId: true } });
-  if (isNew && hit) return { errors: { portNo: `port ${portNo} มีผู้ใช้งานแล้ว` } };
-  if (!isNew && hit?.routeId !== routeId) return { errors: { portNo: `port ${portNo} ไม่ใช่ port ของเส้นทางนี้ — แก้ไขไม่ได้` } };
+  const hit = await tx.bandwidthPort.findUnique({ where: { deviceId_portNo: { deviceId, portNo } }, select: { routeId: true, status: true } });
+  // port ที่ชำรุด/จองตั้งสถานะทับได้จากทุกเส้นทาง (เช่น ปลดชำรุดแล้วใช้งาน); port ที่มีผู้ใช้แล้ว (IN_USE) แก้ได้เฉพาะของเส้นทางนี้
+  if (isNew && hit?.status === "IN_USE") return { errors: { portNo: `port ${portNo} มีผู้ใช้งานแล้ว` } };
+  if (!isNew && (!hit || (hit.status === "IN_USE" && hit.routeId !== routeId))) return { errors: { portNo: `port ${portNo} ไม่ใช่ port ของเส้นทางนี้ — แก้ไขไม่ได้` } };
   return setPortTx(tx, deviceId, portNo, d, actor);
 }
 

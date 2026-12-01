@@ -102,7 +102,9 @@ export async function saveRoutePort(routeId: string, isNew: boolean, _prev: Form
   const contractId = String(fd.get("contractId") ?? "").trim();
   fd.set("routeId", routeId);
   fd.delete("ownerCustomerId");
-  if (contractId) {
+  // ชำรุด/จอง ไม่มีผู้ใช้/สัญญา (parsePort ล้างให้เอง); ผู้ใช้งานจากสัญญา = คู่สัญญาของสัญญานั้น
+  const inUse = (String(fd.get("status") ?? "") || "IN_USE") === "IN_USE";
+  if (contractId && inUse) {
     const k = await db.contract.findUnique({ where: { id: contractId }, select: { customerId: true } });
     if (!k) return { errors: { contractId: "ไม่พบสัญญานี้" } };
     fd.set("ownerType", "CUSTOMER");

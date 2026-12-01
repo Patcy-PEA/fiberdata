@@ -1,24 +1,30 @@
-import type { AssetOwnerType } from "@/generated/prisma/enums";
 import type { PortCounts } from "@/lib/bandwidth/load";
+import type { PortState } from "@/lib/bandwidth/port-state";
 import { cn } from "@/lib/utils";
 
-/** สีช่อง port ตามผู้ใช้งาน — ชุดเดียวกับช่อง core (ใช้งาน / กฟภ.ใช้เอง / จอง / ว่าง) */
-export const PORT_CELL: Record<AssetOwnerType | "FREE", string> = {
+/** สีช่อง port ตามสถานะ — ชุดเดียวกับช่อง core (ใช้งาน / กฟภ.ใช้เอง / จอง / ชำรุด / ว่าง) */
+export const PORT_CELL: Record<PortState, string> = {
   CUSTOMER: "border-primary bg-primary text-white",
   PEA: "border-svc-wl bg-svc-wl text-white",
   OTHER: "border-brand-purple bg-brand-purple-tint text-primary",
+  RESERVED: "border-dashed border-brand-purple bg-surface text-primary",
+  FAULTY: "border-danger bg-danger text-white",
   FREE: "border-input bg-surface text-ink",
 };
 
-export const PORT_DOT: Record<AssetOwnerType | "FREE", string> = {
+export const PORT_DOT: Record<PortState, string> = {
   CUSTOMER: "bg-primary",
   PEA: "bg-svc-wl",
   OTHER: "bg-brand-purple",
+  RESERVED: "border border-dashed border-brand-purple bg-surface",
+  FAULTY: "bg-danger",
   FREE: "border border-ink-subtle/50 bg-surface",
 };
 
 export const portSummary = (c: PortCounts) =>
-  [`คู่สัญญา ${c.customer}`, c.pea ? `ระบบงาน กฟภ. ${c.pea}` : "", c.other ? `อื่น ๆ ${c.other}` : "", `ว่าง ${c.free}`, `จาก ${c.total} port`].filter(Boolean).join(" · ");
+  [`คู่สัญญา ${c.customer}`, c.pea ? `ระบบงาน กฟภ. ${c.pea}` : "", c.other ? `อื่น ๆ ${c.other}` : "", c.reserved ? `จอง ${c.reserved}` : "", c.faulty ? `ชำรุด ${c.faulty}` : "", `ว่าง ${c.free}`, `จาก ${c.total} port`]
+    .filter(Boolean)
+    .join(" · ");
 
 /** แถบสัดส่วนการใช้ port (ส่วนที่เหลือ = ว่าง) */
 export function PortBar({ counts, className }: { counts: PortCounts; className?: string }) {
@@ -27,6 +33,8 @@ export function PortBar({ counts, className }: { counts: PortCounts; className?:
     ["CUSTOMER", counts.customer],
     ["PEA", counts.pea],
     ["OTHER", counts.other],
+    ["RESERVED", counts.reserved],
+    ["FAULTY", counts.faulty],
   ] as const;
   return (
     <div role="img" aria-label={portSummary(counts)} className={cn("flex h-2 overflow-hidden rounded-full bg-input", className)}>

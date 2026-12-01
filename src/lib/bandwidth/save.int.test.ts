@@ -37,6 +37,7 @@ async function fixture(tx: TX) {
 
 const device = (siteId: string, o: Partial<DeviceInput> = {}): DeviceInput => ({ siteId, kind: "ROUTER", name: "Router ทดสอบ", standard: true, atOffice: false, portCount: 16, note: null, ...o });
 const port = (o: Partial<PortInput> = {}): PortInput => ({
+  status: "IN_USE",
   ownerType: "PEA",
   ownerCustomerId: null,
   ownerName: "INMS",
@@ -317,6 +318,23 @@ describe.skipIf(!reachable)("saveRoutePortTx (integration)", () => {
       expect((await tx.bandwidthPort.findMany({ where: { deviceId: f.dev, ownerName: "ใหม่" } })).length).toBe(0);
       ok(await saveRoutePortTx(tx, f.a, false, f.dev, 3, port({ routeId: f.a, ownerName: "ใหม่" }), "t"));
       expect((await tx.bandwidthPort.findFirstOrThrow({ where: { deviceId: f.dev, portNo: 3 } })).ownerName).toBe("ใหม่");
+    });
+  });
+
+  it("ชำรุด/จอง: ตั้งบน port ว่างได้; ปลดชำรุดจากเส้นทางอื่นได้; port ใช้งานของเส้นทางอื่นยังแก้ไม่ได้", async () => {
+    await rolledBack(async (tx) => {
+      const f = await two(tx);
+      const bad = { ownerType: null, ownerName: null } as const;
+      ok(await saveRoutePortTx(tx, f.a, true, f.dev, 1, port({ ...bad, status: "FAULTY", note: "เสีย" }), "t"));
+      ok(await saveRoutePortTx(tx, f.a, true, f.dev, 2, port({ ...bad, status: "RESERVED", routeId: f.a, note: "จองให้ ก." }), "t"));
+      const rows = await tx.bandwidthPort.findMany({ where: { deviceId: f.dev }, orderBy: { portNo: "asc" } });
+      expect(rows.map((r) => [r.portNo, r.status, r.ownerType, r.routeId])).toEqual([[1, "FAULTY", null, null], [2, "RESERVED", null, f.a]]);
+      // ปลดชำรุด: เส้นทาง b ตั้งเป็นใช้งานทับ (port ชำรุดไม่ใช่ของใคร) — จองก็ตั้งทับได้
+      ok(await saveRoutePortTx(tx, f.b, false, f.dev, 1, port({ routeId: f.b }), "t"));
+      expect(await tx.bandwidthPort.findFirstOrThrow({ where: { deviceId: f.dev, portNo: 1 } })).toMatchObject({ status: "IN_USE", ownerType: "PEA", routeId: f.b, note: null });
+      // port 1 ตอนนี้ใช้งานของ b → a ตั้งชำรุดทับไม่ได้ และเพิ่มใหม่ก็ไม่ได้
+      expect(await saveRoutePortTx(tx, f.a, false, f.dev, 1, port({ ...bad, status: "FAULTY", note: "x" }), "t")).toHaveProperty("errors.portNo");
+      expect(await saveRoutePortTx(tx, f.a, true, f.dev, 1, port({ ...bad, status: "FAULTY", note: "x" }), "t")).toHaveProperty("errors.portNo");
     });
   });
 

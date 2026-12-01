@@ -1,7 +1,7 @@
 /**
  * ตรวจและแปลงข้อมูลจากฟอร์มอุปกรณ์ Bandwidth / การใช้งาน port (pure — มี unit test)
  */
-import type { AssetOwnerType, BandwidthDeviceKind, BandwidthServiceType } from "@/generated/prisma/enums";
+import type { AssetOwnerType, BandwidthDeviceKind, BandwidthPortStatus, BandwidthServiceType } from "@/generated/prisma/enums";
 import { normNode } from "@/lib/contracts/routes";
 import type { FieldErrors, Parsed } from "@/lib/sites/validate";
 import { DEFAULT_PORTS, MAX_PORTS, SERVICE_TYPES } from "./standard";
@@ -43,9 +43,13 @@ export function parseDevice(src: Source): Parsed<DeviceInput> {
 }
 
 export type PortInput = {
-  ownerType: AssetOwnerType;
+  /** IN_USE (มีผู้ใช้ — ownerType บังคับ) | RESERVED จอง | FAULTY ชำรุด (สองอย่างหลังไม่มีผู้ใช้ ต้องระบุเหตุผลใน note) */
+  status: BandwidthPortStatus;
+  ownerType: AssetOwnerType | null;
   ownerCustomerId: string | null;
   ownerName: string | null;
+  /** ผู้ใช้งาน (หน่วยงาน/ผู้รับผิดชอบ) ของ port กฟภ.; ownerName = ระบบงาน — parsePort ใส่ให้เสมอ (null สำหรับชนิดอื่น); ผู้เรียกอื่น (เช่น ผูกจากการจอง) ไม่ส่งได้ = ไม่แตะค่าเดิม */
+  ownerUnit?: string | null;
   contractId: string | null;
   /** เส้นทางในทะเบียน (BandwidthRoute) — ไม่เขียน lineOrigin/lineDestination (คอลัมน์วงจรแบบเดิม อ่านอย่างเดียว) */
   routeId: string | null;
@@ -56,9 +60,21 @@ export type PortInput = {
 
 export function parsePort(src: Source): Parsed<PortInput> {
   const errors: FieldErrors = {};
+  // ไม่ส่ง status = IN_USE (ฟอร์มเดิมของหน้าอุปกรณ์ไม่มีช่องนี้)
+  const status = (text(src, "status") || "IN_USE") as BandwidthPortStatus;
+  if (status !== "IN_USE" && status !== "RESERVED" && status !== "FAULTY") return { ok: false, errors: { status: "สถานะ port ไม่ถูกต้อง" } };
+  if (status !== "IN_USE") {
+    // ชำรุด/จอง: ไม่มีผู้ใช้/สัญญา/service type — เหตุผล (note) บังคับ; เส้นทางผูกได้เฉพาะ "จอง" (จองให้เส้นทางนั้น)
+    const reason = textBlock(src, "note");
+    if (!reason) errors.note = status === "FAULTY" ? "ระบุอาการ/เหตุผลที่ชำรุด" : "ระบุว่าจองให้ใคร/เพื่ออะไร";
+    else if (reason.length > 500) errors.note = "หมายเหตุยาวเกิน 500 ตัวอักษร";
+    if (Object.keys(errors).length) return { ok: false, errors };
+    return { ok: true, data: { status, ownerType: null, ownerCustomerId: null, ownerName: null, ownerUnit: null, contractId: null, routeId: status === "RESERVED" ? orNull(text(src, "routeId")) : null, serviceType: null, serviceTypeOther: null, note: reason } };
+  }
   const ownerType = text(src, "ownerType") as AssetOwnerType;
   let ownerCustomerId: string | null = null;
   let ownerName: string | null = null;
+  let ownerUnit: string | null = null;
   let contractId: string | null = null;
   const routeId = orNull(text(src, "routeId"));
   if (ownerType === "CUSTOMER") {
@@ -69,6 +85,12 @@ export function parsePort(src: Source): Parsed<PortInput> {
     ownerName = orNull(text(src, "ownerName"));
     if (!ownerName) errors.ownerName = ownerType === "PEA" ? "ระบุระบบงานที่ใช้ port นี้" : "ระบุชื่อผู้ใช้งาน";
     else if (ownerName.length > 200) errors.ownerName = "ยาวเกิน 200 ตัวอักษร";
+    if (ownerType === "PEA") {
+      ownerUnit = orNull(text(src, "ownerUnit"));
+      // บังคับเฉพาะฟอร์มที่มีช่องนี้ (แผง port หน้าเส้นทาง); ฟอร์มหน้าอุปกรณ์เดิมไม่ส่งช่องนี้ = ไม่บังคับ
+      if (!ownerUnit && src.get("ownerUnit") != null) errors.ownerUnit = "ระบุผู้ใช้งาน (หน่วยงาน/ผู้รับผิดชอบ)";
+      else if (ownerUnit && ownerUnit.length > 200) errors.ownerUnit = "ยาวเกิน 200 ตัวอักษร";
+    }
   } else errors.ownerType = "เลือกผู้ใช้งาน port";
 
   const st = text(src, "serviceType");
@@ -85,7 +107,7 @@ export function parsePort(src: Source): Parsed<PortInput> {
   if (Object.keys(errors).length) return { ok: false, errors };
   return {
     ok: true,
-    data: { ownerType, ownerCustomerId, ownerName, contractId, routeId, serviceType, serviceTypeOther, note: orNull(note) },
+    data: { status, ownerType, ownerCustomerId, ownerName, ownerUnit, contractId, routeId, serviceType, serviceTypeOther, note: orNull(note) },
   };
 }
 

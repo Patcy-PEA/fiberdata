@@ -356,7 +356,7 @@ describe.skipIf(!reachable)("reservations save (DB)", () => {
     await rolledBack(async (tx) => {
       const f = await portSetup(tx);
       const id = await f.reserve([3]);
-      const peaInput = { ownerType: "PEA", ownerCustomerId: null, ownerName: "หน่วยงานตัวอย่าง", contractId: null, routeId: null, serviceType: null, serviceTypeOther: null, note: null } as const;
+      const peaInput = { status: "IN_USE", ownerType: "PEA", ownerCustomerId: null, ownerName: "หน่วยงานตัวอย่าง", contractId: null, routeId: null, serviceType: null, serviceTypeOther: null, note: null } as const;
       expect(await setPortTx(tx, f.dev, 3, peaInput, "test-kbt")).toEqual({ ok: true });
       expect(await f.port(3)).toMatchObject({ reservationId: id, contractId: null });
       expect(await f.status(id)).toBe("OPEN");

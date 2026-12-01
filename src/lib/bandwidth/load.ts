@@ -1,5 +1,5 @@
 import "server-only";
-import type { AssetOwnerType, BandwidthServiceType, ContractStatus } from "@/generated/prisma/enums";
+import type { AssetOwnerType, BandwidthPortStatus, BandwidthServiceType, ContractStatus } from "@/generated/prisma/enums";
 import type { RegionRef } from "@/lib/customers/compute";
 import { db } from "@/lib/db";
 import { countPorts } from "./count";
@@ -14,7 +14,8 @@ export { countPorts, type PortCounts } from "./count";
 export type PortRow = {
   id: string;
   portNo: number;
-  ownerType: AssetOwnerType;
+  status: BandwidthPortStatus;
+  ownerType: AssetOwnerType | null;
   ownerCustomer: { id: string; companyName: string } | null;
   ownerName: string | null;
   contract: { id: string; contractNo: string; status: ContractStatus } | null;
@@ -51,6 +52,7 @@ export async function getDevice(id: string) {
         select: {
           id: true,
           portNo: true,
+          status: true,
           ownerType: true,
           ownerName: true,
           ownerCustomer: { select: { id: true, companyName: true } },
@@ -128,7 +130,7 @@ export async function loadSiteDevices(siteId: string) {
   const devices = await db.bandwidthDevice.findMany({
     where: { siteId },
     orderBy: { createdAt: "asc" },
-    select: { id: true, name: true, kind: true, portCount: true, ports: { select: { ownerType: true, contractId: true, reservation: { select: { confirmedAt: true } } } } },
+    select: { id: true, name: true, kind: true, portCount: true, ports: { select: { status: true, ownerType: true, contractId: true, reservation: { select: { confirmedAt: true } } } } },
   });
   return devices.map((d) => ({ id: d.id, name: d.name, kind: d.kind, counts: countPorts(d.portCount, d.ports) }));
 }

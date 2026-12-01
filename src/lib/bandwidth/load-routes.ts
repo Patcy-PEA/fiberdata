@@ -1,5 +1,5 @@
 // ไม่ import "server-only": int test เรียก listRoutes ใน transaction โดยตรง (ใช้ฝั่งเซิร์ฟเวอร์เท่านั้นอยู่แล้ว เพราะต้องใช้ db)
-import type { AssetOwnerType, BandwidthServiceType, ContractStatus } from "@/generated/prisma/enums";
+import type { AssetOwnerType, BandwidthPortStatus, BandwidthServiceType, ContractStatus } from "@/generated/prisma/enums";
 import { D, fromDbDate } from "@/lib/billing";
 import { effectivePhaseIndex } from "@/lib/contracts/cores";
 import type { RegionRef } from "@/lib/customers/compute";
@@ -137,10 +137,11 @@ export type RoutePort = {
   siteName: string;
   portCount: number;
   portNo: number;
-  ownerType: AssetOwnerType;
+  status: BandwidthPortStatus;
+  ownerType: AssetOwnerType | null;
   ownerName: string | null;
-  /** ชื่อที่แสดง: บริษัทคู่สัญญา หรือชื่อระบบงาน/ผู้ใช้ */
-  owner: string;
+  /** ชื่อที่แสดง: บริษัทคู่สัญญา หรือชื่อระบบงาน/ผู้ใช้ — null เมื่อชำรุด/จอง (ไม่มีผู้ใช้) */
+  owner: string | null;
   contractId: string | null;
   contractNo: string | null;
   serviceType: BandwidthServiceType | null;
@@ -189,6 +190,7 @@ export async function getRoute(id: string, client: DB | TX = db): Promise<RouteD
         orderBy: [{ device: { site: { name: "asc" } } }, { device: { name: "asc" } }, { portNo: "asc" }],
         select: {
           portNo: true,
+          status: true,
           ownerType: true,
           ownerName: true,
           ownerCustomer: { select: { companyName: true } },
@@ -268,9 +270,10 @@ export async function getRoute(id: string, client: DB | TX = db): Promise<RouteD
     siteName: p.device.site.name,
     portCount: p.device.portCount,
     portNo: p.portNo,
+    status: p.status,
     ownerType: p.ownerType,
     ownerName: p.ownerName,
-    owner: p.ownerCustomer?.companyName ?? p.ownerName ?? "ผู้ใช้งาน",
+    owner: p.ownerCustomer?.companyName ?? p.ownerName ?? (p.status === "IN_USE" ? "ผู้ใช้งาน" : null),
     contractId: p.contract?.id ?? null,
     contractNo: p.contract?.contractNo ?? null,
     serviceType: p.serviceType,
@@ -319,7 +322,25 @@ export async function loadAssignDevices() {
       portCount: true,
       siteId: true,
       site: { select: { name: true } },
-      ports: { orderBy: { portNo: "asc" }, select: { portNo: true, routeId: true, ownerName: true, ownerCustomer: { select: { companyName: true } }, contract: { select: { contractNo: true } } } },
+      ports: {
+        orderBy: { portNo: "asc" },
+        select: {
+          portNo: true,
+          routeId: true,
+          status: true,
+          reservation: { select: { confirmedAt: true } },
+          ownerType: true,
+          ownerName: true,
+          ownerUnit: true,
+          ownerCustomer: { select: { companyName: true } },
+          contract: { select: { id: true, contractNo: true } },
+          serviceType: true,
+          serviceTypeOther: true,
+          note: true,
+          updatedBy: true,
+          updatedAt: true,
+        },
+      },
     },
   });
   return devices
@@ -330,7 +351,24 @@ export async function loadAssignDevices() {
       siteId: d.siteId,
       siteName: d.site.name,
       portCount: d.portCount,
-      ports: d.ports.map((p) => ({ portNo: p.portNo, routeId: p.routeId, owner: p.ownerCustomer?.companyName ?? p.ownerName ?? "ผู้ใช้งาน", contractNo: p.contract?.contractNo ?? null })),
+      ports: d.ports.map((p) => ({
+        portNo: p.portNo,
+        routeId: p.routeId,
+        status: p.status,
+        /** การจองที่ port นี้อยู่ (รอ กบข. ยืนยัน + ไม่มีสัญญา = สถานะ "จอง" — ดู portState) */
+        reservation: p.reservation,
+        ownerType: p.ownerType,
+        owner: p.ownerCustomer?.companyName ?? p.ownerName ?? (p.status === "IN_USE" ? "ผู้ใช้งาน" : null),
+        /** ผู้ใช้งาน (หน่วยงาน/ผู้รับผิดชอบ) ของ port กฟภ. — owner = ระบบงาน */
+        ownerUnit: p.ownerUnit,
+        contractId: p.contract?.id ?? null,
+        contractNo: p.contract?.contractNo ?? null,
+        serviceType: p.serviceType,
+        serviceTypeOther: p.serviceTypeOther,
+        note: p.note,
+        updatedBy: p.updatedBy,
+        updatedAt: p.updatedAt,
+      })),
     }))
     .sort((a, b) => byThai(a.siteName, b.siteName) || byThai(a.name, b.name));
 }

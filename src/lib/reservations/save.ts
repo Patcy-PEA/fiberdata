@@ -100,7 +100,7 @@ export async function bindPortTx(tx: TX, deviceId: string, portNo: number, bind:
   if (end) return { errors: { deviceId: end } };
   const k = await tx.contract.findUnique({ where: { id: bind.contractId }, select: { customerId: true } });
   if (!k) return { errors: { contractId: "ไม่พบสัญญานี้" } };
-  const owner = { ownerType: "CUSTOMER", ownerCustomerId: k.customerId, ownerName: null, contractId: bind.contractId, routeId: bind.routeId } as const;
+  const owner = { status: "IN_USE", ownerType: "CUSTOMER", ownerCustomerId: k.customerId, ownerName: null, contractId: bind.contractId, routeId: bind.routeId } as const;
   const bad = await portErrors(tx, { ...owner, serviceType: null, serviceTypeOther: null, note: null });
   if (bad) return { errors: bad };
   await tx.bandwidthPort.update({ where: { id: p.id }, data: { ...owner, lineOrigin: null, lineDestination: null, updatedBy: actor } });

@@ -108,7 +108,7 @@ describe.skipIf(!reachable)("backfill เส้นทาง Bandwidth (DB)", () 
       const dev = await tx.bandwidthDevice.create({ data: { siteId: site.id, kind: "ROUTER", name: "อุปกรณ์ทดสอบ (ตัวอย่าง)", portCount: 8, createdBy: "test" } });
       const p = await tx.bandwidthPort.create({ data: { deviceId: dev.id, portNo: 1, ownerType: "CUSTOMER", ownerCustomerId: customerId, contractId: a, lineOrigin: "ทดสอบ BW ก (ตัวอย่าง)", lineDestination: "ทดสอบ BW ข (ตัวอย่าง)", updatedBy: "test" } });
       // ผู้ใช้เปิด port นี้แล้วเลือก "ไม่ผูก" บันทึก
-      expect(await setPortTx(tx, dev.id, 1, { ownerType: "CUSTOMER", ownerCustomerId: customerId, ownerName: null, contractId: a, routeId: null, serviceType: null, serviceTypeOther: null, note: null }, "test")).toEqual({ ok: true });
+      expect(await setPortTx(tx, dev.id, 1, { status: "IN_USE", ownerType: "CUSTOMER", ownerCustomerId: customerId, ownerName: null, contractId: a, routeId: null, serviceType: null, serviceTypeOther: null, note: null }, "test")).toEqual({ ok: true });
       expect((await backfillBandwidthRoutesTx(tx)).ports).toBe(0);
       expect((await tx.bandwidthPort.findUniqueOrThrow({ where: { id: p.id } })).routeId).toBeNull();
     });

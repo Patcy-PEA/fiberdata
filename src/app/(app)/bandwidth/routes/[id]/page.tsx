@@ -14,7 +14,7 @@ import { DetailSkeleton } from "@/components/fiber/skeleton";
 import { PageHeader } from "@/components/shell/page-header";
 import { buttonVariants } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth";
-import { loadDeviceFormOptions } from "@/lib/bandwidth/load";
+import { loadDeviceFormOptions, loadPortOptions } from "@/lib/bandwidth/load";
 import { getRoute, loadAssignDevices, loadRouteFormOptions, type RouteContract, type RouteDetail } from "@/lib/bandwidth/load-routes";
 import { loadOpenReservedPorts } from "@/lib/reservations/load";
 import { formatBaht } from "@/lib/billing";
@@ -146,7 +146,13 @@ async function RouteContent({ params }: { params: PageProps<"/bandwidth/routes/[
   if (!r) notFound();
   // สิทธิ์ (ผู้ใช้ยืนยัน): กบท. และ กบข./กดส. แก้ไขได้ ผู้บริหารดูอย่างเดียว; เส้นทางที่ซ่อนไว้ดูอย่างเดียวเสมอ
   const canEdit = (user.role === "KBT" || user.role === "TECH") && !r.hidden;
-  const [devices, deviceOptions, routeOptions, reserved] = await Promise.all([loadAssignDevices(), canEdit ? loadDeviceFormOptions() : null, canEdit ? loadRouteFormOptions() : null, loadOpenReservedPorts()]);
+  const [devices, deviceOptions, routeOptions, reserved, portOptions] = await Promise.all([
+    loadAssignDevices(),
+    canEdit ? loadDeviceFormOptions() : null,
+    canEdit ? loadRouteFormOptions() : null,
+    loadOpenReservedPorts(),
+    canEdit ? loadPortOptions() : null,
+  ]);
   const title = r.destination ? `${r.origin} → ${r.destination}` : `${r.origin} (จุดเดียว)`;
   const description = ["เส้นทาง Bandwidth", r.region ? `${r.region.code} ${r.region.office}` : null, r.province].filter(Boolean).join(" · ");
   const stats = [
@@ -206,7 +212,7 @@ async function RouteContent({ params }: { params: PageProps<"/bandwidth/routes/[
           </div>
         </dl>
         <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-          <RoutePorts routeId={r.id} ends={r.ends} ports={r.ports} devices={devices} contracts={r.contracts} reserved={reserved} canEdit={canEdit} />
+          <RoutePorts routeId={r.id} ends={r.ends} ports={r.ports} devices={devices} contracts={r.contracts} reserved={reserved} customers={portOptions?.customers ?? []} canEdit={canEdit} />
           <div className="flex min-w-0 flex-col gap-5">
             <Contracts rows={r.contracts} />
             <RouteInfo r={r} canEdit={canEdit} />

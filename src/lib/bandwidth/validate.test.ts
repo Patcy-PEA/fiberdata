@@ -52,12 +52,12 @@ describe("parsePort", () => {
     const r = parsePort(src({ ownerType: "CUSTOMER", ownerCustomerId: "c1", contractId: "k1", routeId: "r1", circuit: "[\"A\",null]", serviceType: "L2VPN_P2P" }));
     expect(r).toEqual({
       ok: true,
-      data: { status: "IN_USE", ownerType: "CUSTOMER", ownerCustomerId: "c1", ownerName: null, contractId: "k1", routeId: "r1", serviceType: "L2VPN_P2P", serviceTypeOther: null, note: null },
+      data: { status: "IN_USE", ownerType: "CUSTOMER", ownerCustomerId: "c1", ownerName: null, ownerUnit: null, contractId: "k1", routeId: "r1", serviceType: "L2VPN_P2P", serviceTypeOther: null, note: null },
     });
   });
   it("ชำรุด/จอง: ไม่มีผู้ใช้/สัญญา/service type, ต้องมีเหตุผล; ผูกเส้นทางได้เฉพาะ จอง", () => {
     const f = parsePort(src({ status: "FAULTY", note: "port ไหม้", ownerType: "PEA", ownerName: "x", contractId: "k1", routeId: "r1", serviceType: "L3VPN" }));
-    expect(f).toEqual({ ok: true, data: { status: "FAULTY", ownerType: null, ownerCustomerId: null, ownerName: null, contractId: null, routeId: null, serviceType: null, serviceTypeOther: null, note: "port ไหม้" } });
+    expect(f).toEqual({ ok: true, data: { status: "FAULTY", ownerType: null, ownerCustomerId: null, ownerName: null, ownerUnit: null, contractId: null, routeId: null, serviceType: null, serviceTypeOther: null, note: "port ไหม้" } });
     const r = parsePort(src({ status: "RESERVED", note: "จองให้ บ.ตัวอย่าง", routeId: "r1" }));
     expect(r.ok && r.data).toMatchObject({ status: "RESERVED", ownerType: null, routeId: "r1", note: "จองให้ บ.ตัวอย่าง" });
     const noReason = parsePort(src({ status: "FAULTY" }));
@@ -70,6 +70,18 @@ describe("parsePort", () => {
     expect(a.ok && a.data).toMatchObject({ routeId: "r1", contractId: null });
     const b = parsePort(src({ ownerType: "CUSTOMER", ownerCustomerId: "c1", contractId: "k1", routeId: "r1" }));
     expect(b.ok && b.data).toMatchObject({ routeId: "r1", contractId: "k1" });
+  });
+  it("ผู้ใช้งาน (ownerUnit) ของ port กฟภ.: บังคับเมื่อฟอร์มส่งช่องนี้มา (แผงหน้าเส้นทาง), ฟอร์มเดิมที่ไม่ส่งช่องนี้ไม่บังคับ, ชนิดอื่นไม่เก็บ", () => {
+    const ok = parsePort(src({ ownerType: "PEA", ownerName: "CSCS/SCPS", ownerUnit: "  กฟจ.ตัวอย่าง   แผนกสื่อสาร " }));
+    expect(ok.ok && ok.data).toMatchObject({ ownerName: "CSCS/SCPS", ownerUnit: "กฟจ.ตัวอย่าง แผนกสื่อสาร" });
+    const missing = parsePort(src({ ownerType: "PEA", ownerName: "CSCS/SCPS", ownerUnit: "" }));
+    expect(!missing.ok && Object.keys(missing.errors)).toEqual(["ownerUnit"]);
+    const legacyForm = parsePort(src({ ownerType: "PEA", ownerName: "CSCS/SCPS" }));
+    expect(legacyForm.ok && legacyForm.data.ownerUnit).toBeNull();
+    const tooLong = parsePort(src({ ownerType: "PEA", ownerName: "x", ownerUnit: "ก".repeat(201) }));
+    expect(!tooLong.ok && tooLong.errors.ownerUnit).toBe("ยาวเกิน 200 ตัวอักษร");
+    const other = parsePort(src({ ownerType: "OTHER", ownerName: "บริษัทอื่น", ownerUnit: "ไม่ควรเก็บ" }));
+    expect(other.ok && other.data.ownerUnit).toBeNull();
   });
   it("ระบบงาน กฟภ. ต้องมีชื่อ; Other ต้องระบุ", () => {
     const b = parsePort(src({ ownerType: "PEA", serviceType: "OTHER" }));

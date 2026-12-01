@@ -690,6 +690,8 @@ model BandwidthPort {
   ownerCustomerId  String?
   ownerCustomer    Customer?             @relation(fields: [ownerCustomerId], references: [id])
   ownerName        String?
+  /// ผู้ใช้งานของ port กฟภ. (หน่วยงาน/ผู้รับผิดชอบ เช่น "กฟจ.ตัวอย่าง แผนกสื่อสาร") — ownerName = ระบบงาน; ว่างสำหรับผู้ใช้งานประเภทอื่น/ข้อมูลเดิม
+  ownerUnit        String?
   contractId       String?
   contract         Contract?             @relation(fields: [contractId], references: [id])
   /// วงจรในสัญญา: ต้นทาง / ปลายทาง (จุดเดียว = ไม่มีปลายทาง)

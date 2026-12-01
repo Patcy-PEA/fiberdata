@@ -4,13 +4,14 @@ import { Clock3 } from "lucide-react";
 import Link from "next/link";
 import { useActionState, useEffect, useState, useTransition } from "react";
 import { clearPort, saveRoutePort, type FormState } from "@/app/(app)/bandwidth/actions";
-import { bindReservedPort } from "@/app/(app)/reservations/actions";
+import { bindReservedPort, createObservedPortUsage, createPortReservation } from "@/app/(app)/reservations/actions";
 import { Field, fieldProps, FormMessage, inputCls } from "@/components/customers/form-bits";
 import { keepValues, panelBody, panelFooter, SidePanel } from "@/components/fiber/side-panel";
 import { buttonVariants } from "@/components/ui/button";
 import { SheetClose } from "@/components/ui/sheet";
 import type { BandwidthServiceType } from "@/generated/prisma/enums";
 import type { AssignDevice, RouteContract, RouteEnd, RoutePort } from "@/lib/bandwidth/load-routes";
+import { ReservationForm } from "@/components/reservations/reservation-form";
 import { heldByReservation, PORT_REASON_HINT, PORT_STATE_LABEL, portState, SETTABLE_PORT_STATES, type PortState, type SettablePortState } from "@/lib/bandwidth/port-state";
 import { DEFAULT_PORTS, DEVICE_KIND_LABEL, NEW_DEVICE_PREFIX, SERVICE_TYPE_LABEL, SERVICE_TYPES } from "@/lib/bandwidth/standard";
 import { formatDateTimeBE } from "@/lib/format";
@@ -46,6 +47,7 @@ export function RoutePorts({
   devices: all,
   contracts,
   reserved,
+  customers,
   canEdit,
 }: {
   routeId: string;
@@ -53,6 +55,8 @@ export function RoutePorts({
   ports: RoutePort[];
   devices: AssignDevice[];
   contracts: RouteContract[];
+  /** คู่สัญญาทั้งหมด — ใช้ในฟอร์มใบจอง (เลือกบริษัทผู้ขอ) */
+  customers: { id: string; companyName: string }[];
   /** port ที่ กบข. ยืนยันการจองแล้วและยังไม่ผูกสัญญา (ทุกอุปกรณ์) — port ที่รอยืนยันผูกไม่ได้ */
   reserved: ReservedPort[];
   canEdit: boolean;
@@ -333,6 +337,7 @@ export function RoutePorts({
             portNo={openNo}
             port={open}
             contracts={contracts}
+            customers={customers}
             canEdit={canEdit}
             held={held.get(openNo)}
             bindable={bindable}
@@ -351,6 +356,7 @@ function PortPanel({
   portNo,
   port: p,
   contracts,
+  customers,
   canEdit,
   held,
   bindable,
@@ -361,6 +367,7 @@ function PortPanel({
   portNo: number;
   port: DevicePort | undefined;
   contracts: RouteContract[];
+  customers: { id: string; companyName: string }[];
   canEdit: boolean;
   /** port นี้ถูกการจองถือไว้ (ยังไม่ผูกสัญญา) */
   held: ReservedPort | undefined;
@@ -397,7 +404,9 @@ function PortPanel({
         <dd>
           {p?.status === "IN_USE" ? (
             <>
-              <span className="font-medium break-words">{p.owner ?? "ผู้ใช้งาน"}</span>
+              {/* port กฟภ.: ผู้ใช้งาน = หน่วยงาน/ผู้รับผิดชอบ, ระบบงานแสดงบรรทัดถัดไป (ข้อมูลเดิมที่ยังไม่มีผู้ใช้งานแสดงชื่อระบบงานอย่างเดียว) */}
+              <span className="font-medium break-words">{p.ownerType === "PEA" && p.ownerUnit ? p.ownerUnit : (p.owner ?? "ผู้ใช้งาน")}</span>
+              {p.ownerType === "PEA" && p.ownerUnit && p.owner && <span className="mt-0.5 block text-sm text-ink-muted break-words">ระบบงาน {p.owner}</span>}
               {p.contractId && p.contractNo && (
                 <Link href={`/contracts/${p.contractId}`} className="mt-0.5 block w-fit rounded-sm text-sm font-medium text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
                   สัญญา {p.contractNo}
@@ -505,6 +514,57 @@ function PortPanel({
     });
   };
 
+  // บน port ว่าง "จอง" = ใบจองจริง และ "บริษัทใช้งาน" = บันทึกการใช้งาน (หน่วยงานภายนอกใช้อยู่แล้ว ผูกสัญญาทีหลัง) — ทั้งสองเป็นของระบบการจอง
+  // เหมือนแผง core ของ Fiber และหน้าอุปกรณ์; ต้องมีอุปกรณ์จริง (อุปกรณ์เริ่มต้น new:… ยังไม่มีให้ผูกใบ) — ถ้าสัญญาของเส้นทางนี้ใช้ ให้กด "ระบุ port" ในกล่องรอระบุ port
+  // port ที่ชำรุด/ใช้งานอยู่จองไม่ได้ จึงไม่แสดงตัวเลือก "จอง" ยกเว้นป้าย "จอง" แบบเดิม (status RESERVED) ที่ยังแก้/ปลดได้
+  const virtualDevice = device.id.startsWith(NEW_DEVICE_PREFIX);
+  const choices = (
+    <fieldset className="flex flex-col gap-2 border-t border-divider pt-5" aria-describedby={e.status ? "status-error" : undefined}>
+      <legend className="float-left mb-2 w-full text-sm font-medium">กำหนดสถานะ</legend>
+      <div className="grid grid-cols-2 gap-2">
+        {SETTABLE_PORT_STATES.filter((s) => s !== "RESERVED" || !p || p.status === "RESERVED").map((s) => {
+          const noReserve = (s === "RESERVED" || s === "CUSTOMER") && !p && virtualDevice;
+          return (
+            <label key={s} className={cn(choice, noReserve && "cursor-not-allowed opacity-50")} title={noReserve ? "ต้องมีอุปกรณ์จริงก่อน — กด “ระบุ port” ในกล่องรอระบุ port หรือ “เพิ่มอุปกรณ์”" : undefined}>
+              <input type="radio" name="radio" value={s} checked={radio === s} disabled={noReserve} onChange={() => setRadio(s)} className="accent-primary" />
+              {s === "RESERVED" && p ? "จอง (ป้ายเดิม)" : PORT_STATE_LABEL[s]}
+            </label>
+          );
+        })}
+      </div>
+      {e.status && (
+        <p id="status-error" className="text-sm text-danger">
+          {e.status}
+        </p>
+      )}
+    </fieldset>
+  );
+
+  // port ว่าง + เลือก "จอง" → ฟอร์มใบจองจริง (ผู้ขอ/หน่วยงาน/เหตุผล + แนบเอกสาร) ขึ้นในแผงการจอง รอ กบข. ยืนยัน แล้วผูกสัญญา;
+  // เลือก "บริษัทใช้งาน" → ฟอร์ม "บันทึกการใช้งาน" (หน่วยงานภายนอกใช้อยู่แล้ว ยังไม่มีสัญญา — ยืนยันทันที ผูกสัญญาภายหลังที่ "ใช้ port ที่จองไว้") เหมือนแผง core ของ Fiber
+  if (!p && (radio === "RESERVED" || radio === "CUSTOMER")) {
+    const seen = radio === "CUSTOMER";
+    return (
+      <ReservationForm
+        action={seen ? createObservedPortUsage.bind(null, device.id) : createPortReservation.bind(null, device.id)}
+        customers={customers}
+        itemsText={seen ? `บันทึกว่า port ${portNo} มีบริษัทใช้งานอยู่` : `จอง port ${portNo}`}
+        submitLabel={seen ? "บันทึกการใช้งาน" : "จอง port นี้"}
+        onDone={onDone}
+        header={
+          <>
+            {info}
+            {choices}
+          </>
+        }
+        observed={seen}
+        withFiles
+      >
+        <input type="hidden" name="ports" value={String(portNo)} />
+      </ReservationForm>
+    );
+  }
+
   return (
     <form onSubmit={onSubmit} noValidate className="flex min-h-0 flex-1 flex-col">
       <div className={panelBody}>
@@ -516,27 +576,17 @@ function PortPanel({
         {ownerType && <input type="hidden" name="ownerType" value={ownerType} />}
         {e.portNo && <p className="text-sm text-danger">{e.portNo}</p>}
         {e.routeId && <p className="text-sm text-danger">{e.routeId}</p>}
-        <fieldset className="flex flex-col gap-2 border-t border-divider pt-5" aria-describedby={e.status ? "status-error" : undefined}>
-          <legend className="float-left mb-2 w-full text-sm font-medium">กำหนดสถานะ</legend>
-          <div className="grid grid-cols-2 gap-2">
-            {SETTABLE_PORT_STATES.map((s) => (
-              <label key={s} className={choice}>
-                <input type="radio" name="radio" value={s} checked={radio === s} onChange={() => setRadio(s)} className="accent-primary" />
-                {PORT_STATE_LABEL[s]}
-              </label>
-            ))}
-          </div>
-          {e.status && (
-            <p id="status-error" className="text-sm text-danger">
-              {e.status}
-            </p>
-          )}
-        </fieldset>
+        {choices}
 
         {radio === "PEA" && (
-          <Field id="ownerName" label="ระบบงาน" required error={e.ownerName}>
-            <input {...fieldProps("ownerName", e.ownerName)} defaultValue={p?.ownerType === "PEA" ? (p.owner ?? "") : ""} maxLength={200} placeholder="เช่น CSCS/SCPS, Teleprotection, AMI" className={cn(inputCls, "h-11")} />
-          </Field>
+          <>
+            <Field id="ownerUnit" label="ผู้ใช้งาน" required hint="หน่วยงาน/ผู้รับผิดชอบ" error={e.ownerUnit}>
+              <input {...fieldProps("ownerUnit", e.ownerUnit)} defaultValue={p?.ownerType === "PEA" ? (p.ownerUnit ?? "") : ""} maxLength={200} placeholder="เช่น กฟจ.ตัวอย่าง แผนกสื่อสาร" className={cn(inputCls, "h-11")} />
+            </Field>
+            <Field id="ownerName" label="ระบบงาน" required error={e.ownerName}>
+              <input {...fieldProps("ownerName", e.ownerName)} defaultValue={p?.ownerType === "PEA" ? (p.owner ?? "") : ""} maxLength={200} placeholder="เช่น CSCS/SCPS, Teleprotection, AMI" className={cn(inputCls, "h-11")} />
+            </Field>
+          </>
         )}
         {radio === "CUSTOMER" && (
           <>

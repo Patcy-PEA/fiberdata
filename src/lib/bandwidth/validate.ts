@@ -48,6 +48,8 @@ export type PortInput = {
   ownerType: AssetOwnerType | null;
   ownerCustomerId: string | null;
   ownerName: string | null;
+  /** ผู้ใช้งาน (หน่วยงาน/ผู้รับผิดชอบ) ของ port กฟภ.; ownerName = ระบบงาน — parsePort ใส่ให้เสมอ (null สำหรับชนิดอื่น); ผู้เรียกอื่น (เช่น ผูกจากการจอง) ไม่ส่งได้ = ไม่แตะค่าเดิม */
+  ownerUnit?: string | null;
   contractId: string | null;
   /** เส้นทางในทะเบียน (BandwidthRoute) — ไม่เขียน lineOrigin/lineDestination (คอลัมน์วงจรแบบเดิม อ่านอย่างเดียว) */
   routeId: string | null;
@@ -67,11 +69,12 @@ export function parsePort(src: Source): Parsed<PortInput> {
     if (!reason) errors.note = status === "FAULTY" ? "ระบุอาการ/เหตุผลที่ชำรุด" : "ระบุว่าจองให้ใคร/เพื่ออะไร";
     else if (reason.length > 500) errors.note = "หมายเหตุยาวเกิน 500 ตัวอักษร";
     if (Object.keys(errors).length) return { ok: false, errors };
-    return { ok: true, data: { status, ownerType: null, ownerCustomerId: null, ownerName: null, contractId: null, routeId: status === "RESERVED" ? orNull(text(src, "routeId")) : null, serviceType: null, serviceTypeOther: null, note: reason } };
+    return { ok: true, data: { status, ownerType: null, ownerCustomerId: null, ownerName: null, ownerUnit: null, contractId: null, routeId: status === "RESERVED" ? orNull(text(src, "routeId")) : null, serviceType: null, serviceTypeOther: null, note: reason } };
   }
   const ownerType = text(src, "ownerType") as AssetOwnerType;
   let ownerCustomerId: string | null = null;
   let ownerName: string | null = null;
+  let ownerUnit: string | null = null;
   let contractId: string | null = null;
   const routeId = orNull(text(src, "routeId"));
   if (ownerType === "CUSTOMER") {
@@ -82,6 +85,12 @@ export function parsePort(src: Source): Parsed<PortInput> {
     ownerName = orNull(text(src, "ownerName"));
     if (!ownerName) errors.ownerName = ownerType === "PEA" ? "ระบุระบบงานที่ใช้ port นี้" : "ระบุชื่อผู้ใช้งาน";
     else if (ownerName.length > 200) errors.ownerName = "ยาวเกิน 200 ตัวอักษร";
+    if (ownerType === "PEA") {
+      ownerUnit = orNull(text(src, "ownerUnit"));
+      // บังคับเฉพาะฟอร์มที่มีช่องนี้ (แผง port หน้าเส้นทาง); ฟอร์มหน้าอุปกรณ์เดิมไม่ส่งช่องนี้ = ไม่บังคับ
+      if (!ownerUnit && src.get("ownerUnit") != null) errors.ownerUnit = "ระบุผู้ใช้งาน (หน่วยงาน/ผู้รับผิดชอบ)";
+      else if (ownerUnit && ownerUnit.length > 200) errors.ownerUnit = "ยาวเกิน 200 ตัวอักษร";
+    }
   } else errors.ownerType = "เลือกผู้ใช้งาน port";
 
   const st = text(src, "serviceType");
@@ -98,7 +107,7 @@ export function parsePort(src: Source): Parsed<PortInput> {
   if (Object.keys(errors).length) return { ok: false, errors };
   return {
     ok: true,
-    data: { status, ownerType, ownerCustomerId, ownerName, contractId, routeId, serviceType, serviceTypeOther, note: orNull(note) },
+    data: { status, ownerType, ownerCustomerId, ownerName, ownerUnit, contractId, routeId, serviceType, serviceTypeOther, note: orNull(note) },
   };
 }
 

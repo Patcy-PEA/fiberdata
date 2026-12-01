@@ -331,6 +331,7 @@ export async function loadAssignDevices() {
           reservation: { select: { confirmedAt: true } },
           ownerType: true,
           ownerName: true,
+          ownerUnit: true,
           ownerCustomer: { select: { companyName: true } },
           contract: { select: { id: true, contractNo: true } },
           serviceType: true,
@@ -358,6 +359,8 @@ export async function loadAssignDevices() {
         reservation: p.reservation,
         ownerType: p.ownerType,
         owner: p.ownerCustomer?.companyName ?? p.ownerName ?? (p.status === "IN_USE" ? "ผู้ใช้งาน" : null),
+        /** ผู้ใช้งาน (หน่วยงาน/ผู้รับผิดชอบ) ของ port กฟภ. — owner = ระบบงาน */
+        ownerUnit: p.ownerUnit,
         contractId: p.contract?.id ?? null,
         contractNo: p.contract?.contractNo ?? null,
         serviceType: p.serviceType,

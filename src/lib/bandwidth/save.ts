@@ -1,6 +1,7 @@
 import type { TX } from "@/lib/db";
 import type { Saved } from "@/lib/sites/save";
 import { findBandwidthRoute } from "./route-key";
+import { DEFAULT_PORTS, NEW_DEVICE_PREFIX } from "./standard";
 import { type DeviceInput, type PortInput, type RouteInput } from "./validate";
 
 /**
@@ -84,7 +85,25 @@ export async function setPortTx(tx: TX, deviceId: string, portNo: number, d: Por
  * เพิ่ม/แก้ port จากหน้าเส้นทาง: เพิ่มใหม่ (isNew) ห้ามทับ port ที่มีผู้ใช้แล้ว; แก้ไข (!isNew) ต้องเป็น port ของเส้นทางนี้เท่านั้น
  * (กัน action ถูกเรียกแก้ port ของเส้นทางอื่น/ของคนอื่นผ่านหน้านี้) — ส่วนที่เหลือตรวจใน setPortTx (รวมเส้นทางที่ซ่อน)
  */
+/**
+ * อุปกรณ์เริ่มต้นของเส้นทาง: Access Switch ที่สถานที่ปลายเส้นทาง (ใช้ตัวที่มีอยู่แล้วก่อน ไม่มีค่อยสร้าง 48 port ตามมาตรฐาน กฟภ.)
+ * ใช้ตอนกำหนด port ครั้งแรกของเส้นทางที่ยังไม่มีอุปกรณ์ — siteId ต้องเป็นปลายที่ผูกสถานที่ของเส้นทางนี้เท่านั้น
+ */
+export async function ensureRouteDeviceTx(tx: TX, routeId: string, siteId: string, actor: string): Promise<Saved<{ id: string }>> {
+  const r = await tx.bandwidthRoute.findUnique({ where: { id: routeId }, select: { originSiteId: true, destinationSiteId: true, deletedAt: true } });
+  if (!r || r.deletedAt) return { errors: { routeId: "ไม่พบเส้นทางนี้ในทะเบียน หรือถูกซ่อนแล้ว" } };
+  if (siteId !== r.originSiteId && siteId !== r.destinationSiteId) return { errors: { deviceId: "สถานที่นี้ไม่ใช่ปลายของเส้นทาง" } };
+  const have = await tx.bandwidthDevice.findFirst({ where: { siteId, kind: "ACCESS_SWITCH" }, orderBy: { createdAt: "asc" }, select: { id: true } });
+  if (have) return { ok: true, id: have.id };
+  return createDeviceTx(tx, { siteId, kind: "ACCESS_SWITCH", name: "OT Switch", standard: true, atOffice: false, portCount: DEFAULT_PORTS.ACCESS_SWITCH, note: "สร้างอัตโนมัติจากการกำหนด port ของเส้นทาง" }, actor);
+}
+
 export async function saveRoutePortTx(tx: TX, routeId: string, isNew: boolean, deviceId: string, portNo: number, d: PortInput, actor: string): Promise<Saved> {
+  if (deviceId.startsWith(NEW_DEVICE_PREFIX)) {
+    const dev = await ensureRouteDeviceTx(tx, routeId, deviceId.slice(NEW_DEVICE_PREFIX.length), actor);
+    if (!("ok" in dev)) return dev;
+    deviceId = dev.id;
+  }
   const hit = await tx.bandwidthPort.findUnique({ where: { deviceId_portNo: { deviceId, portNo } }, select: { routeId: true } });
   if (isNew && hit) return { errors: { portNo: `port ${portNo} มีผู้ใช้งานแล้ว` } };
   if (!isNew && hit?.routeId !== routeId) return { errors: { portNo: `port ${portNo} ไม่ใช่ port ของเส้นทางนี้ — แก้ไขไม่ได้` } };

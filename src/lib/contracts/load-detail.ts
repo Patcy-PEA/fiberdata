@@ -25,6 +25,8 @@ export type LineItemRow = {
   fiberSegmentId: string | null;
   /** จุดท่อของรายการ CONDUIT */
   conduitRouteId?: string | null;
+  /** เส้นทางในทะเบียนของรายการ BANDWIDTH */
+  bandwidthRouteId?: string | null;
   /** สถานที่ของรายการบริการ SITE (ผูกจากชื่อสถานที่ตอนบันทึกสัญญา) */
   siteId?: string | null;
   note: string | null;
@@ -284,6 +286,7 @@ export async function getContract(id: string, now: Date = new Date()): Promise<C
           sharedWith: l.sharePartners.map((x) => x.customer).sort((a, b) => a.companyName.localeCompare(b.companyName, "th")),
           fiberSegmentId: l.fiberSegmentId,
           conduitRouteId: l.conduitRouteId,
+          bandwidthRouteId: l.bandwidthRouteId,
           siteId: l.siteId,
           note: l.note,
           cores: {

@@ -12,7 +12,7 @@ export const CABLE_TYPES: { value: CableType; label: string }[] = [
 export const CORE_STATUSES: { value: CoreStatus; label: string }[] = [
   { value: "IN_USE", label: "ใช้งาน" },
   { value: "RESERVED", label: "จอง" },
-  { value: "PEA_INTERNAL", label: "กฟภ.ใช้เอง" },
+  { value: "PEA_INTERNAL", label: "กฟภ. ใช้งาน" },
   { value: "FAULTY", label: "ชำรุด" },
   { value: "FREE", label: "ว่าง" },
   { value: "PENDING", label: "รอระบุ" },
@@ -20,9 +20,10 @@ export const CORE_STATUSES: { value: CoreStatus; label: string }[] = [
 
 /**
  * สถานะที่ กบท. กำหนดเองได้ราย core (REQUIREMENTS §2) — เฉพาะ core ที่ไม่ได้ผูกกับสัญญา
- * "ใช้งาน" ของสัญญาและ "รอระบุ" เกิดจากรายการบริการในสัญญา ไม่ได้ตั้งจากหน้านี้
+ * "ใช้งาน" ของสัญญาและ "รอระบุ" เกิดจากรายการบริการในสัญญา ไม่ได้ตั้งจากหน้านี้; "จอง" ทำผ่านการจองเท่านั้น
+ * (core "จอง" แบบเดิมยังตั้งเป็นสถานะเหล่านี้ได้)
  */
-export const SETTABLE_CORE_STATUSES: CoreStatus[] = ["FREE", "RESERVED", "PEA_INTERNAL", "FAULTY"];
+export const SETTABLE_CORE_STATUSES: CoreStatus[] = ["FREE", "PEA_INTERNAL", "FAULTY"];
 
 const toMap = <K extends string>(xs: { value: K; label: string }[]) => Object.fromEntries(xs.map((x) => [x.value, x.label])) as Record<K, string>;
 

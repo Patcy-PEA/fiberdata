@@ -51,7 +51,7 @@ export const NAV: NavGroup[] = [
         href: "/bandwidth",
         label: "Bandwidth",
         icon: "M3 12h4l2-6 4 12 2-6h6",
-        description: "อุปกรณ์ Router / Access Switch และการใช้งาน port ของวงจร Bandwidth",
+        description: "อุปกรณ์ Router / Access Switch และการใช้งาน port ของเส้นทาง Bandwidth",
       },
       {
         href: "/sites",
@@ -74,7 +74,7 @@ export const NAV: NavGroup[] = [
         href: "/documents",
         label: "เอกสาร",
         icon: "M6 3h9l3 3v15H6zM9 11h6M9 14.5h6M9 18h4",
-        description: "ไฟล์สัญญา ผนวก e-LG และผลทดสอบ",
+        description: "เอกสารที่เกี่ยวข้องกับการทำงาน ดาวน์โหลดได้ทุกคน",
       },
       {
         href: "/users",

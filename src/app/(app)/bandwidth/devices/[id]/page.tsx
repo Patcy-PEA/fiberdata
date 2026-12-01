@@ -10,6 +10,7 @@ import { PortGrid } from "@/components/bandwidth/port-grid";
 import { ConfirmDelete } from "@/components/customers/confirm-delete";
 import { ContractStatusBadge, RegionBadge } from "@/components/customers/badges";
 import { DetailSkeleton } from "@/components/fiber/skeleton";
+import { OpenReservationsSection } from "@/components/reservations/reservation-card";
 import { PageHeader } from "@/components/shell/page-header";
 import { buttonVariants } from "@/components/ui/button";
 import type { ContractStatus } from "@/generated/prisma/enums";
@@ -17,6 +18,8 @@ import { getCurrentUser } from "@/lib/auth";
 import { getDevice, loadDeviceFormOptions, loadPortOptions, type DeviceDetail } from "@/lib/bandwidth/load";
 import { DEVICE_KIND_LABEL } from "@/lib/bandwidth/standard";
 import { formatDateTimeBE } from "@/lib/format";
+import { reservationsOfDevice } from "@/lib/reservations/load";
+import { canConfirm } from "@/lib/reservations/compute";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Bandwidth · Fiber Data" };
@@ -40,10 +43,11 @@ function Stats({ d }: { d: DeviceDetail }) {
     { label: "port ทั้งหมด", value: c.total, dot: null },
     { label: "คู่สัญญา", value: c.customer, dot: "bg-primary" },
     { label: "ระบบงาน กฟภ. / อื่น ๆ", value: c.pea + c.other, dot: "bg-svc-wl" },
+    { label: "จอง", value: c.reserved, dot: "bg-brand-purple" },
     { label: "ว่าง", value: c.free, dot: null },
   ];
   return (
-    <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
       {stats.map((x) => (
         <div key={x.label} className={cn(card, "px-5 py-4")}>
           <dt className="mb-1 flex items-center gap-2 text-sm text-ink-muted">
@@ -159,21 +163,28 @@ function DeviceInfo({ d }: { d: DeviceDetail }) {
 async function DeviceContent({ params }: { params: PageProps<"/bandwidth/devices/[id]">["params"] }) {
   await connection();
   const { id } = await params;
-  const [d, user] = await Promise.all([getDevice(id), getCurrentUser()]);
+  const [d, user, reservations] = await Promise.all([getDevice(id), getCurrentUser(), reservationsOfDevice(id)]);
   if (!d) notFound();
-  // สิทธิ์ (ผู้ใช้ยืนยัน): กบท. และ กบข./กดส. แก้ไขได้ ผู้บริหารดูอย่างเดียว
+  // สิทธิ์ (ผู้ใช้ยืนยัน): กบท. และ กบข./กดส. แก้ไขได้ (รวมการจอง spec §5.1) ผู้บริหารดูอย่างเดียว
   const canEdit = user.role === "KBT" || user.role === "TECH";
   const [formOptions, portOptions] = canEdit ? await Promise.all([loadDeviceFormOptions(), loadPortOptions()]) : [null, null];
+  const customers = portOptions?.customers ?? [];
   const description = [DEVICE_KIND_LABEL[d.kind], d.site.name, d.site.region ? `${d.site.region.code} ${d.site.region.office}` : null].filter(Boolean).join(" · ");
-  const used = d.ports.length;
+  const held = d.counts.reserved;
+  const used = d.ports.length - held;
+  const blockedText = [used ? `port ที่ใช้งาน ${used} port` : "", held ? `port ที่จองไว้ ${held} port` : ""].filter(Boolean).join(" และ ");
 
   const actions = formOptions && (
     <>
       <ConfirmDelete
         action={deleteDevice.bind(null, d.id)}
-        title={used ? "ลบอุปกรณ์นี้ไม่ได้" : `ลบ ${d.name}?`}
-        description={used ? `ยังมี port ที่ใช้งาน ${used} port — ล้างการใช้งาน port ก่อนลบ` : "ลบอุปกรณ์ออกจากสถานที่ (port ทั้งหมดว่างอยู่)"}
-        blocked={used > 0}
+        title={blockedText ? "ลบอุปกรณ์นี้ไม่ได้" : `ลบ ${d.name}?`}
+        description={
+          blockedText
+            ? `ยังมี ${blockedText} — ${[used ? "ล้างการใช้งาน port" : "", held ? "ยกเลิกการจอง" : ""].filter(Boolean).join(" และ ")} ก่อนลบ`
+            : "ลบอุปกรณ์ออกจากสถานที่ (port ทั้งหมดว่างอยู่)"
+        }
+        blocked={!!blockedText}
         trigger={
           <>
             <Trash2 aria-hidden="true" /> ลบ
@@ -200,8 +211,11 @@ async function DeviceContent({ params }: { params: PageProps<"/bandwidth/devices
             <h2 id="ports-title" className="text-lg font-semibold">
               การใช้งาน port
             </h2>
-            <p className="mb-4 text-sm text-ink-muted">{canEdit ? "กด port เพื่อกำหนดว่าใครใช้ (คู่สัญญา/สัญญา/วงจร หรือระบบงาน กฟภ.) ย้าย หรือล้าง" : "กด port เพื่อดูผู้ใช้งาน"}</p>
-            <PortGrid device={d} ports={d.ports} counts={d.counts} options={portOptions} />
+            <p className="mb-4 text-sm text-ink-muted">{canEdit ? "กด port เพื่อกำหนดว่าใครใช้ (คู่สัญญา/สัญญา/เส้นทาง หรือระบบงาน กฟภ.) ย้าย หรือล้าง · จองหลาย port ได้จากปุ่มด้านขวา" : "กด port เพื่อดูผู้ใช้งาน"}</p>
+            <PortGrid device={d} ports={d.ports} counts={d.counts} options={portOptions} canReserve={canEdit} customers={customers} />
+            <div className="mt-5 flex flex-col gap-3 empty:hidden">
+              <OpenReservationsSection rows={reservations} customers={customers} canEdit={canEdit} mayConfirm={canConfirm(user.role)} />
+            </div>
           </section>
           <div className="flex min-w-0 flex-col gap-5">
             <Contracts d={d} />

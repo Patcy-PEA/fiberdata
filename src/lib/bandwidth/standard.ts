@@ -6,6 +6,9 @@
 import type { AssetOwnerType, BandwidthDeviceKind, BandwidthServiceType } from "@/generated/prisma/enums";
 
 export const DEVICE_KIND_LABEL: Record<BandwidthDeviceKind, string> = { ROUTER: "Router", ACCESS_SWITCH: "Access Switch (OT Switch)" };
+/** deviceId ของอุปกรณ์ที่ยังไม่มีในระบบ: `new:<siteId>` = สร้าง Access Switch ค่าเริ่มต้นที่สถานที่นั้นตอนกำหนด port ครั้งแรก */
+export const NEW_DEVICE_PREFIX = "new:";
+
 export const DEFAULT_PORTS: Record<BandwidthDeviceKind, number> = { ROUTER: 16, ACCESS_SWITCH: 48 };
 export const MAX_PORTS = 256;
 

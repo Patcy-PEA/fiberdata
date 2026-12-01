@@ -388,6 +388,7 @@ export function ContractForm(props: Props) {
                     errors={phaseErrors(pi)}
                     segments={options.segments}
                     ductRoutes={options.ductRoutes}
+                    bandwidthRoutes={options.bandwidthRoutes}
                     points={options.points}
                     customers={customers}
                     mainCustomerId={mainCustomerId}

@@ -47,7 +47,7 @@ export const CORE_STATUS_LABEL: Record<CoreStatus, string> = {
   FREE: "ว่าง",
   RESERVED: "จอง",
   IN_USE: "ใช้งาน",
-  PEA_INTERNAL: "กฟภ.ใช้เอง",
+  PEA_INTERNAL: "กฟภ. ใช้งาน",
   FAULTY: "ชำรุด",
 };
 
@@ -58,6 +58,7 @@ export const DOCUMENT_KIND_LABEL: Record<DocumentKind, string> = {
   OTDR_RESULT: "ผล OTDR",
   LETTER: "จดหมาย",
   OTHER: "อื่น ๆ",
+  LIBRARY: "เอกสารกลาง",
 };
 
 export const SERVICE_TYPE_LABEL =Object.fromEntries(SERVICE_TYPES.map((s) => [s.value, s.label])) as Record<ServiceType, string>;

@@ -30,6 +30,8 @@ export type LineDraft = {
   fiberSegmentId: string;
   /** จุดท่อของรายการ CONDUIT (ว่าง = จับคู่/สร้างตามชื่อตอนบันทึก) */
   conduitRouteId: string;
+  /** เส้นทางของรายการ BANDWIDTH (ว่าง = จับคู่/สร้างตามชื่อตอนบันทึก) */
+  bandwidthRouteId: string;
   note: string;
 };
 
@@ -74,6 +76,7 @@ export const emptyLine = (serviceType: ServiceType | "" = ""): LineDraft => ({
   shareRatio: "",
   fiberSegmentId: "",
   conduitRouteId: "",
+  bandwidthRouteId: "",
   note: "",
 });
 
@@ -232,6 +235,7 @@ export type ParsedLine = {
   shareRatio: string | null;
   fiberSegmentId: string | null;
   conduitRouteId: string | null;
+  bandwidthRouteId: string | null;
   note: string | null;
 };
 
@@ -316,6 +320,7 @@ function parseLine(l: LineDraft, i: number, path: string, errors: FieldErrors): 
     shareRatio: n > 1 ? D(1).dividedBy(n).toDecimalPlaces(6).toString() : null,
     fiberSegmentId: txt(l.fiberSegmentId),
     conduitRouteId: t === "CONDUIT" ? txt(l.conduitRouteId) : null,
+    bandwidthRouteId: t === "BANDWIDTH" ? txt(l.bandwidthRouteId) : null,
     note: txt(l.note),
   };
 }

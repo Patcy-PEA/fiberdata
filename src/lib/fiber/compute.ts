@@ -94,7 +94,14 @@ export const formatKm = (km: string | number): string => Number(km).toLocaleStri
 
 // ───────── ระบุเลข core จริงของรายการบริการ (กบข./กดส.) ─────────
 
-export type CoreRow = { id: string; coreNumber: number | null; status: CoreStatus; serviceLineItemId: string | null };
+export type CoreRow = { id: string; coreNumber: number | null; status: CoreStatus; serviceLineItemId: string | null; reservationId: string | null };
+
+/**
+ * core ที่สัญญาผูกได้: ว่าง / "จอง" แบบเดิม (ไม่มีการจองในระบบ) / core ของใบภายนอกที่ กบข. ยืนยันแล้ว (ใช้งาน ไม่มีสัญญา)
+ * core ที่รอ กบข. ยืนยัน (จอง + มีการจอง) ผูกไม่ได้
+ */
+export const isClaimableCore = (c: Pick<CoreRow, "status" | "serviceLineItemId" | "reservationId">) =>
+  !c.serviceLineItemId && ((c.status === "FREE" && !c.reservationId) || (c.status === "RESERVED" && !c.reservationId) || (c.status === "IN_USE" && !!c.reservationId));
 
 export type AssignPlan = {
   /** core ว่างที่จะเป็น "ใช้งาน" ของรายการนี้ */
@@ -126,7 +133,8 @@ export function planLineCores(rows: CoreRow[], lineItemId: string, numbers: numb
     const row = rows.find((r) => r.coreNumber === n);
     if (!row) return { ok: false, error: `ไม่พบ core ${n} ในเส้นทางนี้` };
     if (row.serviceLineItemId === lineItemId) continue;
-    if (row.status !== "FREE" || row.serviceLineItemId) return { ok: false, error: `core ${n} ไม่ว่าง` };
+    // core ของใบที่ยืนยันแล้วผูกได้เหมือน core ว่าง (การจองตามไปเป็น LINKED); รอยืนยันผูกไม่ได้
+    if (!isClaimableCore(row)) return { ok: false, error: `core ${n} ไม่ว่าง` };
     plan.claim.push(row.id);
   }
   const keep = new Set(wanted);

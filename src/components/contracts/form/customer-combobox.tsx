@@ -22,6 +22,7 @@ export function CustomerCombobox({
   describedBy,
   onCreate,
   exclude = [],
+  createText = createLabel,
 }: {
   id: string;
   customers: Customer[];
@@ -33,6 +34,8 @@ export function CustomerCombobox({
   onCreate?: (typed: string) => void;
   /** id ที่ซ่อนจากรายการ (เช่น บริษัทที่อยู่ในกลุ่มใช้ร่วมแล้ว) */
   exclude?: string[];
+  /** ข้อความรายการ "เพิ่มใหม่" (ค่าเริ่มต้น = เพิ่มคู่สัญญาใหม่) */
+  createText?: (typed: string) => string;
 }) {
   const selected = customers.find((c) => c.id === value) ?? null;
   const [typed, setTyped] = useState("");
@@ -82,7 +85,7 @@ export function CustomerCombobox({
                   className={cn("flex cursor-default items-center gap-2 rounded-lg px-3 py-2 text-sm text-ink outline-none select-none data-highlighted:bg-brand-purple-soft data-selected:font-semibold data-selected:text-primary", c.id === CREATE_ID && CREATE_ITEM_CLASS)}
                 >
                   {c.id === CREATE_ID ? (
-                    <span className="min-w-0 flex-1 font-medium text-primary">{createLabel(c.companyName)}</span>
+                    <span className="min-w-0 flex-1 font-medium text-primary">{createText(c.companyName)}</span>
                   ) : (
                     <>
                       <span className="min-w-0 flex-1">{c.companyName}</span>

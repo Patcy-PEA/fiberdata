@@ -18,7 +18,8 @@
     "notify:run": "tsx scripts/notifications.ts",
     "contracts:check": "tsx scripts/validate-contracts.ts",
     "files:cleanup": "tsx scripts/cleanup-uploads.ts",
-    "sites:dedupe": "tsx scripts/sites-dedupe.ts"
+    "sites:dedupe": "tsx scripts/sites-dedupe.ts",
+    "db:backfill-bw-routes": "tsx scripts/backfill-bandwidth-routes.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

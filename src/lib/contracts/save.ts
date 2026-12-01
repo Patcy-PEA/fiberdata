@@ -7,7 +7,9 @@ import { effectivePhaseIndex, planCores, type CoreNeed, type ExistingCore } from
 import { findSegment, NEW_SEGMENT_CORES, newSegmentCable, routeCoreOverflow, type SegmentLite } from "./routes";
 import { contractValueWith, FIBER_TYPES, ROUTE_TYPES, type FieldErrors, type ParsedHeader, type ParsedLine, type ParsedRevision } from "./validate";
 import { siteForLineTx } from "@/lib/sites/save";
+import { bandwidthRouteErrors, resolveBandwidthRoutesTx } from "@/lib/bandwidth/contract";
 import { ductRouteErrors, resolveDuctRoutesTx, syncDuctsTx } from "@/lib/ducts/contract";
+import { FREED_CORE, reservationIdsOfCoresTx, syncReservationsTx } from "@/lib/reservations/save";
 
 /**
  * เขียนสัญญา/การแก้ไขสัญญาใน transaction เดียว (เรียกภายใน auditedTransaction)
@@ -221,17 +223,31 @@ async function applyCores(tx: TX, contractId: string, needs: CoreNeed[], existin
     select: CORE_SELECT,
   });
   const plan = planCores(existing, needs);
+  const reservations = new Set(await reservationIdsOfCoresTx(tx, { id: { in: plan.release } }));
   for (const x of plan.relink) await tx.coreAssignment.update({ where: { id: x.id }, data: { serviceLineItemId: x.key } });
   for (const x of plan.claim) {
-    const hit = await tx.coreAssignment.findFirst({ where: { segmentId: x.segmentId, coreNumber: x.coreNumber, status: "FREE" }, select: { id: true } });
-    if (hit) await tx.coreAssignment.update({ where: { id: hit.id }, data: { status: "IN_USE", serviceLineItemId: x.key } });
+    // ผูกได้ตาม isClaimableCore (ว่าง / จองแบบเดิม / ใบที่ยืนยันแล้ว) — คง reservationId ไว้ให้การจองเป็น LINKED; core รอยืนยันตกเป็นรอระบุ
+    const hit = await tx.coreAssignment.findFirst({
+      where: {
+        segmentId: x.segmentId,
+        coreNumber: x.coreNumber,
+        serviceLineItemId: null,
+        OR: [{ status: { in: ["FREE", "RESERVED"] }, reservationId: null }, { status: "IN_USE", reservationId: { not: null } }],
+      },
+      select: { id: true, reservationId: true },
+    });
+    if (hit) {
+      await tx.coreAssignment.update({ where: { id: hit.id }, data: { status: "IN_USE", serviceLineItemId: x.key, statusReason: null, usedBy: null } });
+      if (hit.reservationId) reservations.add(hit.reservationId);
+    }
     // core เลขนั้นไม่ว่าง → ให้เป็นรอระบุ ฝ่ายเทคนิคตรวจสอบภายหลัง
     else await tx.coreAssignment.create({ data: { segmentId: x.segmentId, serviceLineItemId: x.key, status: "PENDING", coreNumber: null } });
   }
   for (const x of plan.createPending)
     for (let i = 0; i < x.count; i++) await tx.coreAssignment.create({ data: { segmentId: x.segmentId, serviceLineItemId: x.key, status: "PENDING", coreNumber: null } });
-  for (const id of plan.release) await tx.coreAssignment.update({ where: { id }, data: { status: "FREE", serviceLineItemId: null } });
+  for (const id of plan.release) await tx.coreAssignment.update({ where: { id }, data: FREED_CORE });
   for (const id of plan.remove) await tx.coreAssignment.delete({ where: { id } });
+  await syncReservationsTx(tx, [...reservations]);
 }
 
 const asInput = (no: number, rev: ParsedRevision) => ({
@@ -244,10 +260,11 @@ export async function createContractTx(tx: TX, h: ParsedHeader, rev: ParsedRevis
   if (await tx.contract.findUnique({ where: { contractNo: h.contractNo }, select: { id: true } })) errors.contractNo = "เลขที่สัญญานี้มีในระบบแล้ว";
   if (!(await tx.customer.findUnique({ where: { id: h.customerId }, select: { id: true } }))) errors.customerId = "ไม่พบคู่สัญญา";
   if (h.regionId && !(await tx.region.findUnique({ where: { id: h.regionId }, select: { id: true } }))) errors.regionId = "เขตไม่ถูกต้อง";
-  Object.assign(errors, await segmentErrors(tx, rev), await ductRouteErrors(tx, rev), await partnerErrors(tx, h.customerId, rev));
+  Object.assign(errors, await segmentErrors(tx, rev), await ductRouteErrors(tx, rev), await bandwidthRouteErrors(tx, rev), await partnerErrors(tx, h.customerId, rev));
   if (Object.keys(errors).length) return { errors };
   rev = await resolveSegmentsTx(tx, rev, { regionId: h.regionId, contractNo: h.contractNo });
   rev = await resolveDuctRoutesTx(tx, rev, { regionId: h.regionId, contractNo: h.contractNo });
+  rev = await resolveBandwidthRoutesTx(tx, rev, { regionId: h.regionId, contractNo: h.contractNo });
 
   const total = contractValueWith([], asInput(0, rev));
   const guarantee = rev.guaranteeAmount ?? (total ? guaranteeAmount(total).toFixed(2) : null);
@@ -284,10 +301,11 @@ export async function reviseContractTx(tx: TX, contractId: string, rev: ParsedRe
   if (!k) return { message: "ไม่พบสัญญานี้ อาจถูกลบไปแล้ว" };
   if (k.status === "CANCELLED") return { message: "สัญญานี้ถูกยกเลิกแล้ว แก้ไขไม่ได้" };
   const stored = await storedAttachments(attachments);
-  const errors = { ...(await segmentErrors(tx, rev)), ...(await ductRouteErrors(tx, rev)), ...(await partnerErrors(tx, k.customerId, rev)), ...stored.errors };
+  const errors = { ...(await segmentErrors(tx, rev)), ...(await ductRouteErrors(tx, rev)), ...(await bandwidthRouteErrors(tx, rev)), ...(await partnerErrors(tx, k.customerId, rev)), ...stored.errors };
   if (Object.keys(errors).length) return { errors };
   rev = await resolveSegmentsTx(tx, rev, { regionId: k.regionId, contractNo: k.contractNo });
   rev = await resolveDuctRoutesTx(tx, rev, { regionId: k.regionId, contractNo: k.contractNo });
+  rev = await resolveBandwidthRoutesTx(tx, rev, { regionId: k.regionId, contractNo: k.contractNo });
 
   const revisionNo = Math.max(-1, ...k.revisions.map((r) => r.revisionNo)) + 1;
   const previous: RevisionInput[] = k.revisions.map((r) => ({
@@ -382,10 +400,11 @@ export async function editRevisionTx(
     if (!(await tx.customer.findUnique({ where: { id: header.customerId }, select: { id: true } }))) errors.customerId = "ไม่พบคู่สัญญา";
     if (header.regionId && !(await tx.region.findUnique({ where: { id: header.regionId }, select: { id: true } }))) errors.regionId = "เขตไม่ถูกต้อง";
   }
-  Object.assign(errors, await segmentErrors(tx, rev), await ductRouteErrors(tx, rev), await partnerErrors(tx, customerId, rev));
+  Object.assign(errors, await segmentErrors(tx, rev), await ductRouteErrors(tx, rev), await bandwidthRouteErrors(tx, rev), await partnerErrors(tx, customerId, rev));
   if (Object.keys(errors).length) return { errors };
   rev = await resolveSegmentsTx(tx, rev, { regionId, contractNo });
   rev = await resolveDuctRoutesTx(tx, rev, { regionId, contractNo });
+  rev = await resolveBandwidthRoutesTx(tx, rev, { regionId, contractNo });
 
   const previous: RevisionInput[] = k.revisions
     .filter((r) => r.revisionNo < revisionNo)

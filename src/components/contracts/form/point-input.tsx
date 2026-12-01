@@ -19,6 +19,7 @@ export function PointInput({
   describedBy,
   label,
   suggested,
+  inputClassName,
 }: {
   id: string;
   value: string;
@@ -30,6 +31,8 @@ export function PointInput({
   label: string;
   /** คำแนะนำที่ขึ้นก่อนรายการอื่น (เช่น ปลายทางที่เชื่อมกับต้นทางอยู่แล้ว) พร้อมข้อความกำกับ */
   suggested?: { name: string; hint: string }[];
+  /** แทนที่สไตล์ช่องกรอก (ค่าเริ่มต้น = smallInput ในตารางรายการสัญญา) */
+  inputClassName?: string;
 }) {
   const hints = new Map((suggested ?? []).map((x) => [x.name, x.hint]));
   const taken = new Set((suggested ?? []).map((x) => normNode(x.name)));
@@ -44,7 +47,7 @@ export function PointInput({
         placeholder={placeholder}
         maxLength={300}
         title={value}
-        className={cn(smallInput, "min-w-0 truncate px-2")}
+        className={cn(inputClassName ?? smallInput, "min-w-0 truncate px-2")}
       />
       <Combobox.Portal>
         <Combobox.Positioner sideOffset={4} className="z-50">

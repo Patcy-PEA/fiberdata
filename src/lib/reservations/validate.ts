@@ -34,10 +34,10 @@ export function parseDecisionNote(src: Source): { ok: true; note: string } | { o
   return { ok: true, note };
 }
 
-/** เหตุผลที่ยกเลิกการใช้งาน core/port (บังคับ ≤ 500 ตัวอักษร) */
-export function parseCancelUseReason(src: Source): { ok: true; note: string } | { ok: false; errors: FieldErrors } {
+/** เหตุผลที่ยกเลิกการใช้งาน/การจอง core/port (บังคับ ≤ 500 ตัวอักษร) */
+export function parseCancelUseReason(src: Source, what = "การใช้งาน"): { ok: true; note: string } | { ok: false; errors: FieldErrors } {
   const note = textBlock(src, "note");
-  if (!note) return { ok: false, errors: { note: "ระบุเหตุผลที่ยกเลิกการใช้งาน" } };
+  if (!note) return { ok: false, errors: { note: `ระบุเหตุผลที่ยกเลิก${what}` } };
   if (note.length > 500) return { ok: false, errors: { note: "เหตุผลยาวเกิน 500 ตัวอักษร" } };
   return { ok: true, note };
 }

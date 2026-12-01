@@ -164,16 +164,22 @@ export async function updateReservation(id: string, _prev: FormState, fd: FormDa
   return run(actor, "updateReservation", remove.length ? `แก้ไขการจอง (ยกเลิกจอง ${remove.length} รายการ)` : "แก้ไขรายละเอียดการจอง", (tx) => updateReservationTx(tx, id, parsed.data, remove));
 }
 
-export async function cancelReservation(id: string): Promise<FormState> {
+/** ยกเลิกการจองทั้งใบ — ต้องระบุเหตุผล บันทึกใน audit log */
+export async function cancelReservation(id: string, _prev: FormState, fd: FormData): Promise<FormState> {
   const actor = await reserver();
   if (!actor) return READ_ONLY;
-  return run(actor, "cancelReservation", "ยกเลิกการจอง", (tx) => cancelReservationTx(tx, id));
+  const parsed = parseCancelUseReason(fd, "การจอง");
+  if (!parsed.ok) return { errors: parsed.errors };
+  return run(actor, "cancelReservation", `ยกเลิกการจอง: ${parsed.note}`, (tx) => cancelReservationTx(tx, id));
 }
 
-export async function releaseReservationItem(reservationId: string, itemId: string): Promise<FormState> {
+/** ยกเลิกการจอง core/port 1 รายการ — ต้องระบุเหตุผล บันทึกใน audit log แล้วคืนเป็นว่าง */
+export async function releaseReservationItem(reservationId: string, itemId: string, _prev: FormState, fd: FormData): Promise<FormState> {
   const actor = await reserver();
   if (!actor) return READ_ONLY;
-  return run(actor, "releaseReservationItem", "ยกเลิกจองบางรายการ", (tx) => releaseItemTx(tx, reservationId, itemId));
+  const parsed = parseCancelUseReason(fd, "การจอง");
+  if (!parsed.ok) return { errors: parsed.errors };
+  return run(actor, "releaseReservationItem", `ยกเลิกการจอง: ${parsed.note}`, (tx) => releaseItemTx(tx, reservationId, itemId));
 }
 
 /** ยกเลิกการใช้งาน core/port 1 รายการ (ใบที่ยืนยันแล้ว/บันทึกว่าบริษัทใช้อยู่) — ต้องระบุเหตุผล บันทึกใน audit log แล้วคืนเป็นว่าง */

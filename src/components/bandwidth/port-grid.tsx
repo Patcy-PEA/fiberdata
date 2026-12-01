@@ -4,11 +4,11 @@ import { Zap } from "lucide-react";
 import Link from "next/link";
 import { useActionState, useEffect, useState } from "react";
 import { clearPort, movePort, setPort, type FormState } from "@/app/(app)/bandwidth/actions";
-import { createObservedPortUsage, createPortReservation, releaseReservationItem } from "@/app/(app)/reservations/actions";
+import { createObservedPortUsage, createPortReservation } from "@/app/(app)/reservations/actions";
 import { ConfirmDelete } from "@/components/customers/confirm-delete";
 import { Field, fieldProps, FormMessage, inputCls } from "@/components/customers/form-bits";
 import { keepValues, panelBody, panelFooter, SidePanel } from "@/components/fiber/side-panel";
-import { CancelUseButton } from "@/components/reservations/cancel-use";
+import { CancelReserveButton, CancelUseButton } from "@/components/reservations/cancel-use";
 import { ReservationForm } from "@/components/reservations/reservation-form";
 import { buttonVariants } from "@/components/ui/button";
 import { SheetClose } from "@/components/ui/sheet";
@@ -334,19 +334,7 @@ function PortPanel({
         <div className={panelFooter}>
           <SheetClose className={buttonVariants({ variant: "outline", size: "lg" })}>ปิด</SheetClose>
           {canReserve && (held.observed || held.confirmedAt) && <CancelUseButton reservationId={held.id} itemId={p.id} itemLabel={`port ${cell.no}`} orgName={held.orgName} onDone={onDone} />}
-          {canReserve && !held.observed && !held.confirmedAt && (
-            <ConfirmDelete
-              action={() => releaseReservationItem(held.id, p.id)}
-              title={`ยกเลิกจอง port ${cell.no}?`}
-              description={`port ${cell.no} จะกลับเป็นว่าง — ประวัติยังอยู่ใน audit log`}
-              trigger="ยกเลิกการจอง"
-              triggerLabel={`ยกเลิกการจอง port ${cell.no}`}
-              confirmLabel="ยืนยันยกเลิกจอง"
-              pendingLabel="กำลังยกเลิก…"
-              dismissLabel="ปิด"
-              triggerClassName={cn(buttonVariants({ variant: "outline", size: "lg" }), "text-danger hover:text-danger")}
-            />
-          )}
+          {canReserve && !held.observed && !held.confirmedAt && <CancelReserveButton reservationId={held.id} itemId={p.id} itemLabel={`port ${cell.no}`} orgName={held.orgName} onDone={onDone} />}
         </div>
       </>
     );

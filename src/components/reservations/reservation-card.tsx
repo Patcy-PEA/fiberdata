@@ -3,7 +3,7 @@
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { useActionState, useEffect, useState } from "react";
-import { attachReservationFile, cancelReservation, confirmReservation, deleteReservationFile, markNoContract, rejectReservation, unmarkNoContract, updateReservation, updateReservationFile, type FormState } from "@/app/(app)/reservations/actions";
+import { attachReservationFile, confirmReservation, deleteReservationFile, markNoContract, rejectReservation, unmarkNoContract, updateReservation, updateReservationFile, type FormState } from "@/app/(app)/reservations/actions";
 import { Field, fieldProps, FormMessage, inputCls } from "@/components/customers/form-bits";
 import { CORE_CELL } from "@/components/fiber/core-tone";
 import { SegmentFiles } from "@/components/fiber/segment-files";
@@ -14,6 +14,7 @@ import { formatDateTimeBE } from "@/lib/format";
 import { ORG_KIND_LABEL, reservationStatusText } from "@/lib/reservations/labels";
 import type { ReservationItem, ReservationRow } from "@/lib/reservations/load";
 import { cn } from "@/lib/utils";
+import { CancelReservationButton } from "./cancel-use";
 import { ReservationForm } from "./reservation-form";
 
 type Customers = { id: string; companyName: string }[];
@@ -159,7 +160,7 @@ export function ReservationCard({
           <button type="button" onClick={() => setEditing(true)} className={outlineLg}>
             แก้ไข
           </button>
-          {!row.observed && <CancelButton id={row.id} />}
+          {!row.observed && <CancelReservationButton reservationId={row.id} orgName={row.orgName} />}
           <SidePanel open={editing} onClose={() => setEditing(false)} eyebrow={row.orgName} title="แก้ไขการจอง">
             {editing && (
               <ReservationForm
@@ -218,23 +219,6 @@ function NoContractForm({ id, onDone }: { id: string; onDone: () => void }) {
           {pending ? "กำลังบันทึก…" : "บันทึก"}
         </button>
       </div>
-    </form>
-  );
-}
-
-/** ยกเลิกใบทันที (core/port ที่ยังไม่ผูกสัญญากลับเป็นว่าง; ประวัติอยู่ใน audit log) */
-function CancelButton({ id }: { id: string }) {
-  const [state, formAction, pending] = useActionState<FormState>(() => cancelReservation(id), {});
-  return (
-    <form action={formAction} className="flex flex-col items-end gap-1">
-      <button type="submit" disabled={pending} className={cn(outlineLg, "text-danger")}>
-        {pending ? "กำลังยกเลิก…" : "ยกเลิกการจอง"}
-      </button>
-      {state.message && (
-        <p role="alert" className="text-sm text-danger">
-          {state.message}
-        </p>
-      )}
     </form>
   );
 }

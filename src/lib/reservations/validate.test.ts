@@ -73,6 +73,10 @@ describe("parseCancelUseReason / parseNoContractReason", () => {
       expect(parseNoContractReason(fd(v))).toEqual({ ok: false, errors: { note: "ระบุเหตุผลที่ไม่ต้องทำสัญญา" } });
     }
   });
+  it("ยกเลิกการจอง: ข้อความ error ใช้คำว่า การจอง", () => {
+    expect(parseCancelUseReason(fd(""), "การจอง")).toEqual({ ok: false, errors: { note: "ระบุเหตุผลที่ยกเลิกการจอง" } });
+    expect(parseCancelUseReason(fd(" จองผิด "), "การจอง")).toEqual({ ok: true, note: "จองผิด" });
+  });
   it("ยาวเกิน 500 → error", () => {
     expect(parseCancelUseReason(fd("ก".repeat(501)))).toMatchObject({ ok: false });
     expect(parseNoContractReason(fd("ก".repeat(501)))).toMatchObject({ ok: false });

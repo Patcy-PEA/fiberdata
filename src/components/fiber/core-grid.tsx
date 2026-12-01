@@ -3,10 +3,9 @@
 import Link from "next/link";
 import { useActionState, useEffect, useState } from "react";
 import { releaseInternalCore, setCoreStatus, setCoreStatuses, type FormState } from "@/app/(app)/fiber/actions";
-import { createCoreReservation, createObservedCoreUsage, releaseReservationItem } from "@/app/(app)/reservations/actions";
-import { ConfirmDelete } from "@/components/customers/confirm-delete";
+import { createCoreReservation, createObservedCoreUsage } from "@/app/(app)/reservations/actions";
 import { Field, fieldProps, FormMessage, inputCls } from "@/components/customers/form-bits";
-import { CancelUseButton } from "@/components/reservations/cancel-use";
+import { CancelReserveButton, CancelUseButton } from "@/components/reservations/cancel-use";
 import { ReservationForm } from "@/components/reservations/reservation-form";
 import { buttonVariants } from "@/components/ui/button";
 import { SheetClose } from "@/components/ui/sheet";
@@ -334,24 +333,8 @@ function CorePanel({
         <div className={panelFooter}>
           <SheetClose className={buttonVariants({ variant: "outline", size: "lg" })}>ปิด</SheetClose>
           {manage && inUse && <CancelUseButton reservationId={held.id} itemId={manage} itemLabel={`core ${cell.number}`} orgName={held.orgName} onDone={onDone} />}
-          {manage && !inUse && (
-            <ConfirmDelete
-              action={async () => {
-                // ยกเลิกแล้วคืนเป็นว่างทันที — ปิดแผง ไม่ต้องให้กำหนดสถานะต่อ
-                const r = await releaseReservationItem(held.id, manage);
-                if (r.ok) onDone();
-                return r;
-              }}
-              title={`ยกเลิกจอง core ${cell.number}?`}
-              description={`core ${cell.number} จะกลับเป็นว่าง — ประวัติยังอยู่ใน audit log`}
-              trigger="ยกเลิกการจอง"
-              triggerLabel={`ยกเลิกการจอง core ${cell.number}`}
-              confirmLabel="ยืนยันยกเลิกจอง"
-              pendingLabel="กำลังยกเลิก…"
-              dismissLabel="ปิด"
-              triggerClassName={cn(buttonVariants({ variant: "outline", size: "lg" }), "text-danger hover:text-danger")}
-            />
-          )}
+          {/* ยกเลิกแล้วคืนเป็นว่างทันที — onDone ปิดแผง ไม่ต้องให้กำหนดสถานะต่อ */}
+          {manage && !inUse && <CancelReserveButton reservationId={held.id} itemId={manage} itemLabel={`core ${cell.number}`} orgName={held.orgName} onDone={onDone} />}
         </div>
       </>
     );

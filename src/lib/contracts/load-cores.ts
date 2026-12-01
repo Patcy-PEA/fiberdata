@@ -67,7 +67,7 @@ export async function loadCoreAssignTargets(lineItemIds: string[]): Promise<Reco
         else line.numbers.push(a.coreNumber);
         lines.set(li.id, line);
       }
-      if (a.coreNumber != null) cells.set(a.coreNumber, { number: a.coreNumber, id: a.id, status: a.status, holder, lastLoss: null, statusReason: a.statusReason, usedBy: a.usedBy, reservation: a.reservation });
+      if (a.coreNumber != null) cells.set(a.coreNumber, { number: a.coreNumber, id: a.id, status: a.status, holder, lastLoss: null, statusReason: a.statusReason, usedBy: a.usedBy, statusAt: null, statusBy: null, reservation: a.reservation });
     }
     // core ที่ไม่มีแถวในฐานข้อมูล (ข้อมูลไม่ครบ) แสดงเป็นว่าง — แบบเดียวกับหน้าเส้นทาง
     const grid = Array.from({ length: s.totalCores }, (_, i) => cells.get(i + 1) ?? emptyCoreCell(i + 1));

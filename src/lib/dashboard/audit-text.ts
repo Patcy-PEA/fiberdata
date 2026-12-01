@@ -74,6 +74,7 @@ function documentPage(r: Rec | null): string {
   if (r.contractId || r.revisionId) return "หน้าสัญญา";
   if (r.customerId) return "หน้าคู่สัญญา";
   if (r.ductBookingId) return "หน้าท่อร้อยสาย";
+  if (r.reservationId) return "หน้าต่างการจอง";
   if (r.siteId || r.siteAssetId) return "หน้าสถานที่";
   return "หน้าเอกสาร";
 }

@@ -19,6 +19,7 @@ import { getDevice, loadDeviceFormOptions, loadPortOptions, type DeviceDetail } 
 import { DEVICE_KIND_LABEL } from "@/lib/bandwidth/standard";
 import { formatDateTimeBE } from "@/lib/format";
 import { reservationsOfDevice } from "@/lib/reservations/load";
+import { canConfirm } from "@/lib/reservations/compute";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Bandwidth · Fiber Data" };
@@ -180,7 +181,7 @@ async function DeviceContent({ params }: { params: PageProps<"/bandwidth/devices
         title={blockedText ? "ลบอุปกรณ์นี้ไม่ได้" : `ลบ ${d.name}?`}
         description={
           blockedText
-            ? `ยังมี ${blockedText} — ${[used ? "ล้างการใช้งาน port" : "", held ? "ปล่อยการจอง" : ""].filter(Boolean).join(" และ ")} ก่อนลบ`
+            ? `ยังมี ${blockedText} — ${[used ? "ล้างการใช้งาน port" : "", held ? "ยกเลิกการจอง" : ""].filter(Boolean).join(" และ ")} ก่อนลบ`
             : "ลบอุปกรณ์ออกจากสถานที่ (port ทั้งหมดว่างอยู่)"
         }
         blocked={!!blockedText}
@@ -213,7 +214,7 @@ async function DeviceContent({ params }: { params: PageProps<"/bandwidth/devices
             <p className="mb-4 text-sm text-ink-muted">{canEdit ? "กด port เพื่อกำหนดว่าใครใช้ (คู่สัญญา/สัญญา/เส้นทาง หรือระบบงาน กฟภ.) ย้าย หรือล้าง · จองหลาย port ได้จากปุ่มด้านขวา" : "กด port เพื่อดูผู้ใช้งาน"}</p>
             <PortGrid device={d} ports={d.ports} counts={d.counts} options={portOptions} canReserve={canEdit} customers={customers} />
             <div className="mt-5 flex flex-col gap-3 empty:hidden">
-              <OpenReservationsSection rows={reservations} customers={customers} canEdit={canEdit} />
+              <OpenReservationsSection rows={reservations} customers={customers} canEdit={canEdit} mayConfirm={canConfirm(user.role)} />
             </div>
           </section>
           <div className="flex min-w-0 flex-col gap-5">

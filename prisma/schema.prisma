@@ -741,7 +741,8 @@ enum ReservationOrgKind {
 }
 
 enum ReservationStatus {
-  OPEN
+  OPEN // รอ กบข. ยืนยัน (core/port ถูกกันเป็น "จอง")
+  CONFIRMED // กบข. ยืนยันแล้ว: ภายนอกรอผูกสัญญา / ภายใน (ถาวร)
   LINKED
   CANCELLED
 }
@@ -761,12 +762,23 @@ model Reservation {
   status        ReservationStatus  @default(OPEN)
   contractId    String?
   contract      Contract?          @relation(fields: [contractId], references: [id], onDelete: SetNull)
+  /// กบข./กดส. ยืนยันการจองเมื่อ (ว่าง = รอยืนยัน)
+  confirmedAt   DateTime?
+  confirmedBy   String?
+  /// เหตุผลที่ กบข. ไม่รับการจอง
+  decisionNote  String?
+  /// พบว่าหน่วยงานภายนอกใช้อยู่แล้ว (ยังไม่มีสัญญา) — บันทึกเป็นใบที่ยืนยันแล้วทันที ไม่ใช่การจองล่วงหน้า
+  observed      Boolean            @default(false)
+  /// บริษัทใช้ core/port นี้โดยไม่อยู่ในกลุ่มที่ต้องทำสัญญา — ไม่ต้องรอผูกสัญญา (ยกเลิกการยกเว้นได้) ใช้กับใบภายนอกที่ยืนยันแล้ว
+  noContract       Boolean         @default(false)
+  noContractReason String?
   createdBy     String
   createdAt     DateTime           @default(now())
   updatedAt     DateTime           @updatedAt
 
-  cores CoreAssignment[]
-  ports BandwidthPort[]
+  cores     CoreAssignment[]
+  ports     BandwidthPort[]
+  documents Document[]
 
   @@index([kind, status])
 }
@@ -839,6 +851,9 @@ model Document {
   site           Site?             @relation(fields: [siteId], references: [id])
   siteAssetId    String?
   siteAsset      SiteAsset?        @relation(fields: [siteAssetId], references: [id])
+  /// เอกสารแนบของการจอง (ใช้ร่วมทั้งใบ — ไม่ซ้ำต่อ core/port)
+  reservationId  String?
+  reservation    Reservation?      @relation(fields: [reservationId], references: [id])
 
   lossRecords CoreLossRecord[]
 
@@ -848,4 +863,5 @@ model Document {
   @@index([conduitRouteId])
   @@index([siteId])
   @@index([siteAssetId])
+  @@index([reservationId])
 }

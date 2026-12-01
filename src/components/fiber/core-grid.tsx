@@ -1,20 +1,21 @@
 "use client";
 
-import { Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useActionState, useEffect, useState } from "react";
-import { setCoreStatus, setCoreStatuses, type FormState } from "@/app/(app)/fiber/actions";
-import { createCoreReservation, createObservedCoreUsage, moveReservedCore, releaseReservationItem, type FormState as ReservationState } from "@/app/(app)/reservations/actions";
+import { releaseInternalCore, setCoreStatus, setCoreStatuses, type FormState } from "@/app/(app)/fiber/actions";
+import { createCoreReservation, createObservedCoreUsage, releaseReservationItem } from "@/app/(app)/reservations/actions";
 import { ConfirmDelete } from "@/components/customers/confirm-delete";
 import { Field, fieldProps, FormMessage, inputCls } from "@/components/customers/form-bits";
+import { CancelUseButton } from "@/components/reservations/cancel-use";
 import { ReservationForm } from "@/components/reservations/reservation-form";
 import { buttonVariants } from "@/components/ui/button";
 import { SheetClose } from "@/components/ui/sheet";
 import type { CoreStatus } from "@/generated/prisma/enums";
 import type { CoreCounts } from "@/lib/fiber/compute";
 import { CORE_STATUS_LABEL, SETTABLE_CORE_STATUSES } from "@/lib/fiber/labels";
+import { RESERVABLE_CORE_STATUSES } from "@/lib/reservations/compute";
 import type { CoreCell } from "@/lib/fiber/load";
-import { formatDmyBE } from "@/lib/format";
+import { formatDateTimeBE, formatDmyBE } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { CORE_CELL, CORE_DOT, CoreStatusBadge } from "./core-tone";
 import { keepValues, panelBody, panelFooter, SidePanel } from "./side-panel";
@@ -33,8 +34,8 @@ const isPending = (c: CoreCell) => c.status === "RESERVED" && !!c.reservation;
 const cellLabel = (c: CoreCell) =>
   `core ${c.number} — ${CORE_STATUS_LABEL[c.status]}${c.holder ? ` · ${c.holder.companyName} (${c.holder.contractNo})` : c.usedBy ? ` · ${c.usedBy}` : ""}${isPending(c) ? " · รอ กบข. ยืนยัน" : ""}`;
 
-/** core ว่างที่ไม่ผูกสัญญา — จองได้ / ย้ายการจองไปได้ */
-const isFree = (c: CoreCell) => c.status === "FREE" && !c.holder;
+/** core ที่จอง/บันทึกบริษัทใช้งานได้ — ว่าง/กฟภ.ใช้เอง/ชำรุด ที่ไม่ผูกสัญญาและไม่ถูกใบจองถืออยู่ (ตรงกับกฎฝั่งเซิร์ฟเวอร์) */
+const isReservable = (c: CoreCell) => !c.holder && !c.reservation && RESERVABLE_CORE_STATUSES.includes(c.status);
 
 const REASON_HINT: Partial<Record<CoreStatus, string>> = {
   PEA_INTERNAL: "เช่น ใช้สื่อสาร SCADA / ระบบป้องกัน (Teleprotection)",
@@ -76,7 +77,7 @@ export function CoreGrid({
   const [picking, setPicking] = useState(false);
   const [rawPicks, setPicks] = useState<number[]>([]);
   // เลือกได้: core ว่าง (จองได้) หรือ — ถ้ากำหนดสถานะได้ — core ที่ไม่ผูกสัญญา/ไม่ถูกจอง; ที่เลือกแล้วแต่เลือกไม่ได้อีกหลัง refresh (คนอื่นจอง/ผูกไปก่อน) ไม่นับและไม่ส่ง
-  const pickable = (c: CoreCell) => isFree(c) || (canSetStatus && !c.holder && !heldOf(c));
+  const pickable = (c: CoreCell) => isReservable(c) || (canSetStatus && !c.holder && !heldOf(c));
   const picks = rawPicks.filter((n) => cells.some((c) => c.number === n && pickable(c)));
   const [reserving, setReserving] = useState(false);
   // เลข core ที่เลือก ณ ตอนเปิดแผง — บันทึกสำเร็จแล้ว core ไม่ว่างอีก picks จะว่างระหว่างรอปิดแผง จึงใช้ตัวนี้แทน
@@ -215,14 +216,18 @@ function CorePanel({
   // core ที่ใบจองถืออยู่ (รอยืนยัน/ยืนยันแล้วไม่มีสัญญา) — เปลี่ยนสถานะที่นี่ไม่ได้ (server ก็ปฏิเสธ) จัดการผ่านการจองแทน
   const held = heldOf(cell);
   const waiting = isPending(cell);
+  // ใช้งานอยู่จริง (ยืนยันแล้ว/บริษัทใช้งาน) ใช้คำว่า "ใช้งาน" ไม่ใช่ "จอง"; ยกเลิกต้องมีเหตุผล
+  const inUse = !!held && (held.observed || cell.status === "IN_USE");
   const editable = canSetStatus && !cell.holder && !held;
   // จอง = ตัวเลือกหนึ่งของ "กำหนดสถานะ" (เฉพาะ core ว่างที่ไม่ผูกสัญญา)
-  const reservable = canReserve && isFree(cell);
+  const reservable = canReserve && isReservable(cell);
 
   // ค่าในฟอร์มเป็น state — ส่งไม่ผ่านแล้วค่าที่กรอกยังอยู่; สถานะเดิมที่ตั้งจากหน้านี้ไม่ได้ (จองแบบเก่า) → ยังไม่เลือก
   const [status, setStatus] = useState<CoreStatus | "RESERVE" | "OBSERVED" | null>(editable ? (SETTABLE_CORE_STATUSES.includes(cell.status) ? cell.status : null) : "RESERVE");
   const [usedBy, setUsedBy] = useState(cell.usedBy ?? "");
   const [reason, setReason] = useState(cell.statusReason ?? "");
+  // core ที่ตั้งสถานะไว้แล้ว (กฟภ.ใช้เอง/ชำรุด) เปิดมาแสดงรายละเอียดก่อน — กดไอคอนแก้ไขจึงเปลี่ยนสถานะได้
+  const [editing, setEditing] = useState(false);
 
   useEffect(() => {
     if (state.ok) onDone();
@@ -233,17 +238,22 @@ function CorePanel({
       <div>
         <dt className="mb-1.5 text-sm text-ink-muted">สถานะปัจจุบัน</dt>
         <dd>
-          <CoreStatusBadge status={cell.status} />
+          {/* core ที่ถือโดยการใช้งานของบริษัท (ไม่มีสัญญา) เรียกว่า "บริษัทใช้งาน" — ไม่ใช่ "ใช้งาน" ที่มาจากสัญญา */}
+          <CoreStatusBadge
+            status={cell.status}
+            label={held && cell.status === "IN_USE" ? "บริษัทใช้งาน" : undefined}
+            tone={held && cell.status === "IN_USE" ? "border-primary bg-primary text-white" : undefined}
+          />
         </dd>
       </div>
       {held ? (
         <>
           <div>
-            <dt className="mb-1 text-sm text-ink-muted">หน่วยงานที่จอง</dt>
+            <dt className="mb-1 text-sm text-ink-muted">{inUse ? "หน่วยงานที่ใช้งาน" : "หน่วยงานที่จอง"}</dt>
             <dd className="font-medium break-words">{held.orgName}</dd>
           </div>
           <div>
-            <dt className="mb-1 text-sm text-ink-muted">ผู้ขอจอง</dt>
+            <dt className="mb-1 text-sm text-ink-muted">{held.observed ? "ผู้บันทึก" : inUse ? "ผู้ขอ" : "ผู้ขอจอง"}</dt>
             <dd className="break-words">{held.requesterName}</dd>
           </div>
           {held.phone && (
@@ -253,7 +263,7 @@ function CorePanel({
             </div>
           )}
           <div>
-            <dt className="mb-1 text-sm text-ink-muted">เหตุผลการจอง</dt>
+            <dt className="mb-1 text-sm text-ink-muted">{held.observed ? "รายละเอียดที่พบ" : inUse ? "เหตุผลที่ขอใช้" : "เหตุผลการจอง"}</dt>
             <dd className="break-words whitespace-pre-line">{held.reason}</dd>
           </div>
         </>
@@ -299,30 +309,47 @@ function CorePanel({
     </dl>
   );
 
+  // ตั้งสถานะเมื่อไหร่ โดยใคร (จาก audit log) — แสดงใต้รายละเอียดของ core ที่ตั้งสถานะไว้
+  const record =
+    cell.statusAt || cell.statusBy ? (
+      <p className="text-sm text-ink-muted">
+        บันทึกเมื่อ {cell.statusAt ? formatDateTimeBE(cell.statusAt) : "-"} · โดย {cell.statusBy ?? "-"}
+      </p>
+    ) : null;
+
   if (held) {
     const manage = canReserve && cell.id;
     return (
       <>
         <div className={panelBody}>
           <p className="rounded-control bg-brand-purple-soft px-4 py-3 text-sm leading-relaxed text-ink-muted">
-            {waiting ? "รอ กบข./กดส. ยืนยันการจอง — ยืนยันหรือไม่รับได้จากปุ่ม “การจอง”" : "กบข./กดส. ยืนยันแล้ว — core นี้ใช้งานอยู่ รอ กบท. ผูกสัญญา"}
+            {waiting
+              ? "รอ กบข./กดส. ยืนยันการจอง — ยืนยันหรือไม่รับได้จากปุ่ม “รอดำเนินการ”"
+              : held.observed
+                ? "บริษัทนี้ใช้ core นี้อยู่แล้ว — รอ กบท. ผูกสัญญา"
+                : "กบข./กดส. ยืนยันแล้ว — core นี้ใช้งานอยู่ รอ กบท. ผูกสัญญา"}
           </p>
           {info}
-          {canReserve && waiting && <MoveReserved segmentId={segmentId} from={cell.number} cells={cells} onDone={onDone} />}
         </div>
         <div className={panelFooter}>
           <SheetClose className={buttonVariants({ variant: "outline", size: "lg" })}>ปิด</SheetClose>
-          {manage && (
+          {manage && inUse && <CancelUseButton reservationId={held.id} itemId={manage} itemLabel={`core ${cell.number}`} orgName={held.orgName} onDone={onDone} />}
+          {manage && !inUse && (
             <ConfirmDelete
-              action={() => releaseReservationItem(held.id, manage)}
+              action={async () => {
+                // ยกเลิกแล้วคืนเป็นว่างทันที — ปิดแผง ไม่ต้องให้กำหนดสถานะต่อ
+                const r = await releaseReservationItem(held.id, manage);
+                if (r.ok) onDone();
+                return r;
+              }}
               title={`ยกเลิกจอง core ${cell.number}?`}
               description={`core ${cell.number} จะกลับเป็นว่าง — ประวัติยังอยู่ใน audit log`}
-              trigger={<Trash2 className="size-5" aria-hidden="true" />}
-              triggerLabel={`ยกเลิกจอง core ${cell.number}`}
+              trigger="ยกเลิกการจอง"
+              triggerLabel={`ยกเลิกการจอง core ${cell.number}`}
               confirmLabel="ยืนยันยกเลิกจอง"
               pendingLabel="กำลังยกเลิก…"
               dismissLabel="ปิด"
-              triggerClassName={cn(buttonVariants({ variant: "outline", size: "icon-lg" }), "text-danger hover:text-danger")}
+              triggerClassName={cn(buttonVariants({ variant: "outline", size: "lg" }), "text-danger hover:text-danger")}
             />
           )}
         </div>
@@ -335,12 +362,64 @@ function CorePanel({
       <>
         <div className={panelBody}>
           {info}
+          {record}
           {canSetStatus && cell.holder && (
             <p className="rounded-control bg-brand-purple-soft px-4 py-3 text-sm leading-relaxed text-ink-muted">core นี้ใช้งานตามสัญญา — สถานะเปลี่ยนเมื่อแก้ไขสัญญา (เพิ่ม/ลด core หรือเลิกเส้นทาง)</p>
           )}
         </div>
         <div className={panelFooter}>
           <SheetClose className={buttonVariants({ variant: "outline", size: "lg" })}>ปิด</SheetClose>
+        </div>
+      </>
+    );
+  }
+
+  if (editable && !editing && (cell.status === "PEA_INTERNAL" || cell.status === "FAULTY")) {
+    return (
+      <>
+        <div className={panelBody}>
+          {cell.status === "PEA_INTERNAL" ? (
+            <>
+              <p className="rounded-control bg-brand-purple-soft px-4 py-3 text-sm leading-relaxed text-ink-muted">กฟภ. ใช้งาน core นี้ — ยกเลิกการใช้งานก่อนจึงจะเปลี่ยนสถานะได้</p>
+              <dl className="flex flex-col gap-4">
+                <div>
+                  <dt className="mb-1.5 text-sm text-ink-muted">สถานะปัจจุบัน</dt>
+                  <dd>
+                    <CoreStatusBadge status={cell.status} tone="border-primary bg-primary text-white" />
+                  </dd>
+                </div>
+                <div>
+                  <dt className="mb-1 text-sm text-ink-muted">หน่วยงานที่ใช้งาน</dt>
+                  <dd className="font-medium break-words">{cell.usedBy ?? "-"}</dd>
+                </div>
+                <div>
+                  <dt className="mb-1 text-sm text-ink-muted">ผู้บันทึก</dt>
+                  <dd className="break-words">{cell.statusBy ?? "-"}</dd>
+                </div>
+                <div>
+                  <dt className="mb-1 text-sm text-ink-muted">เหตุผล</dt>
+                  <dd className="break-words whitespace-pre-line">{cell.statusReason ?? "-"}</dd>
+                </div>
+              </dl>
+              {record}
+            </>
+          ) : (
+            <>
+              {info}
+              {record}
+            </>
+          )}
+        </div>
+        <div className={panelFooter}>
+          <SheetClose className={buttonVariants({ variant: "outline", size: "lg" })}>ปิด</SheetClose>
+          {/* กฟภ. ใช้งาน: ยกเลิกการใช้งานเหมือนใบบริษัทใช้งาน; ชำรุด: แก้ไขสถานะ */}
+          {cell.status === "PEA_INTERNAL" ? (
+            <CancelInternalButton segmentId={segmentId} coreNumber={cell.number} onDone={onDone} />
+          ) : (
+            <button type="button" onClick={() => setEditing(true)} className={buttonVariants({ variant: "outline", size: "lg" })}>
+              แก้ไขสถานะ
+            </button>
+          )}
         </div>
       </>
     );
@@ -380,7 +459,7 @@ function CorePanel({
         {picker}
 
         {status === "PEA_INTERNAL" && (
-          <Field id="usedBy" label="ผู้ใช้งาน (หน่วยงาน/ผู้รับผิดชอบ)" required error={e.usedBy}>
+          <Field id="usedBy" label="ผู้ใช้งาน" required error={e.usedBy}>
             <input {...fieldProps("usedBy", e.usedBy)} value={usedBy} onChange={(x) => setUsedBy(x.target.value)} maxLength={200} placeholder="เช่น กฟจ.ตัวอย่าง แผนกสื่อสาร" className={cn(inputCls, "h-11")} />
           </Field>
         )}
@@ -405,6 +484,46 @@ function CorePanel({
         <SheetClose className={buttonVariants({ variant: "outline", size: "lg" })}>ยกเลิก</SheetClose>
         <button type="submit" disabled={pending} className={buttonVariants({ size: "lg" })}>
           {pending ? "กำลังบันทึก…" : "บันทึกสถานะ"}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/** ยกเลิกการใช้งาน core ที่ กฟภ. ใช้งาน/ชำรุด → ว่าง; ต้องระบุเหตุผล (เข้า audit log) */
+function CancelInternalButton({ segmentId, coreNumber, onDone }: { segmentId: string; coreNumber: number; onDone: () => void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className={cn(buttonVariants({ variant: "outline", size: "lg" }), "text-danger hover:text-danger")}>
+        ยกเลิกการใช้งาน
+      </button>
+      <SidePanel open={open} onClose={() => setOpen(false)} eyebrow={`core ${coreNumber}`} title="ยกเลิกการใช้งาน">
+        {open && <CancelInternalForm segmentId={segmentId} coreNumber={coreNumber} onDone={onDone} />}
+      </SidePanel>
+    </>
+  );
+}
+
+function CancelInternalForm({ segmentId, coreNumber, onDone }: { segmentId: string; coreNumber: number; onDone: () => void }) {
+  const [state, formAction, pending] = useActionState<FormState, FormData>(releaseInternalCore.bind(null, segmentId, coreNumber), {});
+  const e = state.errors ?? {};
+  useEffect(() => {
+    if (state.ok) onDone();
+  }, [state, onDone]);
+  return (
+    <form onSubmit={keepValues(formAction)} noValidate className="flex min-h-0 flex-1 flex-col">
+      <div className={panelBody}>
+        <FormMessage message={state.message} />
+        <p className="text-sm leading-relaxed text-ink-muted">core {coreNumber} จะกลับเป็นว่าง — เหตุผลบันทึกไว้ในประวัติ (audit log)</p>
+        <Field id="note" label="เหตุผลที่ยกเลิกการใช้งาน" required error={e.note}>
+          <textarea {...fieldProps("note", e.note)} rows={3} maxLength={500} placeholder="เช่น เลิกใช้สื่อสาร / บันทึกผิด" className={cn(inputCls, "min-h-24 py-2.5 leading-relaxed")} />
+        </Field>
+      </div>
+      <div className={panelFooter}>
+        <SheetClose className={buttonVariants({ variant: "outline", size: "lg" })}>ไม่ยกเลิก</SheetClose>
+        <button type="submit" disabled={pending} className={cn(buttonVariants({ size: "lg" }), "bg-danger text-white hover:bg-danger/85")}>
+          {pending ? "กำลังยกเลิก…" : "ยืนยันยกเลิกการใช้งาน"}
         </button>
       </div>
     </form>
@@ -457,7 +576,7 @@ function BulkPanel({
   onDone: () => void;
 }) {
   const [state, formAction, pending] = useActionState<FormState, FormData>(setCoreStatuses.bind(null, segmentId, numbers), {});
-  const allFree = cells.filter((c) => numbers.includes(c.number)).every(isFree);
+  const allFree = cells.filter((c) => numbers.includes(c.number)).every(isReservable);
   const reservable = canReserve && allFree;
   const options: PickStatus[] = [...(canSetStatus ? SETTABLE_CORE_STATUSES : []), ...(reservable ? (["RESERVE", "OBSERVED"] as const) : [])];
   const [status, setStatus] = useState<PickStatus | null>(canSetStatus ? null : "RESERVE");
@@ -506,7 +625,7 @@ function BulkPanel({
         <FormMessage message={state.message} />
         {picker}
         {status === "PEA_INTERNAL" && (
-          <Field id="usedBy" label="ผู้ใช้งาน (หน่วยงาน/ผู้รับผิดชอบ)" required error={e.usedBy}>
+          <Field id="usedBy" label="ผู้ใช้งาน" required error={e.usedBy}>
             <input {...fieldProps("usedBy", e.usedBy)} value={usedBy} onChange={(x) => setUsedBy(x.target.value)} maxLength={200} placeholder="เช่น กฟจ.ตัวอย่าง แผนกสื่อสาร" className={cn(inputCls, "h-11")} />
           </Field>
         )}
@@ -532,41 +651,6 @@ function BulkPanel({
           {pending ? "กำลังบันทึก…" : `บันทึกสถานะ ${numbers.length} core`}
         </button>
       </div>
-    </form>
-  );
-}
-
-/** ย้ายการจองของ core นี้ไป core ว่างแกนอื่น (เลขผิด/สลับแกน) */
-function MoveReserved({ segmentId, from, cells, onDone }: { segmentId: string; from: number; cells: CoreCell[]; onDone: () => void }) {
-  const [state, formAction, pending] = useActionState<ReservationState, FormData>(moveReservedCore.bind(null, segmentId, from), {});
-  const free = cells.filter(isFree);
-
-  useEffect(() => {
-    if (state.ok) onDone();
-  }, [state, onDone]);
-
-  if (!free.length) return <p className="border-t border-divider pt-5 text-sm text-ink-muted">ไม่มี core ว่างให้ย้ายการจองไป</p>;
-  const err = state.errors?.to;
-  return (
-    <form onSubmit={keepValues(formAction)} noValidate className="flex flex-col gap-3 border-t border-divider pt-5">
-      <FormMessage message={state.message} />
-      <Field id="to" label="ย้ายไป core" error={err}>
-        <div className="flex gap-2">
-          <select {...fieldProps("to", err)} defaultValue="" className={cn(inputCls, "h-11 min-w-0 flex-1 pr-8")}>
-            <option value="" disabled>
-              เลือก core ว่าง
-            </option>
-            {free.map((c) => (
-              <option key={c.number} value={c.number}>
-                core {c.number}
-              </option>
-            ))}
-          </select>
-          <button type="submit" disabled={pending} className={buttonVariants({ variant: "outline", size: "lg" })}>
-            {pending ? "กำลังย้าย…" : "ย้าย"}
-          </button>
-        </div>
-      </Field>
     </form>
   );
 }

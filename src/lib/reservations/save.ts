@@ -3,7 +3,7 @@ import type { TX } from "@/lib/db";
 import type { Saved } from "@/lib/fiber/save";
 import type { FieldErrors } from "@/lib/fiber/validate";
 import { deviceAtRouteEndError, portErrors } from "@/lib/bandwidth/port-check";
-import { isHeldCore, planReserveCores, planReservePorts, portOwnerOf, reservationStatus } from "./compute";
+import { isHeldCore, planReserveCores, planReservePorts, portOwnerOf, RESERVABLE_CORE_STATUSES, reservationStatus } from "./compute";
 import type { PendingUpload } from "@/lib/documents/save";
 import type { ReservationInput } from "./validate";
 
@@ -20,7 +20,7 @@ const NOT_OPEN = { message: "แก้ไขได้เฉพาะการจ
 export class ReservationConflict extends Error {}
 
 /** core ที่จองได้ต้องยังว่างจริง ณ ตอนเขียน (ไม่ใช่แค่ตอนอ่าน) */
-const CLAIMABLE = { status: "FREE", serviceLineItemId: null, reservationId: null } as const;
+const CLAIMABLE = { status: { in: RESERVABLE_CORE_STATUSES }, serviceLineItemId: null, reservationId: null };
 
 /** คืน core เป็นว่าง (ใช้ทุกที่ที่ปล่อยการจอง) */
 export const FREED_CORE = { status: "FREE", serviceLineItemId: null, statusReason: null, usedBy: null, reservationId: null } as const;
@@ -216,6 +216,23 @@ export async function rejectReservationTx(tx: TX, id: string, note: string): Pro
   if (freed.count !== ids.length) throw new ReservationConflict("core ของการจองนี้ถูกเปลี่ยนไประหว่างไม่รับ — โหลดหน้าใหม่แล้วลองอีกครั้ง");
   await tx.bandwidthPort.deleteMany({ where: { reservationId: id, contractId: null } });
   await syncReservationsTx(tx, [id]);
+  return { ok: true };
+}
+
+/**
+ * บริษัทใช้ core/port นี้โดยไม่อยู่ในกลุ่มที่ต้องทำสัญญา — เฉพาะใบภายนอกที่ยืนยันแล้ว (CONFIRMED = ยังไม่ผูกสัญญา)
+ * on=true ต้องมีเหตุผล; on=false = ยกเลิกการยกเว้น (กลับไปรอผูกสัญญา) — core/port และการจองคงเดิมทุกอย่าง เปลี่ยนแค่ธง
+ */
+export async function setNoContractTx(tx: TX, id: string, on: boolean, reason: string): Promise<Saved> {
+  const why = reason.trim();
+  if (on && !why) return { errors: { note: "ระบุเหตุผลที่ไม่ต้องทำสัญญา" } };
+  const r = await tx.reservation.findUnique({ where: { id }, select: { status: true, orgKind: true, noContract: true } });
+  if (!r) return MISSING_RESERVATION;
+  if (r.status !== "CONFIRMED" || r.orgKind !== "EXTERNAL") return { message: "ตั้งได้เฉพาะใบของหน่วยงานภายนอกที่ยืนยันแล้วและยังไม่ผูกสัญญา" };
+  if (r.noContract === on) return { message: on ? "ใบนี้ตั้งเป็นไม่ต้องทำสัญญาไว้แล้ว" : "ใบนี้รอผูกสัญญาอยู่แล้ว" };
+  // เงื่อนไขซ้ำที่ where — ใบที่ผูกสัญญา/ยกเลิก/ตั้งซ้ำพร้อมกันได้ 0 แถว
+  const won = await tx.reservation.updateMany({ where: { id, status: "CONFIRMED", orgKind: "EXTERNAL", noContract: !on }, data: { noContract: on, noContractReason: on ? why : null } });
+  if (won.count !== 1) return { message: "ใบนี้ถูกเปลี่ยนไปแล้ว — โหลดหน้าใหม่แล้วลองอีกครั้ง" };
   return { ok: true };
 }
 

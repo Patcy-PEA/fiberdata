@@ -1,6 +1,6 @@
 "use client";
 
-import { Trash2, Zap } from "lucide-react";
+import { Zap } from "lucide-react";
 import Link from "next/link";
 import { useActionState, useEffect, useState } from "react";
 import { clearPort, movePort, setPort, type FormState } from "@/app/(app)/bandwidth/actions";
@@ -8,6 +8,7 @@ import { createObservedPortUsage, createPortReservation, releaseReservationItem 
 import { ConfirmDelete } from "@/components/customers/confirm-delete";
 import { Field, fieldProps, FormMessage, inputCls } from "@/components/customers/form-bits";
 import { keepValues, panelBody, panelFooter, SidePanel } from "@/components/fiber/side-panel";
+import { CancelUseButton } from "@/components/reservations/cancel-use";
 import { ReservationForm } from "@/components/reservations/reservation-form";
 import { buttonVariants } from "@/components/ui/button";
 import { SheetClose } from "@/components/ui/sheet";
@@ -214,19 +215,21 @@ export function PortGrid({
 
 function PortInfo({ p }: { p: PortRow }) {
   const held = heldOf(p);
+  // ใช้งานอยู่จริง (ยืนยันแล้ว/บริษัทใช้งาน) ใช้คำว่า "ใช้งาน" ไม่ใช่ "จอง"
+  const inUse = !!held && (held.observed || !!held.confirmedAt);
   if (held)
     return (
       <dl className="flex flex-col gap-4">
         <div>
           <dt className="mb-1 text-sm text-ink-muted">สถานะ</dt>
-          <dd className="font-medium">{held.confirmedAt ? "กบข./กดส. ยืนยันแล้ว — ใช้งาน รอผูกสัญญา" : "จอง — รอ กบข./กดส. ยืนยัน"}</dd>
+          <dd className="font-medium">{held.observed ? "บริษัทใช้งานอยู่ — รอผูกสัญญา" : held.confirmedAt ? "กบข./กดส. ยืนยันแล้ว — ใช้งาน รอผูกสัญญา" : "จอง — รอ กบข./กดส. ยืนยัน"}</dd>
         </div>
         <div>
-          <dt className="mb-1 text-sm text-ink-muted">หน่วยงานที่จอง</dt>
+          <dt className="mb-1 text-sm text-ink-muted">{inUse ? "หน่วยงานที่ใช้งาน" : "หน่วยงานที่จอง"}</dt>
           <dd className="font-medium break-words">{held.orgName}</dd>
         </div>
         <div>
-          <dt className="mb-1 text-sm text-ink-muted">ผู้ขอจอง</dt>
+          <dt className="mb-1 text-sm text-ink-muted">{held.observed ? "ผู้บันทึก" : inUse ? "ผู้ขอ" : "ผู้ขอจอง"}</dt>
           <dd className="break-words">{held.requesterName}</dd>
         </div>
         {held.phone && (
@@ -236,7 +239,7 @@ function PortInfo({ p }: { p: PortRow }) {
           </div>
         )}
         <div>
-          <dt className="mb-1 text-sm text-ink-muted">เหตุผลการจอง</dt>
+          <dt className="mb-1 text-sm text-ink-muted">{held.observed ? "รายละเอียดที่พบ" : inUse ? "เหตุผลที่ขอใช้" : "เหตุผลการจอง"}</dt>
           <dd className="break-words whitespace-pre-line">{held.reason}</dd>
         </div>
         <p className="text-sm text-ink-subtle">
@@ -330,17 +333,18 @@ function PortPanel({
         </div>
         <div className={panelFooter}>
           <SheetClose className={buttonVariants({ variant: "outline", size: "lg" })}>ปิด</SheetClose>
-          {canReserve && (
+          {canReserve && (held.observed || held.confirmedAt) && <CancelUseButton reservationId={held.id} itemId={p.id} itemLabel={`port ${cell.no}`} orgName={held.orgName} onDone={onDone} />}
+          {canReserve && !held.observed && !held.confirmedAt && (
             <ConfirmDelete
               action={() => releaseReservationItem(held.id, p.id)}
               title={`ยกเลิกจอง port ${cell.no}?`}
               description={`port ${cell.no} จะกลับเป็นว่าง — ประวัติยังอยู่ใน audit log`}
-              trigger={<Trash2 className="size-5" aria-hidden="true" />}
-              triggerLabel={`ยกเลิกจอง port ${cell.no}`}
+              trigger="ยกเลิกการจอง"
+              triggerLabel={`ยกเลิกการจอง port ${cell.no}`}
               confirmLabel="ยืนยันยกเลิกจอง"
               pendingLabel="กำลังยกเลิก…"
               dismissLabel="ปิด"
-              triggerClassName={cn(buttonVariants({ variant: "outline", size: "icon-lg" }), "text-danger hover:text-danger")}
+              triggerClassName={cn(buttonVariants({ variant: "outline", size: "lg" }), "text-danger hover:text-danger")}
             />
           )}
         </div>

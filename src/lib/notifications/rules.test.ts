@@ -63,7 +63,7 @@ describe("notificationsForChange", () => {
     expect(notificationsForChange(e, tech, now)).toEqual([]);
     // ข้อความเป็นภาษาไทย พร้อมผู้ใช้และเหตุผล
     const internal = ev({ model: "CoreAssignment", op: "update", before: { status: "FREE", coreNumber: 5 }, after: { status: "PEA_INTERNAL", coreNumber: 5, usedBy: "กฟจ.ตัวอย่าง", statusReason: "SCADA" } });
-    expect(notificationsForChange(internal, kbt, now)[0].payload.text).toBe("กบท. ปรับสถานะ core 5 เป็น กฟภ.ใช้เอง (กฟจ.ตัวอย่าง) — SCADA");
+    expect(notificationsForChange(internal, kbt, now)[0].payload.text).toBe("กบท. ปรับสถานะ core 5 เป็น กฟภ. ใช้งาน (กฟจ.ตัวอย่าง) — SCADA");
   });
 
   it("สร้าง/ลบ core ว่างที่ไม่ผูกสัญญา (เพิ่ม/ลบช่วงสาย ปรับจำนวน core) → ไม่แจ้งราย core; core ที่ผูกสัญญายังแจ้ง", () => {
@@ -113,7 +113,7 @@ describe("notificationsForChange", () => {
       expect(n.payload.text).toBe("กบข./กดส. ยืนยันการจอง core Fiber ของ หน่วยงานตัวอย่าง — ใช้งานแล้ว รอ กบท. ผูกสัญญา");
       const inside = { ...open, orgKind: "INTERNAL" };
       const [m] = notificationsForChange(ev({ model: "Reservation", op: "update", before: inside, after: { ...inside, status: "CONFIRMED", confirmedAt: "2026-11-30T03:00:00.000Z" } }), tech, now);
-      expect(m.payload.text).toBe("กบข./กดส. ยืนยันการจอง core Fiber ของ หน่วยงานตัวอย่าง — เป็น กฟภ.ใช้เอง");
+      expect(m.payload.text).toBe("กบข./กดส. ยืนยันการจอง core Fiber ของ หน่วยงานตัวอย่าง — เป็น กฟภ. ใช้งาน");
     });
 
     it("กบข. ไม่รับ → แจ้ง กบท. พร้อมเหตุผล", () => {

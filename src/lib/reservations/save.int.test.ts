@@ -9,7 +9,7 @@ import { createSegmentTx, setCoreStatusTx } from "@/lib/fiber/save";
 import type { SegmentInput } from "@/lib/fiber/validate";
 import { clearPortTx, movePortTx, setPortTx } from "@/lib/bandwidth/save";
 import { deleteContractsTx } from "@/lib/contracts/delete";
-import { ReservationConflict, attachReservationFileTx, bindPortTx, confirmReservationTx, rejectReservationTx, deleteReservationFileTx, updateReservationFileTx, cancelReservationTx, createCoreReservationTx, createPortReservationTx, moveReservedCoreTx, releaseItemTx, reservationIdsOfCoresTx, reservationIdsOfPortsTx, syncReservationsTx, updateReservationTx } from "./save";
+import { ReservationConflict, attachReservationFileTx, bindPortTx, confirmReservationTx, rejectReservationTx, deleteReservationFileTx, updateReservationFileTx, cancelReservationTx, createCoreReservationTx, createPortReservationTx, moveReservedCoreTx, releaseItemTx, setNoContractTx, reservationIdsOfCoresTx, reservationIdsOfPortsTx, syncReservationsTx, updateReservationTx } from "./save";
 import type { ReservationInput } from "./validate";
 
 class Rollback extends Error {}
@@ -643,14 +643,31 @@ describe.skipIf(!reachable)("reservations save (DB)", () => {
     });
   });
 
-  it("observed บน core ที่ไม่ว่าง (รอยืนยัน/ชำรุด) → core N ไม่ว่าง ไม่เขียนทับ", async () => {
+  it("observed บน core ที่ใบจองถืออยู่ (รอยืนยัน) → core N ไม่ว่าง ไม่เขียนทับ", async () => {
     await rolledBack(async (tx) => {
       const { segmentId, core, reserve } = await setup(tx);
       const waiting = await reserve([5]);
       expect(await createCoreReservationTx(tx, segmentId, [5], ext(), "test-tech", obs)).toEqual({ errors: { cores: "core 5 ไม่ว่าง" } });
       expect(await core(5)).toMatchObject({ status: "RESERVED", reservationId: waiting });
+    });
+  });
+
+  it("จอง/observed ทับ core ที่ตั้งเป็นชำรุด/กฟภ.ใช้เอง ได้ (เหตุผล/ผู้ใช้งานเดิมถูกแทนที่); ยกเลิกแล้วกลับเป็นว่าง", async () => {
+    await rolledBack(async (tx) => {
+      const { segmentId, core } = await setup(tx);
       expect(await setCoreStatusTx(tx, segmentId, 6, { status: "FAULTY", statusReason: "ชำรุด (ตัวอย่าง)", usedBy: null })).toEqual({ ok: true });
-      expect(await createCoreReservationTx(tx, segmentId, [6], ext(), "test-tech", obs)).toEqual({ errors: { cores: "core 6 ไม่ว่าง" } });
+      expect(await setCoreStatusTx(tx, segmentId, 7, { status: "PEA_INTERNAL", statusReason: "ใช้สื่อสาร (ตัวอย่าง)", usedBy: "กฟจ.ตัวอย่าง" })).toEqual({ ok: true });
+
+      const reserved = await createCoreReservationTx(tx, segmentId, [6], input, "test-kbt");
+      if (!("ok" in reserved)) throw new Error("จองไม่สำเร็จ");
+      expect(await core(6)).toMatchObject({ status: "RESERVED", reservationId: reserved.id, usedBy: input.orgName, statusReason: input.reason });
+
+      const seen = await createCoreReservationTx(tx, segmentId, [7], ext(), "test-tech", obs);
+      if (!("ok" in seen)) throw new Error("บันทึกไม่สำเร็จ");
+      expect(await core(7)).toMatchObject({ status: "IN_USE", reservationId: seen.id, usedBy: "บริษัท ตัวอย่างยืนยัน จำกัด", serviceLineItemId: null });
+
+      expect(await cancelReservationTx(tx, reserved.id)).toEqual({ ok: true });
+      expect(await core(6)).toMatchObject({ status: "FREE", reservationId: null, usedBy: null, statusReason: null });
     });
   });
 
@@ -723,6 +740,36 @@ describe.skipIf(!reachable)("reservations save (DB)", () => {
       const waiting = await reserveAs(tx, segmentId, [5], ext());
       expect(await updateReservationTx(tx, waiting, input)).toEqual({ ok: true });
       expect(await rsv(tx, waiting)).toMatchObject({ orgKind: "INTERNAL", status: "OPEN" });
+    });
+  });
+
+  // ───────── ไม่ต้องทำสัญญา (บริษัทใช้โดยไม่อยู่ในกลุ่มที่ต้องมีสัญญา) ─────────
+  it("ไม่ต้องทำสัญญา: ใบภายนอกที่ยืนยันแล้วตั้งได้ (ต้องมีเหตุผล) core/การจองคงเดิม ยกเลิกการยกเว้นได้ ตั้งซ้ำ/ผิดสถานะถูกปฏิเสธ", async () => {
+    await rolledBack(async (tx) => {
+      const { segmentId, core } = await setup(tx);
+      const waiting = await reserveAs(tx, segmentId, [3], ext());
+      // รอยืนยัน → ตั้งไม่ได้
+      expect(await setNoContractTx(tx, waiting, true, "ใช้งานภายในกลุ่มที่ไม่ต้องมีสัญญา (ตัวอย่าง)")).toMatchObject({ message: expect.any(String) });
+      expect(await confirmReservationTx(tx, waiting, "test-tech")).toEqual({ ok: true });
+
+      expect(await setNoContractTx(tx, waiting, true, "   ")).toEqual({ errors: { note: "ระบุเหตุผลที่ไม่ต้องทำสัญญา" } });
+      expect(await rsv(tx, waiting)).toMatchObject({ noContract: false, noContractReason: null });
+
+      expect(await setNoContractTx(tx, waiting, true, " ใช้งานภายในกลุ่มที่ไม่ต้องมีสัญญา (ตัวอย่าง) ")).toEqual({ ok: true });
+      expect(await rsv(tx, waiting)).toMatchObject({ status: "CONFIRMED", noContract: true, noContractReason: "ใช้งานภายในกลุ่มที่ไม่ต้องมีสัญญา (ตัวอย่าง)" });
+      expect(await core(3)).toMatchObject({ status: "IN_USE", serviceLineItemId: null, reservationId: waiting });
+      expect(await tx.auditLog.count({ where: { entity: "Reservation", entityId: waiting, field: "noContract" } })).toBe(1);
+
+      expect(await setNoContractTx(tx, waiting, true, "ซ้ำ")).toMatchObject({ message: expect.any(String) });
+      expect(await setNoContractTx(tx, waiting, false, "")).toEqual({ ok: true });
+      expect(await rsv(tx, waiting)).toMatchObject({ noContract: false, noContractReason: null });
+      expect(await setNoContractTx(tx, waiting, false, "")).toMatchObject({ message: expect.any(String) });
+
+      // ใบภายใน/ไม่พบใบ → ปฏิเสธ
+      const internal = await reserveAs(tx, segmentId, [4], input);
+      expect(await confirmReservationTx(tx, internal, "test-tech")).toEqual({ ok: true });
+      expect(await setNoContractTx(tx, internal, true, "ทดสอบ")).toMatchObject({ message: expect.any(String) });
+      expect(await setNoContractTx(tx, "no-such", true, "ทดสอบ")).toMatchObject({ message: expect.any(String) });
     });
   });
 });

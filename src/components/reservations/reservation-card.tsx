@@ -3,8 +3,7 @@
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { useActionState, useEffect, useState } from "react";
-import { attachReservationFile, cancelReservation, confirmReservation, deleteReservationFile, rejectReservation, updateReservation, updateReservationFile, type FormState } from "@/app/(app)/reservations/actions";
-import { ConfirmDelete } from "@/components/customers/confirm-delete";
+import { attachReservationFile, cancelReservation, confirmReservation, deleteReservationFile, markNoContract, rejectReservation, unmarkNoContract, updateReservation, updateReservationFile, type FormState } from "@/app/(app)/reservations/actions";
 import { Field, fieldProps, FormMessage, inputCls } from "@/components/customers/form-bits";
 import { CORE_CELL } from "@/components/fiber/core-tone";
 import { SegmentFiles } from "@/components/fiber/segment-files";
@@ -28,8 +27,10 @@ export const isActive = (r: ReservationRow) => r.status === "OPEN" || (r.status 
 const link = "text-primary underline-offset-4 hover:underline";
 const outlineLg = buttonVariants({ variant: "outline", size: "lg" });
 
+/** ป้ายของใบ — ใบที่ยังถือ core/port ใช้ป้ายประเภทเดียวกันทุกที่ (kindOf: แถวในหน้าเส้นทาง, หน้าต่างรายการ, รายละเอียด); ผูกสัญญาแล้ว/ยกเลิก/ภายในที่ยืนยันแล้ว ใช้ป้ายสถานะ */
 export function StatusBadge({ row }: { row: ReservationRow }) {
-  return <span className={cn("inline-flex h-6 shrink-0 items-center rounded-full border px-2.5 text-xs font-medium whitespace-nowrap", STATUS_TONE[row.status])}>{statusText(row)}</span>;
+  const badge = isActive(row) ? kindOf(row) : { text: statusText(row), tone: STATUS_TONE[row.status] };
+  return <span className={cn("inline-flex h-6 shrink-0 items-center rounded-full border px-2.5 text-xs font-medium whitespace-nowrap", badge.tone)}>{badge.text}</span>;
 }
 
 export function ReservationCard({
@@ -51,7 +52,10 @@ export function ReservationCard({
 }) {
   const [editing, setEditing] = useState(false);
   const [rejecting, setRejecting] = useState(false);
+  const [markingNoContract, setMarkingNoContract] = useState(false);
   const editable = canEdit && isActive(row);
+  // บริษัทภายนอกที่ใช้อยู่/ยืนยันแล้ว แต่ไม่อยู่ในกลุ่มที่ต้องทำสัญญา — ตั้งเป็น "ไม่ต้องทำสัญญา" ได้ (ยกเลิกภายหลังได้)
+  const canMarkNoContract = editable && row.status === "CONFIRMED" && row.orgKind === "EXTERNAL" && !row.noContract;
   const deciding = mayConfirm && row.status === "OPEN";
 
   return (
@@ -61,12 +65,7 @@ export function ReservationCard({
           <h3 className={cn("font-semibold break-words", flat && "text-lg")}>{row.orgName}</h3>
           <p className="text-sm text-ink-muted">{ORG_KIND_LABEL[row.orgKind]}</p>
         </div>
-        {/* ในหมวดรายการใช้ป้ายประเภทเดียวกับแถวด้านนอก (kindOf) ให้ตรงกัน */}
-        {short ? (
-          <span className={cn("inline-flex h-6 shrink-0 items-center rounded-full border px-2.5 text-xs font-medium whitespace-nowrap", kindOf(row).tone)}>{kindOf(row).text}</span>
-        ) : (
-          <StatusBadge row={row} />
-        )}
+        <StatusBadge row={row} />
       </div>
       <p className="text-sm break-words">
         {row.observed ? "ผู้บันทึก" : "ผู้ขอ"} {row.requesterName}
@@ -77,9 +76,18 @@ export function ReservationCard({
       {row.confirmedAt && (
         <p className="text-sm text-ink-muted">{row.observed ? `บันทึกการใช้งานเมื่อ ${formatDateTimeBE(row.confirmedAt)} โดย ${row.confirmedBy ?? "-"}` : `กบข./กดส. ยืนยันแล้วเมื่อ ${formatDateTimeBE(row.confirmedAt)}`}</p>
       )}
+      {row.noContract && (
+        <div className="flex flex-wrap items-center gap-2 rounded-control border border-border bg-muted px-3 py-2.5">
+          <p className="min-w-0 flex-1 basis-44 text-sm leading-relaxed">
+            <span className="font-medium">ไม่ต้องทำสัญญา</span>
+            {row.noContractReason && <span className="text-ink-muted"> — {row.noContractReason}</span>}
+          </p>
+          {editable && <UnmarkNoContractButton id={row.id} />}
+        </div>
+      )}
       {deciding && (
         <div className="flex flex-wrap items-center gap-2 rounded-control border border-brand-purple/40 bg-brand-purple-soft px-3 py-2.5">
-          <p className="min-w-0 flex-1 basis-44 text-sm">ยืนยันแล้ว: ภายใน → กฟภ.ใช้เอง, ภายนอก → ใช้งาน (รอผูกสัญญา)</p>
+          <p className="min-w-0 flex-1 basis-44 text-sm">ยืนยันแล้ว: ภายใน → กฟภ. ใช้งาน, ภายนอก → บริษัทใช้งาน (รอผูกสัญญา)</p>
           <ConfirmButton id={row.id} />
           <button type="button" onClick={() => setRejecting(true)} className={cn(outlineLg, "text-danger")}>
             ไม่รับ
@@ -138,19 +146,20 @@ export function ReservationCard({
       )}
       {editable && (
         <div className="flex flex-wrap justify-end gap-2 border-t border-divider pt-3">
+          {canMarkNoContract && (
+            <>
+              <button type="button" onClick={() => setMarkingNoContract(true)} className={outlineLg}>
+                ไม่ต้องทำสัญญา
+              </button>
+              <SidePanel open={markingNoContract} onClose={() => setMarkingNoContract(false)} eyebrow={row.orgName} title="ไม่ต้องทำสัญญา">
+                {markingNoContract && <NoContractForm id={row.id} onDone={() => setMarkingNoContract(false)} />}
+              </SidePanel>
+            </>
+          )}
           <button type="button" onClick={() => setEditing(true)} className={outlineLg}>
             แก้ไข
           </button>
-          <ConfirmDelete
-            action={() => cancelReservation(row.id)}
-            title={row.observed ? "ยกเลิกการบันทึกนี้?" : "ยกเลิกการจองนี้?"}
-            description={row.observed ? "core/port ที่บันทึกไว้และยังไม่ผูกสัญญาจะกลับเป็นว่าง — ประวัติยังอยู่ใน audit log" : "รายการที่จองไว้และยังไม่ผูกสัญญาจะกลับเป็นว่าง — ประวัติยังอยู่ใน audit log"}
-            trigger={row.observed ? "ยกเลิกการบันทึก" : "ยกเลิกการจอง"}
-            confirmLabel={row.observed ? "ยืนยันยกเลิกการบันทึก" : "ยืนยันยกเลิกการจอง"}
-            pendingLabel="กำลังยกเลิก…"
-            dismissLabel="ไม่ยกเลิก"
-            triggerClassName={cn(outlineLg, "text-danger")}
-          />
+          {!row.observed && <CancelButton id={row.id} />}
           <SidePanel open={editing} onClose={() => setEditing(false)} eyebrow={row.orgName} title="แก้ไขการจอง">
             {editing && (
               <ReservationForm
@@ -177,6 +186,66 @@ function ConfirmButton({ id }: { id: string }) {
     <form action={formAction} className="flex flex-col items-end gap-1">
       <button type="submit" disabled={pending} className={buttonVariants({ size: "lg" })}>
         {pending ? "กำลังยืนยัน…" : "ยืนยันการจอง"}
+      </button>
+      {state.message && (
+        <p role="alert" className="text-sm text-danger">
+          {state.message}
+        </p>
+      )}
+    </form>
+  );
+}
+
+/** บริษัทนี้ไม่ต้องทำสัญญา — ต้องระบุเหตุผล; core/port คงเดิม แค่ไม่ต้องรอผูกสัญญา */
+function NoContractForm({ id, onDone }: { id: string; onDone: () => void }) {
+  const [state, formAction, pending] = useActionState<FormState, FormData>(markNoContract.bind(null, id), {});
+  const e = state.errors ?? {};
+  useEffect(() => {
+    if (state.ok) onDone();
+  }, [state, onDone]);
+  return (
+    <form onSubmit={keepValues(formAction)} noValidate className="flex min-h-0 flex-1 flex-col">
+      <div className={panelBody}>
+        <FormMessage message={state.message} />
+        <p className="text-sm leading-relaxed text-ink-muted">core/port ยังเป็นของบริษัทนี้เหมือนเดิม แต่จะไม่ถูกนับว่า “รอผูกสัญญา” — ยกเลิกการยกเว้นภายหลังได้</p>
+        <Field id="note" label="เหตุผลที่ไม่ต้องทำสัญญา" required error={e.note}>
+          <textarea {...fieldProps("note", e.note)} rows={3} maxLength={500} placeholder="เช่น หน่วยงานในเครือที่ไม่ต้องมีสัญญาเช่า / ใช้ตามข้อตกลงเดิม" className={cn(inputCls, "min-h-24 py-2.5 leading-relaxed")} />
+        </Field>
+      </div>
+      <div className={panelFooter}>
+        <SheetClose className={outlineLg}>ยกเลิก</SheetClose>
+        <button type="submit" disabled={pending} className={buttonVariants({ size: "lg" })}>
+          {pending ? "กำลังบันทึก…" : "บันทึก"}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/** ยกเลิกใบทันที (core/port ที่ยังไม่ผูกสัญญากลับเป็นว่าง; ประวัติอยู่ใน audit log) */
+function CancelButton({ id }: { id: string }) {
+  const [state, formAction, pending] = useActionState<FormState>(() => cancelReservation(id), {});
+  return (
+    <form action={formAction} className="flex flex-col items-end gap-1">
+      <button type="submit" disabled={pending} className={cn(outlineLg, "text-danger")}>
+        {pending ? "กำลังยกเลิก…" : "ยกเลิกการจอง"}
+      </button>
+      {state.message && (
+        <p role="alert" className="text-sm text-danger">
+          {state.message}
+        </p>
+      )}
+    </form>
+  );
+}
+
+/** ยกเลิกการยกเว้น — กลับไปรอผูกสัญญา */
+function UnmarkNoContractButton({ id }: { id: string }) {
+  const [state, formAction, pending] = useActionState<FormState>(() => unmarkNoContract(id), {});
+  return (
+    <form action={formAction} className="flex flex-col items-end gap-1">
+      <button type="submit" disabled={pending} className={outlineLg}>
+        {pending ? "กำลังบันทึก…" : "ยกเลิกการยกเว้น"}
       </button>
       {state.message && (
         <p role="alert" className="text-sm text-danger">
@@ -246,9 +315,11 @@ function ItemChecklist({ items }: { items: ReservationItem[] }) {
 
 /** ประเภทของใบที่ยังถือ core/port — แยกด้วยสีป้าย: รอยืนยัน (ม่วง) · จองยืนยันแล้วรอผูกสัญญา (ทอง) · บริษัทใช้งานอยู่แล้ว (น้ำเงินเข้ม) */
 const kindOf = (r: ReservationRow) =>
-  r.observed
-    ? { text: "ใช้งานอยู่ · รอผูกสัญญา", tone: CORE_CELL.IN_USE, order: 2 }
-    : r.status === "OPEN"
+  r.noContract
+    ? { text: "ใช้งาน · ไม่ต้องทำสัญญา", tone: "border-border bg-muted text-ink", order: 3 }
+    : r.observed
+      ? { text: "ใช้งานอยู่ · รอผูกสัญญา", tone: CORE_CELL.IN_USE, order: 2 }
+      : r.status === "OPEN"
       ? { text: "รอ กบข. ยืนยัน", tone: CORE_CELL.RESERVED, order: 0 }
       : { text: "จอง · รอผูกสัญญา", tone: "border-brand-gold/60 bg-brand-gold/15 text-ink", order: 1 };
 

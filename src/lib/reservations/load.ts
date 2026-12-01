@@ -30,6 +30,9 @@ export type ReservationRow = {
   decisionNote: string | null;
   /** พบว่าหน่วยงานภายนอกใช้อยู่แล้ว (ไม่ใช่การจองล่วงหน้า) */
   observed: boolean;
+  /** บริษัทใช้โดยไม่อยู่ในกลุ่มที่ต้องทำสัญญา — ไม่ต้องรอผูกสัญญา (+เหตุผล) */
+  noContract: boolean;
+  noContractReason: string | null;
   contract: { id: string; contractNo: string } | null;
   items: ReservationItem[];
   suggestions: ReservationSuggestion[];
@@ -55,6 +58,8 @@ const rowSelect = {
   confirmedBy: true,
   decisionNote: true,
   observed: true,
+  noContract: true,
+  noContractReason: true,
   contractId: true,
   documents: { orderBy: { uploadedAt: "desc" }, select: { id: true, title: true, fileName: true, mimeType: true, sizeBytes: true, uploadedAt: true } },
   cores: { orderBy: { coreNumber: "asc" }, select: { id: true, coreNumber: true, status: true, reservationId: true, serviceLineItemId: true, segment: { select: { id: true, nodeA: true, nodeB: true } } } },
@@ -82,7 +87,7 @@ async function lineSuggestions(client: Client, rows: Raw[]): Promise<Map<string,
   const out = new Map<string, ReservationSuggestion[]>();
   // เฉพาะใบที่ กบข. ยืนยันแล้ว (core ที่รอยืนยันผูกสัญญาไม่ได้)
   const held = (r: Raw) => r.cores.filter((c) => isHeldCore(c) && c.coreNumber != null);
-  const want = rows.filter((r) => r.kind === "FIBER" && r.status === "CONFIRMED" && r.customerId && held(r).length > 0);
+  const want = rows.filter((r) => r.kind === "FIBER" && r.status === "CONFIRMED" && !r.noContract && r.customerId && held(r).length > 0);
   if (!want.length) return out;
   const pending = await client.coreAssignment.findMany({
     where: {

@@ -71,6 +71,11 @@ describe("planReserveCores", () => {
     expect(planReserveCores(rows, [1, 6], 10)).toEqual({ ok: false, error: "core 6 ไม่ว่าง" });
     expect(planReserveCores(rows, [7], 10)).toEqual({ ok: false, error: "core 7 ไม่ว่าง" });
   });
+  it("core ที่ กบท. ตั้งเป็นกฟภ.ใช้เอง/ชำรุด (ไม่ผูกสัญญา ไม่ถูกใบจองถือ) → จองได้; ถ้ามี reservationId → ไม่ว่าง", () => {
+    const r = [core(1, { status: "PEA_INTERNAL" }), core(2, { status: "FAULTY" }), core(3, { status: "FAULTY", reservationId: "r1" })];
+    expect(planReserveCores(r, [1, 2], 10)).toEqual({ ok: true, plan: { ids: ["c1", "c2"] } });
+    expect(planReserveCores(r, [3], 10)).toEqual({ ok: false, error: "core 3 ไม่ว่าง" });
+  });
   it("เลข 0 / เกิน totalCores / ไม่เป็นจำนวนเต็ม → error ช่วง", () => {
     for (const n of [0, 11, 1.5]) expect(planReserveCores(rows, [n], 10)).toEqual({ ok: false, error: "เส้นทางนี้มี core 1–10" });
   });

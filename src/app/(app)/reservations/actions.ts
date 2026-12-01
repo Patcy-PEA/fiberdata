@@ -21,10 +21,11 @@ import {
   moveReservedCoreTx,
   rejectReservationTx,
   releaseItemTx,
+  setNoContractTx,
   updateReservationFileTx,
   updateReservationTx,
 } from "@/lib/reservations/save";
-import { parseDecisionNote, parseReservation, type FieldErrors } from "@/lib/reservations/validate";
+import { parseCancelUseReason, parseDecisionNote, parseNoContractReason, parseReservation, type FieldErrors } from "@/lib/reservations/validate";
 
 /** ผลของ action ที่ใช้กับ useActionState */
 export type FormState = { ok?: boolean; errors?: FieldErrors; message?: string };
@@ -175,6 +176,15 @@ export async function releaseReservationItem(reservationId: string, itemId: stri
   return run(actor, "releaseReservationItem", "ยกเลิกจองบางรายการ", (tx) => releaseItemTx(tx, reservationId, itemId));
 }
 
+/** ยกเลิกการใช้งาน core/port 1 รายการ (ใบที่ยืนยันแล้ว/บันทึกว่าบริษัทใช้อยู่) — ต้องระบุเหตุผล บันทึกใน audit log แล้วคืนเป็นว่าง */
+export async function cancelUsageItem(reservationId: string, itemId: string, _prev: FormState, fd: FormData): Promise<FormState> {
+  const actor = await reserver();
+  if (!actor) return READ_ONLY;
+  const parsed = parseCancelUseReason(fd);
+  if (!parsed.ok) return { errors: parsed.errors };
+  return run(actor, "cancelUsageItem", `ยกเลิกการใช้งาน: ${parsed.note}`, (tx) => releaseItemTx(tx, reservationId, itemId));
+}
+
 /** กบข./กดส. ยืนยันการจองทั้งใบ — core/port เป็นสถานะใช้งานจริง */
 export async function confirmReservation(id: string): Promise<FormState> {
   const actor = await confirmer();
@@ -189,6 +199,22 @@ export async function rejectReservation(id: string, _prev: FormState, fd: FormDa
   const parsed = parseDecisionNote(fd);
   if (!parsed.ok) return { errors: parsed.errors };
   return run(actor, "rejectReservation", "ไม่รับการจอง", (tx) => rejectReservationTx(tx, id, parsed.note));
+}
+
+/** บริษัทนี้ไม่ต้องทำสัญญา (ต้องระบุเหตุผล) — กบท./กบข./กดส. ทำได้ */
+export async function markNoContract(id: string, _prev: FormState, fd: FormData): Promise<FormState> {
+  const actor = await reserver();
+  if (!actor) return READ_ONLY;
+  const parsed = parseNoContractReason(fd);
+  if (!parsed.ok) return { errors: parsed.errors };
+  return run(actor, "markNoContract", "ไม่ต้องทำสัญญา", (tx) => setNoContractTx(tx, id, true, parsed.note));
+}
+
+/** ยกเลิกการยกเว้น — กลับไปรอผูกสัญญา */
+export async function unmarkNoContract(id: string): Promise<FormState> {
+  const actor = await reserver();
+  if (!actor) return READ_ONLY;
+  return run(actor, "unmarkNoContract", "ยกเลิกการยกเว้นสัญญา", (tx) => setNoContractTx(tx, id, false, ""));
 }
 
 export async function moveReservedCore(segmentId: string, from: number, _prev: FormState, fd: FormData): Promise<FormState> {

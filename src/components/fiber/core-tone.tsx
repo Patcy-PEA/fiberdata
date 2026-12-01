@@ -23,10 +23,10 @@ export const CORE_DOT: Record<CoreStatus, string> = {
   PENDING: "bg-brand-gold",
 };
 
-export function CoreStatusBadge({ status, className }: { status: CoreStatus; className?: string }) {
+export function CoreStatusBadge({ status, label, tone, className }: { status: CoreStatus; label?: string; /** แทนสีตามสถานะทั้งชุด (ไม่ merge กับสีเดิม) */ tone?: string; className?: string }) {
   return (
-    <span className={cn("inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium whitespace-nowrap", CORE_CELL[status], className)}>
-      {CORE_STATUS_LABEL[status]}
+    <span className={cn("inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium whitespace-nowrap", tone ?? CORE_CELL[status], className)}>
+      {label ?? CORE_STATUS_LABEL[status]}
     </span>
   );
 }

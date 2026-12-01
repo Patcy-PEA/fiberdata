@@ -37,7 +37,10 @@ function checkNumbers(numbers: number[], max: number, rangeError: string): strin
   return null;
 }
 
-/** core ที่จองได้ = สถานะว่างและไม่ผูกสัญญา (RESERVED ถือว่าไม่ว่าง) */
+/** สถานะที่ กบท. ตั้งเอง — core ที่ไม่ผูกสัญญาและไม่ถูกใบจองถืออยู่ จอง/บันทึกบริษัทใช้งานทับได้ (เหตุผล/ผู้ใช้งานเดิมถูกแทนที่ ประวัติอยู่ใน audit log) */
+export const RESERVABLE_CORE_STATUSES: CoreStatus[] = ["FREE", "PEA_INTERNAL", "FAULTY"];
+
+/** core ที่จองได้ = สถานะว่าง/กฟภ.ใช้เอง/ชำรุด ที่ไม่ผูกสัญญาและไม่ถูกใบจองถือ (RESERVED/IN_USE ถือว่าไม่ว่าง) */
 export function planReserveCores(rows: CoreRow[], numbers: number[], totalCores: number): Planned<{ ids: string[] }> {
   const bad = checkNumbers(numbers, totalCores, `เส้นทางนี้มี core 1–${totalCores}`);
   if (bad) return { ok: false, error: bad };
@@ -45,7 +48,7 @@ export function planReserveCores(rows: CoreRow[], numbers: number[], totalCores:
   for (const n of numbers) {
     const row = rows.find((r) => r.coreNumber === n);
     if (!row) return { ok: false, error: `ไม่พบ core ${n} ในเส้นทางนี้` };
-    if (row.status !== "FREE" || row.serviceLineItemId) return { ok: false, error: `core ${n} ไม่ว่าง` };
+    if (!RESERVABLE_CORE_STATUSES.includes(row.status) || row.serviceLineItemId || row.reservationId) return { ok: false, error: `core ${n} ไม่ว่าง` };
     ids.push(row.id);
   }
   return { ok: true, plan: { ids } };

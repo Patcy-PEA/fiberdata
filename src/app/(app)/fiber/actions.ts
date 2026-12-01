@@ -134,6 +134,20 @@ export async function setCoreStatuses(segmentId: string, numbers: number[], _pre
   return stateOf(result, fd);
 }
 
+/** ยกเลิกการใช้งาน core ที่ กฟภ. ใช้เอง/ชำรุด → ว่าง — ต้องมีเหตุผล (เข้า audit log) */
+export async function releaseInternalCore(segmentId: string, coreNumber: number, _prev: FormState, fd: FormData): Promise<FormState> {
+  const actor = await actorOf("KBT");
+  if (!actor) return KBT_ONLY;
+  const note = String(fd.get("note") ?? "").replace(/\r\n/g, "\n").trim();
+  if (!note) return { errors: { note: "ระบุเหตุผลที่ยกเลิกการใช้งาน" } };
+  if (note.length > 500) return { errors: { note: "เหตุผลยาวเกิน 500 ตัวอักษร" } };
+  const result = await auditedTransaction({ ...actor, reason: `ยกเลิกการใช้งาน: ${note}` }, (tx) => setCoreStatusTx(tx, segmentId, coreNumber, { status: "FREE", statusReason: null, usedBy: null })).catch(
+    logged("releaseInternalCore"),
+  );
+  if (result && "ok" in result) refresh();
+  return stateOf(result, fd);
+}
+
 export async function assignLineCores(segmentId: string, lineItemId: string, _prev: FormState, fd: FormData): Promise<FormState> {
   // กบท. ระบุเลข core เองได้ด้วย (นอกจาก กบข./กดส.)
   const actor = await actorOf(["TECH", "KBT"]);

@@ -768,6 +768,9 @@ model Reservation {
   decisionNote  String?
   /// พบว่าหน่วยงานภายนอกใช้อยู่แล้ว (ยังไม่มีสัญญา) — บันทึกเป็นใบที่ยืนยันแล้วทันที ไม่ใช่การจองล่วงหน้า
   observed      Boolean            @default(false)
+  /// บริษัทใช้ core/port นี้โดยไม่อยู่ในกลุ่มที่ต้องทำสัญญา — ไม่ต้องรอผูกสัญญา (ยกเลิกการยกเว้นได้) ใช้กับใบภายนอกที่ยืนยันแล้ว
+  noContract       Boolean         @default(false)
+  noContractReason String?
   createdBy     String
   createdAt     DateTime           @default(now())
   updatedAt     DateTime           @updatedAt

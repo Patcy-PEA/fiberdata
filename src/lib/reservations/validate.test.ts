@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseDecisionNote, parseReservation } from "./validate";
+import { parseCancelUseReason, parseDecisionNote, parseNoContractReason, parseReservation } from "./validate";
 
 const src = (o: Record<string, string>) => ({ get: (n: string) => o[n] });
 const base = { requesterName: "  สมชาย   ใจดี ", phone: "02-123 4567", orgKind: "EXTERNAL", orgName: " บริษัท  ก ", customerId: "c1", reason: " ขอจองไว้ก่อน " };
@@ -58,5 +58,23 @@ describe("parseDecisionNote", () => {
   });
   it("ยาวเกิน 500 → error", () => {
     expect(parseDecisionNote(fd("ก".repeat(501)))).toMatchObject({ ok: false, errors: { note: expect.any(String) } });
+  });
+});
+
+describe("parseCancelUseReason / parseNoContractReason", () => {
+  const fd = (note?: string) => ({ get: (n: string) => (n === "note" ? (note ?? null) : null) });
+  it("ตัดช่องว่าง คืนเหตุผล", () => {
+    expect(parseCancelUseReason(fd("  เลิกใช้งาน  "))).toEqual({ ok: true, note: "เลิกใช้งาน" });
+    expect(parseNoContractReason(fd("  ในเครือ  "))).toEqual({ ok: true, note: "ในเครือ" });
+  });
+  it("ว่าง/ช่องว่างล้วน/ไม่ส่งมา → error ข้อความตามเรื่อง", () => {
+    for (const v of ["", "   ", undefined]) {
+      expect(parseCancelUseReason(fd(v))).toEqual({ ok: false, errors: { note: "ระบุเหตุผลที่ยกเลิกการใช้งาน" } });
+      expect(parseNoContractReason(fd(v))).toEqual({ ok: false, errors: { note: "ระบุเหตุผลที่ไม่ต้องทำสัญญา" } });
+    }
+  });
+  it("ยาวเกิน 500 → error", () => {
+    expect(parseCancelUseReason(fd("ก".repeat(501)))).toMatchObject({ ok: false });
+    expect(parseNoContractReason(fd("ก".repeat(501)))).toMatchObject({ ok: false });
   });
 });

@@ -51,7 +51,7 @@ const CORE_TH: Record<string, string> = {
   FREE: "ว่าง",
   RESERVED: "จอง",
   IN_USE: "ใช้งาน",
-  PEA_INTERNAL: "กฟภ.ใช้เอง",
+  PEA_INTERNAL: "กฟภ. ใช้งาน",
   FAULTY: "ชำรุด",
 };
 const ROUTE_SERVICES =new Set(["DARK_FIBER", "SUBMARINE", "OPGW", "WAVELENGTH", "BANDWIDTH"]);
@@ -139,7 +139,7 @@ export function notificationsForChange(e: ChangeEvent, actor: AuditActor, now: D
       }
       if (e.op !== "update") return [];
       if (!e.before?.confirmedAt && e.after?.confirmedAt) {
-        const then = row.orgKind === "INTERNAL" ? "เป็น กฟภ.ใช้เอง" : "ใช้งานแล้ว รอ กบท. ผูกสัญญา";
+        const then = row.orgKind === "INTERNAL" ? "เป็น กฟภ. ใช้งาน" : "ใช้งานแล้ว รอ กบท. ผูกสัญญา";
         return [{ recipientUnit: "KBT", type: "RESERVATION_CONFIRMED", sendEmail: false, payload: payload(`กบข./กดส. ยืนยันการจอง ${what} ของ ${row.orgName} — ${then}`) }];
       }
       if (!e.before?.decisionNote && e.after?.decisionNote) {

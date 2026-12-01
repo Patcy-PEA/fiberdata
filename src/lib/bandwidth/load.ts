@@ -26,7 +26,7 @@ export type PortRow = {
   serviceTypeOther: string | null;
   note: string | null;
   /** การจองที่ port นี้อยู่ — null = ไม่ได้มาจากการจอง (ยังจองไว้อยู่ = มีการจองและยังไม่ผูกสัญญา) */
-  reservation: { id: string; orgName: string; requesterName: string; phone: string | null; reason: string; confirmedAt: Date | null } | null;
+  reservation: { id: string; orgName: string; requesterName: string; phone: string | null; reason: string; confirmedAt: Date | null; observed: boolean } | null;
   updatedBy: string;
   updatedAt: Date;
 };
@@ -63,7 +63,7 @@ export async function getDevice(id: string) {
           note: true,
           reservationId: true,
           contractId: true,
-          reservation: { select: { id: true, orgName: true, requesterName: true, phone: true, reason: true, confirmedAt: true } },
+          reservation: { select: { id: true, orgName: true, requesterName: true, phone: true, reason: true, confirmedAt: true, observed: true } },
           updatedBy: true,
           updatedAt: true,
         },

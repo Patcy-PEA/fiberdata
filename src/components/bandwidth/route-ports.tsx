@@ -12,7 +12,7 @@ import { SheetClose } from "@/components/ui/sheet";
 import type { BandwidthServiceType } from "@/generated/prisma/enums";
 import type { AssignDevice, RouteContract, RouteEnd, RoutePort } from "@/lib/bandwidth/load-routes";
 import { initialContractId } from "@/lib/bandwidth/port-form";
-import { DEVICE_KIND_LABEL, PORT_OWNER_LABEL, SERVICE_TYPE_LABEL, SERVICE_TYPES } from "@/lib/bandwidth/standard";
+import { DEFAULT_PORTS, DEVICE_KIND_LABEL, NEW_DEVICE_PREFIX, PORT_OWNER_LABEL, SERVICE_TYPE_LABEL, SERVICE_TYPES } from "@/lib/bandwidth/standard";
 import { formatDateTimeBE } from "@/lib/format";
 import type { ReservedPort } from "@/lib/reservations/load";
 import { cn } from "@/lib/utils";
@@ -47,7 +47,7 @@ export function RoutePorts({
   canEdit: boolean;
 }) {
   const linked = ends.some((e) => e.siteId);
-  const devices = (
+  const real = (
     linked
       ? [
           ...ends.flatMap((e) => (e.siteId ? all.filter((d) => d.siteId === e.siteId).map((d) => ({ ...d, role: e.role as string })) : [])),
@@ -56,11 +56,18 @@ export function RoutePorts({
         ]
       : all.map((d) => ({ ...d, role: "" }))
   ).filter((d, i, a) => a.findIndex((x) => x.id === d.id) === i);
+  // ยังไม่มีอุปกรณ์แต่เส้นทางมีสัญญาใช้ (ลูกค้าต่อที่ OT Switch) → แสดง Access Switch 48 port เริ่มต้นให้กำหนดได้เลย; ระบบสร้างอุปกรณ์จริงตอนบันทึก port แรก
+  const defaultEnd = canEdit && contracts.length > 0 && real.length === 0 ? ends.find((e) => e.siteId) : undefined;
+  const devices = defaultEnd
+    ? [{ id: `${NEW_DEVICE_PREFIX}${defaultEnd.siteId}`, name: "OT Switch", kind: "ACCESS_SWITCH" as const, siteId: defaultEnd.siteId!, siteName: defaultEnd.name, portCount: DEFAULT_PORTS.ACCESS_SWITCH, ports: [], role: defaultEnd.role as string }]
+    : real;
   const first = devices.find((d) => d.id === ports[0]?.deviceId) ?? devices.find((d) => d.kind === "ACCESS_SWITCH") ?? devices[0];
   const [deviceId, setDeviceId] = useState(first?.id ?? "");
   const [openNo, setOpenNo] = useState<number | null>(null);
-  const device = devices.find((d) => d.id === deviceId);
-  const mine = new Map(ports.filter((p) => p.deviceId === deviceId).map((p) => [p.portNo, p]));
+  // อุปกรณ์ที่เลือกหายไปหลังบันทึก (อุปกรณ์เริ่มต้นกลายเป็นของจริง) → กลับไปตัวแรก
+  const device = devices.find((d) => d.id === deviceId) ?? first;
+  const isNewDevice = !!device?.id.startsWith(NEW_DEVICE_PREFIX);
+  const mine = new Map(ports.filter((p) => p.deviceId === device?.id).map((p) => [p.portNo, p]));
   const others = new Map((device?.ports ?? []).filter((p) => !mine.has(p.portNo)).map((p) => [p.portNo, p]));
   const held = new Map(reserved.filter((r) => r.deviceId === deviceId).map((r) => [r.portNo, r]));
   const cells = device ? Array.from({ length: device.portCount }, (_, i) => i + 1) : [];
@@ -98,7 +105,7 @@ export function RoutePorts({
             <label htmlFor="device" className="sr-only">
               อุปกรณ์
             </label>
-            <select id="device" value={deviceId} onChange={(e) => setDeviceId(e.target.value)} className={cn(inputCls, "h-10 w-auto max-w-full pr-8 text-sm")}>
+            <select id="device" value={device.id} onChange={(e) => setDeviceId(e.target.value)} className={cn(inputCls, "h-10 w-auto max-w-full pr-8 text-sm")}>
               {devices.map((d) => (
                 <option key={d.id} value={d.id}>
                   {d.role ? `${d.role}: ` : ""}
@@ -106,9 +113,13 @@ export function RoutePorts({
                 </option>
               ))}
             </select>
-            <Link href={`/bandwidth/devices/${device.id}`} className="text-sm font-medium text-primary underline-offset-4 hover:underline">
-              ดูอุปกรณ์นี้
-            </Link>
+            {isNewDevice ? (
+              <span className="text-sm text-ink-muted">ยังไม่มีอุปกรณ์ — กำหนด port แรกแล้วระบบสร้าง Access Switch 48 port ที่ {device.siteName} ให้</span>
+            ) : (
+              <Link href={`/bandwidth/devices/${device.id}`} className="text-sm font-medium text-primary underline-offset-4 hover:underline">
+                ดูอุปกรณ์นี้
+              </Link>
+            )}
             <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-muted">
               {legend.map(([k, label, n]) => (
                 <li key={k} className="flex items-center gap-1.5">

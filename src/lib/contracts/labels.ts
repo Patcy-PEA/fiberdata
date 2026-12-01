@@ -58,6 +58,7 @@ export const DOCUMENT_KIND_LABEL: Record<DocumentKind, string> = {
   OTDR_RESULT: "ผล OTDR",
   LETTER: "จดหมาย",
   OTHER: "อื่น ๆ",
+  LIBRARY: "เอกสารกลาง",
 };
 
 export const SERVICE_TYPE_LABEL =Object.fromEntries(SERVICE_TYPES.map((s) => [s.value, s.label])) as Record<ServiceType, string>;

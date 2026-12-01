@@ -6,7 +6,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { auditedTransaction } from "@/lib/audit";
 import { deleteContractsTx } from "@/lib/contracts/delete";
 import { db, type TX } from "@/lib/db";
-import { clearPortTx, createDeviceTx, createRouteTx, deleteDeviceTx, deleteRouteTx, movePortTx, saveRoutePortTx, setPortTx, updateDeviceTx, updateRouteTx } from "./save";
+import { clearPortTx, createDeviceTx, createRouteTx, ensureRouteDeviceTx, deleteDeviceTx, deleteRouteTx, movePortTx, saveRoutePortTx, setPortTx, updateDeviceTx, updateRouteTx } from "./save";
 import { type DeviceInput, type PortInput, type RouteInput } from "./validate";
 
 class Rollback extends Error {}
@@ -272,6 +272,32 @@ describe.skipIf(!reachable)("saveRoutePortTx (integration)", () => {
     const dev = ok(await createDeviceTx(tx, device(f.site.id), "test-tech")).id;
     return { a, b, dev };
   }
+
+  it("กำหนด port ด้วย new:<siteId> → สร้าง Access Switch 48 port ที่ปลายเส้นทางให้ แล้วกำหนด port; ครั้งต่อไปใช้ตัวเดิม", async () => {
+    await rolledBack(async (tx) => {
+      const f = await fixture(tx);
+      const r = ok(await createRouteTx(tx, route({ originSiteId: f.site.id, destination: null }), "t"));
+      ok(await saveRoutePortTx(tx, r.id, true, `new:${f.site.id}`, 5, port({ routeId: r.id }), "t"));
+      const devs = await tx.bandwidthDevice.findMany({ where: { siteId: f.site.id } });
+      expect(devs).toHaveLength(1);
+      expect(devs[0]).toMatchObject({ kind: "ACCESS_SWITCH", portCount: 48, standard: true });
+      expect((await tx.bandwidthPort.findFirstOrThrow({ where: { deviceId: devs[0].id, portNo: 5 } })).routeId).toBe(r.id);
+      ok(await saveRoutePortTx(tx, r.id, true, `new:${f.site.id}`, 6, port({ routeId: r.id }), "t"));
+      expect(await tx.bandwidthDevice.count({ where: { siteId: f.site.id } })).toBe(1);
+    });
+  });
+
+  it("ensureRouteDevice: สถานที่ที่ไม่ใช่ปลายเส้นทาง/เส้นทางที่ซ่อน = error ไม่สร้างอุปกรณ์", async () => {
+    await rolledBack(async (tx) => {
+      const f = await fixture(tx);
+      const elsewhere = await tx.site.create({ data: { name: "สฟฟ.อื่น (ตัวอย่าง)", nameKey: `test-bw-x-${Date.now()}` } });
+      const r = ok(await createRouteTx(tx, route({ originSiteId: f.site.id, destination: null }), "t"));
+      expect(await ensureRouteDeviceTx(tx, r.id, elsewhere.id, "t")).toHaveProperty("errors.deviceId");
+      await tx.bandwidthRoute.update({ where: { id: r.id }, data: { deletedAt: new Date() } });
+      expect(await ensureRouteDeviceTx(tx, r.id, f.site.id, "t")).toHaveProperty("errors.routeId");
+      expect(await tx.bandwidthDevice.count({ where: { siteId: { in: [f.site.id, elsewhere.id] } } })).toBe(0);
+    });
+  });
 
   it("เพิ่มใหม่ (isNew) ห้ามทับ port ที่มีผู้ใช้แล้ว", async () => {
     await rolledBack(async (tx) => {

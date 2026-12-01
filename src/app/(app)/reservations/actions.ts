@@ -132,26 +132,26 @@ export async function createPortReservation(deviceId: string, _prev: FormState, 
   return createWithFiles(actor, "createPortReservation", `จอง port ${numbers.join(", ")}`, fd, (tx, by) => createPortReservationTx(tx, deviceId, numbers, parsed.data, by));
 }
 
-/** บันทึกว่าหน่วยงานภายนอกใช้ core อยู่แล้ว (ยังไม่มีสัญญา) — ทีละ core; ใบยืนยันแล้วทันที กบท. ผูกสัญญาทีหลัง */
+/** บันทึกว่าหน่วยงานภายนอกใช้ core อยู่แล้ว (ยังไม่มีสัญญา) — หลาย core ได้ (ใบเดียว); ใบยืนยันแล้วทันที กบท. ผูกสัญญาทีหลัง */
 export async function createObservedCoreUsage(segmentId: string, _prev: FormState, fd: FormData): Promise<FormState> {
   const actor = await reserver();
   if (!actor) return READ_ONLY;
   const numbers = parseCoreNumbers(text(fd, "cores"));
-  if (!numbers || numbers.length !== 1) return BAD_CORES;
+  if (!numbers) return BAD_CORES;
   const parsed = parseReservation(fd);
   if (!parsed.ok) return { errors: parsed.errors };
-  return createWithFiles(actor, "createObservedCoreUsage", `บันทึกหน่วยงานภายนอกใช้ core ${numbers[0]} อยู่`, fd, (tx, by) => createCoreReservationTx(tx, segmentId, numbers, parsed.data, by, { observed: true }));
+  return createWithFiles(actor, "createObservedCoreUsage", `บันทึกหน่วยงานภายนอกใช้ core ${numbers.join(", ")} อยู่`, fd, (tx, by) => createCoreReservationTx(tx, segmentId, numbers, parsed.data, by, { observed: true }));
 }
 
-/** บันทึกว่าหน่วยงานภายนอกใช้ port อยู่แล้ว (ยังไม่มีสัญญา) — ทีละ port */
+/** บันทึกว่าหน่วยงานภายนอกใช้ port อยู่แล้ว (ยังไม่มีสัญญา) — หลาย port ได้ (ใบเดียว) */
 export async function createObservedPortUsage(deviceId: string, _prev: FormState, fd: FormData): Promise<FormState> {
   const actor = await reserver();
   if (!actor) return READ_ONLY;
   const numbers = parseCoreNumbers(text(fd, "ports"));
-  if (!numbers || numbers.length !== 1) return BAD_PORTS;
+  if (!numbers) return BAD_PORTS;
   const parsed = parseReservation(fd);
   if (!parsed.ok) return { errors: parsed.errors };
-  return createWithFiles(actor, "createObservedPortUsage", `บันทึกหน่วยงานภายนอกใช้ port ${numbers[0]} อยู่`, fd, (tx, by) => createPortReservationTx(tx, deviceId, numbers, parsed.data, by, { observed: true }));
+  return createWithFiles(actor, "createObservedPortUsage", `บันทึกหน่วยงานภายนอกใช้ port ${numbers.join(", ")} อยู่`, fd, (tx, by) => createPortReservationTx(tx, deviceId, numbers, parsed.data, by, { observed: true }));
 }
 
 export async function updateReservation(id: string, _prev: FormState, fd: FormData): Promise<FormState> {

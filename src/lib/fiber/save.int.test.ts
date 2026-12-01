@@ -5,7 +5,7 @@ import "dotenv/config";
 import { afterAll, describe, expect, it } from "vitest";
 import { auditedTransaction } from "@/lib/audit";
 import { db, type TX } from "@/lib/db";
-import { addOtdrTx, assignLineCoresTx, attachSegmentFileTx, createSegmentTx, deleteLossTx, deleteOtdrTx, deleteSegmentFileTx, deleteSegmentTx, setCoreStatusTx, updateSegmentTx } from "./save";
+import { addOtdrTx, assignLineCoresTx, attachSegmentFileTx, createSegmentTx, deleteLossTx, deleteOtdrTx, deleteSegmentFileTx, deleteSegmentTx, setCoreStatusesTx, setCoreStatusTx, updateSegmentTx } from "./save";
 import type { SegmentInput } from "./validate";
 
 class Rollback extends Error {}
@@ -86,6 +86,31 @@ describe.skipIf(!reachable)("fiber save (DB)", () => {
       expect(await deleteSegmentTx(tx, r.id)).toEqual({ ok: true, hidden: false });
       expect(await tx.fiberSegment.findUnique({ where: { id: r.id } })).toBeNull();
       expect(await updateSegmentTx(tx, r.id, sample)).toMatchObject({ message: expect.any(String) });
+    });
+  });
+
+  it("กำหนดสถานะหลาย core: ตั้งพร้อมกันได้; มี core ถูกจอง/ตามสัญญา → ไม่เปลี่ยนเลยสักแกน", async () => {
+    await rolledBack(kbt, async (tx) => {
+      const r = await createSegmentTx(tx, sample);
+      if (!("ok" in r)) throw new Error("สร้างไม่สำเร็จ");
+      const status = async (n: number) => (await tx.coreAssignment.findFirstOrThrow({ where: { segmentId: r.id, coreNumber: n }, select: { status: true, statusReason: true } }));
+      const faulty = { status: "FAULTY" as const, statusReason: "OTDR พบจุดขาด (ตัวอย่าง)", usedBy: null };
+
+      expect(await setCoreStatusesTx(tx, r.id, [2, 3, 4], faulty)).toEqual({ ok: true });
+      for (const n of [2, 3, 4]) expect(await status(n)).toEqual({ status: "FAULTY", statusReason: faulty.statusReason });
+      expect(await setCoreStatusesTx(tx, r.id, [3, 4], FREE)).toEqual({ ok: true });
+      expect(await status(2)).toMatchObject({ status: "FAULTY" });
+      expect(await status(3)).toEqual({ status: "FREE", statusReason: null });
+
+      const rsv = await tx.reservation.create({
+        data: { kind: "FIBER", orgKind: "INTERNAL", orgName: "หน่วยงานตัวอย่าง", requesterName: "คุณตัวอย่าง", reason: "ทดสอบ", createdBy: "test-kbt" },
+        select: { id: true },
+      });
+      await tx.coreAssignment.update({ where: { segmentId_coreNumber: { segmentId: r.id, coreNumber: 5 } }, data: { status: "RESERVED", reservationId: rsv.id } });
+      expect(await setCoreStatusesTx(tx, r.id, [6, 5], faulty)).toMatchObject({ message: expect.stringContaining("core 5") });
+      expect(await status(6)).toMatchObject({ status: "FREE" });
+      expect(await setCoreStatusesTx(tx, r.id, [], faulty)).toMatchObject({ message: expect.any(String) });
+      expect(await setCoreStatusesTx(tx, r.id, [13], faulty)).toMatchObject({ message: expect.stringContaining("1–12") });
     });
   });
 

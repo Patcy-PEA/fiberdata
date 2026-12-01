@@ -17,6 +17,7 @@ import {
   deleteOtdrTx,
   deleteSegmentFileTx,
   deleteSegmentTx,
+  setCoreStatusesTx,
   setCoreStatusTx,
   updateSegmentFileTx,
   updateSegmentTx,
@@ -114,6 +115,20 @@ export async function setCoreStatus(segmentId: string, coreNumber: number, _prev
   // เหตุผลบันทึกใน audit log ด้วย
   const result = await auditedTransaction({ ...actor, reason: parsed.data.statusReason ?? undefined }, (tx) => setCoreStatusTx(tx, segmentId, coreNumber, parsed.data)).catch(
     logged("setCoreStatus"),
+  );
+  if (result && "ok" in result) refresh();
+  return stateOf(result, fd);
+}
+
+/** กำหนดสถานะหลาย core พร้อมกัน (เหตุผล/ผู้ใช้งานชุดเดียวกัน) */
+export async function setCoreStatuses(segmentId: string, numbers: number[], _prev: FormState, fd: FormData): Promise<FormState> {
+  const actor = await actorOf("KBT");
+  if (!actor) return KBT_ONLY;
+  const parsed = parseCoreStatus(fd);
+  if (!parsed.ok) return { errors: parsed.errors, values: valuesOf(fd) };
+
+  const result = await auditedTransaction({ ...actor, reason: parsed.data.statusReason ?? undefined }, (tx) => setCoreStatusesTx(tx, segmentId, [...new Set(numbers)], parsed.data)).catch(
+    logged("setCoreStatuses"),
   );
   if (result && "ok" in result) refresh();
   return stateOf(result, fd);

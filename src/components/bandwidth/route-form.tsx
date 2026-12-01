@@ -5,9 +5,11 @@ import { useActionState, useEffect, useState } from "react";
 import { createRoute, type FormState, updateRoute } from "@/app/(app)/bandwidth/actions";
 import { Field, fieldProps, FormMessage, inputCls } from "@/components/customers/form-bits";
 import { keepValues, panelBody, panelFooter, SidePanel } from "@/components/fiber/side-panel";
+import { PointInput } from "@/components/contracts/form/point-input";
 import { buttonVariants } from "@/components/ui/button";
 import { SheetClose } from "@/components/ui/sheet";
 import type { RouteFormOptions } from "@/lib/bandwidth/load-routes";
+import { normNode } from "@/lib/contracts/routes";
 import { cn } from "@/lib/utils";
 
 export type RouteFormValues = {
@@ -40,17 +42,16 @@ export function RouteFormButton({ routeId, initial, options }: { routeId?: strin
   );
 }
 
-function SiteSelect({ id, label, defaultValue, error, options }: { id: string; label: string; defaultValue: string; error?: string; options: RouteFormOptions["sites"] }) {
+type Site = RouteFormOptions["sites"][number];
+
+/** ช่องชื่อจุด: ค้นหาจากสถานที่ในทะเบียน (เลือกแล้วผูกสถานที่ให้) หรือพิมพ์ชื่อใหม่ได้ — name/siteId ส่งไปกับฟอร์ม */
+function SiteNameField({ id, label, value, onChange, siteId, error, sites, placeholder }: { id: string; label: string; value: string; onChange: (v: string) => void; siteId: string | null; error?: string; sites: Site[]; placeholder: string }) {
+  const props = fieldProps(id, error);
   return (
-    <Field id={id} label={label} error={error}>
-      <select {...fieldProps(id, error)} defaultValue={defaultValue} className={cn(inputCls, "h-11 pr-8")}>
-        <option value="">— ไม่ผูกสถานที่ —</option>
-        {options.map((s) => (
-          <option key={s.id} value={s.id}>
-            {s.name}
-          </option>
-        ))}
-      </select>
+    <Field id={id} label={label} required error={error} hint={value.trim() ? (siteId ? "ผูกกับสถานที่ในทะเบียนแล้ว (เขต/จังหวัดมาจากสถานที่)" : "ชื่อใหม่ — ยังไม่ผูกสถานที่ในทะเบียน") : "พิมพ์เพื่อค้นหาสถานที่ หรือพิมพ์ชื่อใหม่"}>
+      <PointInput id={id} label={label} value={value} onChange={onChange} points={sites.map((s) => s.name)} placeholder={placeholder} invalid={!!error} describedBy={props["aria-describedby"]} inputClassName={cn(inputCls, "h-11")} />
+      <input type="hidden" name={id} value={value} />
+      <input type="hidden" name={id === "origin" ? "originSiteId" : "destinationSiteId"} value={siteId ?? ""} />
     </Field>
   );
 }
@@ -59,6 +60,22 @@ function RouteForm({ routeId, initial, options, onDone }: { routeId?: string; in
   const [state, formAction, pending] = useActionState<FormState, FormData>(routeId ? updateRoute.bind(null, routeId) : createRoute, {});
   const e = state.errors ?? {};
   const [two, setTwo] = useState(!!initial?.destination);
+  const [origin, setOrigin] = useState(initial?.origin ?? "");
+  const [destination, setDestination] = useState(initial?.destination ?? "");
+  const [regionId, setRegionId] = useState(initial?.regionId ?? "");
+  const [province, setProvince] = useState(initial?.province ?? "");
+  const [district, setDistrict] = useState(initial?.district ?? "");
+  const siteOf = (name: string) => options.sites.find((x) => normNode(x.name) === normNode(name)) ?? null;
+  // ชื่อที่แก้ไม่ตรงชื่อสถานที่แล้ว = ไม่ผูก; ชื่อเดิมของเส้นทางที่ผูกด้วยชื่ออื่นยังคงผูกไว้
+  const originSiteId = siteOf(origin)?.id ?? (origin === initial?.origin ? (initial?.originSiteId ?? null) : null);
+  const destinationSiteId = two ? (siteOf(destination)?.id ?? (destination === initial?.destination ? (initial?.destinationSiteId ?? null) : null)) : null;
+  // เลือกสถานที่ในทะเบียน → เติมเขต/จังหวัด/อำเภอให้อัตโนมัติ (แก้ต่อเองได้)
+  const fill = (site: Site | null) => {
+    if (!site) return;
+    setRegionId(site.regionId ?? "");
+    setProvince(site.province ?? "");
+    setDistrict(site.district ?? "");
+  };
 
   useEffect(() => {
     if (state.ok) onDone();
@@ -84,22 +101,37 @@ function RouteForm({ routeId, initial, options, onDone }: { routeId?: string; in
           </div>
         </fieldset>
 
-        <Field id="origin" label={two ? "ต้นทาง" : "ชื่อจุด"} required error={e.origin}>
-          <input {...fieldProps("origin", e.origin)} defaultValue={initial?.origin ?? ""} required maxLength={200} placeholder="เช่น สฟฟ. … (ตัวอย่าง)" className={cn(inputCls, "h-11")} />
-        </Field>
-        <SiteSelect id="originSiteId" label={two ? "สถานที่ต้นทาง" : "สถานที่"} defaultValue={initial?.originSiteId ?? ""} error={e.originSiteId} options={options.sites} />
-
+        <SiteNameField
+          id="origin"
+          label={two ? "ต้นทาง" : "ชื่อจุด"}
+          value={origin}
+          onChange={(v) => {
+            setOrigin(v);
+            fill(siteOf(v));
+          }}
+          siteId={originSiteId}
+          error={e.origin ?? e.originSiteId}
+          sites={options.sites}
+          placeholder={two ? "ค้นหาหรือพิมพ์ชื่อต้นทาง" : "ค้นหาหรือพิมพ์ชื่อจุด"}
+        />
         {two && (
-          <>
-            <Field id="destination" label="ปลายทาง" required error={e.destination}>
-              <input {...fieldProps("destination", e.destination)} defaultValue={initial?.destination ?? ""} required maxLength={200} placeholder="เช่น สำนักงาน … (ตัวอย่าง)" className={cn(inputCls, "h-11")} />
-            </Field>
-            <SiteSelect id="destinationSiteId" label="สถานที่ปลายทาง" defaultValue={initial?.destinationSiteId ?? ""} error={e.destinationSiteId} options={options.sites} />
-          </>
+          <SiteNameField
+            id="destination"
+            label="ปลายทาง"
+            value={destination}
+            onChange={(v) => {
+              setDestination(v);
+              if (!siteOf(origin)) fill(siteOf(v));
+            }}
+            siteId={destinationSiteId}
+            error={e.destination ?? e.destinationSiteId}
+            sites={options.sites}
+            placeholder="ค้นหาหรือพิมพ์ชื่อปลายทาง"
+          />
         )}
 
         <Field id="regionId" label="เขต (กฟภ.)" error={e.regionId}>
-          <select {...fieldProps("regionId", e.regionId)} defaultValue={initial?.regionId ?? ""} className={cn(inputCls, "h-11 pr-8")}>
+          <select {...fieldProps("regionId", e.regionId)} value={regionId} onChange={(x) => setRegionId(x.target.value)} className={cn(inputCls, "h-11 pr-8")}>
             <option value="">— ไม่ระบุ —</option>
             {options.regions.map((r) => (
               <option key={r.id} value={r.id}>
@@ -109,10 +141,10 @@ function RouteForm({ routeId, initial, options, onDone }: { routeId?: string; in
           </select>
         </Field>
         <Field id="province" label="จังหวัด" error={e.province}>
-          <input {...fieldProps("province", e.province)} defaultValue={initial?.province ?? ""} maxLength={100} className={cn(inputCls, "h-11")} />
+          <input {...fieldProps("province", e.province)} value={province} onChange={(x) => setProvince(x.target.value)} maxLength={100} className={cn(inputCls, "h-11")} />
         </Field>
         <Field id="district" label="อำเภอ" error={e.district}>
-          <input {...fieldProps("district", e.district)} defaultValue={initial?.district ?? ""} maxLength={100} className={cn(inputCls, "h-11")} />
+          <input {...fieldProps("district", e.district)} value={district} onChange={(x) => setDistrict(x.target.value)} maxLength={100} className={cn(inputCls, "h-11")} />
         </Field>
         <Field id="note" label="หมายเหตุ" error={e.note}>
           <textarea {...fieldProps("note", e.note)} defaultValue={initial?.note ?? ""} rows={3} maxLength={500} className={cn(inputCls, "min-h-24 py-2.5 leading-relaxed")} />

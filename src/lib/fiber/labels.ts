@@ -20,9 +20,10 @@ export const CORE_STATUSES: { value: CoreStatus; label: string }[] = [
 
 /**
  * สถานะที่ กบท. กำหนดเองได้ราย core (REQUIREMENTS §2) — เฉพาะ core ที่ไม่ได้ผูกกับสัญญา
- * "ใช้งาน" ของสัญญาและ "รอระบุ" เกิดจากรายการบริการในสัญญา ไม่ได้ตั้งจากหน้านี้
+ * "ใช้งาน" ของสัญญาและ "รอระบุ" เกิดจากรายการบริการในสัญญา ไม่ได้ตั้งจากหน้านี้; "จอง" ทำผ่านการจองเท่านั้น
+ * (core "จอง" แบบเดิมยังตั้งเป็นสถานะเหล่านี้ได้)
  */
-export const SETTABLE_CORE_STATUSES: CoreStatus[] = ["FREE", "RESERVED", "PEA_INTERNAL", "FAULTY"];
+export const SETTABLE_CORE_STATUSES: CoreStatus[] = ["FREE", "PEA_INTERNAL", "FAULTY"];
 
 const toMap = <K extends string>(xs: { value: K; label: string }[]) => Object.fromEntries(xs.map((x) => [x.value, x.label])) as Record<K, string>;
 

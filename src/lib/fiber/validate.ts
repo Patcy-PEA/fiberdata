@@ -81,7 +81,7 @@ export function parseSegment(src: Source): Parsed<SegmentInput> {
 export type CoreStatusInput = { status: CoreStatus; statusReason: string | null; usedBy: string | null };
 
 /**
- * สถานะที่ กบท. ตั้งเองได้ (ว่าง / จอง / กฟภ.ใช้เอง / ชำรุด)
+ * สถานะที่ กบท. ตั้งเองได้ (ว่าง / กฟภ.ใช้เอง / ชำรุด) — "จอง" ทำผ่านการจองเท่านั้น
  * ทุกสถานะยกเว้นว่างต้องมีเหตุผล; กฟภ.ใช้เองต้องระบุผู้ใช้; ว่าง → ล้างเหตุผลและผู้ใช้
  */
 export function parseCoreStatus(src: Source): Parsed<CoreStatusInput> {

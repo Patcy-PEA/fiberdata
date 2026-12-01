@@ -2,6 +2,7 @@ import "server-only";
 import type { CableType, ContractStatus, CoreStatus, ServiceType } from "@/generated/prisma/enums";
 import { fromDbDate } from "@/lib/billing";
 import { db } from "@/lib/db";
+import { reservationsOfSegment, type ReservationRow } from "@/lib/reservations/load";
 import { countCores, filterSegments, type CoreCounts, type FiberQuery, type ProvinceRule, type RegionRef, type SegmentListItem } from "./compute";
 
 export type { FiberQuery, SegmentListItem };
@@ -69,8 +70,18 @@ export async function listSegments(query: FiberQuery): Promise<{ items: SegmentL
 
 export type Holder = { lineItemId: string; contractId: string; contractNo: string; companyName: string };
 
+export type CoreReservation = { id: string; orgName: string; requesterName: string; phone: string | null; reason: string };
+
+/** select ของการจองที่แสดงใน CoreCell (ใช้ร่วมกับ contracts/load-cores) */
+export const coreReservationSelect = { select: { id: true, orgName: true, requesterName: true, phone: true, reason: true } } as const;
+
+/** ช่อง core ที่ไม่มีแถวในฐานข้อมูล (ข้อมูลไม่ครบ) แสดงเป็นว่าง */
+export const emptyCoreCell = (number: number): CoreCell => ({ number, id: null, status: "FREE", holder: null, lastLoss: null, statusReason: null, usedBy: null, reservation: null });
+
 export type CoreCell = {
   number: number;
+  /** id ของ CoreAssignment; null = core ไม่มีแถวในฐานข้อมูล */
+  id: string | null;
   status: CoreStatus;
   /** สัญญาที่ใช้ core นี้ (ถ้าผูกกับรายการบริการ) */
   holder: Holder | null;
@@ -79,6 +90,8 @@ export type CoreCell = {
   statusReason: string | null;
   /** ผู้ใช้ core เมื่อ กฟภ.ใช้เอง */
   usedBy: string | null;
+  /** การจองของ core นี้ (มี reservationId — รวม core ที่ผูกสัญญาแล้วแต่คงการจองไว้เป็นประวัติ) */
+  reservation: CoreReservation | null;
 };
 
 /** core ของรายการบริการ 1 รายการบนเส้นทางนี้: เลขที่ระบุแล้ว + จำนวนที่ยังรอระบุ */
@@ -133,6 +146,8 @@ export type SegmentDetail = {
   deletedAt: Date | null;
   /** สิ่งที่ต้องจัดการก่อนลบ: สัญญาที่ใช้งานอยู่ (ฉบับล่าสุด) ที่ยังใช้เส้นทาง + core ที่ กบท. ตั้งสถานะไว้ */
   deleteBlockers: { contracts: { contractId: string; contractNo: string; companyName: string }[]; cores: number[] };
+  /** การจองที่มี core ในเส้นทางนี้ (ทุกสถานะ ใหม่ก่อน) */
+  reservations: ReservationRow[];
 };
 
 export async function getSegment(id: string): Promise<SegmentDetail | null> {
@@ -145,6 +160,7 @@ export async function getSegment(id: string): Promise<SegmentDetail | null> {
         include: {
           serviceLineItem: { select: { id: true, serviceType: true, phase: { select: { revision: contractOfLine } } } },
           lossRecords: { orderBy: [{ measuredAt: "desc" }, { createdAt: "desc" }], select: { id: true, measuredAt: true, lossDb: true, documentId: true } },
+          reservation: coreReservationSelect,
         },
       },
       documents: {
@@ -155,6 +171,7 @@ export async function getSegment(id: string): Promise<SegmentDetail | null> {
     },
   });
   if (!s) return null;
+  const reservations = await reservationsOfSegment(id);
 
   const contracts = new Map<string, ContractUse>();
   const contractUse = (rev: { revisionNo: number; contract: { id: string; contractNo: string; status: ContractStatus; customer: { companyName: string } } }) => {
@@ -198,11 +215,13 @@ export async function getSegment(id: string): Promise<SegmentDetail | null> {
     const last = a.lossRecords[0];
     cells.set(a.coreNumber, {
       number: a.coreNumber,
+      id: a.id,
       status: a.status,
       holder,
       lastLoss: last ? { measuredAt: fromDbDate(last.measuredAt), lossDb: last.lossDb.toString() } : null,
       statusReason: a.statusReason,
       usedBy: a.usedBy,
+      reservation: a.reservation,
     });
     for (const l of a.lossRecords) if (!l.documentId) loss.push({ id: l.id, coreNumber: a.coreNumber, measuredAt: fromDbDate(l.measuredAt), lossDb: l.lossDb.toString() });
   }
@@ -223,8 +242,7 @@ export async function getSegment(id: string): Promise<SegmentDetail | null> {
     createdAt: s.createdAt,
     updatedAt: s.updatedAt,
     counts: countCores(s.totalCores, s.coreAssignments),
-    // core ที่ไม่มีแถวในฐานข้อมูล (ข้อมูลไม่ครบ) แสดงเป็นว่าง
-    cells: Array.from({ length: s.totalCores }, (_, i) => cells.get(i + 1) ?? { number: i + 1, status: "FREE" as const, holder: null, lastLoss: null, statusReason: null, usedBy: null }),
+    cells: Array.from({ length: s.totalCores }, (_, i) => cells.get(i + 1) ?? emptyCoreCell(i + 1)),
     lines: [...lines.values()].map((l) => ({ ...l, numbers: l.numbers.sort((a, b) => a - b) })).sort((a, b) => byThai(a.contractNo, b.contractNo)),
     contracts: [...contracts.values()].map((c) => ({ ...c, numbers: c.numbers.sort((a, b) => a - b), sharedWith: c.sharedWith.sort(byThai) })).sort((a, b) => byThai(a.contractNo, b.contractNo)),
     files: s.documents
@@ -248,6 +266,7 @@ export async function getSegment(id: string): Promise<SegmentDetail | null> {
       contracts: [...contracts.values()].filter((c) => activeIds.has(c.contractId)).map(({ contractId, contractNo, companyName }) => ({ contractId, contractNo, companyName })).sort((a, b) => byThai(a.contractNo, b.contractNo)),
       cores: [...cells.values()].filter((c) => !c.holder && c.status !== "FREE").map((c) => c.number).sort((a, b) => a - b),
     },
+    reservations,
   };
 }
 

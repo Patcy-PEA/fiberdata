@@ -1,10 +1,19 @@
 import type { AssetOwnerType, BandwidthPortStatus } from "@/generated/prisma/enums";
 
-/** สถานะ port ที่แสดง (สี/ป้าย/นับ): ว่าง = ไม่มีแถว; ชำรุด/จอง = status; นอกนั้นตามผู้ใช้งาน */
+/** สถานะที่แสดง (สี/ป้าย/นับ): ว่าง = ไม่มีแถว; ชำรุด/จอง = status หรือ port ที่การจอง (reservationId) ถือไว้โดยยังไม่ผูกสัญญา; นอกนั้นตามผู้ใช้งาน */
 export type PortState = AssetOwnerType | "RESERVED" | "FAULTY" | "FREE";
 
-export const portState = (p: { status: BandwidthPortStatus; ownerType: AssetOwnerType | null } | null | undefined): PortState =>
-  !p ? "FREE" : p.status === "FAULTY" || p.status === "RESERVED" ? p.status : (p.ownerType ?? "OTHER");
+type PortLike = { status: BandwidthPortStatus; ownerType: AssetOwnerType | null; reservationId?: string | null; contractId?: string | null };
+
+/** port ที่การจอง (Reservation) ถือไว้และยังไม่ผูกสัญญา = จอง; จองแล้วผูกสัญญา = นับตามเจ้าของ */
+export const heldByReservation = (p: { reservationId?: string | null; contractId?: string | null }) => !!p.reservationId && !p.contractId;
+
+export const portState = (p: PortLike | null | undefined): PortState => {
+  if (!p) return "FREE";
+  if (p.status === "FAULTY") return "FAULTY";
+  if (p.status === "RESERVED" || heldByReservation(p)) return "RESERVED";
+  return p.ownerType ?? "OTHER";
+};
 
 /** ป้ายสถานะ — คำเดียวกับแผง core ของ Fiber (ว่าง / กฟภ. ใช้งาน / ชำรุด / จอง / บริษัทใช้งาน) */
 export const PORT_STATE_LABEL: Record<PortState, string> = {

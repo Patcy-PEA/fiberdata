@@ -110,6 +110,17 @@ describe("planLineCores", () => {
     expect(planLineCores(r, "L", [4, 4], 24).ok).toBe(false);
     expect(planLineCores(r, "ไม่มี", [4], 24).ok).toBe(false);
   });
+  it("core ที่จองไว้ (RESERVED ไม่ผูกสัญญา) ผูกได้เหมือนว่าง; กฟภ.ใช้เอง/ชำรุด/ผูกรายการอื่น ยังไม่ว่าง", () => {
+    const r = [...rows];
+    r[2] = { ...free(3), status: "RESERVED" };
+    r[3] = { ...free(4), status: "PEA_INTERNAL" };
+    r[4] = { ...free(5), status: "FAULTY" };
+    r[5] = { ...free(6), status: "RESERVED", serviceLineItemId: "อื่น" };
+    expect(planLineCores(r, "L", [3], 24)).toEqual({ ok: true, plan: { claim: ["c3"], release: [], removePending: ["p1"], createPending: 0 } });
+    expect(planLineCores(r, "L", [4], 24)).toEqual({ ok: false, error: "core 4 ไม่ว่าง" });
+    expect(planLineCores(r, "L", [5], 24)).toEqual({ ok: false, error: "core 5 ไม่ว่าง" });
+    expect(planLineCores(r, "L", [6], 24)).toEqual({ ok: false, error: "core 6 ไม่ว่าง" });
+  });
 });
 
 describe("planResize", () => {

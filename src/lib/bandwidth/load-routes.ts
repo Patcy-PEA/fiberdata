@@ -102,7 +102,7 @@ export async function listRoutes(query: RouteQuery, client: DB | TX = db): Promi
 
 /** ตัวเลือกในฟอร์มเส้นทาง: สถานที่ในทะเบียน + เขต (มี id เพราะฟอร์มส่ง regionId) */
 export async function loadRouteFormOptions() {
-  const [sites, regions] = await Promise.all([db.site.findMany({ select: { id: true, name: true } }), db.region.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, code: true, office: true, sortOrder: true } })]);
+  const [sites, regions] = await Promise.all([db.site.findMany({ select: { id: true, name: true, regionId: true, province: true, district: true } }), db.region.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, code: true, office: true, sortOrder: true } })]);
   return { sites: sites.sort((a, b) => byThai(a.name, b.name)), regions: regions.map((r) => ({ id: r.id, ...regionRef(r) })) };
 }
 export type RouteFormOptions = Awaited<ReturnType<typeof loadRouteFormOptions>>;
@@ -328,6 +328,7 @@ export async function loadAssignDevices() {
           portNo: true,
           routeId: true,
           status: true,
+          reservationId: true,
           ownerType: true,
           ownerName: true,
           ownerCustomer: { select: { companyName: true } },
@@ -353,6 +354,8 @@ export async function loadAssignDevices() {
         portNo: p.portNo,
         routeId: p.routeId,
         status: p.status,
+        /** port ที่การจองถือไว้ (ร่วมกับ contractId ว่าง = สถานะ "จอง") */
+        reservationId: p.reservationId,
         ownerType: p.ownerType,
         owner: p.ownerCustomer?.companyName ?? p.ownerName ?? (p.status === "IN_USE" ? "ผู้ใช้งาน" : null),
         contractId: p.contract?.id ?? null,

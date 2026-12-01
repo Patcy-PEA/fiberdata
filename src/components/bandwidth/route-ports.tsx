@@ -56,21 +56,34 @@ export function RoutePorts({ routeId, ends, ports, devices: all, contracts, canE
   const first = devices.find((d) => d.id === ports[0]?.deviceId) ?? devices.find((d) => d.kind === "ACCESS_SWITCH") ?? devices[0];
   const [deviceId, setDeviceId] = useState(first?.id ?? "");
   const [openNo, setOpenNo] = useState<number | null>(null);
-  // กด "ระบุ port" ของสัญญา → แผงเลือก port ว่างจากตาราง → กดแล้วบันทึกเลย (ผู้ใช้งานมาจากสัญญา จึงไม่ต้องกรอกอะไรอีก)
+  // กด "ระบุ port" ของสัญญา → แผงเลือก port ว่างจากตาราง (เลือกได้หลาย port ตามจำนวนวงจรที่ยังขาด) → บันทึก (ผู้ใช้งานมาจากสัญญา จึงไม่ต้องกรอกอะไรอีก)
   const [pickFor, setPickFor] = useState<string | null>(null);
+  const [picked, setPicked] = useState<number[]>([]);
   const [pickErr, setPickErr] = useState("");
   const [saving, startSaving] = useTransition();
-  const assign = (contractId: string, deviceId: string, portNo: number) =>
+  const closePick = () => {
+    setPickFor(null);
+    setPicked([]);
+    setPickErr("");
+  };
+  // บันทึกทีละ port (แต่ละ port เป็น transaction + audit log ของตัวเอง); พลาดตัวไหนหยุดและแสดงข้อผิดพลาด ตัวที่บันทึกแล้วคงอยู่ (เอาออกจากรายการที่เลือก)
+  const assignAll = (contractId: string, deviceId: string, nos: number[]) =>
     startSaving(async () => {
-      const fd = new FormData();
-      fd.set("deviceId", deviceId);
-      fd.set("portNo", String(portNo));
-      fd.set("contractId", contractId);
-      const r = await saveRoutePort(routeId, true, {}, fd);
-      if (r.ok) {
-        setPickFor(null);
-        setPickErr("");
-      } else setPickErr(r.message ?? Object.values(r.errors ?? {})[0] ?? "บันทึกไม่สำเร็จ");
+      const done: number[] = [];
+      for (const portNo of nos) {
+        const fd = new FormData();
+        fd.set("deviceId", deviceId);
+        fd.set("portNo", String(portNo));
+        fd.set("contractId", contractId);
+        const r = await saveRoutePort(routeId, true, {}, fd);
+        if (!r.ok) {
+          setPicked((cur) => cur.filter((n) => !done.includes(n)));
+          setPickErr(`port ${portNo}: ${r.message ?? Object.values(r.errors ?? {})[0] ?? "บันทึกไม่สำเร็จ"}${done.length ? ` (บันทึกแล้ว ${done.length} port)` : ""}`);
+          return;
+        }
+        done.push(portNo);
+      }
+      closePick();
     });
   // อุปกรณ์ที่เลือกหายไปหลังบันทึก (อุปกรณ์เริ่มต้นกลายเป็นของจริง) → กลับไปตัวแรก
   const device = devices.find((d) => d.id === deviceId) ?? first;
@@ -98,6 +111,8 @@ export function RoutePorts({ routeId, ends, ports, devices: all, contracts, canE
   const waiting = contracts.filter((k) => given(k) < need(k));
   const waitingPorts = waiting.reduce((s, k) => s + need(k) - given(k), 0);
   const picking = contracts.find((k) => k.id === pickFor);
+  /** จำนวน port ที่สัญญานี้ยังขาด = เลือกได้ไม่เกินนี้ (1 วงจร = 1 port) */
+  const left = picking ? Math.max(1, need(picking) - given(picking)) : 0;
   const free = count("FREE");
   const open = openNo ? byNo.get(openNo) : undefined;
 
@@ -192,7 +207,14 @@ export function RoutePorts({ routeId, ends, ports, devices: all, contracts, canE
                   </span>
                 </p>
                 {canEdit && device && free > 0 && (
-                  <button type="button" onClick={() => setPickFor(k.id)} className={cn(buttonVariants({ variant: "outline" }), "shrink-0")}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPicked([]);
+                      setPickErr("");
+                      setPickFor(k.id);
+                    }}
+                    className={cn(buttonVariants({ variant: "outline" }), "shrink-0")}>
                     ระบุ port
                   </button>
                 )}
@@ -228,12 +250,15 @@ export function RoutePorts({ routeId, ends, ports, devices: all, contracts, canE
         </div>
       )}
 
-      <SidePanel open={!!picking && !!device} onClose={() => setPickFor(null)} eyebrow={picking ? `${picking.companyName} · ${picking.contractNo}` : undefined} title="ระบุ port">
+      <SidePanel open={!!picking && !!device} onClose={closePick} eyebrow={picking ? `${picking.companyName} · ${picking.contractNo}` : undefined} title="ระบุ port">
         {picking && device && (
-          <div className="flex flex-1 flex-col overflow-y-auto">
-            <div className="flex flex-col gap-4 px-6 py-5">
+          <div className="flex min-h-0 flex-1 flex-col">
+            <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-6 py-5">
               <p className="text-sm text-ink-muted">
-                เลือก port ว่างบน {device.siteName} · {device.name} ที่สัญญานี้ใช้ — กดแล้วบันทึกเลย (แก้ service type/หมายเหตุภายหลังได้ที่ช่อง port) · เปลี่ยนอุปกรณ์ได้ที่ช่องเลือกอุปกรณ์ด้านนอก
+                เลือก port ว่างบน {device.siteName} · {device.name} ที่สัญญานี้ใช้ — เลือกได้หลาย port (สัญญานี้ยังขาด {left} port: 1 วงจร = 1 port) แล้วกดบันทึก · แก้ service type/หมายเหตุภายหลังได้ที่ช่อง port · เปลี่ยนอุปกรณ์ได้ที่ช่องเลือกอุปกรณ์ด้านนอก
+              </p>
+              <p className="text-sm font-medium tabular-nums">
+                เลือกแล้ว {picked.length} จาก {left} port{picked.length ? ` (${[...picked].sort((a, b) => a - b).join(", ")})` : ""}
               </p>
               {pickErr && (
                 <p role="alert" className="text-sm text-danger">
@@ -243,14 +268,20 @@ export function RoutePorts({ routeId, ends, ports, devices: all, contracts, canE
               <ul className="grid grid-cols-[repeat(auto-fill,minmax(48px,1fr))] gap-2" aria-label="เลือก port">
                 {cells.map((n) => {
                   const taken = byNo.has(n);
+                  const on = picked.includes(n);
                   return (
                     <li key={n}>
                       <button
                         type="button"
-                        disabled={taken || saving}
-                        onClick={() => assign(picking.id, device.id, n)}
-                        aria-label={taken ? `port ${n} — ไม่ว่าง` : `port ${n} — ว่าง`}
-                        className={cn("flex h-12 w-full items-center justify-center rounded-control border text-base font-semibold tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring", PORT_CELL[stateOf(n)], taken && "opacity-50")}
+                        disabled={taken || saving || (!on && picked.length >= left)}
+                        aria-pressed={on}
+                        onClick={() => setPicked((cur) => (cur.includes(n) ? cur.filter((x) => x !== n) : [...cur, n]))}
+                        aria-label={taken ? `port ${n} — ไม่ว่าง` : `port ${n} — ${on ? "เลือกอยู่" : "ว่าง"}`}
+                        className={cn(
+                          "flex h-12 w-full items-center justify-center rounded-control border text-base font-semibold tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                          on ? "border-primary bg-primary text-white ring-2 ring-primary/30" : PORT_CELL[stateOf(n)],
+                          (taken || (!on && picked.length >= left)) && "opacity-50",
+                        )}
                       >
                         {n}
                       </button>
@@ -260,7 +291,10 @@ export function RoutePorts({ routeId, ends, ports, devices: all, contracts, canE
               </ul>
             </div>
             <div className={cn(panelFooter, "mt-auto")}>
-              <SheetClose className={buttonVariants({ variant: "outline", size: "lg" })}>ปิด</SheetClose>
+              <SheetClose className={buttonVariants({ variant: "outline", size: "lg" })}>ยกเลิก</SheetClose>
+              <button type="button" disabled={saving || picked.length === 0} onClick={() => assignAll(picking.id, device.id, [...picked].sort((a, b) => a - b))} className={buttonVariants({ size: "lg" })}>
+                {saving ? "กำลังบันทึก…" : picked.length ? `บันทึก ${picked.length} port` : "บันทึก"}
+              </button>
             </div>
           </div>
         )}

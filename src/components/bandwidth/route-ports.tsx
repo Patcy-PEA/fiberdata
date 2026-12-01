@@ -1,5 +1,6 @@
 "use client";
 
+import { Clock3 } from "lucide-react";
 import Link from "next/link";
 import { useActionState, useEffect, useState } from "react";
 import { clearPort, saveRoutePort, type FormState } from "@/app/(app)/bandwidth/actions";
@@ -45,6 +46,9 @@ export function RoutePorts({ routeId, ends, ports, devices: all, contracts, canE
   const first = devices.find((d) => d.id === ports[0]?.deviceId) ?? devices.find((d) => d.kind === "ACCESS_SWITCH") ?? devices[0];
   const [deviceId, setDeviceId] = useState(first?.id ?? "");
   const [openNo, setOpenNo] = useState<number | null>(null);
+  // กด "ระบุ port" ของสัญญา → แผงเลือก port ว่างจากตาราง → ฟอร์มบันทึก (เลือกสัญญานั้นไว้ให้)
+  const [pickFor, setPickFor] = useState<string | null>(null);
+  const [formContract, setFormContract] = useState("");
   // อุปกรณ์ที่เลือกหายไปหลังบันทึก (อุปกรณ์เริ่มต้นกลายเป็นของจริง) → กลับไปตัวแรก
   const device = devices.find((d) => d.id === deviceId) ?? first;
   const isNewDevice = !!device?.id.startsWith(NEW_DEVICE_PREFIX);
@@ -57,6 +61,9 @@ export function RoutePorts({ routeId, ends, ports, devices: all, contracts, canE
     ["OTHER", "ผู้ใช้อื่น", others.size],
     ["FREE", "ว่าง", free],
   ] as const;
+  // สัญญาที่ใช้เส้นทางนี้แต่ยังไม่มี port ผูกเลย = "รอระบุ port" (1 port รองรับหลายวงจรได้ จึงไม่เทียบจำนวน)
+  const waiting = contracts.filter((k) => !ports.some((p) => p.contractId === k.id));
+  const picking = contracts.find((k) => k.id === pickFor);
   const mineOpen = openNo ? mine.get(openNo) : undefined;
   const otherOpen = openNo ? others.get(openNo) : undefined;
 
@@ -130,6 +137,33 @@ export function RoutePorts({ routeId, ends, ports, devices: all, contracts, canE
         </>
       )}
 
+      {waiting.length > 0 && (
+        <div className="mt-5 rounded-xl border border-brand-gold/50 bg-brand-gold/10 px-4 py-3.5">
+          <h3 className="flex items-center gap-2 font-semibold">
+            <Clock3 className="size-4 shrink-0 text-brand-gold" aria-hidden="true" />
+            รอระบุ port {waiting.length} สัญญา
+          </h3>
+          <p className="mt-0.5 text-sm text-ink-muted">สัญญาใช้เส้นทางนี้แล้วแต่ยังไม่ระบุ port — ไม่นับรวมกับ “ว่าง”</p>
+          <ul className="mt-3 divide-y divide-brand-gold/25">
+            {waiting.map((k) => (
+              <li key={k.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2.5">
+                <div className="min-w-0 flex-1 basis-52">
+                  <p className="font-medium break-words">{k.companyName}</p>
+                  <Link href={`/contracts/${k.id}`} className="rounded-sm text-sm font-medium text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+                    {k.contractNo}
+                  </Link>
+                </div>
+                {canEdit && device && free > 0 && (
+                  <button type="button" onClick={() => setPickFor(k.id)} className={cn(buttonVariants({ variant: "outline" }), "shrink-0")}>
+                    ระบุ port
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {ports.length > 0 && (
         <div className="mt-5 border-t border-divider pt-4">
           <p className="mb-2 text-sm font-medium">port ที่เส้นทางนี้ใช้ ({ports.length})</p>
@@ -156,6 +190,43 @@ export function RoutePorts({ routeId, ends, ports, devices: all, contracts, canE
         </div>
       )}
 
+      <SidePanel open={!!picking && !!device} onClose={() => setPickFor(null)} eyebrow={picking ? `${picking.companyName} · ${picking.contractNo}` : undefined} title="ระบุ port">
+        {picking && device && (
+          <div className="flex flex-1 flex-col overflow-y-auto">
+            <div className="flex flex-col gap-4 px-6 py-5">
+              <p className="text-sm text-ink-muted">
+                เลือก port ว่างบน {device.siteName} · {device.name} ที่สัญญานี้ใช้ — เปลี่ยนอุปกรณ์ได้ที่ช่องเลือกอุปกรณ์ด้านนอก
+              </p>
+              <ul className="grid grid-cols-[repeat(auto-fill,minmax(48px,1fr))] gap-2" aria-label="เลือก port">
+                {cells.map((n) => {
+                  const taken = mine.has(n) || others.has(n);
+                  return (
+                    <li key={n}>
+                      <button
+                        type="button"
+                        disabled={taken}
+                        onClick={() => {
+                          setFormContract(picking.id);
+                          setPickFor(null);
+                          setOpenNo(n);
+                        }}
+                        aria-label={taken ? `port ${n} — มีผู้ใช้แล้ว` : `port ${n} — ว่าง`}
+                        className={cn("flex h-12 w-full items-center justify-center rounded-control border text-base font-semibold tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring", PORT_CELL[mine.has(n) ? "CUSTOMER" : others.has(n) ? "OTHER" : "FREE"], taken && "opacity-50")}
+                      >
+                        {n}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+            <div className={cn(panelFooter, "mt-auto")}>
+              <SheetClose className={buttonVariants({ variant: "outline", size: "lg" })}>ปิด</SheetClose>
+            </div>
+          </div>
+        )}
+      </SidePanel>
+
       <SidePanel open={openNo !== null && !!device} onClose={() => setOpenNo(null)} eyebrow={device ? `${device.siteName} · ${device.name}` : undefined} title={openNo ? `port ${openNo}` : "port"}>
         {openNo && device && otherOpen && (
           <div className="flex flex-1 flex-col">
@@ -178,19 +249,19 @@ export function RoutePorts({ routeId, ends, ports, devices: all, contracts, canE
           </div>
         )}
         {openNo && device && !otherOpen && (
-          <PortForm key={`${device.id}-${openNo}`} routeId={routeId} device={device} portNo={openNo} port={mineOpen ?? null} contracts={contracts} canEdit={canEdit} onDone={() => setOpenNo(null)} />
+          <PortForm key={`${device.id}-${openNo}`} routeId={routeId} device={device} portNo={openNo} port={mineOpen ?? null} contracts={contracts} contractHint={formContract} canEdit={canEdit} onDone={() => setOpenNo(null)} />
         )}
       </SidePanel>
     </section>
   );
 }
 
-function PortForm({ routeId, device, portNo, port: p, contracts, canEdit, onDone }: { routeId: string; device: AssignDevice; portNo: number; port: RoutePort | null; contracts: RouteContract[]; canEdit: boolean; onDone: () => void }) {
+function PortForm({ routeId, device, portNo, port: p, contracts, contractHint, canEdit, onDone }: { routeId: string; device: AssignDevice; portNo: number; port: RoutePort | null; contracts: RouteContract[]; contractHint: string; canEdit: boolean; onDone: () => void }) {
   const [state, formAction, pending] = useActionState<FormState, FormData>(saveRoutePort.bind(null, routeId, !p), {});
   const e = state.errors ?? {};
   const [serviceType, setServiceType] = useState<BandwidthServiceType | "">(p?.serviceType ?? "");
   // สัญญาเดียว → เลือกให้ตอนเพิ่มใหม่; แก้ไข → ตามที่ port ใช้อยู่
-  const [contractId, setContractId] = useState(initialContractId(p, contracts));
+  const [contractId, setContractId] = useState(!p && contractHint ? contractHint : initialContractId(p, contracts));
   const [owner, setOwner] = useState<"PEA" | "OTHER">(p?.ownerType === "PEA" ? "PEA" : "OTHER");
 
   useEffect(() => {

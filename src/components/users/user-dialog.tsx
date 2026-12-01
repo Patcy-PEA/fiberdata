@@ -7,7 +7,7 @@ import type { FormState } from "@/app/(app)/customers/actions";
 import { saveUser } from "@/app/(app)/users/actions";
 import { Field, fieldProps, FormMessage, inputCls } from "@/components/customers/form-bits";
 import { buttonVariants } from "@/components/ui/button";
-import { ROLES, UNITS, type UserInput } from "@/lib/users/validate";
+import { ROLES, type UserInput } from "@/lib/users/validate";
 import { cn } from "@/lib/utils";
 
 export type UserRow = UserInput & { id: string };
@@ -53,17 +53,10 @@ export function UserDialog({ user }: { user?: UserRow }) {
                   ))}
                 </select>
               </Field>
-              <Field id="unit" label="หน่วยงาน" required error={e.unit}>
-                <select {...fieldProps("unit", e.unit)} defaultValue={val("unit", user?.unit ?? "")} className={cn(inputCls, "h-11")}>
-                  <option value="">เลือก…</option>
-                  {UNITS.map((u) => (
-                    <option key={u.value} value={u.value}>
-                      {u.label}
-                    </option>
-                  ))}
-                </select>
-              </Field>
             </div>
+            <Field id="unitName" label="หน่วยงาน (ชื่อกอง)" required error={e.unitName}>
+              <input {...fieldProps("unitName", e.unitName)} defaultValue={val("unitName", user?.unitName ?? "")} className={cn(inputCls, "h-11")} />
+            </Field>
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" name="active" defaultChecked={checked} className="size-4 accent-primary" /> เปิดใช้งาน
             </label>

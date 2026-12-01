@@ -790,8 +790,9 @@ model AppUser {
   id          String   @id @default(cuid())
   displayName String
   email       String   @unique
+  /// หน่วยที่รับแจ้งเตือนคิดจาก role: KBT→กบท.; TECH→กบข.+กดส.; EXEC→ไม่รับ
   role        UserRole
-  unit        OrgUnit
+  unitName    String
   active      Boolean  @default(true)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt

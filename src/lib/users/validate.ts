@@ -1,5 +1,5 @@
 /** ตรวจข้อมูลฟอร์มผู้ใช้งาน (pure — มี unit test) */
-import type { OrgUnit, UserRole } from "@/generated/prisma/enums";
+import type { UserRole } from "@/generated/prisma/enums";
 import type { FieldErrors, Parsed } from "@/lib/customers/validate";
 
 export const ROLES: { value: UserRole; label: string }[] = [
@@ -7,15 +7,8 @@ export const ROLES: { value: UserRole; label: string }[] = [
   { value: "TECH", label: "กบข./กดส. (เทคนิค)" },
   { value: "EXEC", label: "ผู้บริหาร" },
 ];
-export const UNITS: { value: OrgUnit; label: string }[] = [
-  { value: "KBT", label: "กบท." },
-  { value: "KBK", label: "กบข." },
-  { value: "KDS", label: "กดส." },
-  { value: "FINANCE", label: "กองการเงิน" },
-  { value: "KPR", label: "กปร." },
-];
 
-export type UserInput = { displayName: string; email: string; role: UserRole; unit: OrgUnit; active: boolean };
+export type UserInput = { displayName: string; email: string; role: UserRole; unitName: string; active: boolean };
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const str = (src: { get(n: string): unknown }, n: string) => {
@@ -33,8 +26,9 @@ export function parseUser(src: { get(n: string): unknown }): Parsed<UserInput> {
   else if (email.length > 200 || !EMAIL.test(email)) errors.email = "รูปแบบอีเมลไม่ถูกต้อง";
   const role = ROLES.find((r) => r.value === str(src, "role"))?.value;
   if (!role) errors.role = "กรุณาเลือกสิทธิ์";
-  const unit = UNITS.find((u) => u.value === str(src, "unit"))?.value;
-  if (!unit) errors.unit = "กรุณาเลือกหน่วยงาน";
-  if (Object.keys(errors).length || !role || !unit) return { ok: false, errors };
-  return { ok: true, data: { displayName, email, role, unit, active: src.get("active") === "on" } };
+  const unitName = str(src, "unitName");
+  if (!unitName) errors.unitName = "กรุณาระบุชื่อกอง";
+  else if (unitName.length > 200) errors.unitName = "ชื่อกองยาวเกิน 200 ตัวอักษร";
+  if (Object.keys(errors).length || !role) return { ok: false, errors };
+  return { ok: true, data: { displayName, email, role, unitName, active: src.get("active") === "on" } };
 }

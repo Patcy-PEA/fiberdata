@@ -7,7 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { UserDialog } from "@/components/users/user-dialog";
 import { getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { ROLES, UNITS } from "@/lib/users/validate";
+import { ROLES } from "@/lib/users/validate";
 import { cn } from "@/lib/utils";
 
 const item = navItem("/users");
@@ -54,14 +54,14 @@ async function Content() {
                   <td className="px-5 py-3 font-medium">{u.displayName}</td>
                   <td className="px-5 py-3 text-ink-muted">{u.email}</td>
                   <td className="px-5 py-3">{label(ROLES, u.role)}</td>
-                  <td className="px-5 py-3">{label(UNITS, u.unit)}</td>
+                  <td className="px-5 py-3">{u.unitName}</td>
                   <td className="px-5 py-3">
                     <span className={cn("inline-flex h-6 items-center rounded-full px-2.5 text-xs font-medium", u.active ? "bg-success/10 text-success" : "bg-divider text-ink-muted")}>
                       {u.active ? "ใช้งาน" : "ปิดใช้งาน"}
                     </span>
                   </td>
                   <td className="px-5 py-3 text-right">
-                    {canEdit && <UserDialog user={{ id: u.id, displayName: u.displayName, email: u.email, role: u.role, unit: u.unit, active: u.active }} />}
+                    {canEdit && <UserDialog user={{ id: u.id, displayName: u.displayName, email: u.email, role: u.role, unitName: u.unitName, active: u.active }} />}
                   </td>
                 </tr>
               ))}

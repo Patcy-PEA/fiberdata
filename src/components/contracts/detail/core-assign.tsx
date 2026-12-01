@@ -7,10 +7,9 @@ import { AssignForm } from "@/components/fiber/line-cores";
 import { SidePanel } from "@/components/fiber/side-panel";
 import type { CoreAssignTarget } from "@/lib/contracts/load-cores";
 import { cn } from "@/lib/utils";
-import { pill } from "./bits";
+import { pendingPill } from "./bits";
 
 const coresText = (n: number) => `${n} ${n === 1 ? "core" : "cores"}`;
-const pendingPill = cn(pill, "h-5 bg-brand-gold/15 px-2 text-primary ring-1 ring-brand-gold ring-inset");
 
 /**
  * เลข core ของรายการบริการในตารางสัญญา

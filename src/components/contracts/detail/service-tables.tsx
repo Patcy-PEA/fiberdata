@@ -7,7 +7,7 @@ import type { LineItemRow } from "@/lib/contracts/load-detail";
 import type { ServiceType } from "@/generated/prisma/enums";
 import type { ServiceGroup, ServiceGroupKind } from "@/lib/contracts/view";
 import { cn } from "@/lib/utils";
-import { card, pill } from "./bits";
+import { card, pendingPill, pill } from "./bits";
 import { CoreNumbers } from "./core-assign";
 
 /** วงกลมเลขข้อ — สีตามประเภทบริการ (ตรงกับจุดสีในรายการ/ตัวกรอง); สีอ่อน (ทอง, ทราย) ใช้ตัวอักษร primary */
@@ -91,7 +91,11 @@ function BandwidthPorts({ ports }: { ports: ContractPort[] }) {
   return (
     <p className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-ink-muted">
       {ports.map((p) => (
-        <Link key={`${p.deviceId}-${p.portNo}`} href={`/bandwidth/devices/${p.deviceId}`} className="rounded-sm text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+        <Link
+          key={`${p.deviceId}-${p.portNo}`}
+          href={`/bandwidth/devices/${p.deviceId}`}
+          className="rounded-sm text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+        >
           {p.siteName} · {p.deviceName} port {p.portNo}
         </Link>
       ))}
@@ -145,7 +149,17 @@ function ServiceCard({ g, assign, bwPorts }: { g: ServiceGroup; assign?: Record<
                   {g.kind === "ROUTE" && (r.line.cores.numbered.length > 0 || r.line.cores.pending > 0) && (
                     <CoreNumbers numbered={r.line.cores.numbered} pending={r.line.cores.pending} href={r.href} target={assign?.[r.line.id]} />
                   )}
-                  {g.kind === "BANDWIDTH" && r.line.bandwidthRouteId && bwPorts?.[r.line.bandwidthRouteId] && <BandwidthPorts ports={bwPorts[r.line.bandwidthRouteId]} />}
+                  {g.kind === "BANDWIDTH" &&
+                    r.line.bandwidthRouteId &&
+                    (bwPorts?.[r.line.bandwidthRouteId]?.length ? (
+                      <BandwidthPorts ports={bwPorts[r.line.bandwidthRouteId]} />
+                    ) : (
+                      <p className="mt-1">
+                        <Link href={r.href} title="ระบุ port ที่หน้าเส้นทาง" className={cn(pendingPill, "outline-none hover:bg-brand-gold/30 focus-visible:ring-2 focus-visible:ring-ring")}>
+                          รอระบุ port
+                        </Link>
+                      </p>
+                    ))}
                   {r.line.sharedWith.length > 0 && <p className="mt-1 text-xs break-words text-ink-muted">ใช้ร่วมกับ: {r.line.sharedWith.map((x) => x.companyName).join(", ")}</p>}
                   {!g.rateLabel && r.line.rate && <p className="mt-1 text-xs text-ink-muted tabular-nums">อัตรา {formatBaht(r.line.rate)} บาท</p>}
                 </td>

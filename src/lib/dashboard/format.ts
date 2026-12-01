@@ -53,6 +53,7 @@ export const ENTITY_LABEL: Record<string, string> = {
   SiteAsset: "ทรัพย์สินในสถานที่",
   RateTable: "อัตราค่าบริการ",
   Document: "เอกสาร",
+  Reservation: "การจอง",
 };
 
 export const FIELD_LABEL: Record<string, string> = {
@@ -99,6 +100,10 @@ export const FIELD_LABEL: Record<string, string> = {
   ownerName: "ชื่อเจ้าของทรัพย์สิน",
   installedAt: "วันที่ติดตั้งอุปกรณ์",
   siteId: "สถานที่",
+  requesterName: "ผู้ขอจอง",
+  phone: "เบอร์ติดต่อ",
+  orgName: "หน่วยงาน",
+  reason: "เหตุผล",
 };
 
 /** แปลงค่าใน AuditLog (Json) เป็นข้อความสั้น */

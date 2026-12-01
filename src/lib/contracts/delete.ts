@@ -1,4 +1,5 @@
 import type { TX } from "@/lib/db";
+import { FREED_CORE, reservationIdsOfCoresTx, reservationIdsOfPortsTx, syncReservationsTx } from "@/lib/reservations/save";
 
 export type ContractsDeleted = {
   contracts: number;
@@ -42,10 +43,10 @@ export async function deleteContractsTx(tx: TX, contractIds: string[], customerI
   const placeholderCores = (await tx.coreAssignment.findMany({ where: { serviceLineItemId: { in: lineItemIds }, coreNumber: null }, select: { id: true } })).map((x) => x.id);
   await tx.coreLossRecord.deleteMany({ where: { coreAssignmentId: { in: placeholderCores } } });
   await tx.coreAssignment.deleteMany({ where: { id: { in: placeholderCores } } });
-  const released = await tx.coreAssignment.updateMany({
-    where: { serviceLineItemId: { in: lineItemIds } },
-    data: { serviceLineItemId: null, status: "FREE" },
-  });
+  const owned = { serviceLineItemId: { in: lineItemIds } };
+  const reservations = await reservationIdsOfCoresTx(tx, owned);
+  const released = await tx.coreAssignment.updateMany({ where: owned, data: FREED_CORE });
+  await syncReservationsTx(tx, reservations);
 
   await tx.routeCostShare.deleteMany({ where: { serviceLineItemId: { in: lineItemIds } } });
   await tx.siteEquipment.deleteMany({ where: { serviceLineItemId: { in: lineItemIds } } });
@@ -62,9 +63,12 @@ export async function deleteContractsTx(tx: TX, contractIds: string[], customerI
     if (freed.length) await tx.subDuct.updateMany({ where: { id: { in: freed } }, data: { status: "FREE" } });
   }
 
-  // port Bandwidth: ลบคู่สัญญาด้วย → port ของคู่สัญญานั้นกลับเป็นว่าง; ลบแค่สัญญา → port ยังเป็นของคู่สัญญาและคงเส้นทาง (routeId) แต่ตัดสัญญา/วงจรเดิมออก
+  // port Bandwidth: ลบคู่สัญญาด้วย → port ของคู่สัญญานั้นกลับเป็นว่าง; ลบแค่สัญญา → port ยังเป็นของคู่สัญญา แต่ตัดสัญญา/วงจรออก
+  // port ที่จองไว้: เก็บ reservationId ก่อนเขียน แล้ว sync สถานะการจองหลังเขียน
+  const portReservations = await reservationIdsOfPortsTx(tx, { OR: [...byCustomer({ ownerCustomerId: customerId }), { contractId: { in: contractIds } }] });
   if (customerId) await tx.bandwidthPort.deleteMany({ where: { ownerCustomerId: customerId } });
   await tx.bandwidthPort.updateMany({ where: { contractId: { in: contractIds } }, data: { contractId: null, lineOrigin: null, lineDestination: null } });
+  await syncReservationsTx(tx, portReservations);
 
   await tx.revisionSharePartner.deleteMany({ where: { OR: [{ revisionId: { in: revisionIds } }, ...byCustomer({ customerId })] } });
   await tx.lineSharePartner.deleteMany({ where: { OR: [{ lineItemId: { in: lineItemIds } }, ...byCustomer({ customerId })] } });

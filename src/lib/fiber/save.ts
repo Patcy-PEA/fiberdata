@@ -2,6 +2,7 @@ import { routeKey } from "@/lib/contracts/routes";
 import type { TX } from "@/lib/db";
 import { planLineCores, planResize, resolveRegionId, type CoreRow } from "./compute";
 import type { PendingUpload } from "@/lib/documents/save";
+import { FREED_CORE, reservationIdsOfCoresTx, syncReservationsTx } from "@/lib/reservations/save";
 import type { CoreStatusInput, FieldErrors, OtdrInput, SegmentInput } from "./validate";
 
 /**
@@ -113,8 +114,10 @@ export async function setCoreStatusTx(tx: TX, segmentId: string, coreNumber: num
   const seg = await live(tx, segmentId);
   if (!seg) return MISSING;
   if (!Number.isInteger(coreNumber) || coreNumber < 1 || coreNumber > seg.totalCores) return { message: `เส้นทางนี้มี core 1–${seg.totalCores}` };
-  const row = await tx.coreAssignment.findFirst({ where: { segmentId, coreNumber }, select: { id: true, serviceLineItemId: true } });
+  const row = await tx.coreAssignment.findFirst({ where: { segmentId, coreNumber }, select: { id: true, serviceLineItemId: true, reservationId: true } });
   if (row?.serviceLineItemId) return { message: `core ${coreNumber} ใช้งานตามสัญญาอยู่ — เปลี่ยนได้จากการแก้ไขสัญญา` };
+  // core ของการจองเปลี่ยนที่นี่ไม่ได้ ไม่งั้น reservationId ค้างและการจองไม่ตามไป
+  if (row?.reservationId) return { message: `core ${coreNumber} ถูกจองอยู่ — ปล่อย core จากรายการจองก่อน (ไม่ใช่เปลี่ยนสถานะที่นี่)` };
   if (row) await tx.coreAssignment.update({ where: { id: row.id }, data: d });
   else await tx.coreAssignment.create({ data: { segmentId, coreNumber, ...d } });
   return { ok: true };
@@ -128,10 +131,13 @@ export async function assignLineCoresTx(tx: TX, segmentId: string, lineItemId: s
   if (!planned.ok) return { errors: { cores: planned.error } };
   const { claim, release, removePending, createPending } = planned.plan;
 
-  for (const id of release) await tx.coreAssignment.update({ where: { id }, data: { status: "FREE", serviceLineItemId: null, statusReason: null, usedBy: null } });
+  const reservations = await reservationIdsOfCoresTx(tx, { id: { in: [...release, ...claim] } });
+  for (const id of release) await tx.coreAssignment.update({ where: { id }, data: FREED_CORE });
+  // claim คง reservationId ไว้ → การจองเป็น LINKED
   for (const id of claim) await tx.coreAssignment.update({ where: { id }, data: { status: "IN_USE", serviceLineItemId: lineItemId, statusReason: null, usedBy: null } });
   for (const id of removePending) await tx.coreAssignment.delete({ where: { id } });
   for (let i = 0; i < createPending; i++) await tx.coreAssignment.create({ data: { segmentId, serviceLineItemId: lineItemId, status: "PENDING", coreNumber: null } });
+  await syncReservationsTx(tx, reservations);
   return { ok: true };
 }
 

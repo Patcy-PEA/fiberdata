@@ -785,6 +785,18 @@ model Reservation {
 
 // ───────────────────────── ระบบ ─────────────────────────
 
+/// ทะเบียนผู้ใช้งานระบบ (กำหนด role/หน่วยงาน) — ยังไม่ผูกกับการล็อกอินจริง (ดู src/lib/auth.ts)
+model AppUser {
+  id          String   @id @default(cuid())
+  displayName String
+  email       String   @unique
+  role        UserRole
+  unit        OrgUnit
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
 /// append-only — UPDATE/DELETE ถูกบล็อกด้วย trigger ในฐานข้อมูล
 model AuditLog {
   id       BigInt   @id @default(autoincrement())

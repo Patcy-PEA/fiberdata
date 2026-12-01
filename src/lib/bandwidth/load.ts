@@ -27,7 +27,7 @@ export type PortRow = {
   serviceTypeOther: string | null;
   note: string | null;
   /** การจองที่ port นี้อยู่ — null = ไม่ได้มาจากการจอง (ยังจองไว้อยู่ = มีการจองและยังไม่ผูกสัญญา) */
-  reservation: { id: string; orgName: string; requesterName: string; phone: string | null; reason: string } | null;
+  reservation: { id: string; orgName: string; requesterName: string; phone: string | null; reason: string; confirmedAt: Date | null; observed: boolean } | null;
   updatedBy: string;
   updatedAt: Date;
 };
@@ -65,7 +65,7 @@ export async function getDevice(id: string) {
           note: true,
           reservationId: true,
           contractId: true,
-          reservation: { select: { id: true, orgName: true, requesterName: true, phone: true, reason: true } },
+          reservation: { select: { id: true, orgName: true, requesterName: true, phone: true, reason: true, confirmedAt: true, observed: true } },
           updatedBy: true,
           updatedAt: true,
         },
@@ -130,7 +130,7 @@ export async function loadSiteDevices(siteId: string) {
   const devices = await db.bandwidthDevice.findMany({
     where: { siteId },
     orderBy: { createdAt: "asc" },
-    select: { id: true, name: true, kind: true, portCount: true, ports: { select: { status: true, ownerType: true, reservationId: true, contractId: true } } },
+    select: { id: true, name: true, kind: true, portCount: true, ports: { select: { status: true, ownerType: true, contractId: true, reservation: { select: { confirmedAt: true } } } } },
   });
   return devices.map((d) => ({ id: d.id, name: d.name, kind: d.kind, counts: countPorts(d.portCount, d.ports) }));
 }
@@ -153,8 +153,8 @@ export async function loadDeviceTotals() {
     db.bandwidthDevice.count(),
     db.bandwidthDevice.aggregate({ _sum: { portCount: true } }),
     db.bandwidthPort.count(),
-    db.bandwidthPort.count({ where: { reservationId: { not: null }, contractId: null } }),
+    db.bandwidthPort.count({ where: { contractId: null, reservation: { confirmedAt: null } } }),
   ]);
-  // used ไม่รวมที่จองไว้
+  // used ไม่รวมที่รอ กบข. ยืนยัน (ใบที่ยืนยันแล้วนับเป็นใช้งาน)
   return { devices, ports: ports._sum.portCount ?? 0, used: all - reserved, reserved };
 }

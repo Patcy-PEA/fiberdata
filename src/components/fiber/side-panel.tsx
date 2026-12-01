@@ -3,15 +3,19 @@
 import { X } from "lucide-react";
 import { startTransition, type FormEvent, type ReactNode } from "react";
 import { Sheet, SheetClose, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { cn } from "@/lib/utils";
 
 /** แผงเลื่อนจากขวา 440px (แบบเดียวกับแผงผู้ประสานงานในหน้าคู่สัญญา) — children เป็น body + footer ของแผง */
-export function SidePanel({ open, onClose, eyebrow, title, children }: { open: boolean; onClose: () => void; eyebrow?: string; title: string; children: ReactNode }) {
+export function SidePanel({ open, onClose, eyebrow, title, wide = false, children }: { open: boolean; onClose: () => void; eyebrow?: string; title: string; /** หน้าต่างกว้าง (รายการ + รายละเอียด) แทน 440px */ wide?: boolean; children: ReactNode }) {
   return (
     <Sheet open={open} onOpenChange={(o) => !o && onClose()}>
       <SheetContent
         side="right"
         showCloseButton={false}
-        className="w-full gap-0 border-l-0 p-0 text-base shadow-[-12px_0_40px_rgba(20,16,40,0.16)] data-[side=right]:w-full data-[side=right]:sm:max-w-[440px]"
+        className={cn(
+          "w-full gap-0 border-l-0 p-0 text-base shadow-[-12px_0_40px_rgba(20,16,40,0.16)] data-[side=right]:w-full",
+          wide ? "data-[side=right]:sm:max-w-[min(1120px,94vw)]" : "data-[side=right]:sm:max-w-[440px]",
+        )}
       >
         <div className="flex items-start gap-3 border-b border-divider px-6 pt-6 pb-[18px]">
           <div className="min-w-0 flex-1">

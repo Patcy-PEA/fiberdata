@@ -1,16 +1,33 @@
 /**
  * คำนวณฝั่งการจอง core/port (pure — มี unit test)
  */
-import type { AssetOwnerType, ReservationStatus } from "@/generated/prisma/enums";
+import type { AssetOwnerType, CoreStatus, ReservationStatus } from "@/generated/prisma/enums";
 import type { CoreRow, Planned } from "@/lib/fiber/compute";
 import type { ReservationInput } from "./validate";
 
 /** เฉพาะ กบท. และ กบข./กดส. จองได้ */
 export const canReserve = (role: string) => role === "KBT" || role === "TECH";
 
-/** สถานะใบจองจากจำนวนรายการที่ยังจองอยู่ (open) และที่ผูกสัญญาแล้ว (bound) — เคย LINKED แล้วสัญญาจบ (ไม่เหลือรายการ) ยังเป็น LINKED */
-export const reservationStatus = (open: number, bound: number, current?: ReservationStatus): ReservationStatus =>
-  open > 0 ? "OPEN" : bound > 0 || current === "LINKED" ? "LINKED" : "CANCELLED";
+/** ยืนยัน/ไม่รับการจอง: เฉพาะ กบข./กดส. */
+export const canConfirm = (role: string) => role === "TECH";
+
+type CoreHold = { status: CoreStatus; serviceLineItemId: string | null; reservationId: string | null };
+
+/** core ที่ใบจองยังถืออยู่โดยไม่มีสัญญา: รอยืนยัน (RESERVED) หรือยืนยันแล้วของใบภายนอก (IN_USE ไม่มีรายการบริการ) */
+export const isHeldCore = (c: CoreHold) => c.reservationId != null && c.serviceLineItemId == null && (c.status === "RESERVED" || c.status === "IN_USE");
+
+/** core ของใบจองที่ยังรอ กบข. ยืนยัน */
+export const isPendingCore = (c: CoreHold) => c.status === "RESERVED" && c.reservationId != null;
+
+/**
+ * สถานะใบจอง — held = รายการที่ใบยังถือ (ไม่มีสัญญา), bound = รายการที่ผูกสัญญาแล้ว
+ * ไม่เหลือรายการ: เคยผูก → LINKED; ภายในที่ยืนยันแล้ว → CONFIRMED (ถาวร); อื่น ๆ → CANCELLED
+ */
+export function reservationStatus(c: { held: number; bound: number; confirmed: boolean; internal: boolean; current?: ReservationStatus }): ReservationStatus {
+  if (c.held > 0) return c.confirmed ? "CONFIRMED" : "OPEN";
+  if (c.bound > 0 || c.current === "LINKED") return "LINKED";
+  return c.internal && c.confirmed ? "CONFIRMED" : "CANCELLED";
+}
 
 /** เลขที่ขอต้องไม่ว่าง ไม่ซ้ำ และเป็นจำนวนเต็ม 1–max; คืน error หรือ null */
 function checkNumbers(numbers: number[], max: number, rangeError: string): string | null {
@@ -20,7 +37,10 @@ function checkNumbers(numbers: number[], max: number, rangeError: string): strin
   return null;
 }
 
-/** core ที่จองได้ = สถานะว่างและไม่ผูกสัญญา (RESERVED ถือว่าไม่ว่าง) */
+/** สถานะที่ กบท. ตั้งเอง — core ที่ไม่ผูกสัญญาและไม่ถูกใบจองถืออยู่ จอง/บันทึกบริษัทใช้งานทับได้ (เหตุผล/ผู้ใช้งานเดิมถูกแทนที่ ประวัติอยู่ใน audit log) */
+export const RESERVABLE_CORE_STATUSES: CoreStatus[] = ["FREE", "PEA_INTERNAL", "FAULTY"];
+
+/** core ที่จองได้ = สถานะว่าง/กฟภ.ใช้เอง/ชำรุด ที่ไม่ผูกสัญญาและไม่ถูกใบจองถือ (RESERVED/IN_USE ถือว่าไม่ว่าง) */
 export function planReserveCores(rows: CoreRow[], numbers: number[], totalCores: number): Planned<{ ids: string[] }> {
   const bad = checkNumbers(numbers, totalCores, `เส้นทางนี้มี core 1–${totalCores}`);
   if (bad) return { ok: false, error: bad };
@@ -28,7 +48,7 @@ export function planReserveCores(rows: CoreRow[], numbers: number[], totalCores:
   for (const n of numbers) {
     const row = rows.find((r) => r.coreNumber === n);
     if (!row) return { ok: false, error: `ไม่พบ core ${n} ในเส้นทางนี้` };
-    if (row.status !== "FREE" || row.serviceLineItemId) return { ok: false, error: `core ${n} ไม่ว่าง` };
+    if (!RESERVABLE_CORE_STATUSES.includes(row.status) || row.serviceLineItemId || row.reservationId) return { ok: false, error: `core ${n} ไม่ว่าง` };
     ids.push(row.id);
   }
   return { ok: true, plan: { ids } };

@@ -2,7 +2,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import type { ReservationKind } from "@/generated/prisma/enums";
 import { getCurrentUser } from "@/lib/auth";
-import { canReserve } from "@/lib/reservations/compute";
+import { canConfirm, canReserve } from "@/lib/reservations/compute";
 import { listReservations, loadReservationOptions } from "@/lib/reservations/load";
 import { ReservationsPanel } from "./reservations-panel";
 
@@ -12,7 +12,7 @@ export async function ReservationsButton({ kind }: { kind: ReservationKind }) {
   const [rows, { customers }, user] = await Promise.all([listReservations(kind), loadReservationOptions(), getCurrentUser()]);
   return (
     <Suspense fallback={null}>
-      <ReservationsPanel kind={kind} rows={rows} customers={customers} canEdit={canReserve(user.role)} />
+      <ReservationsPanel kind={kind} rows={rows} customers={customers} canEdit={canReserve(user.role)} mayConfirm={canConfirm(user.role)} />
     </Suspense>
   );
 }

@@ -226,8 +226,16 @@ async function applyCores(tx: TX, contractId: string, needs: CoreNeed[], existin
   const reservations = new Set(await reservationIdsOfCoresTx(tx, { id: { in: plan.release } }));
   for (const x of plan.relink) await tx.coreAssignment.update({ where: { id: x.id }, data: { serviceLineItemId: x.key } });
   for (const x of plan.claim) {
-    // core ที่จองไว้ผูกได้เหมือนว่าง — คง reservationId ไว้ให้การจองเป็น LINKED
-    const hit = await tx.coreAssignment.findFirst({ where: { segmentId: x.segmentId, coreNumber: x.coreNumber, status: { in: ["FREE", "RESERVED"] } }, select: { id: true, reservationId: true } });
+    // ผูกได้ตาม isClaimableCore (ว่าง / จองแบบเดิม / ใบที่ยืนยันแล้ว) — คง reservationId ไว้ให้การจองเป็น LINKED; core รอยืนยันตกเป็นรอระบุ
+    const hit = await tx.coreAssignment.findFirst({
+      where: {
+        segmentId: x.segmentId,
+        coreNumber: x.coreNumber,
+        serviceLineItemId: null,
+        OR: [{ status: { in: ["FREE", "RESERVED"] }, reservationId: null }, { status: "IN_USE", reservationId: { not: null } }],
+      },
+      select: { id: true, reservationId: true },
+    });
     if (hit) {
       await tx.coreAssignment.update({ where: { id: hit.id }, data: { status: "IN_USE", serviceLineItemId: x.key, statusReason: null, usedBy: null } });
       if (hit.reservationId) reservations.add(hit.reservationId);

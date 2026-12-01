@@ -2,9 +2,14 @@ import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
 import type { ReservationKind, ReservationOrgKind, ReservationStatus } from "@/generated/prisma/enums";
 import { db, type DB, type TX } from "@/lib/db";
+import type { SegmentFile } from "@/lib/fiber/load";
+import { isHeldCore } from "./compute";
 
-/** รายการที่จอง 1 รายการ (core หรือ port) — id = id ของแถว CoreAssignment / BandwidthPort (ใช้ปล่อยรายการ) */
+/** รายการที่จอง 1 รายการ (core หรือ port) — id = id ของแถว; open = ใบยังถืออยู่ (ไม่มีสัญญา) ยกเลิกจองได้ */
 export type ReservationItem = { id: string; label: string; href: string; open: boolean };
+
+/** สัญญาของคู่สัญญาเดียวกันที่ยังรอระบุ core บนเส้นทางที่จองไว้ — href เปิดแผงระบุเลข core พร้อมเลือก core ที่จองไว้ให้ */
+export type ReservationSuggestion = { href: string; contractNo: string; pending: number; cores: number[] };
 
 export type ReservationRow = {
   id: string;
@@ -18,8 +23,21 @@ export type ReservationRow = {
   reason: string;
   createdAt: Date;
   createdBy: string;
+  /** กบข./กดส. ยืนยันเมื่อ/โดย (ว่าง = รอยืนยัน) */
+  confirmedAt: Date | null;
+  confirmedBy: string | null;
+  /** เหตุผลที่ไม่รับ */
+  decisionNote: string | null;
+  /** พบว่าหน่วยงานภายนอกใช้อยู่แล้ว (ไม่ใช่การจองล่วงหน้า) */
+  observed: boolean;
+  /** บริษัทใช้โดยไม่อยู่ในกลุ่มที่ต้องทำสัญญา — ไม่ต้องรอผูกสัญญา (+เหตุผล) */
+  noContract: boolean;
+  noContractReason: string | null;
   contract: { id: string; contractNo: string } | null;
   items: ReservationItem[];
+  suggestions: ReservationSuggestion[];
+  /** เอกสารแนบของใบจอง (ใหม่ก่อน) */
+  files: SegmentFile[];
 };
 
 type Client = TX | DB;
@@ -36,22 +54,69 @@ const rowSelect = {
   reason: true,
   createdAt: true,
   createdBy: true,
+  confirmedAt: true,
+  confirmedBy: true,
+  decisionNote: true,
+  observed: true,
+  noContract: true,
+  noContractReason: true,
   contractId: true,
-  cores: { orderBy: { coreNumber: "asc" }, select: { id: true, coreNumber: true, status: true, segment: { select: { id: true, nodeA: true, nodeB: true } } } },
+  documents: { orderBy: { uploadedAt: "desc" }, select: { id: true, title: true, fileName: true, mimeType: true, sizeBytes: true, uploadedAt: true } },
+  cores: { orderBy: { coreNumber: "asc" }, select: { id: true, coreNumber: true, status: true, reservationId: true, serviceLineItemId: true, segment: { select: { id: true, nodeA: true, nodeB: true } } } },
   ports: { orderBy: { portNo: "asc" }, select: { id: true, portNo: true, contractId: true, device: { select: { id: true, name: true, site: { select: { name: true } } } } } },
 } satisfies Prisma.ReservationSelect;
 
 type Raw = Prisma.ReservationGetPayload<{ select: typeof rowSelect }>;
 
-function toRow({ cores, ports, contractId, ...r }: Raw, contractNos: Map<string, string>): ReservationRow {
+function toRow({ cores, ports, contractId, documents, ...r }: Raw, contractNos: Map<string, string>, suggestions: ReservationSuggestion[]): ReservationRow {
   const items: ReservationItem[] = [
     ...cores.flatMap((c) =>
-      c.coreNumber == null ? [] : [{ id: c.id, label: `core ${c.coreNumber} · ${c.segment.nodeA} → ${c.segment.nodeB}`, href: `/fiber/${c.segment.id}`, open: c.status === "RESERVED" }],
+      c.coreNumber == null ? [] : [{ id: c.id, label: `core ${c.coreNumber} · ${c.segment.nodeA} → ${c.segment.nodeB}`, href: `/fiber/${c.segment.id}`, open: isHeldCore(c) }],
     ),
     ...ports.map((p) => ({ id: p.id, label: `port ${p.portNo} · ${p.device.site.name} · ${p.device.name}`, href: `/bandwidth/devices/${p.device.id}`, open: !p.contractId })),
   ];
   const contractNo = contractId && contractNos.get(contractId);
-  return { ...r, contract: contractId && contractNo ? { id: contractId, contractNo } : null, items };
+  return { ...r, contract: contractId && contractNo ? { id: contractId, contractNo } : null, items, suggestions, files: documents };
+}
+
+/**
+ * ใบจอง Fiber ที่ยังเปิดและเลือกคู่สัญญาเดิมไว้ → หา "รอระบุ" (core ไม่มีเลข) ของสัญญาคู่สัญญาเดียวกันบนเส้นทางเดียวกับ core ที่จอง
+ * shortcut: จับคู่ด้วย customerId อย่างเดียว (ใบจองที่พิมพ์ชื่อเองไม่มีคำแนะนำ)
+ */
+async function lineSuggestions(client: Client, rows: Raw[]): Promise<Map<string, ReservationSuggestion[]>> {
+  const out = new Map<string, ReservationSuggestion[]>();
+  // เฉพาะใบที่ กบข. ยืนยันแล้ว (core ที่รอยืนยันผูกสัญญาไม่ได้)
+  const held = (r: Raw) => r.cores.filter((c) => isHeldCore(c) && c.coreNumber != null);
+  const want = rows.filter((r) => r.kind === "FIBER" && r.status === "CONFIRMED" && !r.noContract && r.customerId && held(r).length > 0);
+  if (!want.length) return out;
+  const pending = await client.coreAssignment.findMany({
+    where: {
+      coreNumber: null,
+      segmentId: { in: [...new Set(want.flatMap((r) => held(r).map((c) => c.segment.id)))] },
+      serviceLineItem: { phase: { revision: { contract: { customerId: { in: [...new Set(want.map((r) => r.customerId!))] } } } } },
+    },
+    select: { segmentId: true, serviceLineItemId: true, serviceLineItem: { select: { phase: { select: { revision: { select: { contract: { select: { contractNo: true, customerId: true } } } } } } } } },
+  });
+  const lines = new Map<string, { segmentId: string; contractNo: string; customerId: string; pending: number }>();
+  for (const a of pending) {
+    const k = a.serviceLineItem!.phase.revision.contract;
+    const line = lines.get(a.serviceLineItemId!) ?? { segmentId: a.segmentId, contractNo: k.contractNo, customerId: k.customerId, pending: 0 };
+    line.pending++;
+    lines.set(a.serviceLineItemId!, line);
+  }
+  for (const r of want) {
+    const list: ReservationSuggestion[] = [];
+    for (const [lineItemId, l] of lines) {
+      if (l.customerId !== r.customerId) continue;
+      const cores = held(r)
+        .filter((c) => c.segment.id === l.segmentId)
+        .map((c) => c.coreNumber!)
+        .slice(0, l.pending);
+      if (cores.length) list.push({ href: `/fiber/${l.segmentId}?assign=${lineItemId}&cores=${cores.join(",")}`, contractNo: l.contractNo, pending: l.pending, cores });
+    }
+    if (list.length) out.set(r.id, list);
+  }
+  return out;
 }
 
 /** เลขสัญญาอ่านแยกอีก query — ใส่ relation to-one ร่วมกับ cores/ports ทำให้ Prisma ยิง query ซ้อนบน client เดียวใน transaction (pg เตือน deprecation) */
@@ -60,7 +125,8 @@ async function find(client: Client, where: Prisma.ReservationWhereInput): Promis
   const ids = [...new Set(rows.flatMap((r) => (r.contractId ? [r.contractId] : [])))];
   const contracts = ids.length ? await client.contract.findMany({ where: { id: { in: ids } }, select: { id: true, contractNo: true } }) : [];
   const contractNos = new Map(contracts.map((k) => [k.id, k.contractNo]));
-  return rows.map((r) => toRow(r, contractNos));
+  const suggestions = await lineSuggestions(client, rows);
+  return rows.map((r) => toRow(r, contractNos, suggestions.get(r.id) ?? []));
 }
 
 /** การจองทั้งหมดของฝั่งนั้น (ทุกสถานะ ใหม่ก่อน) */
@@ -69,8 +135,8 @@ export const listReservations = (kind: ReservationKind, client: Client = db) => 
 /** การจองที่มี core ในเส้นทางนี้ (ทุกสถานะ — หน้าเส้นทางกรองเอง) */
 export const reservationsOfSegment = (segmentId: string, client: Client = db) => find(client, { cores: { some: { segmentId } } });
 
-/** การจองที่ยังเปิดและมี port ในอุปกรณ์นี้ */
-export const reservationsOfDevice = (deviceId: string, client: Client = db) => find(client, { status: "OPEN", ports: { some: { deviceId } } });
+/** การจองที่ยังถือ port ในอุปกรณ์นี้ (รอยืนยัน / ยืนยันแล้วรอผูกสัญญา) */
+export const reservationsOfDevice = (deviceId: string, client: Client = db) => find(client, { status: { in: ["OPEN", "CONFIRMED"] }, ports: { some: { deviceId } } });
 
 const byThai = (a: string, b: string) => a.localeCompare(b, "th", { numeric: true });
 
@@ -85,7 +151,8 @@ export type ReservedPort = { deviceId: string; portNo: number; deviceName: strin
 /** port ที่จองไว้และยังไม่ผูกสัญญา (ทุกอุปกรณ์) — ให้หน้าวงจรเลือก "ใช้ port ที่จองไว้" */
 export async function loadOpenReservedPorts(client: Client = db): Promise<ReservedPort[]> {
   const rows = await client.bandwidthPort.findMany({
-    where: { reservationId: { not: null }, contractId: null },
+    // เฉพาะใบที่ กบข. ยืนยันแล้ว (port ที่รอยืนยันผูกสัญญาไม่ได้)
+    where: { contractId: null, reservation: { confirmedAt: { not: null } } },
     select: { deviceId: true, portNo: true, device: { select: { name: true, site: { select: { name: true } } } }, reservation: { select: { id: true, orgName: true, customerId: true } } },
   });
   return rows

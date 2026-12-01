@@ -20,7 +20,7 @@ const asDate = (iso: string) => new Date(`${iso}T00:00:00Z`);
 const live = (tx: TX, id: string) => tx.fiberSegment.findFirst({ where: { id, deletedAt: null }, select: { id: true, totalCores: true } });
 
 const coreRows = (tx: TX, segmentId: string): Promise<CoreRow[]> =>
-  tx.coreAssignment.findMany({ where: { segmentId }, select: { id: true, coreNumber: true, status: true, serviceLineItemId: true } });
+  tx.coreAssignment.findMany({ where: { segmentId }, select: { id: true, coreNumber: true, status: true, serviceLineItemId: true, reservationId: true } });
 
 /** เขตที่เลือกต้องมีจริง; ไม่เลือกเขต → หาจากจังหวัด/อำเภอ */
 async function resolveLocation(tx: TX, d: SegmentInput): Promise<{ regionId: string | null } | { errors: FieldErrors }> {
@@ -117,9 +117,26 @@ export async function setCoreStatusTx(tx: TX, segmentId: string, coreNumber: num
   const row = await tx.coreAssignment.findFirst({ where: { segmentId, coreNumber }, select: { id: true, serviceLineItemId: true, reservationId: true } });
   if (row?.serviceLineItemId) return { message: `core ${coreNumber} ใช้งานตามสัญญาอยู่ — เปลี่ยนได้จากการแก้ไขสัญญา` };
   // core ของการจองเปลี่ยนที่นี่ไม่ได้ ไม่งั้น reservationId ค้างและการจองไม่ตามไป
-  if (row?.reservationId) return { message: `core ${coreNumber} ถูกจองอยู่ — ปล่อย core จากรายการจองก่อน (ไม่ใช่เปลี่ยนสถานะที่นี่)` };
+  if (row?.reservationId) return { message: `core ${coreNumber} ถูกจองอยู่ — ยกเลิกจอง core นี้ก่อน (ไม่ใช่เปลี่ยนสถานะที่นี่)` };
   if (row) await tx.coreAssignment.update({ where: { id: row.id }, data: d });
   else await tx.coreAssignment.create({ data: { segmentId, coreNumber, ...d } });
+  return { ok: true };
+}
+
+/** กำหนดสถานะหลาย core พร้อมกัน — ตรวจครบทุก core ก่อนเขียน ถ้ามี core ใดเปลี่ยนไม่ได้จะไม่เปลี่ยนเลยสักแกน */
+export async function setCoreStatusesTx(tx: TX, segmentId: string, numbers: number[], d: CoreStatusInput): Promise<Saved> {
+  const seg = await live(tx, segmentId);
+  if (!seg) return MISSING;
+  if (!numbers.length) return { message: "ยังไม่ได้เลือก core" };
+  if (numbers.some((n) => !Number.isInteger(n) || n < 1 || n > seg.totalCores)) return { message: `เส้นทางนี้มี core 1–${seg.totalCores}` };
+  const rows = new Map((await tx.coreAssignment.findMany({ where: { segmentId, coreNumber: { in: numbers } }, select: { id: true, coreNumber: true, serviceLineItemId: true, reservationId: true } })).map((r) => [r.coreNumber!, r]));
+  const blocked = numbers.filter((n) => rows.get(n)?.serviceLineItemId || rows.get(n)?.reservationId);
+  if (blocked.length) return { message: `core ${blocked.join(", ")} ใช้งานตามสัญญาหรือถูกจองอยู่ — เปลี่ยนสถานะที่นี่ไม่ได้ เอาออกจากที่เลือกก่อน` };
+  for (const n of numbers) {
+    const row = rows.get(n);
+    if (row) await tx.coreAssignment.update({ where: { id: row.id }, data: d });
+    else await tx.coreAssignment.create({ data: { segmentId, coreNumber: n, ...d } });
+  }
   return { ok: true };
 }
 

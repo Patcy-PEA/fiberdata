@@ -328,7 +328,7 @@ export async function loadAssignDevices() {
           portNo: true,
           routeId: true,
           status: true,
-          reservationId: true,
+          reservation: { select: { confirmedAt: true } },
           ownerType: true,
           ownerName: true,
           ownerCustomer: { select: { companyName: true } },
@@ -354,8 +354,8 @@ export async function loadAssignDevices() {
         portNo: p.portNo,
         routeId: p.routeId,
         status: p.status,
-        /** port ที่การจองถือไว้ (ร่วมกับ contractId ว่าง = สถานะ "จอง") */
-        reservationId: p.reservationId,
+        /** การจองที่ port นี้อยู่ (รอ กบข. ยืนยัน + ไม่มีสัญญา = สถานะ "จอง" — ดู portState) */
+        reservation: p.reservation,
         ownerType: p.ownerType,
         owner: p.ownerCustomer?.companyName ?? p.ownerName ?? (p.status === "IN_USE" ? "ผู้ใช้งาน" : null),
         contractId: p.contract?.id ?? null,

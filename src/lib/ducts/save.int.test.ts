@@ -60,7 +60,7 @@ describe.skipIf(!reachable)("ducts save (DB)", () => {
     });
   });
 
-  it("แก้ไข: เพิ่ม/ลดท่อใหญ่; ลดไม่ได้ถ้าท่อใหญ่ที่จะลบมีการจอง; ลบได้เมื่อไม่มีใครอ้าง", async () => {
+  it("แก้ไข: เพิ่ม/ลดท่อใหญ่; ลดไม่ได้ถ้าการเช่าเกินความจุใหม่ (ไม่ผูกท่อย่อย); ลบได้เมื่อไม่มีใครอ้าง", async () => {
     await rolledBack(async (tx) => {
       const id = await mk(tx, { ...sample, mainDucts: 1 });
       const count = async () => ({ m: await tx.mainDuct.count({ where: { routeId: id } }), s: await tx.subDuct.count({ where: { mainDuct: { routeId: id } } }) });
@@ -70,15 +70,16 @@ describe.skipIf(!reachable)("ducts save (DB)", () => {
       expect(await tx.auditLog.count({ where: { entity: "ConduitRoute", entityId: id, field: "distanceKm" } })).toBe(1);
 
       const customer = await tx.customer.findFirstOrThrow({ select: { id: true } });
-      const sub = await tx.subDuct.findFirstOrThrow({ where: { mainDuct: { routeId: id, ductNo: 2 } } });
-      const booking = await tx.ductBooking.create({ data: { routeId: id, subductId: sub.id, customerId: customer.id, startDate: new Date("2026-01-01T00:00:00Z") } });
+      const rent = () => tx.ductBooking.create({ data: { routeId: id, customerId: customer.id, startDate: new Date("2026-01-01T00:00:00Z") } });
+      const booked = [await rent(), await rent(), await rent(), await rent()]; // เช่า 4 เกินความจุ 3 ของ 1 ท่อใหญ่
       expect(await updateRouteTx(tx, id, { ...sample, mainDucts: 1 })).toMatchObject({ errors: { mainDucts: expect.any(String) } });
       expect(await count()).toEqual({ m: 2, s: 6 });
 
-      await tx.ductBooking.delete({ where: { id: booking.id } });
-      expect(await updateRouteTx(tx, id, { ...sample, mainDucts: 1 })).toEqual({ ok: true });
+      await tx.ductBooking.delete({ where: { id: booked[0].id } });
+      expect(await updateRouteTx(tx, id, { ...sample, mainDucts: 1 })).toEqual({ ok: true }); // เหลือเช่า 3 พอดีความจุ
       expect(await count()).toEqual({ m: 1, s: 3 });
 
+      await tx.ductBooking.deleteMany({ where: { routeId: id } });
       expect(await deleteRouteTx(tx, id)).toEqual({ ok: true, hidden: false });
       expect(await tx.conduitRoute.count({ where: { id } })).toBe(0);
     });

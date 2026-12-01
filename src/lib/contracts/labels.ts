@@ -47,7 +47,7 @@ export const CORE_STATUS_LABEL: Record<CoreStatus, string> = {
   FREE: "ว่าง",
   RESERVED: "จอง",
   IN_USE: "ใช้งาน",
-  PEA_INTERNAL: "กฟภ.ใช้เอง",
+  PEA_INTERNAL: "กฟภ. ใช้งาน",
   FAULTY: "ชำรุด",
 };
 

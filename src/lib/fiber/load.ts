@@ -70,13 +70,13 @@ export async function listSegments(query: FiberQuery): Promise<{ items: SegmentL
 
 export type Holder = { lineItemId: string; contractId: string; contractNo: string; companyName: string };
 
-export type CoreReservation = { id: string; orgName: string; requesterName: string; phone: string | null; reason: string };
+export type CoreReservation = { id: string; orgName: string; requesterName: string; phone: string | null; reason: string; confirmedAt: Date | null; observed: boolean };
 
 /** select ของการจองที่แสดงใน CoreCell (ใช้ร่วมกับ contracts/load-cores) */
-export const coreReservationSelect = { select: { id: true, orgName: true, requesterName: true, phone: true, reason: true } } as const;
+export const coreReservationSelect = { select: { id: true, orgName: true, requesterName: true, phone: true, reason: true, confirmedAt: true, observed: true } } as const;
 
 /** ช่อง core ที่ไม่มีแถวในฐานข้อมูล (ข้อมูลไม่ครบ) แสดงเป็นว่าง */
-export const emptyCoreCell = (number: number): CoreCell => ({ number, id: null, status: "FREE", holder: null, lastLoss: null, statusReason: null, usedBy: null, reservation: null });
+export const emptyCoreCell = (number: number): CoreCell => ({ number, id: null, status: "FREE", holder: null, lastLoss: null, statusReason: null, usedBy: null, statusAt: null, statusBy: null, reservation: null });
 
 export type CoreCell = {
   number: number;
@@ -90,6 +90,9 @@ export type CoreCell = {
   statusReason: string | null;
   /** ผู้ใช้ core เมื่อ กฟภ.ใช้เอง */
   usedBy: string | null;
+  /** ตั้งสถานะ (กฟภ.ใช้เอง/ชำรุด) เมื่อไหร่ โดยใคร — จากรายการล่าสุดใน audit log (ว่างถ้าไม่ใช่สองสถานะนี้/ไม่มีประวัติ) */
+  statusAt: Date | null;
+  statusBy: string | null;
   /** การจองของ core นี้ (มี reservationId — รวม core ที่ผูกสัญญาแล้วแต่คงการจองไว้เป็นประวัติ) */
   reservation: CoreReservation | null;
 };
@@ -173,6 +176,14 @@ export async function getSegment(id: string): Promise<SegmentDetail | null> {
   if (!s) return null;
   const reservations = await reservationsOfSegment(id);
 
+  // ใครตั้งสถานะ กฟภ.ใช้เอง/ชำรุด เมื่อไหร่ — รายการล่าสุดใน audit log ของ core นั้น (เรียงทีละ query: pg เตือนเมื่อยิงซ้อนบน client เดียว)
+  const markedIds = s.coreAssignments.filter((a) => !a.serviceLineItemId && (a.status === "PEA_INTERNAL" || a.status === "FAULTY")).map((a) => a.id);
+  const marks = new Map<string, { at: Date; actor: string }>();
+  if (markedIds.length) {
+    const logs = await db.auditLog.findMany({ where: { entity: "CoreAssignment", entityId: { in: markedIds } }, orderBy: { at: "desc" }, select: { entityId: true, actor: true, at: true } });
+    for (const l of logs) if (!marks.has(l.entityId)) marks.set(l.entityId, { at: l.at, actor: l.actor });
+  }
+
   const contracts = new Map<string, ContractUse>();
   const contractUse = (rev: { revisionNo: number; contract: { id: string; contractNo: string; status: ContractStatus; customer: { companyName: string } } }) => {
     const k = rev.contract;
@@ -221,6 +232,8 @@ export async function getSegment(id: string): Promise<SegmentDetail | null> {
       lastLoss: last ? { measuredAt: fromDbDate(last.measuredAt), lossDb: last.lossDb.toString() } : null,
       statusReason: a.statusReason,
       usedBy: a.usedBy,
+      statusAt: marks.get(a.id)?.at ?? null,
+      statusBy: marks.get(a.id)?.actor ?? null,
       reservation: a.reservation,
     });
     for (const l of a.lossRecords) if (!l.documentId) loss.push({ id: l.id, coreNumber: a.coreNumber, measuredAt: fromDbDate(l.measuredAt), lossDb: l.lossDb.toString() });

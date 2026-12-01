@@ -11,7 +11,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { SheetClose } from "@/components/ui/sheet";
 import type { BandwidthServiceType } from "@/generated/prisma/enums";
 import type { AssignDevice, RouteContract, RouteEnd, RoutePort } from "@/lib/bandwidth/load-routes";
-import { PORT_REASON_HINT, PORT_STATE_LABEL, portState, SETTABLE_PORT_STATES, type PortState, type SettablePortState } from "@/lib/bandwidth/port-state";
+import { heldByReservation, PORT_REASON_HINT, PORT_STATE_LABEL, portState, SETTABLE_PORT_STATES, type PortState, type SettablePortState } from "@/lib/bandwidth/port-state";
 import { DEFAULT_PORTS, DEVICE_KIND_LABEL, NEW_DEVICE_PREFIX, SERVICE_TYPE_LABEL, SERVICE_TYPES } from "@/lib/bandwidth/standard";
 import { formatDateTimeBE } from "@/lib/format";
 import type { ReservedPort } from "@/lib/reservations/load";
@@ -53,7 +53,7 @@ export function RoutePorts({
   ports: RoutePort[];
   devices: AssignDevice[];
   contracts: RouteContract[];
-  /** port ที่การจองถือไว้และยังไม่ผูกสัญญา (ทุกอุปกรณ์) — ใช้ "ใช้ port ที่จองไว้" */
+  /** port ที่ กบข. ยืนยันการจองแล้วและยังไม่ผูกสัญญา (ทุกอุปกรณ์) — port ที่รอยืนยันผูกไม่ได้ */
   reserved: ReservedPort[];
   canEdit: boolean;
 }) {
@@ -475,7 +475,11 @@ function PortPanel({
       <>
         <div className={panelBody}>
           {info}
-          {canEdit && p?.status === "IN_USE" && <p className="rounded-control bg-brand-purple-soft px-4 py-3 text-sm leading-relaxed text-ink-muted">port นี้ใช้งานตามเส้นทางอื่น — เปลี่ยนสถานะได้ที่หน้าเส้นทางนั้น</p>}
+          {canEdit && p?.status === "IN_USE" && (
+            <p className="rounded-control bg-brand-purple-soft px-4 py-3 text-sm leading-relaxed text-ink-muted">
+              {heldByReservation(p) ? "port นี้อยู่ในใบจองที่รอ กบข. ยืนยัน — จัดการที่หน้าการจอง ผูกเข้าสัญญาได้หลังยืนยัน" : "port นี้ใช้งานตามเส้นทางอื่น — เปลี่ยนสถานะได้ที่หน้าเส้นทางนั้น"}
+            </p>
+          )}
         </div>
         <div className={panelFooter}>
           <SheetClose className={buttonVariants({ variant: "outline", size: "lg" })}>ปิด</SheetClose>
@@ -640,7 +644,7 @@ function ReservedPicker({ routeId, contracts, rows, onDone }: { routeId: string;
               </option>
             ))}
           </select>
-          {!sorted.length && <p className="text-sm text-ink-muted">ไม่มี port ที่จองไว้ในอุปกรณ์ปลายเส้นทางนี้</p>}
+          {!sorted.length && <p className="text-sm text-ink-muted">ไม่มี port ที่ กบข. ยืนยันการจองแล้วในอุปกรณ์ปลายเส้นทางนี้ (port ที่รอยืนยันผูกไม่ได้)</p>}
           <ul className="flex flex-col gap-2 empty:hidden">
             {sorted.map((r) => {
               const match = !!customerId && r.customerId === customerId;

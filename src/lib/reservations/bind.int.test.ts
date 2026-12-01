@@ -11,7 +11,7 @@ import { emptyLine, parseHeader, parseRevision } from "@/lib/contracts/validate"
 import { db, type TX } from "@/lib/db";
 import { assignLineCoresTx, createSegmentTx, setCoreStatusTx } from "@/lib/fiber/save";
 import type { SegmentInput } from "@/lib/fiber/validate";
-import { createCoreReservationTx } from "./save";
+import { confirmReservationTx, createCoreReservationTx } from "./save";
 
 class Rollback extends Error {}
 const kbt = { actor: "test-kbt", role: "KBT" as const, reason: "integration test" };
@@ -81,14 +81,30 @@ async function setup(tx: TX) {
 describe.skipIf(!reachable)("ผูกสัญญากับ core ที่จอง (DB)", () => {
   afterAll(() => db.$disconnect());
 
-  it("(a) จอง core 5 ให้บริษัท A แล้วรายการสัญญาบริษัท B เลือก core 5 → ใช้งาน + การจอง LINKED กับสัญญา B", async () => {
+  it("(a) จอง core 5 ให้บริษัท A (กบข. ยืนยันแล้ว) แล้วรายการสัญญาบริษัท B เลือก core 5 → ใช้งาน + การจอง LINKED กับสัญญา B", async () => {
     await rolledBack(async (tx) => {
       const t = await setup(tx);
       const rid = await t.reserveForA([5]);
+      expect(await confirmReservationTx(tx, rid, "test-tech")).toEqual({ ok: true });
       const { contractId, lineItemId } = await t.createContract();
       expect(await assignLineCoresTx(tx, t.segmentId, lineItemId, [5])).toEqual({ ok: true });
       expect(await t.core(5)).toEqual({ status: "IN_USE", serviceLineItemId: lineItemId, reservationId: rid, statusReason: null, usedBy: null });
       expect(await t.reservation(rid)).toEqual({ status: "LINKED", contractId });
+    });
+  });
+
+  it("(e) core ที่รอ กบข. ยืนยันผูกสัญญาไม่ได้: ระบุเลขในแผงได้ error / ระบุในสัญญาตกเป็นรอระบุ core ไม่เปลี่ยน", async () => {
+    await rolledBack(async (tx) => {
+      const t = await setup(tx);
+      const rid = await t.reserveForA([5]);
+      // ระบุเลขในสัญญา → core ไม่ว่าง จึงตกเป็นรอระบุ
+      const { lineItemId } = await t.createContract("5");
+      expect(await t.core(5)).toMatchObject({ status: "RESERVED", serviceLineItemId: null, reservationId: rid });
+      expect(await tx.coreAssignment.findMany({ where: { serviceLineItemId: lineItemId }, select: { coreNumber: true, status: true } })).toEqual([{ coreNumber: null, status: "PENDING" }]);
+      // ระบุเลขจากแผงระบุเลข core → server ปฏิเสธ
+      expect(await assignLineCoresTx(tx, t.segmentId, lineItemId, [5])).toEqual({ errors: { cores: "core 5 ไม่ว่าง" } });
+      expect(await t.core(5)).toMatchObject({ status: "RESERVED", serviceLineItemId: null, reservationId: rid });
+      expect(await t.reservation(rid)).toEqual({ status: "OPEN", contractId: null });
     });
   });
 
@@ -119,7 +135,7 @@ describe.skipIf(!reachable)("ผูกสัญญากับ core ที่จ
       const rid = await t.reserveForA([5]);
       const before = await t.core(5);
       const FREE = { status: "FREE" as const, statusReason: null, usedBy: null };
-      expect(await setCoreStatusTx(tx, t.segmentId, 5, FREE)).toEqual({ message: "core 5 ถูกจองอยู่ — ปล่อย core จากรายการจองก่อน (ไม่ใช่เปลี่ยนสถานะที่นี่)" });
+      expect(await setCoreStatusTx(tx, t.segmentId, 5, FREE)).toEqual({ message: "core 5 ถูกจองอยู่ — ยกเลิกจอง core นี้ก่อน (ไม่ใช่เปลี่ยนสถานะที่นี่)" });
       expect(await setCoreStatusTx(tx, t.segmentId, 5, { status: "FAULTY", statusReason: "ทดสอบ", usedBy: null })).toMatchObject({ message: expect.stringContaining("ถูกจองอยู่") });
       expect(await t.core(5)).toEqual(before);
       expect(await t.reservation(rid)).toEqual({ status: "OPEN", contractId: null });
@@ -134,6 +150,7 @@ describe.skipIf(!reachable)("ผูกสัญญากับ core ที่จ
     await rolledBack(async (tx) => {
       const t = await setup(tx);
       const rid = await t.reserveForA([5]);
+      expect(await confirmReservationTx(tx, rid, "test-tech")).toEqual({ ok: true });
       const { contractId } = await t.createContract("5");
       expect(await t.reservation(rid)).toEqual({ status: "LINKED", contractId });
       expect(await cancelContractTx(tx, contractId, "2026-11-01", null, TODAY)).toEqual({ ok: true, released: true });
@@ -146,6 +163,7 @@ describe.skipIf(!reachable)("ผูกสัญญากับ core ที่จ
     await rolledBack(async (tx) => {
       const t = await setup(tx);
       const rid = await t.reserveForA([5]);
+      expect(await confirmReservationTx(tx, rid, "test-tech")).toEqual({ ok: true });
       const { contractId, lineItemId } = await t.createContract();
       expect(await assignLineCoresTx(tx, t.segmentId, lineItemId, [5])).toEqual({ ok: true });
       expect(await assignLineCoresTx(tx, t.segmentId, lineItemId, [])).toEqual({ ok: true });

@@ -12,7 +12,7 @@ export const CABLE_TYPES: { value: CableType; label: string }[] = [
 export const CORE_STATUSES: { value: CoreStatus; label: string }[] = [
   { value: "IN_USE", label: "ใช้งาน" },
   { value: "RESERVED", label: "จอง" },
-  { value: "PEA_INTERNAL", label: "กฟภ.ใช้เอง" },
+  { value: "PEA_INTERNAL", label: "กฟภ. ใช้งาน" },
   { value: "FAULTY", label: "ชำรุด" },
   { value: "FREE", label: "ว่าง" },
   { value: "PENDING", label: "รอระบุ" },

@@ -1,11 +1,16 @@
 /**
  * กฎการแจ้งเตือน — docs/REQUIREMENTS.md §9 (pure functions ทดสอบได้)
  *
- * | เหตุการณ์                              | แจ้ง                          |
- * | เปลี่ยนอัตราค่าบริการ                    | กองการเงิน (ล่วงหน้า 30 วัน) + อีเมล |
- * | เพิ่ม/เปลี่ยนเส้นทาง กระทบ core/วงจร     | กบข. และ กดส.                  |
- * | ยกเลิก/ปรับสัญญา                        | กปร. (ยกเลิก = อีเมลด้วย)        |
- * | สัญญาใกล้ครบกำหนด 90/60 วัน, ถึงรอบ OTDR | กบท. (60 วัน = อีเมลด้วย)        |
+ * | เหตุการณ์                                        | แจ้ง                              |
+ * | เปลี่ยนอัตราค่าบริการ                              | กองการเงิน (ล่วงหน้า 30 วัน) + อีเมล |
+ * | ยกเลิก/ปรับสัญญา                                  | กปร. (ยกเลิก = อีเมลด้วย)           |
+ * | สัญญาใกล้ครบกำหนด 90/60 วัน, ถึงรอบ OTDR           | กบท. (60 วัน = อีเมลด้วย)           |
+ * | เทคนิคเพิ่ม/แก้/ลบ core / port / ทรัพย์สิน / ท่อ ที่เกี่ยวกับบริษัท | กบท.                    |
+ * | เพิ่มการจอง                                       | กบท. (เทคนิคจองให้บริษัท) / กบข. (ต้องยืนยัน) |
+ * | กบข. ยืนยัน/ไม่รับการจอง                           | กบท. (ยืนยันแล้ว = รอผูกสัญญา)       |
+ * | core / port ชำรุด                                  | กบข. และ กดส.                      |
+ * | เพิ่มสัญญาใหม่, เพิ่มเอกสารดาวน์โหลด                  | กบข. และ กดส.                      |
+ * หมวดและปุ่มจัดการของแต่ละประเภทอยู่ใน categories.ts
  */
 import type { OrgUnit } from "@/generated/prisma/enums";
 import type { AuditActor, ChangeEvent } from "@/lib/audit/context";
@@ -29,7 +34,11 @@ export type NotificationType =
   | "OTDR_DUE"
   | "RESERVATION_CREATED"
   | "RESERVATION_CONFIRMED"
-  | "RESERVATION_REJECTED";
+  | "RESERVATION_REJECTED"
+  | "ASSET_CHANGED"
+  | "FAULT"
+  | "CONTRACT_CREATED"
+  | "DOCUMENT_ADDED";
 
 export const RATE_NOTICE_DAYS = 30;
 export const EXPIRY_THRESHOLDS = [90, 60] as const;
@@ -54,21 +63,25 @@ const CORE_TH: Record<string, string> = {
   PEA_INTERNAL: "กฟภ. ใช้งาน",
   FAULTY: "ชำรุด",
 };
-const ROUTE_SERVICES =new Set(["DARK_FIBER", "SUBMARINE", "OPGW", "WAVELENGTH", "BANDWIDTH"]);
-const ROUTE_FIELDS = new Set(["origin", "destination", "quantity", "circuitCount", "coreNumbers", "distanceKm", "fiberSegmentId", "serviceType"]);
-const SEGMENT_FIELDS = new Set(["nodeA", "nodeB", "cableType", "totalCores", "distanceKm", "regionId", "deletedAt"]);
+const PORT_TH: Record<string, string> = { IN_USE: "ใช้งาน", RESERVED: "จอง", FAULTY: "ชำรุด" };
 
 const DAY = 86_400_000;
 const isoDay = (d: unknown) => (d instanceof Date ? d.toISOString().slice(0, 10) : String(d ?? "").slice(0, 10));
 const daysBetween = (fromIso: string, toIso: string) => Math.round((Date.parse(toIso) - Date.parse(fromIso)) / DAY);
 /** วัน/เดือน/ปี พ.ศ. */
 const thDate = (iso: string) => formatDmyBE(iso);
-const toTech = (d: Omit<NotificationDraft, "recipientUnit">): NotificationDraft[] => [
-  { ...d, recipientUnit: "KBK" },
-  { ...d, recipientUnit: "KDS" },
-];
-const changed = (e: ChangeEvent, fields: Set<string>) =>
-  e.op !== "update" || [...fields].some((f) => JSON.stringify(e.before?.[f] ?? null) !== JSON.stringify(e.after?.[f] ?? null));
+/** แจ้ง กบข. และ กดส. — ถ้าผู้ทำเป็นเทคนิคที่ระบุหน่วย ไม่แจ้งตัวเอง; เทคนิคที่ไม่ระบุหน่วยไม่แจ้งใครในฝั่งเทคนิค */
+const toTech = (d: Omit<NotificationDraft, "recipientUnit">, actor: AuditActor): NotificationDraft[] => {
+  if (actor.role === "TECH" && !actor.unit) return [];
+  const units: OrgUnit[] = ["KBK", "KDS"];
+  return units.filter((u) => u !== actor.unit).map((u) => ({ ...d, recipientUnit: u }));
+};
+/** ชื่อหน่วยของผู้ทำรายการ ใช้นำหน้าข้อความ */
+const unitName = (actor: AuditActor) => (actor.role === "KBT" ? "กบท." : actor.unit === "KBK" ? "กบข." : actor.unit === "KDS" ? "กดส." : "กบข./กดส.");
+const VERB = { create: "เพิ่ม", update: "แก้ไข", delete: "ลบ" } as const;
+const statusArrow = (map: Record<string, string>, e: ChangeEvent) =>
+  e.op === "update" && e.before?.status !== e.after?.status ? `${map[String(e.before?.status)] ?? e.before?.status} → ${map[String(e.after?.status)] ?? e.after?.status}` : undefined;
+const changed = (e: ChangeEvent, fields: Set<string>) => e.op !== "update" || [...fields].some((f) => JSON.stringify(e.before?.[f] ?? null) !== JSON.stringify(e.after?.[f] ?? null));
 
 /** แจ้งเตือนที่เกิดจากการแก้ไขข้อมูล 1 แถว (เรียกใน transaction เดียวกับการแก้ไข) */
 export function notificationsForChange(e: ChangeEvent, actor: AuditActor, now: Date): NotificationDraft[] {
@@ -98,82 +111,135 @@ export function notificationsForChange(e: ChangeEvent, actor: AuditActor, now: D
       ];
     }
 
-    case "FiberSegment": {
-      if (!changed(e, SEGMENT_FIELDS)) return [];
-      // ลบแบบซ่อน (deletedAt) = ลบ
-      const hidden = e.op === "update" && !e.before?.deletedAt && !!e.after?.deletedAt;
-      const verb = e.op === "create" ? "เพิ่ม" : e.op === "delete" || hidden ? "ลบ" : "แก้ไข";
-      return toTech({
-        type: "ROUTE_CHANGED",
-        sendEmail: false,
-        payload: { text: `${verb}ช่วงสาย ${row.nodeA} → ${row.nodeB}`, segmentId: e.id },
-      });
-    }
-
-    case "ServiceLineItem": {
-      if (!ROUTE_SERVICES.has(String(row.serviceType)) || !changed(e, ROUTE_FIELDS)) return [];
-      const verb = e.op === "create" ? "เพิ่ม" : e.op === "delete" ? "ยกเลิก" : "เปลี่ยน";
-      const route = row.destination ? `${row.origin} → ${row.destination}` : String(row.origin);
-      return toTech({
-        type: "ROUTE_CHANGED",
-        sendEmail: false,
-        payload: { text: `${verb}เส้นทาง ${SERVICE_TH[String(row.serviceType)]} ${route} — ตรวจสอบ core/วงจร`, lineItemId: e.id },
-      });
-    }
-
     case "Reservation": {
-      // แจ้งตอนสร้าง (รอ กบข. ยืนยัน), ตอน กบข. ยืนยัน และตอนไม่รับ — แก้ไข/ยกเลิก/ผูกสัญญา/ย้ายไม่แจ้ง (ตัวเลขรายการไม่ใส่ในข้อความ)
+      // แจ้งตอนสร้าง, ตอน กบข. ยืนยัน และตอนไม่รับ — แก้ไข/ยกเลิก/ผูกสัญญา/ย้าย/ลบไม่แจ้ง
+      // ข้อความสั้น: บรรทัดแรก = เหตุการณ์, subject = ชื่อบริษัท/หน่วยงาน; todo = ผู้รับต้องทำต่อ (ยืนยัน/ผูกสัญญา)
       const what = row.kind === "BANDWIDTH" ? "port Bandwidth" : "core Fiber";
       const href = row.kind === "BANDWIDTH" ? "/bandwidth?reservations=1" : "/fiber?reservations=1";
-      const payload = (text: string) => ({ text, reservationId: e.id, kind: row.kind, href });
+      const payload = (text: string, todo: boolean, extra: Record<string, unknown> = {}) => ({ text, subject: String(row.orgName ?? ""), reservationId: e.id, kind: row.kind, href, todo, ...extra });
+      const toKbk = (text: string, todo: boolean): NotificationDraft[] =>
+        actor.role === "TECH" && actor.unit !== "KDS" ? [] : [{ recipientUnit: "KBK", type: "RESERVATION_CREATED", sendEmail: false, payload: payload(text, todo) }];
       if (e.op === "create") {
-        const by = `${row.orgName} (${row.requesterName}${row.phone ? ` โทร ${row.phone}` : ""})`;
-        // พบว่าหน่วยงานภายนอกใช้อยู่แล้ว — ใบยืนยันแล้วทันที แจ้งอีกฝ่ายครั้งเดียว (ไม่มีขั้นยืนยัน)
+        // พบว่าหน่วยงานภายนอกใช้อยู่แล้ว — ใบยืนยันแล้วทันที (ไม่มีขั้นยืนยัน) กบท. ต้องผูกสัญญาต่อ
         if (row.observed) {
-          const who = actor.role === "KBT" ? "กบท." : "กบข./กดส.";
-          const draft = { type: "RESERVATION_CREATED", sendEmail: false, payload: payload(`${who} บันทึกว่า ${by} ใช้ ${what} อยู่แล้ว — รอผูกสัญญา`) } as const;
-          return actor.role === "KBT" ? toTech(draft) : [{ ...draft, recipientUnit: "KBT" }];
+          const text = `${unitName(actor)} พบว่ามีการใช้ ${what} อยู่แล้ว`;
+          return actor.role === "KBT" ? toKbk(text, false) : [{ recipientUnit: "KBT", type: "RESERVATION_CREATED", sendEmail: false, payload: payload(`${text} — รอผูกสัญญา`, true) }];
         }
-        if (actor.role === "KBT") return toTech({ type: "RESERVATION_CREATED", sendEmail: false, payload: payload(`กบท. ขอจองให้ ${by} ${what} — รอ กบข. ยืนยัน`) });
-        return [{ recipientUnit: "KBT", type: "RESERVATION_CREATED", sendEmail: false, payload: payload(`กบข./กดส. จองให้ ${by} ${what} — รอ กบข. ยืนยัน`) }];
+        if (actor.role === "KBT") return toKbk(`กบท. ขอจอง ${what} — รอยืนยัน`, true);
+        // เทคนิคจอง: กบท. รับทราบเฉพาะการจองของบริษัท/คู่สัญญา (ภายใน กฟภ. ไม่เกี่ยวกับบริษัท); กบข. ต้องยืนยัน (ถ้า กดส. เป็นผู้จอง)
+        const out = toKbk(`${unitName(actor)} จอง ${what} — รอยืนยัน`, true);
+        if (row.orgKind !== "INTERNAL") out.push({ recipientUnit: "KBT", type: "RESERVATION_CREATED", sendEmail: false, payload: payload(`${unitName(actor)} จอง ${what}`, false) });
+        return out;
       }
       if (e.op !== "update") return [];
       if (!e.before?.confirmedAt && e.after?.confirmedAt) {
-        const then = row.orgKind === "INTERNAL" ? "เป็น กฟภ. ใช้งาน" : "ใช้งานแล้ว รอ กบท. ผูกสัญญา";
-        return [{ recipientUnit: "KBT", type: "RESERVATION_CONFIRMED", sendEmail: false, payload: payload(`กบข./กดส. ยืนยันการจอง ${what} ของ ${row.orgName} — ${then}`) }];
+        const internal = row.orgKind === "INTERNAL";
+        return [{ recipientUnit: "KBT", type: "RESERVATION_CONFIRMED", sendEmail: false, payload: payload(internal ? `ยืนยันการจอง ${what} — กฟภ. ใช้งาน` : `ยืนยันการจอง ${what} — รอผูกสัญญา`, !internal) }];
       }
       if (!e.before?.decisionNote && e.after?.decisionNote) {
-        return [{ recipientUnit: "KBT", type: "RESERVATION_REJECTED", sendEmail: false, payload: payload(`กบข./กดส. ไม่รับการจอง ${what} ของ ${row.orgName} — ${String(e.after.decisionNote)}`) }];
+        return [
+          { recipientUnit: "KBT", type: "RESERVATION_REJECTED", sendEmail: false, payload: { ...payload(`ไม่รับการจอง ${what}`, false), subject: `${row.orgName} — ${String(e.after.decisionNote)}` } },
+        ];
       }
       return [];
     }
 
     case "CoreAssignment": {
+      // ชำรุด: แจ้ง กบข./กดส. ไม่ว่าใครตั้ง
+      const core = row.coreNumber ? `core ${row.coreNumber}` : "core (รอระบุ)";
+      if (row.status === "FAULTY" && e.before?.status !== "FAULTY") {
+        return toTech(
+          {
+            type: "FAULT",
+            sendEmail: false,
+            payload: {
+              text: `${core} ชำรุด`,
+              subject: row.statusReason ? String(row.statusReason) : "",
+              segmentId: row.segmentId,
+              coreAssignmentId: e.id,
+              href: row.segmentId ? `/fiber/${row.segmentId}` : "/fiber",
+            },
+          },
+          actor,
+        );
+      }
       // core ที่ถูกจองไว้ (เข้า/ออก/ย้าย/ผูกสัญญา) แจ้งรวมที่ Reservation ครั้งเดียว — ไม่แจ้งราย core
       // core ที่ผูกสัญญาแล้วยังเก็บ reservationId ไว้เป็นประวัติ → สัญญาคืน core นั้นยังแจ้งตามปกติ
-      // + core ของใบที่ยืนยันแล้ว (ใช้งานไม่มีสัญญา คง reservationId) ถูกผูกสัญญา/ยกเลิก — สถานะการจองแจ้งที่ Reservation แล้ว
       const heldBefore = !!e.before?.reservationId && !e.before?.serviceLineItemId && (e.before?.status === "RESERVED" || e.before?.status === "IN_USE");
-      // + core ที่เข้าสถานะถูกใบถือ (หลังเปลี่ยนมี reservationId ไม่มีรายการบริการ: จอง / ใช้งานที่ใบพบการใช้งานบันทึก)
       const heldAfter = !!row.reservationId && !row.serviceLineItemId && (row.status === "RESERVED" || row.status === "IN_USE");
       if (heldBefore || heldAfter) return [];
-      // กบท. กำหนดสถานะ core → แจ้งฝ่ายเทคนิค (ฝ่ายเทคนิคแก้เองไม่ต้องแจ้งตัวเอง)
-      if (actor.role !== "KBT" || !changed(e, new Set(["status", "coreNumber", "serviceLineItemId"]))) return [];
-      // สร้าง/ลบ core ว่าง (FREE) หรือ core รอระบุ (PENDING) = โครงสร้างของช่วงสายหรือรายการบริการ
-      // ซึ่งแจ้งเป็น ROUTE_CHANGED ที่ FiberSegment/ServiceLineItem ไปแล้วครั้งเดียว — ไม่แจ้งซ้ำราย core
-      // (24 core = 48 แจ้งเตือน; สัญญาขอ 4 core = 8 แจ้งเตือน)
-      if (e.op !== "update" && (row.status === "FREE" || row.status === "PENDING")) return [];
-      const core = row.coreNumber ? `core ${row.coreNumber}` : "core (รอระบุ)";
-      const status = CORE_TH[String(row.status)] ?? String(row.status);
-      const who = row.usedBy ? ` (${row.usedBy})` : "";
-      const why = row.statusReason ? ` — ${row.statusReason}` : "";
-      return toTech({
-        type: "CORE_CHANGED",
-        sendEmail: false,
-        payload: { text: `กบท. ปรับสถานะ ${core} เป็น ${status}${who}${why}`, segmentId: row.segmentId, coreAssignmentId: e.id },
-      });
+      // เทคนิคแก้ core ที่เกี่ยวกับสัญญา (มีรายการบริการ) → แจ้ง กบท.
+      if (actor.role !== "TECH") return [];
+      const lineItemId = (row.serviceLineItemId ?? e.before?.serviceLineItemId) as string | null | undefined;
+      if (!lineItemId || !changed(e, new Set(["status", "coreNumber", "serviceLineItemId"]))) return [];
+      return [
+        {
+          recipientUnit: "KBT",
+          type: "ASSET_CHANGED",
+          sendEmail: false,
+          payload: {
+            text: `${unitName(actor)} ${VERB[e.op]} ${core}`,
+            subject: statusArrow(CORE_TH, e) ?? "",
+            lineItemId,
+            segmentId: row.segmentId,
+            href: row.segmentId ? `/fiber/${row.segmentId}` : "/fiber",
+          },
+        },
+      ];
+    }
+
+    case "BandwidthPort": {
+      const port = `port ${row.portNo}`;
+      if (row.status === "FAULTY" && e.before?.status !== "FAULTY") {
+        return toTech({ type: "FAULT", sendEmail: false, payload: { text: `${port} ชำรุด`, subject: row.note ? String(row.note) : "", deviceId: row.deviceId, bandwidthPortId: e.id } }, actor);
+      }
+      const held = (r: Record<string, unknown> | null) => !!r?.reservationId && !r.contractId && (r.status === "RESERVED" || r.status === "IN_USE");
+      if (held(e.before) || held(e.after)) return [];
+      const customerId = (row.ownerCustomerId ?? e.before?.ownerCustomerId) as string | null | undefined;
+      const contractId = (row.contractId ?? e.before?.contractId) as string | null | undefined;
+      if (actor.role !== "TECH" || (!customerId && !contractId) || !changed(e, new Set(["status", "portNo", "ownerCustomerId", "contractId", "routeId"]))) return [];
+      return [
+        {
+          recipientUnit: "KBT",
+          type: "ASSET_CHANGED",
+          sendEmail: false,
+          payload: { text: `${unitName(actor)} ${VERB[e.op]} ${port}`, subject: statusArrow(PORT_TH, e) ?? "", customerId, contractId, deviceId: row.deviceId },
+        },
+      ];
+    }
+
+    case "SiteAsset": {
+      const customerId = (row.ownerCustomerId ?? e.before?.ownerCustomerId) as string | null | undefined;
+      if (actor.role !== "TECH" || !customerId) return [];
+      return [
+        {
+          recipientUnit: "KBT",
+          type: "ASSET_CHANGED",
+          sendEmail: false,
+          payload: { text: `${unitName(actor)} ${VERB[e.op]}ทรัพย์สินในสถานที่`, subject: String(row.name ?? ""), customerId, siteId: row.siteId, href: `/sites/${row.siteId}` },
+        },
+      ];
+    }
+
+    case "DuctBooking": {
+      if (actor.role !== "TECH") return [];
+      return [
+        {
+          recipientUnit: "KBT",
+          type: "ASSET_CHANGED",
+          sendEmail: false,
+          payload: { text: `${unitName(actor)} ${VERB[e.op]}การใช้ท่อร้อยสาย`, subject: "", customerId: row.customerId, routeId: row.routeId, href: `/ducts/${row.routeId}` },
+        },
+      ];
     }
 
     case "Contract": {
+      if (e.op === "create") {
+        return toTech(
+          { type: "CONTRACT_CREATED", sendEmail: false, payload: { text: `เพิ่มสัญญาใหม่ ${row.contractNo}`, subject: "", contractId: e.id, customerId: row.customerId, href: `/contracts/${e.id}` } },
+          actor,
+        );
+      }
       if (e.op !== "update") return [];
       const statusTo = e.after?.status;
       if (e.before?.status !== statusTo && statusTo === "CANCELLED") {
@@ -182,11 +248,20 @@ export function notificationsForChange(e: ChangeEvent, actor: AuditActor, now: D
             recipientUnit: "KPR",
             type: "CONTRACT_CANCELLED",
             sendEmail: true,
-            payload: { text: `ยกเลิกสัญญา ${row.contractNo}`, contractId: e.id },
+            payload: { text: `ยกเลิกสัญญา ${row.contractNo}`, contractId: e.id, href: `/contracts/${e.id}` },
           },
         ];
       }
       return [];
+    }
+
+    case "Document": {
+      // เอกสารดาวน์โหลด = คลังเอกสารกลาง (หน้า "เอกสาร")
+      if (e.op !== "create" || row.kind !== "LIBRARY") return [];
+      return toTech(
+        { type: "DOCUMENT_ADDED", sendEmail: false, payload: { text: "เพิ่มเอกสารดาวน์โหลด", subject: String(row.title ?? row.fileName ?? ""), documentId: e.id, href: "/documents" } },
+        actor,
+      );
     }
 
     case "ContractRevision": {
@@ -197,7 +272,7 @@ export function notificationsForChange(e: ChangeEvent, actor: AuditActor, now: D
           recipientUnit: "KPR",
           type: "CONTRACT_AMENDED",
           sendEmail: false,
-          payload: { text: `ปรับสัญญา: ${kind} ครั้งที่ ${row.revisionNo}`, contractId: row.contractId, revisionId: e.id },
+          payload: { text: `ปรับสัญญา: ${kind} ครั้งที่ ${row.revisionNo}`, contractId: row.contractId, revisionId: e.id, href: `/contracts/${row.contractId}` },
         },
       ];
     }
@@ -228,6 +303,7 @@ export function expiryNotifications(contracts: ExpiryInput[], today: string): No
           payload: {
             text: `สัญญา ${c.contractNo} (${c.customerName}) จะครบกำหนดใน ${left} วัน (${thDate(c.endDate)})`,
             contractId: c.id,
+            href: `/contracts/${c.id}`,
             daysLeft: left,
             threshold: t,
           },
@@ -275,6 +351,7 @@ export function otdrNotifications(segments: OtdrInput[], today: string): Notific
       payload: {
         text: `${overdue ? "เลยรอบ" : "ถึงรอบ"}ทดสอบ OTDR ช่วงสาย ${s.nodeA} → ${s.nodeB} (กำหนด ${thDate(due)})`,
         segmentId: s.id,
+        href: `/fiber/${s.id}`,
         dueDate: due,
       },
     });

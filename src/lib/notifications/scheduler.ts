@@ -1,5 +1,6 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
+import { retentionStart } from "./categories";
 import { expiryNotifications, otdrNotifications, type NotificationDraft } from "./rules";
 
 const isoBangkok = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(d);
@@ -59,5 +60,7 @@ export async function runScheduledNotifications(now: Date = new Date()) {
     })),
     skipDuplicates: true,
   });
-  return { today, candidates: drafts.length, created: count };
+  // เก็บแจ้งเตือนย้อนหลัง RETENTION_MONTHS เดือน — เก่ากว่านั้นลบ (สถานะอ่านแล้ว/แจ้งเตือนไม่ใช่ข้อมูลธุรกิจ จึงไม่ audit)
+  const { count: pruned } = await db.notification.deleteMany({ where: { createdAt: { lt: retentionStart(now) } } });
+  return { today, candidates: drafts.length, created: count, pruned };
 }

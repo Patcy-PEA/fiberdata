@@ -48,6 +48,15 @@ export function formatDateTh(date: Date): string {
   }).format(date);
 }
 
+/** วันที่แจ้งเตือน: "วันนี้" / "เมื่อวาน" / วัน/เดือน/ปี พ.ศ. (ตามวันปฏิทินเวลาไทย) */
+export function formatNotifDateTh(date: Date, now: Date = new Date()): string {
+  const day = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(d);
+  const iso = day(date);
+  if (iso === day(now)) return "วันนี้";
+  if (iso === day(new Date(now.getTime() - 86_400_000))) return "เมื่อวาน";
+  return formatDmyBE(iso);
+}
+
 /** "วันศุกร์ที่ 6 พฤศจิกายน 2569" */
 export function formatFullDateTh(date: Date): string {
   const f = (o: Intl.DateTimeFormatOptions) =>

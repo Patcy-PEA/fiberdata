@@ -7,7 +7,7 @@ export const PORT_CELL: Record<PortState, string> = {
   CUSTOMER: "border-primary bg-primary text-white",
   PEA: "border-svc-wl bg-svc-wl text-white",
   OTHER: "border-brand-purple bg-brand-purple-tint text-primary",
-  RESERVED: "border-dashed border-brand-purple bg-surface text-primary",
+  RESERVED: "border-brand-purple bg-brand-purple-tint text-primary",
   FAULTY: "border-danger bg-danger text-white",
   FREE: "border-input bg-surface text-ink",
 };
@@ -16,7 +16,7 @@ export const PORT_DOT: Record<PortState, string> = {
   CUSTOMER: "bg-primary",
   PEA: "bg-svc-wl",
   OTHER: "bg-brand-purple",
-  RESERVED: "border border-dashed border-brand-purple bg-surface",
+  RESERVED: "bg-brand-purple",
   FAULTY: "bg-danger",
   FREE: "border border-ink-subtle/50 bg-surface",
 };

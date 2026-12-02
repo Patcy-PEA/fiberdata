@@ -118,7 +118,7 @@ export function RoutePorts({
     const p = byNo.get(n);
     if (!p) return "FREE";
     const s = portState(p); // ชำรุด / จอง (ตั้งจากแผง หรือการจอง reservationId ถือไว้ที่ยังไม่ผูกสัญญา)
-    if (s === "FAULTY" || s === "RESERVED") return s;
+    if (s === "FAULTY" || s === "RESERVED" || s === "PEA") return s;
     return p.routeId === routeId ? "CUSTOMER" : "OTHER";
   };
   // port ที่การจองถือไว้ของอุปกรณ์ที่เลือก (ชื่อหน่วยงานที่จอง) + ที่ผูกได้ = อุปกรณ์ที่ปลายเส้นทาง (server ตรวจซ้ำ)
@@ -129,6 +129,7 @@ export function RoutePorts({
     ["CUSTOMER", "เส้นทางนี้"],
     ["OTHER", "ผู้ใช้อื่น"],
     ["RESERVED", "จอง"],
+    ["PEA", "กฟภ. ใช้งาน"],
     ["FAULTY", "ชำรุด"],
     ["FREE", "ว่าง"],
   ] as const;

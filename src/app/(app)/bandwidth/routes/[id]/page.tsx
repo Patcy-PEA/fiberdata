@@ -177,7 +177,8 @@ async function RouteContent({ params }: { params: PageProps<"/bandwidth/routes/[
       />
       <ConfirmDelete
         action={deleteRoute.bind(null, r.id)}
-        title="ลบเส้นทางนี้?"
+        title={r.referenced ? "ซ่อนเส้นทางนี้?" : "ลบเส้นทางนี้?"}
+        confirmLabel={r.referenced ? "ยืนยันซ่อน" : "ยืนยันลบ"}
         description={
           r.referenced
             ? "เส้นทางนี้ยังมีสัญญา/port อ้างอิงอยู่ จึงจะถูกซ่อนจากรายการ (ไม่ได้ลบจริง) — หน้าสัญญาและ port เดิมยังแสดงชื่อเส้นทางได้ และเพิ่มเส้นทางเดิมอีกครั้งเพื่อนำกลับมาใช้"

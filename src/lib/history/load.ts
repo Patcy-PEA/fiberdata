@@ -76,7 +76,6 @@ export async function loadHistory(where: Prisma.AuditLogWhereInput, take: number
         eyebrow: "ประวัติการแก้ไข",
         title: t.title,
         subtitle: `${when} (${relative})`,
-        lead: t.sentence,
         diff: t.change,
         kv: [
           { k: "ผู้ทำรายการ", v: t.who },

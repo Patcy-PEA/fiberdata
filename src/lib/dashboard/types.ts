@@ -40,8 +40,6 @@ export type DetailPanel = {
   eyebrow: string;
   title: string;
   subtitle: string;
-  /** ประโยคสรุปใต้หัวแผง เช่น ใครทำอะไรที่ไหน */
-  lead?: string;
   big?: { label: string; value: string };
   chart?: { title: string; aria: string; tone: Tone; bars: { label: string; display: string; pct: number; active: boolean; /** กดแท่งแล้วเปิด panel นี้ */ panelKey?: string }[] };
   diff?: { before: string; after: string };

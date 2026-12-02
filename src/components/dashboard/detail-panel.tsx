@@ -119,9 +119,7 @@ export function DetailPanel({
             </div>
 
             <div className="flex flex-1 flex-col gap-[22px] overflow-y-auto px-6 pt-5 pb-7">
-              {panel.lead && (
-                <p className="rounded-xl bg-brand-purple-soft px-[18px] py-4 text-base leading-relaxed break-words">{panel.lead}</p>
-              )}
+
 
               {panel.big && (
                 <div className="rounded-xl bg-brand-purple-soft px-[18px] py-4">

@@ -204,13 +204,14 @@ export function describeAudit(a: AuditIn, names?: Map<string, string>, records?:
     const before = fieldValue(a.entity, a.field, a.oldValue, names);
     const after = fieldValue(a.entity, a.field, a.newValue, names);
     const target = recordName(a.entity, rec);
-    // core: "ของ core 7 เส้นทาง A – B" · อื่น ๆ: "ของเส้นทาง \"A – B\""
-    const of = !target ? "" : a.entity === "CoreAssignment" ? `ของ ${short(target, 60)} ` : `ของ${entityLabel} "${target}" `;
+    // ของอะไร: core → "core 7 เส้นทาง A – B" · อื่น ๆ → `เส้นทาง "A – B"` · ไม่รู้ชื่อ → ชื่อประเภท (ไม่ตัดชื่อด้วย …)
+    const of = !target ? entityLabel : a.entity === "CoreAssignment" ? ` ${target}` : `${entityLabel} "${target}"`;
     return {
       title: `แก้ไข${fieldLabel} · ${target || entityLabel}`,
       what: `${fieldLabel} · ${target || entityLabel}`,
       pageKey: pageKeyOf(page),
-      sentence: `${who} แก้ไข${fieldLabel}${of ? "" : " "}${of}${where} จาก "${short(before)}" เป็น "${short(after)}"`,
+      // อ่านเป็นประโยคเดียว: ใคร แก้ "ช่อง" ของอะไร จากอะไร เป็นอะไร ที่หน้าไหน ส่วนไหน
+      sentence: `${who} แก้ไข "${fieldLabel}" ของ${of} จาก "${short(before, 80)}" เป็น "${short(after, 80)}" ${where}`,
       action,
       who,
       page,

@@ -12,14 +12,17 @@ import { LineCoresPanel } from "@/components/fiber/line-cores";
 import { LossHistory } from "@/components/fiber/loss-history";
 import { SegmentFiles } from "@/components/fiber/segment-files";
 import { DetailSkeleton } from "@/components/fiber/skeleton";
+import { HistoryCard } from "@/components/history/history-list";
 import { OpenReservationsSection } from "@/components/reservations/reservation-card";
 import { PageHeader } from "@/components/shell/page-header";
 import { buttonVariants } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth";
+import { db } from "@/lib/db";
 import { formatKm } from "@/lib/fiber/compute";
 import { CABLE_LABEL } from "@/lib/fiber/labels";
 import { getSegment, type ContractUse, type SegmentDetail } from "@/lib/fiber/load";
 import { formatDateTimeBE } from "@/lib/format";
+import { loadHistory } from "@/lib/history/load";
 import { loadReservationOptions } from "@/lib/reservations/load";
 import { siteIdsByName } from "@/lib/sites/load";
 import { cn } from "@/lib/utils";
@@ -177,6 +180,9 @@ async function SegmentContent({ params }: { params: PageProps<"/fiber/[id]">["pa
   const [s, user, { customers }] = await Promise.all([getSegment(id), getCurrentUser(), loadReservationOptions()]);
   if (!s) notFound();
   const siteIds = await siteIdsByName([s.nodeA, s.nodeB]);
+  // AuditLog ไม่มีคอลัมน์บอกเส้นทาง → กรองด้วย id ของ core (รวมแถว "รอระบุ" ที่ยังไม่มีเลข) + ตัวเส้นทางเอง
+  const coreIds = (await db.coreAssignment.findMany({ where: { segmentId: s.id }, select: { id: true } })).map((c) => c.id);
+  const history = await loadHistory({ OR: [{ entity: "CoreAssignment", entityId: { in: coreIds } }, { entity: "FiberSegment", entityId: s.id }] }, 20);
   // REQUIREMENTS §2: กบท. แก้เส้นทาง + สถานะ core; กบข./กดส. บันทึกผล OTDR; ระบุเลข core ได้ทั้งสองหน่วย
   // เส้นทางที่ลบแล้ว (ซ่อนไว้เป็นประวัติของสัญญาเดิม) ดูได้อย่างเดียว
   const deleted = s.deletedAt !== null;
@@ -234,6 +240,7 @@ async function SegmentContent({ params }: { params: PageProps<"/fiber/[id]">["pa
           <div className="flex min-w-0 flex-col gap-5">
             <Contracts rows={s.contracts} />
             <SegmentInfo s={s} siteIds={siteIds} />
+            <HistoryCard items={history.map((e) => e.item)} preview={2} />
             {isKbt && (
               <DeleteSegment
                 action={deleteSegment.bind(null, s.id)}

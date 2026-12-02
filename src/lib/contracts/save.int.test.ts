@@ -130,6 +130,59 @@ describe.skipIf(!reachable)("สร้าง/แก้ไขสัญญา (DB)
     expect(await db.contractGuarantee.count()).toBe(before);
   });
 
+  it("แก้ไขฉบับ: ไฟล์ของหลักประกันผูกกับแถวใหม่ตามรหัสเดิมของแถว (ไม่ตามลำดับ), rollback", async () => {
+    const customer = await db.customer.findFirstOrThrow({ select: { id: true } });
+    const base = draftOf([line({ serviceType: "SITE", origin: "สฟฟ.ทดสอบ", quantity: "1" })]);
+    const h = hdr("บ.9992/2569", customer.id);
+    const g = (type: "CASH" | "E_LG", amount: string, validTo: string) => ({ type, amount, validFrom: "01/10/2569", validTo, note: "" });
+    const bytes = new TextEncoder().encode("%PDF-1.4\n% ตัวอย่างสำหรับทดสอบ\n");
+    const key = newFileKey("pdf");
+    await getStorage().put(key, bytes, "application/pdf");
+    const att = { key, fileName: "หลักประกันตัวอย่าง.pdf", mimeType: "application/pdf", sizeBytes: bytes.byteLength, kind: "GUARANTEE" as const, annexNo: null, title: null, guaranteeIndex: 0 };
+
+    let seen: Record<string, unknown> = {};
+    try {
+      await expect(
+        auditedTransaction(kbt, async (tx) => {
+          const created = await createContractTx(tx, h, rev({ ...base, guarantees: [g("CASH", "100000", "30/09/2570"), g("E_LG", "250000", "30/09/2572")] }), TODAY, [att]);
+          if (!("id" in created)) throw new Error(JSON.stringify(created));
+          const revId = (await tx.contractRevision.findFirstOrThrow({ where: { contractId: created.id, revisionNo: 0 }, select: { id: true } })).id;
+          const before = await tx.contractGuarantee.findMany({ where: { revisionId: revId }, orderBy: { amount: "asc" }, select: { id: true, type: true } });
+          const oldCashId = before.find((x) => x.type === "CASH")!.id;
+          const doc0 = await tx.document.findFirstOrThrow({ where: { revisionId: revId, kind: "GUARANTEE" }, select: { guaranteeId: true } });
+          // แก้ไข: สลับลำดับแถว (E_LG ขึ้นก่อน) แต่ส่งรหัสเดิมของแต่ละแถว
+          const edited = await editRevisionTx(
+            tx,
+            created.id,
+            0,
+            null,
+            rev({
+              ...base,
+              guarantees: [
+                { id: before.find((x) => x.type === "E_LG")!.id, ...g("E_LG", "250000", "30/09/2572") },
+                { id: oldCashId, ...g("CASH", "100000", "30/09/2570") },
+              ],
+            }),
+            TODAY,
+          );
+          const cash = await tx.contractGuarantee.findFirstOrThrow({ where: { revisionId: revId, type: "CASH" }, select: { id: true } });
+          const doc1 = await tx.document.findFirstOrThrow({ where: { revisionId: revId, kind: "GUARANTEE" }, select: { guaranteeId: true } });
+          seen = {
+            before: doc0.guaranteeId === oldCashId,
+            edited: "id" in edited,
+            newRowCreated: cash.id !== oldCashId,
+            linkedToNewCash: doc1.guaranteeId === cash.id,
+          };
+          throw new Rollback();
+        }),
+      ).rejects.toBeInstanceOf(Rollback);
+    } finally {
+      await getStorage().delete(key);
+    }
+
+    expect(seen).toEqual({ before: true, edited: true, newRowCreated: true, linkedToNewCash: true });
+  });
+
   const draftOf = (lines: LineDraft[]): RevisionDraft => ({
     revisionType: "ORIGINAL",
     signedDate: "01/10/2569",

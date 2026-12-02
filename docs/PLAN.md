@@ -117,7 +117,7 @@ branch `feat/reservations` (worktree `D:\Fiberdata-reservations`) — **ยั�
 | ออกแบบแถวประวัติใหม่ (ผู้กระทำซ้าย, 5W บรรทัดเดียว, diff แดง/เขียว, ไอคอน/สีตามหน้า, 50 รายการ) ในแผง "ประวัติทั้งหมด" + การ์ดหน้าแรก | done | branch `feat/history-shared` |
 | แยกโมดูลกลาง `lib/history/load.ts` (`loadHistory`) + `components/history/history-list.tsx` (`HistoryList`, `HistoryCard`, `Diff`) | done | ให้หน้าอื่นเรียกใช้ได้โดยไม่เขียนแถวเอง |
 | การ์ดประวัติในหน้ารายละเอียดเส้นทาง Fiber (เฉพาะ core + ข้อมูลเส้นทางนั้น) | todo | session หน้า Fiber optic; ใช้ `HistoryCard` |
-| การ์ดประวัติในหน้าเส้นทาง Bandwidth (เฉพาะ port + ข้อมูลเส้นทางนั้น) | done (branch `feat/bandwidth-route-history`, ยังไม่ merge) | ใช้ `loadHistory` + `HistoryCard` ผ่าน `loadRouteHistory` (`lib/bandwidth/history.ts`); ขอบเขต = port ที่อยู่บนเส้นทางตอนนี้ + port ที่เคยถูกล้างออกจากเส้นทางนี้ (หาจาก AuditLog แถวลบ `oldValue.routeId` — `removedPortIdsOfRoute`) + ตัวเส้นทางเอง (`BandwidthRoute`); อุปกรณ์/เส้นทางอื่นไม่ปน; การ์ดอยู่คอลัมน์ขวาใต้ "ข้อมูลเส้นทาง"; int test `history.int.test.ts` |
+| การ์ดประวัติในหน้าเส้นทาง Bandwidth (เฉพาะ port + ข้อมูลเส้นทางนั้น) | done (branch `feat/bandwidth-route-history`, ยังไม่ merge) | ใช้ `loadHistory` + `HistoryCard` ผ่าน `loadRouteHistory` (`lib/bandwidth/history.ts`); ขอบเขต = port ที่อยู่บนเส้นทางตอนนี้ + port ที่เคยถูกล้างออกจากเส้นทางนี้ (หาจาก AuditLog แถวลบ `oldValue.routeId` — `removedPortIdsOfRoute`) + ตัวเส้นทางเอง (`BandwidthRoute`); อุปกรณ์/เส้นทางอื่นไม่ปน; การ์ดอยู่คอลัมน์ขวาใต้ "ข้อมูลเส้นทาง" แสดง 2 รายการแรก + "ดูทั้งหมด" สูงสุด 20 รายการ; int test `history.int.test.ts` |
 | ปรับการ์ดประวัติหน้าสัญญา (`contracts/detail/audit-panel.tsx`) ให้เป็นแบบเดียวกัน | todo | ยังไม่ได้ตรวจว่าต้องแก้เท่าไร |
 
 ## ข้อควรรู้

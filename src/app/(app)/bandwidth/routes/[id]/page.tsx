@@ -222,7 +222,7 @@ async function RouteContent({ params }: { params: PageProps<"/bandwidth/routes/[
           <div className="flex min-w-0 flex-col gap-5">
             <Contracts rows={r.contracts} />
             <RouteInfo r={r} canEdit={canEdit} />
-            <HistoryCard items={history.map((e) => e.item)} />
+            <HistoryCard items={history.map((e) => e.item)} preview={2} />
           </div>
         </div>
         <p className="text-sm text-ink-muted">ขนาดและค่าบริการมาจากสัญญา — แก้ไขที่หน้าสัญญา (เปลี่ยนแปลงเป็นฉบับแก้ไขใหม่) หน้านี้จัดการข้อมูลเส้นทางและ port บนอุปกรณ์</p>

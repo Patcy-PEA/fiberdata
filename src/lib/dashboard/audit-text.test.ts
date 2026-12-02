@@ -35,7 +35,7 @@ describe("describeAudit — ประวัติเป็นประโยค 
   it("แก้สถานะ core → ป้ายไทย จาก/เป็น", () => {
     const t = describeAudit({ ...base, role: "TECH", actor: "tech1", entity: "CoreAssignment", field: "status", oldValue: "FREE", newValue: "RESERVED" });
     expect(t.title).toBe("แก้ไขสถานะ · สถานะ core");
-    expect(t.sentence).toBe('tech1 (กบข./กดส.) แก้ไขสถานะ ในหน้า Fiber optic ส่วนสถานะ core จาก "ว่าง" เป็น "จอง"');
+    expect(t.sentence).toBe('tech1 (กบข./กดส.) แก้ไข "สถานะ" ของสถานะ core จาก "ว่าง" เป็น "จอง" ในหน้า Fiber optic ส่วนสถานะ core');
     expect(t.change).toEqual({ before: "ว่าง", after: "จอง" });
   });
 
@@ -58,7 +58,7 @@ describe("แก้ช่องที่เดิมว่าง / ช่อง�
   it("ค่าเดิมว่างแต่มี field → นับเป็นแก้ไข ไม่ใช่เพิ่ม", () => {
     const t = describeAudit({ ...base, entity: "CoreAssignment", field: "statusReason", oldValue: null, newValue: "ซ่อมสาย" });
     expect(t.action).toBe("แก้ไข");
-    expect(t.sentence).toBe('demo-kbt (กบท.) แก้ไขเหตุผลของสถานะ ในหน้า Fiber optic ส่วนสถานะ core จาก "ไม่ระบุ" เป็น "ซ่อมสาย"');
+    expect(t.sentence).toBe('demo-kbt (กบท.) แก้ไข "เหตุผลของสถานะ" ของสถานะ core จาก "ไม่ระบุ" เป็น "ซ่อมสาย" ในหน้า Fiber optic ส่วนสถานะ core');
   });
   it("รหัสเขต/จังหวัด → ชื่อ", () => {
     const names = new Map([["r1", "กฟก.1 พระนครศรีอยุธยา"]]);
@@ -92,6 +92,22 @@ describe("ลบเส้นทางแบบเก็บประวัติ 
   it("แก้สถานะ core บอกเลข core และเส้นทาง", () => {
     const recs = new Map([["c1", { coreNumber: 7, nodeA: "A", nodeB: "B" }]]);
     const t = describeAudit({ ...base, entityId: "c1", entity: "CoreAssignment", field: "status", oldValue: "FREE", newValue: "IN_USE" }, undefined, recs);
-    expect(t.sentence).toBe('demo-kbt (กบท.) แก้ไขสถานะของ core 7 เส้นทาง A – B ในหน้า Fiber optic ส่วนสถานะ core จาก "ว่าง" เป็น "ใช้งาน"');
+    expect(t.sentence).toBe('demo-kbt (กบท.) แก้ไข "สถานะ" ของ core 7 เส้นทาง A – B จาก "ว่าง" เป็น "ใช้งาน" ในหน้า Fiber optic ส่วนสถานะ core');
+  });
+});
+
+describe("หน้าที่เกี่ยวข้อง + what (ใช้เลือกไอคอน/สี และบรรทัด 5W)", () => {
+  it("core → fiber, เอกสารแนบกับสัญญา → contracts, อุปกรณ์ Bandwidth → bandwidth", () => {
+    const core = describeAudit({ ...base, entity: "CoreAssignment", field: "status", oldValue: "FREE", newValue: "RESERVED" });
+    expect(core.pageKey).toBe("fiber");
+    expect(core.what).toBe("สถานะ · สถานะ core");
+    expect(core.title).toBe(`${core.action}${core.what}`);
+
+    const doc = describeAudit({ ...base, entity: "Document", field: null, oldValue: null, newValue: { title: "ยืนยัน", contractId: "c1" } });
+    expect(doc.pageKey).toBe("contracts");
+
+    const bw = describeAudit({ ...base, entity: "BandwidthDevice", field: null, oldValue: null, newValue: { name: "Router 1" } });
+    expect(bw.pageKey).toBe("bandwidth");
+    expect(bw.what).toBe('อุปกรณ์ Bandwidth "Router 1"');
   });
 });

@@ -1,6 +1,21 @@
 /** ข้อมูลที่ส่งจาก server → client ของหน้า Dashboard (serializable ทั้งหมด) */
 
-export type Tone = "navy" | "gold" | "site" | "duct" | "muted";
+export type Tone = "navy" | "gold" | "site" | "duct" | "muted" | "wl" | "opgw";
+
+/** แถวประวัติการแก้ไข: ใคร (ซ้าย) · ทำอะไร กับอะไร · ในหน้าไหน · เมื่อไหร่ · ค่าเดิม→ค่าใหม่ */
+export type HistoryItem = {
+  /** กดแล้วเปิด panel `hist:<id>` */
+  id: string;
+  actor: string;
+  unit: string;
+  action: "เพิ่ม" | "ลบ" | "กู้คืน" | "แก้ไข";
+  what: string;
+  page: string;
+  tone: Tone;
+  relative: string;
+  when: string;
+  diff?: { before: string; after: string };
+};
 
 export type DetailRow = {
   label: string;
@@ -25,21 +40,21 @@ export type DetailPanel = {
   eyebrow: string;
   title: string;
   subtitle: string;
-  /** ประโยคสรุปใต้หัวแผง เช่น ใครทำอะไรที่ไหน */
-  lead?: string;
   big?: { label: string; value: string };
   chart?: { title: string; aria: string; tone: Tone; bars: { label: string; display: string; pct: number; active: boolean; /** กดแท่งแล้วเปิด panel นี้ */ panelKey?: string }[] };
   diff?: { before: string; after: string };
   rowsTitle?: string;
   rows?: DetailRow[];
   emptyRowsText?: string;
+  /** รายการประวัติการแก้ไข (แสดงต่อจาก rows ใต้หัว rowsTitle) */
+  history?: HistoryItem[];
   /** กลุ่มแถวเพิ่มเติมต่อจาก rows */
   sections?: { title: string; rows: DetailRow[] }[];
   kv?: { k: string; v: string }[];
   note?: string;
 };
 
-export type IconKey = "coin" | "bars" | "cal" | "doc" | "org" | "edit" | "plus" | "trash" | "core" | "upload" | "shield";
+export type IconKey = "coin" | "bars" | "cal" | "doc" | "org" | "edit" | "plus" | "trash" | "core" | "upload" | "shield" | "users" | "wave" | "duct";
 
 export type Kpi = {
   id: string;

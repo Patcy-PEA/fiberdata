@@ -24,9 +24,28 @@ export type AuditIn = {
   role: string;
 };
 
+/** หน้าที่รายการประวัติเกี่ยวข้อง — ใช้เลือกไอคอน/สีของรายการ */
+export type PageKey = "customers" | "contracts" | "fiber" | "sites" | "bandwidth" | "ducts" | "reservations" | "documents" | "rates" | "system";
+
+const PAGE_KEY: Record<string, PageKey> = {
+  "หน้าคู่สัญญา": "customers",
+  "หน้าสัญญา": "contracts",
+  "หน้า Fiber optic": "fiber",
+  "หน้าสถานที่": "sites",
+  "หน้า Bandwidth": "bandwidth",
+  "หน้าท่อร้อยสาย": "ducts",
+  "หน้าการจอง": "reservations",
+  "หน้าต่างการจอง": "reservations",
+  "อัตราค่าบริการ": "rates",
+};
+export const pageKeyOf = (page: string): PageKey => PAGE_KEY[page] ?? (page.includes("เอกสาร") ? "documents" : "system");
+
 export type AuditText = {
-  /** สั้น ๆ สำหรับหัวรายการ เช่น `ลบเอกสาร "ยืนยัน"` */
+  /** สั้น ๆ สำหรับหัวรายการ เช่น `ลบเอกสาร "ยืนยัน"` = action + what */
   title: string;
+  /** อะไรถูกทำ (ไม่รวมคำกริยา) เช่น `สถานะ · core 6 เส้นทาง A – B`, `เอกสาร "ยืนยัน"` */
+  what: string;
+  pageKey: PageKey;
   /** ประโยคเต็ม เช่น `demo-kbt (กบท.) ลบเอกสาร "ยืนยัน" ในหน้า Fiber optic ส่วนเอกสารแนบ` */
   sentence: string;
   action: "เพิ่ม" | "ลบ" | "กู้คืน" | "แก้ไข";
@@ -62,6 +81,9 @@ const WHERE: Record<string, [string, string]> = {
   SubDuct: ["หน้าท่อร้อยสาย", "ท่อย่อย"],
   DuctBooking: ["หน้าท่อร้อยสาย", "การจองท่อ"],
   SiteEquipment: ["หน้าสถานที่", "อุปกรณ์ในสถานี"],
+  BandwidthDevice: ["หน้า Bandwidth", "อุปกรณ์"],
+  BandwidthPort: ["หน้า Bandwidth", "port"],
+  BandwidthRoute: ["หน้า Bandwidth", "เส้นทาง"],
   Site: ["หน้าสถานที่", "ข้อมูลสถานที่"],
   SiteAsset: ["หน้าสถานที่", "ทรัพย์สินและอุปกรณ์"],
   RateTable: ["อัตราค่าบริการ", "ตารางอัตรา"],
@@ -177,15 +199,19 @@ export function describeAudit(a: AuditIn, names?: Map<string, string>, records?:
 
   // แก้ไขทีละช่อง: "แก้ไขสถานะ ในหน้า Fiber optic ส่วนสถานะ core จาก ว่าง เป็น จอง"
   if (action === "แก้ไข" && a.field) {
-    const fieldLabel = FIELD_LABEL[a.field] ?? a.field;
+    // ไม่มีป้ายภาษาไทยของช่องนี้ → ไม่โชว์ชื่อฟิลด์ดิบ (เช่น reservationId) ให้ผู้ใช้เห็น
+    const fieldLabel = FIELD_LABEL[a.field] ?? "ข้อมูลอื่น";
     const before = fieldValue(a.entity, a.field, a.oldValue, names);
     const after = fieldValue(a.entity, a.field, a.newValue, names);
     const target = recordName(a.entity, rec);
-    // core: "ของ core 7 เส้นทาง A – B" · อื่น ๆ: "ของเส้นทาง \"A – B\""
-    const of = !target ? "" : a.entity === "CoreAssignment" ? `ของ ${short(target, 60)} ` : `ของ${entityLabel} "${target}" `;
+    // ของอะไร: core → "core 7 เส้นทาง A – B" · อื่น ๆ → `เส้นทาง "A – B"` · ไม่รู้ชื่อ → ชื่อประเภท (ไม่ตัดชื่อด้วย …)
+    const of = !target ? entityLabel : a.entity === "CoreAssignment" ? ` ${target}` : `${entityLabel} "${target}"`;
     return {
-      title: `แก้ไข${fieldLabel} · ${target ? short(target, 30) : entityLabel}`,
-      sentence: `${who} แก้ไข${fieldLabel}${of ? "" : " "}${of}${where} จาก "${short(before)}" เป็น "${short(after)}"`,
+      title: `แก้ไข${fieldLabel} · ${target || entityLabel}`,
+      what: `${fieldLabel} · ${target || entityLabel}`,
+      pageKey: pageKeyOf(page),
+      // อ่านเป็นประโยคเดียว: ใคร แก้ "ช่อง" ของอะไร จากอะไร เป็นอะไร ที่หน้าไหน ส่วนไหน
+      sentence: `${who} แก้ไข "${fieldLabel}" ของ${of} จาก "${short(before, 80)}" เป็น "${short(after, 80)}" ${where}`,
       action,
       who,
       page,
@@ -196,12 +222,13 @@ export function describeAudit(a: AuditIn, names?: Map<string, string>, records?:
   }
 
   const name = recordName(a.entity, rec);
-  // หัวเรื่องตัดสั้น · ประโยคแสดงชื่อเต็ม (ต้นทาง–ปลายทางครบ)
-  const named = name ? ` "${short(name, 60)}"` : "";
-  const fullName = name ? ` "${name}"` : "";
+  // ชื่อเต็มทั้งในหัวเรื่องและประโยค (ต้นทาง–ปลายทางครบ) — การ์ดรายการให้ตัดบรรทัดเอง ไม่ตัดด้วย …
+  const named = name ? ` "${name}"` : "";
   return {
     title: `${action}${entityLabel}${named}`,
-    sentence: `${who} ${action}${entityLabel}${fullName} ${where}`,
+    what: `${entityLabel}${named}`,
+    pageKey: pageKeyOf(page),
+    sentence: `${who} ${action}${entityLabel}${named} ${where}`,
     action,
     who,
     page,

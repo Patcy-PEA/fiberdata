@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fmtShortTh } from "@/lib/dashboard/format";
-import { formatDateTimeBE, formatDmyBE, formatRelativeTh } from "./format";
+import { formatDateTimeBE, formatDmyBE, formatNotifDateTh, formatRelativeTh } from "./format";
 
 describe("วันที่ไทย วัน/เดือน/ปี พ.ศ.", () => {
   it("formatDmyBE", () => {
@@ -12,6 +12,18 @@ describe("วันที่ไทย วัน/เดือน/ปี พ.ศ."
   });
   it("เกิน 7 วันแสดงเป็น วัน/เดือน/ปี", () => {
     expect(formatRelativeTh(new Date("2026-10-01T05:00:00Z"), new Date("2026-11-09T05:00:00Z"))).toBe("01/10/2569");
+  });
+});
+
+describe("formatNotifDateTh", () => {
+  const now = new Date("2026-12-02T05:00:00Z"); // 02/12/2569 12:00 เวลาไทย
+  it("วันนี้ / เมื่อวาน / วัน-เดือน-ปี พ.ศ. (ไม่ใช้ เมื่อวานซืน)", () => {
+    expect(formatNotifDateTh(new Date("2026-12-02T00:10:00Z"), now)).toBe("วันนี้");
+    expect(formatNotifDateTh(new Date("2026-12-01T10:00:00Z"), now)).toBe("เมื่อวาน");
+    expect(formatNotifDateTh(new Date("2026-11-30T10:00:00Z"), now)).toBe("30/11/2569");
+  });
+  it("ใช้วันปฏิทินเวลาไทย: 22:00 UTC ของวันก่อน = 05:00 วันนี้ของไทย", () => {
+    expect(formatNotifDateTh(new Date("2026-12-01T22:00:00Z"), now)).toBe("วันนี้");
   });
 });
 

@@ -1,4 +1,4 @@
-import { ChevronLeft, Pencil } from "lucide-react";
+import { ChevronLeft, Pencil, Trash2 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -7,7 +7,7 @@ import { Suspense } from "react";
 import { ContractStatusBadge, RegionBadge } from "@/components/customers/badges";
 import { CoreGrid } from "@/components/fiber/core-grid";
 import { CORE_DOT, CoreBar } from "@/components/fiber/core-tone";
-import { DeleteSegment } from "@/components/fiber/delete-segment";
+import { ConfirmDelete } from "@/components/customers/confirm-delete";
 import { LineCoresPanel } from "@/components/fiber/line-cores";
 import { LossHistory } from "@/components/fiber/loss-history";
 import { SegmentFiles } from "@/components/fiber/segment-files";
@@ -190,10 +190,32 @@ async function SegmentContent({ params }: { params: PageProps<"/fiber/[id]">["pa
   const isTech = user.role === "TECH" && !deleted;
   const route = `${s.nodeA} → ${s.nodeB}`;
 
+  // ลบ/ซ่อน: มีสัญญาหรือไฟล์/OTDR อ้างถึง → ซ่อนเป็นประวัติแทนการลบจริง (เหมือนหน้าเส้นทาง Bandwidth)
+  const keepsHistory = s.lineItemCount > 0 || s.files.length > 0 || s.otdr.length > 0;
+  const blockers = s.deleteBlockers.contracts.map((k) => k.contractNo);
   const actions = isKbt && (
-    <Link href={`/fiber/${s.id}/edit`} className={buttonVariants({ size: "lg" })}>
-      <Pencil aria-hidden="true" /> แก้ไข
-    </Link>
+    <>
+      <Link href={`/fiber/${s.id}/edit`} className={buttonVariants({ size: "lg" })}>
+        <Pencil aria-hidden="true" /> แก้ไข
+      </Link>
+      <ConfirmDelete
+        action={deleteSegment.bind(null, s.id)}
+        title="ลบเส้นทางนี้?"
+        description={
+          blockers.length || s.deleteBlockers.cores.length
+            ? `ยังใช้อยู่: ${[...blockers, ...(s.deleteBlockers.cores.length ? [`core ${s.deleteBlockers.cores.join(", ")} ที่ตั้งสถานะไว้`] : [])].join(", ")} — จัดการก่อนแล้วลบอีกครั้ง`
+            : keepsHistory
+              ? `${route} จะถูกซ่อนจากรายการ สัญญาเดิม ไฟล์แนบ และผล OTDR ยังเปิดดูได้เป็นประวัติ`
+              : `${route} จะถูกลบออกจากทะเบียนจริง — ประวัติการแก้ไขยังอยู่ใน audit log`
+        }
+        trigger={
+          <>
+            <Trash2 aria-hidden="true" /> {keepsHistory ? "ซ่อน" : "ลบ"}
+          </>
+        }
+        triggerClassName={buttonVariants({ variant: "outline", size: "lg" })}
+      />
+    </>
   );
   const description = [s.cableType ? CABLE_LABEL[s.cableType] : "ยังไม่ระบุชนิดสาย", `${s.totalCores} core`, s.region ? `${s.region.code} ${s.region.office}` : null].filter(Boolean).join(" · ");
 
@@ -236,14 +258,6 @@ async function SegmentContent({ params }: { params: PageProps<"/fiber/[id]">["pa
               actions={{ attach: attachSegmentFile.bind(null, s.id), update: updateSegmentFile.bind(null, s.id), remove: deleteSegmentFile.bind(null, s.id) }}
             />
             <LossHistory segmentId={s.id} route={route} otdr={s.otdr} loss={s.loss} totalCores={s.totalCores} canRecord={isTech || isKbt} />
-            {isKbt && (
-              <DeleteSegment
-                action={deleteSegment.bind(null, s.id)}
-                route={route}
-                blockers={s.deleteBlockers}
-                keepsHistory={s.lineItemCount > 0 || s.files.length > 0 || s.otdr.length > 0}
-              />
-            )}
           </div>
           <div className="flex min-w-0 flex-col gap-5">
             <Contracts rows={s.contracts} />

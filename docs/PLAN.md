@@ -116,7 +116,7 @@ branch `feat/reservations` (worktree `D:\Fiberdata-reservations`) — **ยั�
 |---|---|---|
 | ออกแบบแถวประวัติใหม่ (ผู้กระทำซ้าย, 5W บรรทัดเดียว, diff แดง/เขียว, ไอคอน/สีตามหน้า, 50 รายการ) ในแผง "ประวัติทั้งหมด" + การ์ดหน้าแรก | done | branch `feat/history-shared` |
 | แยกโมดูลกลาง `lib/history/load.ts` (`loadHistory`) + `components/history/history-list.tsx` (`HistoryList`, `HistoryCard`, `Diff`) | done | ให้หน้าอื่นเรียกใช้ได้โดยไม่เขียนแถวเอง |
-| การ์ดประวัติในหน้ารายละเอียดเส้นทาง Fiber (เฉพาะ core + ข้อมูลเส้นทางนั้น) | todo | session หน้า Fiber optic; ใช้ `HistoryCard` |
+| การ์ดประวัติในหน้ารายละเอียดเส้นทาง Fiber (เฉพาะ core + ข้อมูลเส้นทางนั้น) | done | branch `feat/fiber-route-history`; `HistoryCard` คอลัมน์ขวาใต้ "ข้อมูลเส้นทาง" |
 | การ์ดประวัติในหน้าเส้นทาง Bandwidth (เฉพาะ port + ข้อมูลเส้นทางนั้น) | todo | session หน้า Bandwidth; ใช้ `HistoryCard` |
 | ปรับการ์ดประวัติหน้าสัญญา (`contracts/detail/audit-panel.tsx`) ให้เป็นแบบเดียวกัน | todo | ยังไม่ได้ตรวจว่าต้องแก้เท่าไร |
 

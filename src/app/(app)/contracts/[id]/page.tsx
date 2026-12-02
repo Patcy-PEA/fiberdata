@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { AuditPanel } from "@/components/contracts/detail/audit-panel";
+import { HistoryCard } from "@/components/history/history-list";
 import { card, EmptyState, revisionLabel } from "@/components/contracts/detail/bits";
 import { ChangeSummary } from "@/components/contracts/detail/change-summary";
 import { ContractHeader } from "@/components/contracts/detail/contract-header";
@@ -24,6 +24,7 @@ import { loadCoreAssignTargets } from "@/lib/contracts/load-cores";
 import { GUARANTEE_TYPE_LABEL } from "@/lib/contracts/labels";
 import { getContract, type ContractDetail } from "@/lib/contracts/load-detail";
 import { db } from "@/lib/db";
+import { loadHistory } from "@/lib/history/load";
 import { deleteContract, deleteRevision } from "../actions";
 import { changeSummary, currentMonthlyTotal, groupServices, pickView, previousPhase } from "@/lib/contracts/view";
 import { cn } from "@/lib/utils";
@@ -169,20 +170,23 @@ async function ContractContent({ params, searchParams }: PageProps<"/contracts/[
         <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
           <div className="flex min-w-0 flex-col gap-5">
             <FileViewer key={revision?.id ?? "none"} docs={c.documents} contractId={c.id} selectedRevisionId={revision?.id ?? null} canEdit={canEdit} revisions={revisionRefs} />
-            <AuditPanel rows={c.history} />
             {canEdit && (
               <DeleteContract action={deleteContract.bind(null, c.id)} contractNo={c.contractNo} companyName={c.customer.companyName} revisionCount={c.revisions.length} fileCount={c.documents.length}>
                 <CancelContract contractId={c.id} contractNo={c.contractNo} cancelledFrom={cancelled ? c.cancelledFrom : null} cancelRef={c.cancelRef} />
               </DeleteContract>
             )}
           </div>
-          {services && services.groups.length > 0 ? (
-            <ServiceTables groups={services.groups} total={services.total} title={title} assign={assign} bwPorts={bwPorts} />
-          ) : (
-            <div className={cn(card, "min-w-0")}>
-              <EmptyState>ยังไม่มีรายการบริการในฉบับนี้</EmptyState>
-            </div>
-          )}
+          <div className="flex min-w-0 flex-col gap-5">
+            {services && services.groups.length > 0 ? (
+              <ServiceTables groups={services.groups} total={services.total} title={title} assign={assign} bwPorts={bwPorts} />
+            ) : (
+              <div className={cn(card, "min-w-0")}>
+                <EmptyState>ยังไม่มีรายการบริการในฉบับนี้</EmptyState>
+              </div>
+            )}
+            {/* shortcut: ดึงซ้ำด้วย id ของแถวที่โหลดมาแล้ว — ให้การ์ดเดียวกับหน้า Fiber/Bandwidth; ถ้าช้าให้รวมเข้า getContract */}
+            <HistoryCard items={(await loadHistory({ id: { in: c.history.map((h) => Number(h.id)) } }, 50)).map((e) => e.item)} />
+          </div>
         </div>
       </div>
     </>

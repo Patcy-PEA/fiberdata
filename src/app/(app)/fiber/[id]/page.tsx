@@ -236,11 +236,6 @@ async function SegmentContent({ params }: { params: PageProps<"/fiber/[id]">["pa
               actions={{ attach: attachSegmentFile.bind(null, s.id), update: updateSegmentFile.bind(null, s.id), remove: deleteSegmentFile.bind(null, s.id) }}
             />
             <LossHistory segmentId={s.id} route={route} otdr={s.otdr} loss={s.loss} totalCores={s.totalCores} canRecord={isTech || isKbt} />
-          </div>
-          <div className="flex min-w-0 flex-col gap-5">
-            <Contracts rows={s.contracts} />
-            <SegmentInfo s={s} siteIds={siteIds} />
-            <HistoryCard items={history.map((e) => e.item)} preview={2} />
             {isKbt && (
               <DeleteSegment
                 action={deleteSegment.bind(null, s.id)}
@@ -249,6 +244,11 @@ async function SegmentContent({ params }: { params: PageProps<"/fiber/[id]">["pa
                 keepsHistory={s.lineItemCount > 0 || s.files.length > 0 || s.otdr.length > 0}
               />
             )}
+          </div>
+          <div className="flex min-w-0 flex-col gap-5">
+            <Contracts rows={s.contracts} />
+            <SegmentInfo s={s} siteIds={siteIds} />
+            <HistoryCard items={history.map((e) => e.item)} preview={2} />
           </div>
         </div>
       </div>

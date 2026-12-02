@@ -7,6 +7,8 @@ export const TONE_BG: Record<Tone, string> = {
   site: "bg-svc-site",
   duct: "bg-svc-duct",
   muted: "bg-ink-subtle",
+  wl: "bg-svc-wl",
+  opgw: "bg-svc-opgw",
 };
 
 export const TONE_CHIP: Record<Tone, string> = {
@@ -15,6 +17,8 @@ export const TONE_CHIP: Record<Tone, string> = {
   site: "bg-svc-site/15 text-svc-site",
   duct: "bg-svc-duct/25 text-primary",
   muted: "bg-divider text-ink-muted",
+  wl: "bg-svc-wl/15 text-svc-wl",
+  opgw: "bg-svc-opgw/15 text-svc-opgw",
 };
 
 /** สีประจำ 12 เขต (index 1–12 = Region.sortOrder) — เขียนเต็มเพื่อให้ Tailwind สแกนเจอ */
@@ -36,4 +40,7 @@ export const ICONS: Record<IconKey, string> = {
   core: "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 8h.01M15.5 10.5h.01M14 15h.01M10 15h.01M8.5 10.5h.01",
   upload: "M12 15V4M7.5 8.5 12 4l4.5 4.5M5 15v4h14v-4",
   shield: "M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z",
+  users: "M9 11a3 3 0 1 0 0-6a3 3 0 1 0 0 6M3.5 19c0-3 2.5-5 5.5-5s5.5 2 5.5 5M16 6.5a2.5 2.5 0 0 1 0 5M17 14c2.2.4 3.5 2 3.5 4",
+  wave: "M3 12h3l2-6 4 12 2-6h7",
+  duct: "M3 9h18v6H3zM8 9v6M16 9v6",
 };

@@ -1,7 +1,7 @@
 import "server-only";
 import { db } from "@/lib/db";
 import { formatBaht, fromDbDate, Money, monthsBetween, sum, type YearMonth } from "@/lib/billing";
-import { formatDateTimeBE, formatDmyBE, formatFullDateTh, formatRelativeTh } from "@/lib/format";
+import { formatDmyBE, formatFullDateTh } from "@/lib/format";
 import {
   aggregateRevenue,
   contractRevenueByMonth,
@@ -25,15 +25,17 @@ import {
   monthLabel,
   MONTHS_TH,
   pct,
-  ROLE_UNIT,
   toBE,
   toCE,
   ymOf,
 } from "./format";
-import { describeAudit, type Rec } from "./audit-text";
-import type { DashboardView, DetailPanel, DetailRow, IconKey, Tone } from "./types";
+import { loadHistory } from "@/lib/history/load";
+import type { DashboardView, DetailPanel, DetailRow, Tone } from "./types";
 
 const GROUP_TONE: Record<ServiceGroup, Tone> = { fiber: "navy", bw: "gold", site: "site", duct: "duct" };
+
+/** ประวัติที่ดึงมาทั้งหมด (แสดงเต็มในแผง "ประวัติทั้งหมด"; การ์ดหน้าแรกแสดงแค่บางส่วน) */
+const HISTORY_LIMIT = 50;
 
 export type Period = "month" | "range" | "year";
 
@@ -50,7 +52,7 @@ export type DashboardQuery = {
 export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): Promise<DashboardView> {
   const todayIso = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(now); // YYYY-MM-DD
 
-  const [regions, contractsRaw, segmentsRaw, coreCounts, audits] = await Promise.all([
+  const [regions, contractsRaw, segmentsRaw, coreCounts] = await Promise.all([
     db.region.findMany({
       orderBy: { sortOrder: "asc" },
       include: {
@@ -74,7 +76,6 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
     }),
     db.fiberSegment.findMany({ where: { deletedAt: null }, select: { id: true, totalCores: true, region: { select: { code: true } } } }),
     db.coreAssignment.groupBy({ by: ["segmentId", "status"], _count: { _all: true } }),
-    db.auditLog.findMany({ orderBy: { at: "desc" }, take: 30 }),
   ]);
 
   // ───── สัญญา → ContractIn ─────
@@ -455,65 +456,15 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
   };
 
   // ───── ประวัติ (AuditLog) ─────
-  // แสดงเป็นประโยค: ใคร ทำอะไร กับอะไร ที่หน้าไหน ส่วนไหน + วันที่เวลาเต็ม (ไม่แสดงข้อมูลดิบ)
-  const auditNames = new Map<string, string>([
-    ...regions.map((r) => [r.id, `${r.code} ${r.office}`] as [string, string]),
-    ...regions.flatMap((r) => r.provinces.map((p) => [p.id, p.name] as [string, string])),
-  ]);
-  // ข้อมูลปัจจุบันของรายการที่บันทึกมีแค่ช่องเดียว (เช่น ลบเส้นทาง = deletedAt) → ใช้บอกชื่อเส้นทาง/core/บริษัท/สัญญา
-  const idsOf = (entity: string) => [...new Set(audits.filter((a) => a.entity === entity).map((a) => a.entityId))];
-  const [segRecs, coreRecs, custRecs, contractRecs] = await Promise.all([
-    db.fiberSegment.findMany({ where: { id: { in: idsOf("FiberSegment") } }, select: { id: true, nodeA: true, nodeB: true, totalCores: true } }),
-    db.coreAssignment.findMany({
-      where: { id: { in: idsOf("CoreAssignment") } },
-      select: { id: true, coreNumber: true, segment: { select: { nodeA: true, nodeB: true } } },
-    }),
-    db.customer.findMany({ where: { id: { in: idsOf("Customer") } }, select: { id: true, companyName: true } }),
-    db.contract.findMany({ where: { id: { in: idsOf("Contract") } }, select: { id: true, contractNo: true } }),
-  ]);
-  const auditRecords = new Map<string, Rec>([
-    ...segRecs.map((r) => [r.id, r] as [string, Rec]),
-    ...coreRecs.map((r) => [r.id, { coreNumber: r.coreNumber, nodeA: r.segment.nodeA, nodeB: r.segment.nodeB }] as [string, Rec]),
-    ...custRecs.map((r) => [r.id, r] as [string, Rec]),
-    ...contractRecs.map((r) => [r.id, r] as [string, Rec]),
-  ]);
-  const hist = audits.map((a) => {
-    const t = describeAudit(a, auditNames, auditRecords);
-    const icon: IconKey = t.action === "เพิ่ม" ? "plus" : t.action === "ลบ" ? "trash" : a.entity === "CoreAssignment" ? "core" : "edit";
-    const unit = ROLE_UNIT[a.role] ?? a.role;
-    const relative = formatRelativeTh(a.at, now);
-    const when = `${formatDateTimeBE(a.at)} น.`;
-    return {
-      id: String(a.id),
-      title: t.title,
-      meta: `${unit} · ${relative}`,
-      icon,
-      tone: (a.entity === "RateTable" || a.entity === "Document" ? "gold" : "navy") as Tone,
-      panel: {
-        eyebrow: "ประวัติการแก้ไข",
-        title: t.title,
-        subtitle: `${when} (${relative})`,
-        lead: t.sentence,
-        diff: t.change,
-        kv: [
-          { k: "ผู้ทำรายการ", v: t.who },
-          { k: "วันที่และเวลา", v: when },
-          { k: "หน้า", v: t.page },
-          { k: "ส่วน", v: t.section },
-          ...t.details,
-          ...(a.reason ? [{ k: "เหตุผล", v: a.reason }] : []),
-        ],
-      } satisfies DetailPanel,
-      row: { label: t.title, value: unit, label2: t.sentence, sub: `${when} · ${relative}` },
-    };
-  });
-  for (const h of hist) panels[`hist:${h.id}`] = h.panel;
+  // แปลงเป็นข้อความภาษาไทยในโมดูลกลาง `lib/history` (ใช้ร่วมกับหน้าเส้นทาง Fiber / Bandwidth)
+  const hist = await loadHistory({}, HISTORY_LIMIT, now);
+  for (const h of hist) panels[`hist:${h.item.id}`] = h.panel;
   panels.histAll = {
     eyebrow: "ประวัติการแก้ไข",
     title: "ประวัติทั้งหมด",
-    subtitle: `บันทึกการเปลี่ยนแปลงล่าสุด ${hist.length} รายการ`,
+    subtitle: `บันทึกการเปลี่ยนแปลงล่าสุด ${hist.length} รายการ · กดแถวเพื่อดูรายละเอียด`,
     rowsTitle: "ล่าสุด",
-    rows: hist.map((h) => h.row),
+    history: hist.map((h) => h.item),
     emptyRowsText: "ยังไม่มีประวัติการแก้ไข",
   };
 
@@ -635,7 +586,7 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
       pending: fmtInt(coreAll.pending),
       free: fmtInt(coreAll.free),
     },
-    history: hist.slice(0, 4).map(({ id, title, meta, icon, tone }) => ({ id, title, meta, icon, tone })),
+    history: hist.slice(0, 4).map((h) => ({ id: h.item.id, ...h.card })),
     panels,
     warnings,
   };

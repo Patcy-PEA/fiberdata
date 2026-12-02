@@ -1,10 +1,11 @@
 "use client";
 
-import { ArrowRight, ChevronDown, X } from "lucide-react";
+import { ChevronDown, X } from "lucide-react";
 import { useId, useState } from "react";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import type { DetailPanel as Panel, DetailRow } from "@/lib/dashboard/types";
 import { cn } from "@/lib/utils";
+import { Diff, HistoryList } from "@/components/history/history-list";
 import { regionBg, TONE_BG } from "./tone";
 
 function RowBody({ r }: { r: DetailRow }) {
@@ -198,24 +199,16 @@ export function DetailPanel({
               {panel.diff && (
                 <div>
                   <h3 className="mb-2.5 text-sm font-semibold">การเปลี่ยนแปลง</h3>
-                  <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2.5">
-                    <div className="rounded-control bg-divider px-3.5 py-3">
-                      <p className="mb-0.5 text-xs text-ink-muted">ค่าเดิม</p>
-                      <p className="text-base font-medium break-words text-ink-muted line-through">{panel.diff.before}</p>
-                    </div>
-                    <ArrowRight className="size-[18px] text-brand-purple" aria-label="เปลี่ยนเป็น" />
-                    <div className="rounded-control bg-brand-purple-tint px-3.5 py-3">
-                      <p className="mb-0.5 text-xs text-ink-muted">ค่าใหม่</p>
-                      <p className="text-base font-semibold break-words text-primary">{panel.diff.after}</p>
-                    </div>
-                  </div>
+                  <Diff large before={panel.diff.before} after={panel.diff.after} />
                 </div>
               )}
 
               {panel.rowsTitle && (
                 <div>
                   <h3 className="mb-1.5 text-sm font-semibold">{panel.rowsTitle}</h3>
-                  {panel.rows && panel.rows.length > 0 ? (
+                  {panel.history && panel.history.length > 0 ? (
+                    <HistoryList items={panel.history} onOpen={onNavigate} />
+                  ) : panel.rows && panel.rows.length > 0 ? (
                     <RowList rows={panel.rows} />
                   ) : (
                     <p className="py-3 text-sm text-ink-muted">{panel.emptyRowsText ?? "ไม่มีข้อมูล"}</p>

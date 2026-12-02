@@ -54,9 +54,13 @@ export const ENTITY_LABEL: Record<string, string> = {
   RateTable: "อัตราค่าบริการ",
   Document: "เอกสาร",
   Reservation: "การจอง",
+  BandwidthDevice: "อุปกรณ์ Bandwidth",
+  BandwidthPort: "port ของอุปกรณ์",
+  BandwidthRoute: "เส้นทาง Bandwidth",
 };
 
 export const FIELD_LABEL: Record<string, string> = {
+  reservationId: "การจองที่ผูกอยู่",
   status: "สถานะ",
   coreNumber: "หมายเลข core",
   rate: "อัตรา",

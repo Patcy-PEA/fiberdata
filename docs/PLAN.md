@@ -111,6 +111,15 @@ branch `feat/reservations` (worktree `D:\Fiberdata-reservations`) — **ยั�
 | เขียนขั้นตอนตั้งเครื่องใหม่ใน README (clone → .env → migrate deploy → db:seed → dev) | done | README ส่วน "ตั้งระบบบนเครื่องใหม่" |
 | ย้ายข้อมูลที่ผู้ใช้กรอกแล้ว (Bandwidth, ทรัพย์สิน, ไฟล์แนบ) ไปเครื่องอื่น | todo | ยังไม่มีสคริปต์ — ปัจจุบันใช้ `pg_dump`/`pg_restore` + คัดลอก `storage/` (ระบุใน README) |
 
+## F. ประวัติการแก้ไข (AuditLog → ภาษาไทย)
+| ขั้น | สถานะ | หมายเหตุ |
+|---|---|---|
+| ออกแบบแถวประวัติใหม่ (ผู้กระทำซ้าย, 5W บรรทัดเดียว, diff แดง/เขียว, ไอคอน/สีตามหน้า, 50 รายการ) ในแผง "ประวัติทั้งหมด" + การ์ดหน้าแรก | done | branch `feat/history-shared` |
+| แยกโมดูลกลาง `lib/history/load.ts` (`loadHistory`) + `components/history/history-list.tsx` (`HistoryList`, `HistoryCard`, `Diff`) | done | ให้หน้าอื่นเรียกใช้ได้โดยไม่เขียนแถวเอง |
+| การ์ดประวัติในหน้ารายละเอียดเส้นทาง Fiber (เฉพาะ core + ข้อมูลเส้นทางนั้น) | todo | session หน้า Fiber optic; ใช้ `HistoryCard` |
+| การ์ดประวัติในหน้าเส้นทาง Bandwidth (เฉพาะ port + ข้อมูลเส้นทางนั้น) | todo | session หน้า Bandwidth; ใช้ `HistoryCard` |
+| ปรับการ์ดประวัติหน้าสัญญา (`contracts/detail/audit-panel.tsx`) ให้เป็นแบบเดียวกัน | todo | ยังไม่ได้ตรวจว่าต้องแก้เท่าไร |
+
 ## ข้อควรรู้
 - ฟอร์มแผงข้าง (`panelBody` ใน `components/fiber/side-panel.tsx`) ใช้ `*:shrink-0` — ช่องข้างในห้ามหดในกล่องเลื่อน ไม่งั้นข้อความยาวล้นทับช่องถัดไป (แก้ 2026-11-23, branch `fix/form-panel-shrink`)
 - dev server :3000 ต้อง restart หลัง migrate/generate; ตรวจในเบราว์เซอร์ด้วย prod build `fiberdata-prod` (:3005)

@@ -95,3 +95,19 @@ describe("ลบเส้นทางแบบเก็บประวัติ 
     expect(t.sentence).toBe('demo-kbt (กบท.) แก้ไขสถานะของ core 7 เส้นทาง A – B ในหน้า Fiber optic ส่วนสถานะ core จาก "ว่าง" เป็น "ใช้งาน"');
   });
 });
+
+describe("หน้าที่เกี่ยวข้อง + what (ใช้เลือกไอคอน/สี และบรรทัด 5W)", () => {
+  it("core → fiber, เอกสารแนบกับสัญญา → contracts, อุปกรณ์ Bandwidth → bandwidth", () => {
+    const core = describeAudit({ ...base, entity: "CoreAssignment", field: "status", oldValue: "FREE", newValue: "RESERVED" });
+    expect(core.pageKey).toBe("fiber");
+    expect(core.what).toBe("สถานะ · สถานะ core");
+    expect(core.title).toBe(`${core.action}${core.what}`);
+
+    const doc = describeAudit({ ...base, entity: "Document", field: null, oldValue: null, newValue: { title: "ยืนยัน", contractId: "c1" } });
+    expect(doc.pageKey).toBe("contracts");
+
+    const bw = describeAudit({ ...base, entity: "BandwidthDevice", field: null, oldValue: null, newValue: { name: "Router 1" } });
+    expect(bw.pageKey).toBe("bandwidth");
+    expect(bw.what).toBe('อุปกรณ์ Bandwidth "Router 1"');
+  });
+});

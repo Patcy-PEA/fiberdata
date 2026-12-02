@@ -182,7 +182,16 @@ async function SegmentContent({ params }: { params: PageProps<"/fiber/[id]">["pa
   const siteIds = await siteIdsByName([s.nodeA, s.nodeB]);
   // AuditLog ไม่มีคอลัมน์บอกเส้นทาง → กรองด้วย id ของ core (รวมแถว "รอระบุ" ที่ยังไม่มีเลข) + ตัวเส้นทางเอง
   const coreIds = (await db.coreAssignment.findMany({ where: { segmentId: s.id }, select: { id: true } })).map((c) => c.id);
-  const history = await loadHistory({ OR: [{ entity: "CoreAssignment", entityId: { in: coreIds } }, { entity: "FiberSegment", entityId: s.id }] }, 20);
+  // ซ่อนแถว "เหตุผลของสถานะ" — ทุกครั้งที่เปลี่ยนสถานะจะมีแถวนี้ซ้อนอีกแถว (เหตุผลยังอยู่ใน audit log)
+  const history = await loadHistory(
+    {
+      AND: [
+        { OR: [{ entity: "CoreAssignment", entityId: { in: coreIds } }, { entity: "FiberSegment", entityId: s.id }] },
+        { OR: [{ field: null }, { field: { not: "statusReason" } }] },
+      ],
+    },
+    20,
+  );
   // REQUIREMENTS §2: กบท. แก้เส้นทาง + สถานะ core; กบข./กดส. บันทึกผล OTDR; ระบุเลข core ได้ทั้งสองหน่วย
   // เส้นทางที่ลบแล้ว (ซ่อนไว้เป็นประวัติของสัญญาเดิม) ดูได้อย่างเดียว
   const deleted = s.deletedAt !== null;

@@ -11,9 +11,11 @@ import { RoutePorts } from "@/components/bandwidth/route-ports";
 import { ContractStatusBadge, RegionBadge } from "@/components/customers/badges";
 import { ConfirmDelete } from "@/components/customers/confirm-delete";
 import { DetailSkeleton } from "@/components/fiber/skeleton";
+import { HistoryCard } from "@/components/history/history-list";
 import { PageHeader } from "@/components/shell/page-header";
 import { buttonVariants } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth";
+import { loadRouteHistory } from "@/lib/bandwidth/history";
 import { loadDeviceFormOptions, loadPortOptions } from "@/lib/bandwidth/load";
 import { getRoute, loadAssignDevices, loadRouteFormOptions, type RouteContract, type RouteDetail } from "@/lib/bandwidth/load-routes";
 import { loadOpenReservedPorts } from "@/lib/reservations/load";
@@ -146,12 +148,16 @@ async function RouteContent({ params }: { params: PageProps<"/bandwidth/routes/[
   if (!r) notFound();
   // สิทธิ์ (ผู้ใช้ยืนยัน): กบท. และ กบข./กดส. แก้ไขได้ ผู้บริหารดูอย่างเดียว; เส้นทางที่ซ่อนไว้ดูอย่างเดียวเสมอ
   const canEdit = (user.role === "KBT" || user.role === "TECH") && !r.hidden;
-  const [devices, deviceOptions, routeOptions, reserved, portOptions] = await Promise.all([
+  const [devices, deviceOptions, routeOptions, reserved, portOptions, history] = await Promise.all([
     loadAssignDevices(),
     canEdit ? loadDeviceFormOptions() : null,
     canEdit ? loadRouteFormOptions() : null,
     loadOpenReservedPorts(),
     canEdit ? loadPortOptions() : null,
+    loadRouteHistory(
+      r.id,
+      r.ports.map((p) => p.id),
+    ),
   ]);
   const title = r.destination ? `${r.origin} → ${r.destination}` : `${r.origin} (จุดเดียว)`;
   const description = ["เส้นทาง Bandwidth", r.region ? `${r.region.code} ${r.region.office}` : null, r.province].filter(Boolean).join(" · ");
@@ -216,6 +222,7 @@ async function RouteContent({ params }: { params: PageProps<"/bandwidth/routes/[
           <div className="flex min-w-0 flex-col gap-5">
             <Contracts rows={r.contracts} />
             <RouteInfo r={r} canEdit={canEdit} />
+            <HistoryCard items={history.map((e) => e.item)} />
           </div>
         </div>
         <p className="text-sm text-ink-muted">ขนาดและค่าบริการมาจากสัญญา — แก้ไขที่หน้าสัญญา (เปลี่ยนแปลงเป็นฉบับแก้ไขใหม่) หน้านี้จัดการข้อมูลเส้นทางและ port บนอุปกรณ์</p>

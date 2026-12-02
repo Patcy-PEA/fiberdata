@@ -45,7 +45,7 @@ export async function loadHistory(where: Prisma.AuditLogWhereInput, take: number
   ]);
   // ข้อมูลปัจจุบันของรายการที่บันทึกมีแค่ช่องเดียว (เช่น ลบเส้นทาง = deletedAt) → ใช้บอกชื่อเส้นทาง/core/บริษัท/สัญญา
   const idsOf = (entity: string) => [...new Set(audits.filter((a) => a.entity === entity).map((a) => a.entityId))];
-  const [segRecs, coreRecs, custRecs, contractRecs] = await Promise.all([
+  const [segRecs, coreRecs, custRecs, contractRecs, portRecs] = await Promise.all([
     db.fiberSegment.findMany({ where: { id: { in: idsOf("FiberSegment") } }, select: { id: true, nodeA: true, nodeB: true, totalCores: true } }),
     db.coreAssignment.findMany({
       where: { id: { in: idsOf("CoreAssignment") } },
@@ -53,12 +53,14 @@ export async function loadHistory(where: Prisma.AuditLogWhereInput, take: number
     }),
     db.customer.findMany({ where: { id: { in: idsOf("Customer") } }, select: { id: true, companyName: true } }),
     db.contract.findMany({ where: { id: { in: idsOf("Contract") } }, select: { id: true, contractNo: true } }),
+    db.bandwidthPort.findMany({ where: { id: { in: idsOf("BandwidthPort") } }, select: { id: true, portNo: true, device: { select: { name: true } } } }),
   ]);
   const records = new Map<string, Rec>([
     ...segRecs.map((r) => [r.id, r] as [string, Rec]),
     ...coreRecs.map((r) => [r.id, { coreNumber: r.coreNumber, nodeA: r.segment.nodeA, nodeB: r.segment.nodeB }] as [string, Rec]),
     ...custRecs.map((r) => [r.id, r] as [string, Rec]),
     ...contractRecs.map((r) => [r.id, r] as [string, Rec]),
+    ...portRecs.map((r) => [r.id, { portNo: r.portNo, deviceName: r.device.name }] as [string, Rec]),
   ]);
 
   return audits.map((a): HistoryEntry => {

@@ -110,6 +110,7 @@ const STATUS_LABEL: Record<string, Record<string, string>> = {
   Contract: { ACTIVE: "ใช้งาน", CANCELLED: "ยกเลิก", EXPIRED: "หมดอายุ" },
   Customer: { ACTIVE: "ใช้งาน", INACTIVE: "ไม่ใช้งาน" },
   SubDuct: { FREE: "ว่าง", RESERVED: "จอง", IN_USE: "ใช้งาน" },
+  BandwidthPort: { IN_USE: "ใช้งาน", RESERVED: "จอง", FAULTY: "ชำรุด" },
 };
 
 const short = (s: string, n = 40) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
@@ -120,6 +121,7 @@ export function recordName(entity: string, r: Rec | null): string | null {
   if (entity === "FiberSegment" && r.nodeA && r.nodeB) return `${r.nodeA} – ${r.nodeB}`;
   if (entity === "CoreAssignment" && r.coreNumber != null)
     return `core ${r.coreNumber}${r.nodeA && r.nodeB ? ` เส้นทาง ${r.nodeA} – ${r.nodeB}` : ""}`;
+  if (entity === "BandwidthPort" && r.portNo != null) return `port ${r.portNo}${typeof r.deviceName === "string" && r.deviceName ? ` อุปกรณ์ ${r.deviceName}` : ""}`;
   if (entity === "ContractRevision" && r.revisionNo != null) return `ครั้งที่ ${r.revisionNo}`;
   if (entity === "RevisionPhase" && r.phaseNo != null) return `ระยะที่ ${r.phaseNo}`;
   if (entity === "ServiceLineItem" && typeof r.serviceType === "string") return SERVICE_TYPE_LABEL[r.serviceType as keyof typeof SERVICE_TYPE_LABEL] ?? r.serviceType;
@@ -196,6 +198,29 @@ export function describeAudit(a: AuditIn, names?: Map<string, string>, records?:
   const [page, section] =
     a.entity === "Document" ? [documentPage(rec), "เอกสารแนบ"] : (WHERE[a.entity] ?? ["ระบบ", entityLabel]);
   const where = `ใน${page}${section ? ` ส่วน${section}` : ""}`;
+
+  // port ของ Bandwidth มีแถวเฉพาะตอนไม่ว่าง → เพิ่ม/ลบแถว = สถานะ ว่าง ↔ จอง/ใช้งาน/ชำรุด (แสดงเป็นแก้ไขสถานะเหมือน core)
+  if (a.entity === "BandwidthPort" && !a.field && !softDelete && (isRec(a.newValue) || isRec(a.oldValue))) {
+    const row = (isRec(a.newValue) ? a.newValue : a.oldValue) as Rec;
+    const created = isRec(a.newValue);
+    const free = "ว่าง";
+    const status = fieldValue("BandwidthPort", "status", row.status);
+    const target = recordName("BandwidthPort", rec) ?? `port ${row.portNo ?? ""}`.trim();
+    const before = created ? free : status;
+    const after = created ? status : free;
+    return {
+      title: `แก้ไขสถานะ · ${target}`,
+      what: `สถานะ · ${target}`,
+      pageKey: pageKeyOf(page),
+      sentence: `${who} แก้ไข "สถานะ" ของ ${target} จาก "${before}" เป็น "${after}" ${where}`,
+      action: "แก้ไข",
+      who,
+      page,
+      section,
+      change: { before, after },
+      details: [],
+    };
+  }
 
   // แก้ไขทีละช่อง: "แก้ไขสถานะ ในหน้า Fiber optic ส่วนสถานะ core จาก ว่าง เป็น จอง"
   if (action === "แก้ไข" && a.field) {

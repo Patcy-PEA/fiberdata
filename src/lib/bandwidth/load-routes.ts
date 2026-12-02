@@ -132,6 +132,8 @@ export type RouteContract = {
 };
 
 export type RoutePort = {
+  /** id ของแถว BandwidthPort — ใช้กรองประวัติ (AuditLog.entityId) */
+  id: string;
   deviceId: string;
   deviceName: string;
   siteName: string;
@@ -189,6 +191,7 @@ export async function getRoute(id: string, client: DB | TX = db): Promise<RouteD
       ports: {
         orderBy: [{ device: { site: { name: "asc" } } }, { device: { name: "asc" } }, { portNo: "asc" }],
         select: {
+          id: true,
           portNo: true,
           status: true,
           ownerType: true,
@@ -265,6 +268,7 @@ export async function getRoute(id: string, client: DB | TX = db): Promise<RouteD
   for (const c of used) c.sharedWith = [...new Set(used.filter((o) => o.customerId !== c.customerId).map((o) => o.companyName))].sort(byThai);
 
   const ports: RoutePort[] = r.ports.map((p) => ({
+    id: p.id,
     deviceId: p.device.id,
     deviceName: p.device.name,
     siteName: p.device.site.name,
@@ -373,3 +377,16 @@ export async function loadAssignDevices() {
     .sort((a, b) => byThai(a.siteName, b.siteName) || byThai(a.name, b.name));
 }
 export type AssignDevice = Awaited<ReturnType<typeof loadAssignDevices>>[number];
+
+/**
+ * id ของ port ที่เคยถูก "ล้าง/ลบ" ออกจากเส้นทางนี้ — AuditLog ไม่มีคอลัมน์เส้นทาง แต่แถวที่ถูกลบถูกบันทึกทั้งแถวเป็น oldValue (มี routeId)
+ * port ที่ยังอยู่รู้ routeId จากตารางอยู่แล้ว จึงไม่ต้องหาจาก audit; แถวที่ลบแล้วผูกเส้นทางอื่นไม่ได้อีก ประวัติจึงไม่ปนเส้นทางอื่น (ใช้กับประวัติหน้าเส้นทาง — history.ts)
+ */
+export async function removedPortIdsOfRoute(routeId: string, client: DB | TX = db): Promise<string[]> {
+  const rows = await client.auditLog.findMany({
+    where: { entity: "BandwidthPort", field: null, oldValue: { path: ["routeId"], equals: routeId } },
+    select: { entityId: true },
+    distinct: ["entityId"],
+  });
+  return rows.map((r) => r.entityId);
+}

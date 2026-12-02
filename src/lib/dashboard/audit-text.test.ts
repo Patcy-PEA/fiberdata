@@ -32,6 +32,18 @@ describe("describeAudit — ประวัติเป็นประโยค 
     expect(t.sentence).toBe('demo-kbt (กบท.) เพิ่มเอกสาร "ยืนยัน" ในหน้าสัญญา ส่วนเอกสารแนบ');
   });
 
+  it("port Bandwidth: เพิ่ม/ลบแถว = สถานะ ว่าง ↔ จอง/ชำรุด, แก้ status = ป้ายไทย", () => {
+    const row = { id: "p1", portNo: 5, status: "RESERVED" };
+    const add = describeAudit({ ...base, entity: "BandwidthPort", field: null, oldValue: null, newValue: row });
+    expect(add.title).toBe("แก้ไขสถานะ · port 5");
+    expect(add.change).toEqual({ before: "ว่าง", after: "จอง" });
+    const del = describeAudit({ ...base, entity: "BandwidthPort", field: null, oldValue: { ...row, status: "FAULTY" }, newValue: null });
+    expect(del.change).toEqual({ before: "ชำรุด", after: "ว่าง" });
+    const upd = describeAudit({ ...base, entity: "BandwidthPort", field: "status", oldValue: "RESERVED", newValue: "IN_USE" }, undefined, new Map([["x1", { portNo: 5, deviceName: "SW-1" }]]));
+    expect(upd.title).toBe("แก้ไขสถานะ · port 5 อุปกรณ์ SW-1");
+    expect(upd.change).toEqual({ before: "จอง", after: "ใช้งาน" });
+  });
+
   it("แก้สถานะ core → ป้ายไทย จาก/เป็น", () => {
     const t = describeAudit({ ...base, role: "TECH", actor: "tech1", entity: "CoreAssignment", field: "status", oldValue: "FREE", newValue: "RESERVED" });
     expect(t.title).toBe("แก้ไขสถานะ · สถานะ core");

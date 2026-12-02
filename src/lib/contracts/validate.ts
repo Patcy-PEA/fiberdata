@@ -37,6 +37,25 @@ export type LineDraft = {
 
 export type PhaseDraft = { effectiveStart: string; effectiveEnd: string; lines: LineDraft[] };
 
+/** รายการหลักประกัน 1 รายการ (1 ฉบับมีได้หลายรายการ — ยอดรวมเป็นหลักประกันของฉบับ) */
+/** ไฟล์ที่แนบกับหลักประกันรายการนี้แล้ว (ฉบับเดิม — แสดงอย่างเดียว) */
+export type GuaranteeFileRef = { id: string; fileName: string; key: string };
+
+/** id = แถวเดิม (ฉบับที่แก้ไข) — ใช้ผูกไฟล์เดิมกับแถวใหม่; files = ไฟล์ที่อัปโหลดใหม่ในฟอร์มนี้ */
+export type GuaranteeDraft = {
+  id?: string;
+  type: GuaranteeType | "";
+  amount: string;
+  validFrom: string;
+  validTo: string;
+  /** ไม่มีวันหมดอายุ — ไม่ต้องกรอกวันสิ้นสุด */
+  noExpiry?: boolean;
+  note: string;
+  existing?: GuaranteeFileRef[];
+  files?: AttachmentDraft[];
+};
+export const emptyGuarantee = (): GuaranteeDraft => ({ type: "", amount: "", validFrom: "", validTo: "", noExpiry: false, note: "" });
+
 export type RevisionDraft = {
   revisionType: RevisionType;
   /** วัน/เดือน/ปี พ.ศ. */
@@ -45,6 +64,8 @@ export type RevisionDraft = {
   note: string;
   /** ว่าง = 10% ของมูลค่าทั้งสัญญา ปัดขึ้นเป็นบาท */
   guaranteeAmount: string;
+  /** มีรายการ → guaranteeAmount = ยอดรวมของรายการ (ช่องข้างบนใช้เฉพาะสัญญาเก่าที่ยังไม่มีรายการ) */
+  guarantees?: GuaranteeDraft[];
   phases: PhaseDraft[];
 };
 
@@ -241,6 +262,8 @@ export type ParsedLine = {
 
 export type ParsedPhase = { phaseNo: number; effectiveStart: string; effectiveEnd: string; monthlyTotal: string; lines: ParsedLine[] };
 
+export type ParsedGuarantee = { id: string | null; type: GuaranteeType; amount: string; validFrom: string; /** null = ไม่มีวันหมดอายุ */ validTo: string | null; note: string | null };
+
 export type ParsedRevision = {
   revisionType: RevisionType;
   signedDate: string | null;
@@ -248,6 +271,7 @@ export type ParsedRevision = {
   note: string | null;
   /** ที่ผู้ใช้กรอก — null = ให้ระบบคำนวณ 10% */
   guaranteeAmount: string | null;
+  guarantees: ParsedGuarantee[];
   /** รวมบริษัทที่ใช้ร่วมของทุกแถว (ใช้เขียน RevisionSharePartner) */
   sharedWith: string[];
   phases: ParsedPhase[];
@@ -331,6 +355,21 @@ export function parseRevision(d: RevisionDraft): Result<ParsedRevision> {
   if (d.signedDate.trim() && !signedDate) errors.signedDate = "วันที่ไม่ถูกต้อง (วว/ดด/ปปปป พ.ศ.)";
   const g = parseNum(d.guaranteeAmount);
   if (g === undefined || (g && g.lt(0))) errors.guaranteeAmount = "จำนวนเงินไม่ถูกต้อง";
+  const guarantees: ParsedGuarantee[] = [];
+  (d.guarantees ?? []).forEach((x, i) => {
+    const path = `guarantees.${i}`;
+    const amount = parseNum(x.amount);
+    const from = parseDmyBE(x.validFrom);
+    const noExpiry = !!x.noExpiry;
+    const to = noExpiry ? null : parseDmyBE(x.validTo);
+    if (!x.type) errors[`${path}.type`] = "เลือกประเภทหลักประกัน";
+    if (!amount || amount.lte(0)) errors[`${path}.amount`] = "ระบุจำนวนเงินมากกว่า 0";
+    if (!from) errors[`${path}.validFrom`] = "ระบุวันเริ่มมีผล (วว/ดด/ปปปป พ.ศ.)";
+    if (!noExpiry && !to) errors[`${path}.validTo`] = "ระบุวันสิ้นสุด (วว/ดด/ปปปป พ.ศ.) หรือเลือกไม่มีวันหมดอายุ";
+    if (from && to && from > to) errors[`${path}.validTo`] = "วันสิ้นสุดต้องไม่ก่อนวันเริ่ม";
+    if (x.type && amount && amount.gt(0) && from && (to || noExpiry)) guarantees.push({ id: x.id || null, type: x.type, amount: amount.toFixed(2), validFrom: from, validTo: to, note: txt(x.note) });
+  });
+  const guaranteeTotal = guarantees.length ? sum(guarantees.map((x) => D(x.amount))) : null;
   if (!d.phases.length) errors.phases = "ต้องมีอย่างน้อย 1 ระยะ";
 
   const phases: ParsedPhase[] = [];
@@ -364,7 +403,8 @@ export function parseRevision(d: RevisionDraft): Result<ParsedRevision> {
         .map((s) => s.trim())
         .filter(Boolean),
       note: txt(d.note),
-      guaranteeAmount: g ? g.toFixed(2) : null,
+      guaranteeAmount: guaranteeTotal ? guaranteeTotal.toFixed(2) : g ? g.toFixed(2) : null,
+      guarantees,
       sharedWith: [...new Set(phases.flatMap((p) => p.lines.flatMap((l) => l.sharedWith)))],
       phases,
     },

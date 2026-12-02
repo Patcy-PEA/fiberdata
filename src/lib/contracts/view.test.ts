@@ -32,7 +32,7 @@ function phase(no: number, start: string | null, end: string | null, total: stri
   return { id: `p${no}-${start}`, phaseNo: no, effectiveStart: start, effectiveEnd: end, monthlyTotal: total, lineItems: lines };
 }
 function rev(no: number, type: RevisionRow["revisionType"], phases: PhaseRow[]): RevisionRow {
-  return { id: `r${no}`, revisionNo: no, revisionType: type, signedDate: null, documentRefs: [], totalContractValue: null, guaranteeAmount: null, note: null, sharedWith: [], phases };
+  return { id: `r${no}`, revisionNo: no, revisionType: type, signedDate: null, documentRefs: [], totalContractValue: null, guaranteeAmount: null, guarantees: [], note: null, sharedWith: [], phases };
 }
 
 const TODAY = "2026-11-10";

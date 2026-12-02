@@ -8,12 +8,13 @@ import { Field, FormMessage, inputCls } from "@/components/customers/form-bits";
 import { buttonVariants } from "@/components/ui/button";
 import type { RevisionType, ServiceType } from "@/generated/prisma/enums";
 import { formatBaht, type RevisionInput } from "@/lib/billing";
-import { GUARANTEE_TYPE_LABEL, REVISION_TYPE_LABEL, SERVICE_TYPES } from "@/lib/contracts/labels";
+import { REVISION_TYPE_LABEL, SERVICE_TYPES } from "@/lib/contracts/labels";
 import type { ContractFormOptions } from "@/lib/contracts/load-form";
 import { routeCoreOverflow, type SegmentLite } from "@/lib/contracts/routes";
 import {
   computePhase,
   contractValueWith,
+  emptyGuarantee,
   emptyLine,
   emptyPhase,
   orderLinesBySection,
@@ -32,6 +33,7 @@ import { CustomerCombobox } from "./customer-combobox";
 import { QuickCustomerSheet } from "./quick-customer-sheet";
 import { fp, smallInput } from "./bits";
 import { PdfPane } from "./pdf-pane";
+import { GuaranteeEditor } from "./guarantee-editor";
 import { ServiceSection } from "./service-section";
 
 const card = "rounded-card border border-border bg-card shadow-card";
@@ -87,6 +89,8 @@ export function ContractForm(props: Props) {
           documentRefs: "",
           note: "",
           guaranteeAmount: "",
+          // ค่าตั้งต้น 1 รายการ (e-LG) — ผู้ใช้ลบหรือเพิ่มเองได้
+          guarantees: [{ ...emptyGuarantee(), type: "E_LG" }],
           // รายการเรียงเป็นหมวดตามประเภทบริการเสมอ — ลำดับที่แสดง = ลำดับที่บันทึก = index ของ error จาก server
           // ระยะใหม่เริ่มไม่มีรายการ (ผู้ใช้เลือกหมวดเอง) — รายการที่ยังไม่มีประเภทไม่มีที่แสดงในหน้านี้จึงไม่ตั้งต้นไว้
           phases: (props.mode === "revise" && props.initialPhases.length ? props.initialPhases : [emptyPhase()]).map((p) => ({
@@ -178,7 +182,7 @@ export function ContractForm(props: Props) {
         name="payload"
         value={JSON.stringify(
           props.mode === "create"
-            ? { header, revision: rev, attachments }
+            ? { header: { ...header, guaranteeType: rev.guarantees?.[0]?.type ?? "" }, revision: rev, attachments }
             : props.mode === "edit"
               ? { ...(showHeader ? { header } : {}), revision: rev, attachments, reason }
               : { revision: rev, attachments },
@@ -446,6 +450,8 @@ export function ContractForm(props: Props) {
             <Plus aria-hidden="true" /> เพิ่มระยะ
           </button>
 
+          <GuaranteeEditor items={rev.guarantees ?? []} onChange={(guarantees) => setRev({ ...rev, guarantees })} errors={errors} suggested={guarantee ? formatBaht(guarantee) : null} />
+
           {/* สรุปยอด — อยู่ใต้ระยะ (ไม่ติดขอบบน เพราะคอลัมน์ซ้ายเป็นไฟล์) */}
           <aside aria-labelledby="sum-title" className={cn(card, "flex flex-col gap-4 px-5 py-5 sm:px-6")}>
             <h2 id="sum-title" className="text-lg font-semibold">
@@ -468,33 +474,18 @@ export function ContractForm(props: Props) {
               </p>
               {!total && <p className="text-xs text-ink-muted">ระบุวันเริ่ม–สิ้นสุดของทุกระยะเพื่อคำนวณ</p>}
             </div>
-            {showHeader && (
-              <Field id="guaranteeType" label="ประเภทหลักประกัน" error={errors.guaranteeType}>
-                <select
-                  {...fp("guaranteeType", errors)}
-                  value={header.guaranteeType}
-                  onChange={(e) => setHeader({ ...header, guaranteeType: e.target.value as ContractHeaderDraft["guaranteeType"] })}
-                  className={cn(field, "pr-8")}
-                >
-                  <option value="">— ไม่ระบุ —</option>
-                  {Object.entries(GUARANTEE_TYPE_LABEL).map(([k, v]) => (
-                    <option key={k} value={k}>
-                      {v}
-                    </option>
-                  ))}
-                </select>
+            {!rev.guarantees?.length && (
+              <Field id="guaranteeAmount" label="หลักประกัน (บาท)" hint={guarantee ? `ว่าง = 10% ของมูลค่า ${formatBaht(guarantee)} บาท` : "ว่าง = 10% ของมูลค่าทั้งสัญญา"} error={errors.guaranteeAmount}>
+                <input
+                  {...fp("guaranteeAmount", errors)}
+                  value={rev.guaranteeAmount}
+                  onChange={(e) => setRev({ ...rev, guaranteeAmount: e.target.value })}
+                  inputMode="decimal"
+                  placeholder={guarantee ? formatBaht(guarantee) : ""}
+                  className={cn(field, "tabular-nums")}
+                />
               </Field>
             )}
-            <Field id="guaranteeAmount" label="หลักประกัน (บาท)" hint={guarantee ? `ว่าง = 10% ของมูลค่า ${formatBaht(guarantee)} บาท` : "ว่าง = 10% ของมูลค่าทั้งสัญญา"} error={errors.guaranteeAmount}>
-              <input
-                {...fp("guaranteeAmount", errors)}
-                value={rev.guaranteeAmount}
-                onChange={(e) => setRev({ ...rev, guaranteeAmount: e.target.value })}
-                inputMode="decimal"
-                placeholder={guarantee ? formatBaht(guarantee) : ""}
-                className={cn(field, "tabular-nums")}
-              />
-            </Field>
             <p className="text-xs text-ink-muted">ยอดไม่รวม VAT · ระบบคำนวณซ้ำตอนบันทึก</p>
             <div className="flex flex-wrap justify-end gap-2 border-t border-divider pt-4">
               <CancelButton href={cancelHref} isDirty={isDirty} />

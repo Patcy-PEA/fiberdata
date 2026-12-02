@@ -5,12 +5,12 @@ import { redirect } from "next/navigation";
 import { auditedTransaction } from "@/lib/audit";
 import { getCurrentUser } from "@/lib/auth";
 import { DocumentKind } from "@/generated/prisma/enums";
-import { createContractTx, deleteRevisionTx, editRevisionTx, reviseContractTx, updateContractHeaderTx } from "@/lib/contracts/save";
+import { createContractTx, deleteRevisionTx, editRevisionTx, reviseContractTx, updateContractHeaderTx, type RevisionAttachment } from "@/lib/contracts/save";
 import { cancelContractTx, reactivateContractTx } from "@/lib/contracts/cancel";
 import { deleteContractsTx } from "@/lib/contracts/delete";
 import { getStorage } from "@/lib/files/storage";
-import { parseDmyBE, parseHeader, parseRevision, type AttachmentDraft, type ContractHeaderDraft, type FieldErrors, type RevisionDraft } from "@/lib/contracts/validate";
-import type { DocumentInputBase } from "@/lib/documents/save";
+import { parseDmyBE, parseHeader, parseRevision, type AttachmentDraft, type ContractHeaderDraft, type FieldErrors, type GuaranteeDraft, type RevisionDraft } from "@/lib/contracts/validate";
+
 
 /** ผลของ action ที่ใช้กับ useActionState — ฟอร์มเก็บค่าใน state ของตัวเอง จึงไม่ต้องคืนค่าที่กรอก */
 export type ContractFormState = { errors?: FieldErrors; message?: string };
@@ -39,7 +39,7 @@ function payload<T>(fd: FormData): T | null {
  * ไฟล์แนบจากฟอร์ม → ข้อมูลเอกสาร (ยังไม่ตรวจว่าไฟล์มีจริง — save.ts ตรวจใน transaction)
  * ไม่มีไฟล์ → null; ข้อมูลผิดรูป → ข้อความ error ของไฟล์นั้น
  */
-function parseAttachment(a: AttachmentDraft | null | undefined): { ok: true; data: DocumentInputBase | null } | { ok: false; error: string } {
+function parseAttachment(a: AttachmentDraft | null | undefined): { ok: true; data: RevisionAttachment | null } | { ok: false; error: string } {
   if (!a) return { ok: true, data: null };
   if (typeof a.key !== "string" || !a.key) return { ok: false, error: "ไม่พบไฟล์ที่อัปโหลด กรุณาอัปโหลดใหม่" };
   if (!(Object.values(DocumentKind) as string[]).includes(a.kind)) return { ok: false, error: "ประเภทเอกสารไม่ถูกต้อง" };
@@ -56,16 +56,21 @@ function parseAttachment(a: AttachmentDraft | null | undefined): { ok: true; dat
     String(a.fileName ?? "")
       .trim()
       .slice(0, 255) || "ไฟล์แนบ";
-  return { ok: true, data: { key: a.key, fileName, mimeType: String(a.mimeType ?? ""), sizeBytes: Number(a.sizeBytes) || 0, kind: a.kind, annexNo, title } };
+  return { ok: true, data: { key: a.key, fileName, mimeType: String(a.mimeType ?? ""), sizeBytes: Number(a.sizeBytes) || 0, kind: a.kind, annexNo, title, guaranteeIndex: (a as AttachmentDraft & { guaranteeIndex?: number }).guaranteeIndex ?? null } };
 }
 
 const MAX_ATTACHMENTS = 20;
 
 /** ไฟล์แนบหลายไฟล์ — error ราย path "attachments.i" (ฟอร์มแสดงที่ไฟล์นั้น) */
-function parseAttachments(list: unknown): { data: DocumentInputBase[]; errors: FieldErrors } {
+/** ไฟล์ของหลักประกันทุกแถว → ไฟล์แนบของฉบับ (guaranteeIndex = ลำดับแถว) */
+function guaranteeFiles(list: GuaranteeDraft[] | undefined): AttachmentDraft[] {
+  return (list ?? []).flatMap((g, i) => (g.files ?? []).map((f) => ({ ...f, kind: "GUARANTEE" as const, annexNo: "", title: "", guaranteeIndex: i }) as AttachmentDraft));
+}
+
+function parseAttachments(list: unknown): { data: RevisionAttachment[]; errors: FieldErrors } {
   const items = Array.isArray(list) ? (list as AttachmentDraft[]) : [];
   if (items.length > MAX_ATTACHMENTS) return { data: [], errors: { attachments: `แนบได้ไม่เกิน ${MAX_ATTACHMENTS} ไฟล์ต่อครั้ง` } };
-  const data: DocumentInputBase[] = [];
+  const data: RevisionAttachment[] = [];
   const errors: FieldErrors = {};
   items.forEach((a, i) => {
     const r = parseAttachment(a);
@@ -82,7 +87,7 @@ export async function createContract(_prev: ContractFormState, fd: FormData): Pr
   if (!p) return FAILED;
   const h = parseHeader(p.header);
   const r = parseRevision({ ...p.revision, revisionType: "ORIGINAL" });
-  const a = parseAttachments(p.attachments);
+  const a = parseAttachments([...(p.attachments ?? []), ...guaranteeFiles(p.revision.guarantees)]);
   if (!h.ok || !r.ok || Object.keys(a.errors).length) return { errors: { ...(h.ok ? {} : h.errors), ...(r.ok ? {} : r.errors), ...a.errors } };
 
   const out = await auditedTransaction(actor, (tx) => createContractTx(tx, h.data, r.data, todayIso(), a.data)).catch((e: unknown) => {
@@ -111,7 +116,7 @@ export async function editRevision(contractId: string, revisionNo: number, _prev
   if (revisionNo > 0 && p.revision.revisionType === "ORIGINAL") errors.revisionType = "เลือกประเภทเอกสารการเปลี่ยนแปลง";
   const h = revisionNo === 0 && p.header ? parseHeader(p.header) : null;
   const r = parseRevision(revisionNo === 0 ? { ...p.revision, revisionType: "ORIGINAL" } : p.revision);
-  const a = parseAttachments(p.attachments);
+  const a = parseAttachments([...(p.attachments ?? []), ...guaranteeFiles(p.revision.guarantees)]);
   if ((h && !h.ok) || !r.ok || Object.keys(a.errors).length || Object.keys(errors).length) return { errors: { ...errors, ...(h && !h.ok ? h.errors : {}), ...(r.ok ? {} : r.errors), ...a.errors } };
 
   const out = await auditedTransaction(actor, (tx) => editRevisionTx(tx, contractId, revisionNo, h?.ok ? h.data : null, r.data, todayIso(), a.data)).catch((e: unknown) => {
@@ -131,7 +136,7 @@ export async function reviseContract(contractId: string, _prev: ContractFormStat
   const actor = await kbtActor(p.revision.note.trim() || "แก้ไขสัญญา");
   if (!actor) return NO_PERMISSION;
   const r = parseRevision(p.revision);
-  const a = parseAttachments(p.attachments);
+  const a = parseAttachments([...(p.attachments ?? []), ...guaranteeFiles(p.revision.guarantees)]);
   if (!r.ok || Object.keys(a.errors).length) return { errors: { ...(r.ok ? {} : r.errors), ...a.errors } };
 
   const out = await auditedTransaction(actor, (tx) => reviseContractTx(tx, contractId, r.data, todayIso(), a.data)).catch((e: unknown) => {

@@ -67,6 +67,7 @@ export function categoryOf(type: string, unit: OrgUnit, payload: { todo?: unknow
     case "DOCUMENT_ADDED":
       return "DOCUMENT";
     case "CONTRACT_EXPIRING":
+    case "GUARANTEE_EXPIRING":
     case "OTDR_DUE":
       return "DUE";
     default:

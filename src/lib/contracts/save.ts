@@ -2,6 +2,9 @@ import { fromDbDate, guaranteeAmount, type RevisionInput } from "@/lib/billing";
 import { currentAudit } from "@/lib/audit/context";
 import type { TX } from "@/lib/db";
 import { createDocumentTx, type DocumentInputBase } from "@/lib/documents/save";
+
+/** ไฟล์แนบของฉบับ — guaranteeIndex = ลำดับแถวหลักประกันของฉบับ (null/ไม่ส่ง = ไฟล์ของฉบับ) */
+export type RevisionAttachment = DocumentInputBase & { guaranteeIndex?: number | null };
 import { assertSafeKey, getStorage } from "@/lib/files/storage";
 import { effectivePhaseIndex, planCores, type CoreNeed, type ExistingCore } from "./cores";
 import { findSegment, NEW_SEGMENT_CORES, newSegmentCable, routeCoreOverflow, type SegmentLite } from "./routes";
@@ -24,7 +27,7 @@ export const ATTACHMENT_MISSING = "ไม่พบไฟล์ที่อัป
  * ไฟล์ที่อัปโหลดไว้ระหว่างกรอกฟอร์มต้องมีอยู่จริงใน storage (ตรวจก่อนเขียนแถวใด ๆ)
  * คืนข้อมูลไฟล์โดยใช้ชนิด/ขนาดตามที่เก็บจริง (ไม่เชื่อค่าจาก client) — ไม่พบ/key ไม่ปลอดภัย → null
  */
-async function storedAttachment(a: DocumentInputBase): Promise<DocumentInputBase | null> {
+async function storedAttachment<T extends DocumentInputBase>(a: T): Promise<T | null> {
   try {
     assertSafeKey(a.key);
   } catch {
@@ -37,8 +40,8 @@ async function storedAttachment(a: DocumentInputBase): Promise<DocumentInputBase
 export const ATTACHMENT_DUPLICATE = "ไฟล์นี้แนบซ้ำแล้ว";
 
 /** ตรวจไฟล์แนบทุกไฟล์ — error ราย path "attachments.i" (ฟอร์มแสดงที่ไฟล์นั้น) */
-async function storedAttachments(list: DocumentInputBase[]): Promise<{ files: DocumentInputBase[]; errors: FieldErrors }> {
-  const files: DocumentInputBase[] = [];
+async function storedAttachments<T extends DocumentInputBase>(list: T[]): Promise<{ files: T[]; errors: FieldErrors }> {
+  const files: T[] = [];
   const errors: FieldErrors = {};
   const seen = new Set<string>();
   for (const [i, a] of list.entries()) {
@@ -55,10 +58,11 @@ async function storedAttachments(list: DocumentInputBase[]): Promise<{ files: Do
 }
 
 /** สร้างแถว Document ของไฟล์แนบ ผูกกับฉบับที่เพิ่งบันทึก — ผู้อัปโหลด = ผู้ทำรายการของ auditedTransaction */
-async function attachToRevision(tx: TX, a: DocumentInputBase, contractId: string, revisionId: string) {
+async function attachToRevision(tx: TX, a: RevisionAttachment, contractId: string, revisionId: string, guaranteeIds: string[]) {
   const uploadedBy = currentAudit()?.actor;
   if (!uploadedBy) throw new Error("ต้องบันทึกไฟล์แนบภายใน auditedTransaction");
-  await createDocumentTx(tx, { ...a, contractId, revisionId, uploadedBy });
+  const guaranteeId = a.guaranteeIndex != null ? (guaranteeIds[a.guaranteeIndex] ?? null) : null;
+  await createDocumentTx(tx, { ...a, contractId, revisionId, uploadedBy, guaranteeId });
 }
 
 const iso = (d: Date | null) => (d ? fromDbDate(d) : null);
@@ -184,13 +188,20 @@ async function writeRevision(tx: TX, contractId: string, revisionNo: number, rev
     },
     select: { id: true },
   });
-  return { revisionId: r.id, needs: await writeRevisionContent(tx, r.id, rev, today, regionId) };
+  const { needs, guaranteeIds } = await writeRevisionContent(tx, r.id, rev, today, regionId);
+  return { revisionId: r.id, needs, guaranteeIds };
 }
 
 /** สร้างบริษัทใช้ร่วม + ระยะ + รายการของ revision คืนความต้องการ core ของระยะที่มีผล */
-async function writeRevisionContent(tx: TX, revisionId: string, rev: ParsedRevision, today: string, regionId: string | null): Promise<CoreNeed[]> {
+async function writeRevisionContent(tx: TX, revisionId: string, rev: ParsedRevision, today: string, regionId: string | null): Promise<{ needs: CoreNeed[]; guaranteeIds: string[] }> {
   const r = { id: revisionId };
   for (const customerId of rev.sharedWith) await tx.revisionSharePartner.create({ data: { revisionId: r.id, customerId } });
+  // id ของหลักประกันตามลำดับแถว (ใช้ผูกไฟล์แนบรายแถว)
+  const guaranteeIds: string[] = [];
+  for (const g of rev.guarantees) {
+    const row = await tx.contractGuarantee.create({ data: { revisionId: r.id, type: g.type, amount: g.amount, validFrom: asDate(g.validFrom), validTo: g.validTo ? asDate(g.validTo) : null, note: g.note }, select: { id: true } });
+    guaranteeIds.push(row.id);
+  }
   const eff = effectivePhaseIndex(rev.phases, today);
   const needs: CoreNeed[] = [];
   for (const [pi, p] of rev.phases.entries()) {
@@ -208,7 +219,7 @@ async function writeRevisionContent(tx: TX, revisionId: string, rev: ParsedRevis
       }
     }
   }
-  return needs;
+  return { needs, guaranteeIds };
 }
 
 const CORE_SELECT = { id: true, segmentId: true, coreNumber: true, status: true } as const;
@@ -255,7 +266,7 @@ const asInput = (no: number, rev: ParsedRevision) => ({
   phases: rev.phases.map((p) => ({ phaseNo: p.phaseNo, effectiveStart: p.effectiveStart, effectiveEnd: p.effectiveEnd, monthlyTotal: p.monthlyTotal })),
 });
 
-export async function createContractTx(tx: TX, h: ParsedHeader, rev: ParsedRevision, today: string, attachments: DocumentInputBase[] = []): Promise<Out> {
+export async function createContractTx(tx: TX, h: ParsedHeader, rev: ParsedRevision, today: string, attachments: RevisionAttachment[] = []): Promise<Out> {
   const { files, errors } = await storedAttachments(attachments);
   if (await tx.contract.findUnique({ where: { contractNo: h.contractNo }, select: { id: true } })) errors.contractNo = "เลขที่สัญญานี้มีในระบบแล้ว";
   if (!(await tx.customer.findUnique({ where: { id: h.customerId }, select: { id: true } }))) errors.customerId = "ไม่พบคู่สัญญา";
@@ -278,15 +289,15 @@ export async function createContractTx(tx: TX, h: ParsedHeader, rev: ParsedRevis
     },
     select: { id: true },
   });
-  const { revisionId, needs } = await writeRevision(tx, c.id, 0, { ...rev, revisionType: "ORIGINAL" }, total?.toFixed(2) ?? null, guarantee, today, h.regionId);
+  const { revisionId, needs, guaranteeIds } = await writeRevision(tx, c.id, 0, { ...rev, revisionType: "ORIGINAL" }, total?.toFixed(2) ?? null, guarantee, today, h.regionId);
   await applyCores(tx, c.id, needs);
   await syncDuctsTx(tx, c.id, today);
-  for (const f of files) await attachToRevision(tx, f, c.id, revisionId);
+  for (const f of files) await attachToRevision(tx, f, c.id, revisionId, guaranteeIds);
   return { id: c.id };
 }
 
 /** เพิ่มเอกสารการเปลี่ยนแปลง = revision ใหม่เสมอ (ไม่แก้ revision เดิม); หัวสัญญาอัปเดตเฉพาะค่าที่สะท้อน revision ล่าสุด — แก้ข้อมูลที่กรอกผิดใช้ editRevisionTx */
-export async function reviseContractTx(tx: TX, contractId: string, rev: ParsedRevision, today: string, attachments: DocumentInputBase[] = []): Promise<Out> {
+export async function reviseContractTx(tx: TX, contractId: string, rev: ParsedRevision, today: string, attachments: RevisionAttachment[] = []): Promise<Out> {
   const k = await tx.contract.findUnique({
     where: { id: contractId },
     select: {
@@ -315,7 +326,7 @@ export async function reviseContractTx(tx: TX, contractId: string, rev: ParsedRe
   const total = contractValueWith(previous, asInput(revisionNo, rev));
   const guarantee = rev.guaranteeAmount ?? (total ? guaranteeAmount(total).toFixed(2) : null);
 
-  const { revisionId, needs } = await writeRevision(tx, contractId, revisionNo, rev, total?.toFixed(2) ?? null, guarantee, today, k.regionId);
+  const { revisionId, needs, guaranteeIds } = await writeRevision(tx, contractId, revisionNo, rev, total?.toFixed(2) ?? null, guarantee, today, k.regionId);
   const first = rev.phases[0].effectiveStart;
   const start = iso(k.startDate);
   await tx.contract.update({
@@ -330,7 +341,7 @@ export async function reviseContractTx(tx: TX, contractId: string, rev: ParsedRe
   });
   await applyCores(tx, contractId, needs);
   await syncDuctsTx(tx, contractId, today);
-  for (const f of stored.files) await attachToRevision(tx, f, contractId, revisionId);
+  for (const f of stored.files) await attachToRevision(tx, f, contractId, revisionId, guaranteeIds);
   return { id: contractId, revisionNo };
 }
 
@@ -350,6 +361,7 @@ async function clearRevisionContent(tx: TX, revisionId: string): Promise<{ messa
   await tx.serviceLineItem.deleteMany({ where: { id: { in: ids } } });
   await tx.revisionPhase.deleteMany({ where: { revisionId } });
   await tx.revisionSharePartner.deleteMany({ where: { revisionId } });
+  await tx.contractGuarantee.deleteMany({ where: { revisionId } });
   return null;
 }
 
@@ -369,7 +381,7 @@ export async function editRevisionTx(
   header: ParsedHeader | null,
   rev: ParsedRevision,
   today: string,
-  attachments: DocumentInputBase[] = [],
+  attachments: RevisionAttachment[] = [],
 ): Promise<Out> {
   const k = await tx.contract.findUnique({
     where: { id: contractId },
@@ -416,6 +428,8 @@ export async function editRevisionTx(
   const guarantee = rev.guaranteeAmount ?? (total ? guaranteeAmount(total).toFixed(2) : null);
 
   // core ที่สัญญาถืออยู่ — เก็บไว้ก่อนลบรายการเดิม แล้ววางแผนใหม่กับรายการที่แก้
+  // ไฟล์ของหลักประกันเดิม — ผูกกลับกับแถวใหม่ที่แก้จากแถวเดิม (ไฟล์ไม่หลุดจากรายการ)
+  const linked = await tx.document.findMany({ where: { revisionId: target.id, guaranteeId: { not: null } }, select: { id: true, guaranteeId: true } });
   const existing = await contractCores(tx, contractId);
   const blocked = await clearRevisionContent(tx, target.id);
   if (blocked) return blocked;
@@ -430,7 +444,12 @@ export async function editRevisionTx(
       note: rev.note,
     },
   });
-  const needs = await writeRevisionContent(tx, target.id, rev, today, regionId);
+  const { needs, guaranteeIds } = await writeRevisionContent(tx, target.id, rev, today, regionId);
+  const relink = new Map(rev.guarantees.flatMap((g, i) => (g.id ? [[g.id, guaranteeIds[i]] as const] : [])));
+  for (const d of linked) {
+    const to = d.guaranteeId ? relink.get(d.guaranteeId) : undefined;
+    if (to) await tx.document.update({ where: { id: d.id }, data: { guaranteeId: to } });
+  }
   await applyCores(tx, contractId, needs, existing);
   await syncDuctsTx(tx, contractId, today);
 
@@ -445,7 +464,7 @@ export async function editRevisionTx(
       guaranteeAmount: guarantee,
     },
   });
-  for (const f of stored.files) await attachToRevision(tx, f, contractId, target.id);
+  for (const f of stored.files) await attachToRevision(tx, f, contractId, target.id, guaranteeIds);
   return { id: contractId, revisionNo };
 }
 

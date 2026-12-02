@@ -14,6 +14,8 @@
  */
 import type { OrgUnit } from "@/generated/prisma/enums";
 import type { AuditActor, ChangeEvent } from "@/lib/audit/context";
+import { GUARANTEE_WARN_DAYS } from "@/lib/contracts/guarantee";
+import { GUARANTEE_TYPE_LABEL } from "@/lib/contracts/labels";
 import { formatDmyBE } from "@/lib/format";
 
 export type NotificationDraft = {
@@ -31,6 +33,7 @@ export type NotificationType =
   | "CONTRACT_CANCELLED"
   | "CONTRACT_AMENDED"
   | "CONTRACT_EXPIRING"
+  | "GUARANTEE_EXPIRING"
   | "OTDR_DUE"
   | "RESERVATION_CREATED"
   | "RESERVATION_CONFIRMED"
@@ -332,6 +335,37 @@ export function addMonthsIso(iso: string, months: number): string {
   const last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
   d.setUTCDate(Math.min(day, last));
   return d.toISOString().slice(0, 10);
+}
+
+export type GuaranteeExpiryInput = { contractId: string; contractNo: string; customerName: string; guaranteeId: string; type: string; amount: string; validTo: string };
+
+/** หลักประกันใกล้หมด (60 และ 30 วัน) → กบท. บอกว่าสัญญา/บริษัทไหน (dedupe ต่อรายการต่อเกณฑ์ต่อวันสิ้นสุด) */
+export function guaranteeExpiryNotifications(items: GuaranteeExpiryInput[], today: string): NotificationDraft[] {
+  const out: NotificationDraft[] = [];
+  for (const g of items) {
+    const left = daysBetween(today, g.validTo);
+    if (left < 0) continue;
+    for (const t of GUARANTEE_WARN_DAYS) {
+      if (left > t) continue;
+      const type = GUARANTEE_TYPE_LABEL[g.type as keyof typeof GUARANTEE_TYPE_LABEL] ?? g.type;
+      out.push({
+        recipientUnit: "KBT",
+        type: "GUARANTEE_EXPIRING",
+        sendEmail: false,
+        dedupeKey: `guarantee:${g.guaranteeId}:${t}:${g.validTo}`,
+        payload: {
+          text: `หลักประกัน${type} ${Number(g.amount).toLocaleString("th-TH")} บาท ของสัญญา ${g.contractNo} (${g.customerName}) จะหมดอายุใน ${left} วัน (${thDate(g.validTo)})`,
+          subject: `สัญญา ${g.contractNo}`,
+          todo: "ต่ออายุ/เปลี่ยนหลักประกัน",
+          contractId: g.contractId,
+          href: `/contracts/${g.contractId}`,
+          daysLeft: left,
+          threshold: t,
+        },
+      });
+    }
+  }
+  return out;
 }
 
 export type OtdrInput = { id: string; nodeA: string; nodeB: string; lastTestedAt: string | null; createdAt: string };

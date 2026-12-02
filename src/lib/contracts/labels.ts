@@ -55,6 +55,7 @@ export const DOCUMENT_KIND_LABEL: Record<DocumentKind, string> = {
   CONTRACT: "สัญญา",
   ANNEX: "ผนวก",
   E_LG: "e-LG",
+  GUARANTEE: "หลักประกัน",
   OTDR_RESULT: "ผล OTDR",
   LETTER: "จดหมาย",
   OTHER: "อื่น ๆ",

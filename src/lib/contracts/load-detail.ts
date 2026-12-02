@@ -36,6 +36,9 @@ export type LineItemRow = {
 
 export type PhaseRow = { id: string; phaseNo: number; effectiveStart: string | null; effectiveEnd: string | null; monthlyTotal: string; lineItems: LineItemRow[] };
 
+/** validTo = null → ไม่มีวันหมดอายุ */
+export type GuaranteeRow = { id: string; type: GuaranteeType; amount: string; validFrom: string; validTo: string | null; note: string | null; /** ไฟล์รายละเอียดของรายการนี้ */ files: { id: string; fileName: string; key: string }[] };
+
 export type RevisionRow = {
   id: string;
   revisionNo: number;
@@ -44,6 +47,8 @@ export type RevisionRow = {
   documentRefs: string[];
   totalContractValue: string | null;
   guaranteeAmount: string | null;
+  /** รายการหลักประกัน (เรียงตามวันสิ้นสุด) — สัญญาเก่าอาจไม่มี มีแต่ยอดรวม guaranteeAmount */
+  guarantees: GuaranteeRow[];
   note: string | null;
   /** รวมบริษัทที่ใช้ร่วมของทุกแถวในฉบับนี้ (RevisionSharePartner) */
   sharedWith: { id: string; companyName: string }[];
@@ -138,6 +143,7 @@ export async function getContract(id: string, now: Date = new Date()): Promise<C
       revisions: {
         orderBy: { revisionNo: "desc" },
         include: {
+          guarantees: { orderBy: [{ validTo: "asc" }, { validFrom: "asc" }], include: { documents: { select: { id: true, fileName: true, fileKey: true }, orderBy: { uploadedAt: "asc" } } } },
           sharePartners: { select: { customer: { select: { id: true, companyName: true } } }, orderBy: { customer: { companyName: "asc" } } },
           phases: {
             orderBy: { phaseNo: "asc" },
@@ -260,6 +266,7 @@ export async function getContract(id: string, now: Date = new Date()): Promise<C
       documentRefs: r.documentRefs,
       totalContractValue: str(r.totalContractValue),
       guaranteeAmount: str(r.guaranteeAmount),
+      guarantees: r.guarantees.map((g) => ({ id: g.id, type: g.type, amount: g.amount.toString(), validFrom: iso(g.validFrom)!, validTo: iso(g.validTo), note: g.note, files: g.documents.map((d) => ({ id: d.id, fileName: d.fileName, key: d.fileKey })) })),
       note: r.note,
       sharedWith: r.sharePartners.map((x) => x.customer),
       phases: r.phases.map((p) => ({

@@ -12,6 +12,8 @@ import { CancelContract } from "@/components/contracts/detail/cancel-contract";
 import { DeleteContract } from "@/components/contracts/detail/delete-contract";
 import { HeaderEdit } from "@/components/contracts/detail/header-edit";
 import { FileViewer } from "@/components/contracts/detail/file-viewer";
+import { GuaranteeCard } from "@/components/contracts/detail/guarantee-card";
+import { GuaranteeSummary } from "@/components/contracts/detail/guarantee-summary";
 import { ServiceTables } from "@/components/contracts/detail/service-tables";
 import { VersionPicker } from "@/components/contracts/detail/version-picker";
 import { ContractDetailSkeleton } from "@/components/contracts/skeleton";
@@ -95,7 +97,10 @@ async function ContractContent({ params, searchParams }: PageProps<"/contracts/[
   const revisionRefs = c.revisions.map((r) => ({ id: r.id, revisionNo: r.revisionNo }));
   // แผงแก้ไขหัวสัญญา (กบท., ทุกสัญญายกเว้นที่ยกเลิก) — โหลดรายชื่อคู่สัญญา/เขตเฉพาะเมื่อแก้ได้
   const headerEdit = canEdit && !cancelled ? await loadHeaderEdit(c) : null;
-  const revisionFiles = revision ? c.documents.filter((d) => d.revisionId === revision.id).length : 0;
+  // ประเภทหลักประกันตามรายการของฉบับที่ดู (เช่น "เงินสด + e-LG"); ฉบับเก่าที่ไม่มีรายการใช้ประเภทระดับสัญญา
+  const guaranteeKinds = [...new Set(revision?.guarantees.map((g) => GUARANTEE_TYPE_LABEL[g.type]) ?? [])];
+  const typeLabel = guaranteeKinds.length ? guaranteeKinds.join(" + ") : c.guaranteeType ? GUARANTEE_TYPE_LABEL[c.guaranteeType] : null;
+  const revisionFiles =revision ? c.documents.filter((d) => d.revisionId === revision.id).length : 0;
   // กบท. และ กบข./กดส. ระบุเลข core ได้จากหน้านี้ — โหลดตาราง core ของเส้นทางที่รายการยังมี core ผูกอยู่
   const coreLineIds =
     (user.role === "TECH" || user.role === "KBT") && services
@@ -114,7 +119,20 @@ async function ContractContent({ params, searchParams }: PageProps<"/contracts/[
         <ContractHeader
           c={{ ...c, monthlyTotal: currentMonthlyTotal(c.revisions, today, { cancelled }) ?? c.monthlyTotal }}
           sharedWith={revision?.sharedWith ?? []}
+          guaranteeTypeLabel={typeLabel}
           edit={headerEdit && <HeaderEdit contractId={c.id} {...headerEdit} />}
+          renderGuarantee={(label) =>
+            revision && (
+              <GuaranteeSummary
+                label={label}
+                items={revision.guarantees}
+                total={revision.guaranteeAmount}
+                today={today}
+                revisionLabel={revisionLabel(revision.revisionNo)}
+                editHref={canEdit && !cancelled && revision.revisionNo === c.revisions[0]?.revisionNo ? `/contracts/${c.id}/edit?rev=${revision.revisionNo}` : undefined}
+              />
+            )
+          }
         />
 
         {revision && effective && (
@@ -128,7 +146,7 @@ async function ContractContent({ params, searchParams }: PageProps<"/contracts/[
               totalValue: r.totalContractValue,
               guarantee: r.guaranteeAmount,
             }))}
-            guaranteeType={c.guaranteeType ? GUARANTEE_TYPE_LABEL[c.guaranteeType] : null}
+            guaranteeType={typeLabel}
             actions={
               canEdit && c.status !== "CANCELLED" ? (
                 revision.revisionNo === c.revisions[0]?.revisionNo ? (
@@ -170,6 +188,7 @@ async function ContractContent({ params, searchParams }: PageProps<"/contracts/[
         <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
           <div className="flex min-w-0 flex-col gap-5">
             <FileViewer key={revision?.id ?? "none"} docs={c.documents} contractId={c.id} selectedRevisionId={revision?.id ?? null} canEdit={canEdit} revisions={revisionRefs} />
+            {revision && <GuaranteeCard items={revision.guarantees} total={revision.guaranteeAmount} fileCount={c.documents.filter((d) => d.revisionId === revision.id && d.kind === "GUARANTEE").length} today={today} />}
             {canEdit && (
               <DeleteContract action={deleteContract.bind(null, c.id)} contractNo={c.contractNo} companyName={c.customer.companyName} revisionCount={c.revisions.length} fileCount={c.documents.length}>
                 <CancelContract contractId={c.id} contractNo={c.contractNo} cancelledFrom={cancelled ? c.cancelledFrom : null} cancelRef={c.cancelRef} />

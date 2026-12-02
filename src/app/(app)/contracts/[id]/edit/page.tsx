@@ -76,6 +76,7 @@ async function Edit({ params, searchParams }: PageProps<"/contracts/[id]/edit">)
     documentRefs: r.documentRefs.join(", "),
     note: r.note ?? "",
     guaranteeAmount: r.guaranteeAmount && !(auto && D(r.guaranteeAmount).eq(auto)) ? D(r.guaranteeAmount).toString() : "",
+    guarantees: r.guarantees.map((x) => ({ type: x.type, amount: x.amount, validFrom: toDmyBE(x.validFrom), validTo: x.validTo ? toDmyBE(x.validTo) : "", id: x.id, existing: x.files, noExpiry: !x.validTo, note: x.note ?? "" })),
     phases: phasesToDraft(r),
   };
   return (

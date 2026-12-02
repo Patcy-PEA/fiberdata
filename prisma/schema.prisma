@@ -142,6 +142,7 @@ enum DocumentKind {
   CONTRACT // สัญญา
   ANNEX // ผนวก 1-8 (ดู annexNo)
   E_LG
+  GUARANTEE // เอกสารหลักประกัน (เงินสด/กระดาษ/e-LG)
   OTDR_RESULT // ผล OTDR
   LETTER // จดหมาย
   OTHER
@@ -309,8 +310,26 @@ model ContractRevision {
   phases        RevisionPhase[]
   documents     Document[]
   sharePartners RevisionSharePartner[]
+  guarantees    ContractGuarantee[]
 
   @@unique([contractId, revisionNo])
+}
+
+/// รายการหลักประกันของฉบับ (1 สัญญาวางได้หลายรายการ เช่น เงินสด + e-LG — ยอดรวม = guaranteeAmount ของฉบับ)
+model ContractGuarantee {
+  id         String           @id @default(cuid())
+  revisionId String
+  revision   ContractRevision @relation(fields: [revisionId], references: [id], onDelete: Cascade)
+  type       GuaranteeType
+  amount     Decimal          @db.Decimal(14, 2)
+  validFrom  DateTime         @db.Date
+  validTo    DateTime?        @db.Date
+  note       String?
+
+  documents Document[]
+
+  @@index([revisionId])
+  @@index([validTo])
 }
 
 /// บริษัทที่ใช้ร่วมกับคู่สัญญาของฉบับนี้ (ค่าบริการรายการที่ติ๊ก "ใช้ร่วม" = ยอดเต็ม ÷ (1 + จำนวนบริษัทในกลุ่ม))
@@ -887,4 +906,8 @@ model Document {
   @@index([siteId])
   @@index([siteAssetId])
   @@index([reservationId])
+  /// ไฟล์รายละเอียดของหลักประกันรายการนี้ (null = ไฟล์ของฉบับ)
+  guaranteeId String?
+  guarantee   ContractGuarantee? @relation(fields: [guaranteeId], references: [id], onDelete: SetNull)
+  @@index([guaranteeId])
 }

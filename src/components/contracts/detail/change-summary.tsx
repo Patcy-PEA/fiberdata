@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ServiceType } from "@/generated/prisma/enums";
-import { formatBaht } from "@/lib/billing";
+import { D, formatBaht } from "@/lib/billing";
 import { SERVICE_TYPE_LABEL } from "@/lib/contracts/labels";
 import type { PhaseRow } from "@/lib/contracts/load-detail";
 import type { changeSummary } from "@/lib/contracts/view";
@@ -44,12 +44,6 @@ export function ChangeSummary({
   contractId: string;
 }) {
   const sorted = [...phases].sort((a, b) => a.phaseNo - b.phaseNo);
-  const parts = s
-    ? [
-        ...s.added.map((x) => ({ key: `+${x.serviceType}`, text: `+ ${SERVICE_TYPE_LABEL[x.serviceType]} ${x.count} ${UNIT[x.serviceType]}`, cls: "text-success" })),
-        ...s.removed.map((x) => ({ key: `-${x.serviceType}`, text: `− ${SERVICE_TYPE_LABEL[x.serviceType]} ${x.count} ${UNIT[x.serviceType]}`, cls: "text-danger" })),
-      ]
-    : [];
 
   return (
     <div className="flex flex-col gap-3">
@@ -76,20 +70,28 @@ export function ChangeSummary({
         </nav>
       )}
       {s && (
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-sm">
-          <span className="text-ink-muted">เปลี่ยนจาก{prevLabel}</span>
-          {parts.map((p) => (
-            <span key={p.key} className={cn("font-medium", p.cls)}>
-              {p.text}
-            </span>
-          ))}
-          {s.monthly && (
-            <span className="tabular-nums">
-              ค่าบริการ {formatBaht(s.monthly.from)} → <span className="font-semibold text-primary">{formatBaht(s.monthly.to)}</span> บาท/เดือน
-            </span>
+        <div className="flex flex-col gap-1.5 px-1 text-sm">
+          <p className="text-ink-muted">เทียบกับ{prevLabel}</p>
+          {s.added.length > 0 && (
+            <p>
+              <span className="font-medium text-success">เพิ่ม</span> {s.added.map((x) => `${SERVICE_TYPE_LABEL[x.serviceType]} ${x.count} ${UNIT[x.serviceType]}`).join(" · ")}
+            </p>
           )}
-          {!parts.length && !s.monthly && <span className="text-ink-muted">· รายการบริการและค่าบริการเท่าเดิม</span>}
-        </p>
+          {s.removed.length > 0 && (
+            <p>
+              <span className="font-medium text-danger">ลด</span> {s.removed.map((x) => `${SERVICE_TYPE_LABEL[x.serviceType]} ${x.count} ${UNIT[x.serviceType]}`).join(" · ")}
+            </p>
+          )}
+          {s.monthly && (
+            <p className="tabular-nums">
+              ค่าบริการ {formatBaht(s.monthly.from)} → <span className="font-semibold text-primary">{formatBaht(s.monthly.to)}</span> บาท/เดือน{" "}
+              <span className={cn("font-medium", D(s.monthly.to).gt(D(s.monthly.from)) ? "text-success" : "text-danger")}>
+                ({D(s.monthly.to).gt(D(s.monthly.from)) ? "เพิ่มขึ้น" : "ลดลง"} {formatBaht(D(s.monthly.to).minus(D(s.monthly.from)).abs())} บาท)
+              </span>
+            </p>
+          )}
+          {!s.added.length && !s.removed.length && !s.monthly && <p className="text-ink-muted">ไม่มีการเปลี่ยนแปลงบริการและค่าบริการ</p>}
+        </div>
       )}
     </div>
   );

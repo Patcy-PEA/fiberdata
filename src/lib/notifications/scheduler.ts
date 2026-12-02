@@ -1,7 +1,7 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { retentionStart } from "./categories";
-import { expiryNotifications, otdrNotifications, type NotificationDraft } from "./rules";
+import { expiryNotifications, guaranteeExpiryNotifications, otdrNotifications, type NotificationDraft } from "./rules";
 
 const isoBangkok = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(d);
 
@@ -12,7 +12,7 @@ const isoBangkok = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "As
 export async function runScheduledNotifications(now: Date = new Date()) {
   const today = isoBangkok(now);
 
-  const [contracts, segments] = await Promise.all([
+  const [contracts, segments, guarantees] = await Promise.all([
     db.contract.findMany({ where: { status: "ACTIVE", endDate: { not: null } }, include: { customer: true } }),
     db.fiberSegment.findMany({
       where: { deletedAt: null },
@@ -23,6 +23,17 @@ export async function runScheduledNotifications(now: Date = new Date()) {
         createdAt: true,
         coreAssignments: { select: { lossRecords: { select: { measuredAt: true }, orderBy: { measuredAt: "desc" }, take: 1 } } },
         documents: { where: { kind: "OTDR_RESULT", measuredAt: { not: null } }, select: { measuredAt: true }, orderBy: { measuredAt: "desc" }, take: 1 },
+      },
+    }),
+    // หลักประกันของฉบับล่าสุดของสัญญาที่ยังมีผล
+    db.contractGuarantee.findMany({
+      where: { validTo: { gte: new Date(today) }, revision: { contract: { status: "ACTIVE" } } },
+      select: {
+        id: true,
+        type: true,
+        amount: true,
+        validTo: true,
+        revision: { select: { revisionNo: true, contract: { select: { id: true, contractNo: true, customer: { select: { companyName: true } }, revisions: { orderBy: { revisionNo: "desc" }, take: 1, select: { revisionNo: true } } } } } },
       },
     }),
   ]);
@@ -36,6 +47,12 @@ export async function runScheduledNotifications(now: Date = new Date()) {
         endDate: c.endDate!.toISOString().slice(0, 10),
         status: c.status,
       })),
+      today,
+    ),
+    ...guaranteeExpiryNotifications(
+      guarantees
+        .filter((g) => g.revision.revisionNo === g.revision.contract.revisions[0]?.revisionNo)
+        .map((g) => ({ contractId: g.revision.contract.id, contractNo: g.revision.contract.contractNo, customerName: g.revision.contract.customer.companyName, guaranteeId: g.id, type: g.type, amount: g.amount.toString(), validTo: g.validTo!.toISOString().slice(0, 10) })),
       today,
     ),
     ...otdrNotifications(

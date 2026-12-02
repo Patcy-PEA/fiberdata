@@ -10,6 +10,8 @@ export type DocumentInput = PendingUpload & {
   contractId: string;
   revisionId: string | null;
   uploadedBy: string;
+  /** ไฟล์ของหลักประกันรายการนี้ (ไม่ส่ง = ไฟล์ของฉบับ) */
+  guaranteeId?: string | null;
 };
 
 /** ข้อมูลไฟล์แนบที่ผู้เรียกส่งมา — contractId / revisionId / uploadedBy ระบบกำหนดเอง */
@@ -29,6 +31,7 @@ export async function createDocumentTx(tx: TX, d: DocumentInput): Promise<{ id: 
       annexNo: d.kind === "ANNEX" ? d.annexNo : null,
       title: d.title,
       fileKey: d.key,
+      guaranteeId: d.guaranteeId ?? null,
       fileName: d.fileName,
       mimeType: d.mimeType,
       sizeBytes: d.sizeBytes,

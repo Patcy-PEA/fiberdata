@@ -32,6 +32,7 @@ const rev = (lines: LineItemRow[]): RevisionRow => ({
   documentRefs: [],
   totalContractValue: null,
   guaranteeAmount: null,
+  guarantees: [],
   note: null,
   sharedWith: [],
   phases: [{ id: "p1", phaseNo: 1, effectiveStart: "2026-10-01", effectiveEnd: "2029-09-30", monthlyTotal: "0", lineItems: lines }],

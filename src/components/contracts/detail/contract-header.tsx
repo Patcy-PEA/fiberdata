@@ -21,14 +21,21 @@ export function ContractHeader({
   c,
   sharedWith = [],
   edit,
+  renderGuarantee,
+  guaranteeTypeLabel,
 }: {
   c: ContractDetail;
   sharedWith?: { id: string; companyName: string }[];
   /** ปุ่มแก้ไขข้อมูลหัวสัญญา (กบท.) */
   edit?: ReactNode;
+  /** แทนข้อความหลักประกัน (เช่น กดดูรายละเอียดการวางหลักประกัน) — ไม่ส่ง = ข้อความธรรมดา */
+  renderGuarantee?: (label: string) => ReactNode;
+  /** ประเภทหลักประกันของฉบับที่ดู (จากรายการ) — ไม่ส่ง = ใช้ประเภทระดับสัญญา */
+  guaranteeTypeLabel?: string | null;
 }) {
   const monthly = c.monthlyTotal ? splitShort(c.monthlyTotal) : null;
-  const guarantee = c.guaranteeAmount ? `หลักประกัน${c.guaranteeType ? ` ${GUARANTEE_TYPE_LABEL[c.guaranteeType]}` : ""} ${formatBaht(c.guaranteeAmount)} บาท` : "";
+  const typeLabel = guaranteeTypeLabel ?? (c.guaranteeType ? GUARANTEE_TYPE_LABEL[c.guaranteeType] : null);
+  const guarantee = c.guaranteeAmount ? `หลักประกัน${typeLabel ? ` ${typeLabel}` : ""} ${formatBaht(c.guaranteeAmount)} บาท` : "";
 
   return (
     <section aria-label="ข้อมูลสัญญา" className={cn(card, "flex flex-wrap items-center justify-between gap-x-6 gap-y-4 px-5 py-4 sm:px-6")}>
@@ -43,7 +50,7 @@ export function ContractHeader({
         >
           {c.customer.companyName}
         </Link>
-        {guarantee && <p className="mt-1 text-sm break-words text-ink-muted tabular-nums">{guarantee}</p>}
+        {guarantee && (renderGuarantee ? renderGuarantee(guarantee) : <p className="mt-1 text-sm break-words text-ink-muted tabular-nums">{guarantee}</p>)}
         {sharedWith.length > 0 && <p className="mt-1 text-sm break-words text-ink-muted">ใช้ร่วมกับ: {sharedWith.map((s) => s.companyName).join(", ")}</p>}
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <DisplayStatusBadge status={c.displayStatus} />

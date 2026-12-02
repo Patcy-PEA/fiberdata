@@ -131,6 +131,18 @@ branch `feat/reservations` (worktree `D:\Fiberdata-reservations`) — **ยั�
 | ส่ง `unit` ของผู้ใช้เข้า `AuditActor` ตอนเปิด auth จริง (เพื่อแยก กบข./กดส. ผู้ทำรายการ: กดส. จอง → แจ้ง กบข., ชำรุดไม่แจ้งตัวเอง) | todo | ตอนนี้เทคนิคที่ไม่ระบุหน่วยไม่แจ้งฝั่งเทคนิค |
 | ตรวจฝั่ง กบข. ในเบราว์เซอร์ (`DEV_AS_ROLE=TECH`) | todo | ตรวจด้วย unit test แล้ว |
 
+## H. หลักประกันสัญญาหลายรายการ — branch `feat/contracts-guarantee-items` (แตกจาก feat/notifications-page)
+| ขั้น | สถานะ | หมายเหตุ |
+|---|---|---|
+| โมเดล `ContractGuarantee` (revisionId, type CASH/PAPER/E_LG, amount, validFrom–validTo, note) + `DocumentKind.GUARANTEE` — migration `20261202100000_contract_guarantees` | done | ผู้ใช้สั่ง 2026-12-02: วางหลายประเภทรวมยอดได้ (เงินสด + e-LG), มีผลวันไหนถึงวันไหน, แนบไฟล์ได้ |
+| `parseRevision`: `guarantees[]` → `guaranteeAmount` = ยอดรวมรายการ (ไม่มีรายการ = ช่องยอดเดิม/10% สำหรับสัญญาเก่า); save/edit/delete ฉบับเขียน-ล้างรายการในธุรกรรมเดียว | done | `writeRevisionContent` / `clearRevisionContent` |
+| ฟอร์ม: การ์ด `GuaranteeEditor` (หลายแถว + ยอดรวมสด) แทนช่องหลักประกันเดี่ยว; `header.guaranteeType` ตั้งตามรายการแรก; หน้ารายละเอียด: `GuaranteeCard` (สถานะ ยังมีผล/เหลือ N วัน/หมดอายุ) | done | ไฟล์แนบใช้ช่องอัปโหลดเดิม เลือกประเภทเอกสาร "หลักประกัน" |
+| แจ้งเตือน `GUARANTEE_EXPIRING` → กบท. ที่ 60 และ 30 วัน (หมวด "ใกล้ครบกำหนด") ระบุสัญญา/บริษัท — ตัวรัน `npm run notify:run` (เฉพาะฉบับล่าสุดของสัญญา ACTIVE) | done | `guaranteeExpiryNotifications` ใน rules.ts |
+| ไม่มีวันหมดอายุ: `validTo` nullable (migration `20261202130000_guarantee_no_expiry`) — ติ๊ก "ไม่มีวันหมดอายุ (ไม่ต้องกรอก ถึงวันที่)" | done | ไม่เข้าการแจ้งเตือน |
+| ไฟล์แนบต่อรายการ: `Document.guaranteeId` (ON DELETE SET NULL, migration `20261202150000_guarantee_files`); ฟอร์มอัปโหลดทีละไฟล์ต่อแถว; การ์ด/ป็อปโอเวอร์แสดงลิงก์ไฟล์ของรายการ; แก้ไขฉบับ relink ไฟล์เดิมไปแถวใหม่ (`editRevisionTx`) | done (ตรวจเบราว์เซอร์แล้ว; relink ยังไม่มี DB test) | ตรวจแล้วกับฉบับ 2 บ.113/2569 |
+| ป้ายหัวสัญญา/ฉบับ ใช้ประเภทจากรายการของฉบับที่ดู (หลายประเภทต่อด้วย " + ") | done | ฉบับเก่าไม่มีรายการ ใช้ประเภทระดับสัญญา |
+| ยังไม่ทำ: แจ้งเตือน "หมดอายุแล้ว", backfill สัญญาเก่า, DB test ของ relink ตอนแก้ไขฉบับ | todo | สัญญาเก่าแสดงเฉพาะยอดรวมเดิม |
+
 ## ข้อควรรู้
 - ฟอร์มแผงข้าง (`panelBody` ใน `components/fiber/side-panel.tsx`) ใช้ `*:shrink-0` — ช่องข้างในห้ามหดในกล่องเลื่อน ไม่งั้นข้อความยาวล้นทับช่องถัดไป (แก้ 2026-11-23, branch `fix/form-panel-shrink`)
 - dev server :3000 ต้อง restart หลัง migrate/generate; ตรวจในเบราว์เซอร์ด้วย prod build `fiberdata-prod` (:3005)

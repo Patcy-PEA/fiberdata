@@ -102,6 +102,34 @@ describe.skipIf(!reachable)("สร้าง/แก้ไขสัญญา (DB)
     expect(await db.coreAssignment.count()).toBe(before.cores);
   });
 
+  it("หลักประกันหลายรายการ: บันทึกกับฉบับ ยอดรวมเข้า guaranteeAmount, แก้ไขฉบับเดิมแทนที่รายการ, rollback", async () => {
+    const customer = await db.customer.findFirstOrThrow({ select: { id: true } });
+    const before = await db.contractGuarantee.count();
+    const g = (type: "CASH" | "E_LG", amount: string, validTo: string) => ({ type, amount, validFrom: "01/10/2569", validTo, note: "" });
+    const base = draftOf([line({ serviceType: "SITE", origin: "สฟฟ.ทดสอบ", quantity: "1" })]);
+    const h = hdr("บ.9998/2569", customer.id);
+    await expect(
+      auditedTransaction(kbt, async (tx) => {
+        const created = await createContractTx(tx, h, rev({ ...base, guarantees: [g("CASH", "100000", "30/09/2570"), g("E_LG", "250000", "30/09/2572")] }), TODAY);
+        if (!("id" in created)) throw new Error(JSON.stringify(created));
+        const read = () => tx.contractRevision.findFirstOrThrow({ where: { contractId: created.id, revisionNo: 0 }, include: { guarantees: { orderBy: { amount: "asc" } } } });
+        const first = await read();
+        expect(first.guaranteeAmount?.toString()).toBe("350000");
+        expect(first.guarantees.map((x) => [x.type, x.amount.toString()])).toEqual([
+          ["CASH", "100000"],
+          ["E_LG", "250000"],
+        ]);
+        const edited = await editRevisionTx(tx, created.id, 0, null, rev({ ...base, guarantees: [g("E_LG", "400000", "30/09/2573")] }), TODAY);
+        expect("id" in edited).toBe(true);
+        const second = await read();
+        expect(second.guaranteeAmount?.toString()).toBe("400000");
+        expect(second.guarantees.map((x) => x.amount.toString())).toEqual(["400000"]);
+        throw new Rollback();
+      }),
+    ).rejects.toBeInstanceOf(Rollback);
+    expect(await db.contractGuarantee.count()).toBe(before);
+  });
+
   const draftOf = (lines: LineDraft[]): RevisionDraft => ({
     revisionType: "ORIGINAL",
     signedDate: "01/10/2569",

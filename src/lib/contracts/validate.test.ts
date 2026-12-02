@@ -14,7 +14,7 @@ import {
   suggestedGuarantee,
   toDmyBE,
   type LineDraft,
-  type RevisionDraft,
+  type GuaranteeDraft, type RevisionDraft,
 } from "./validate";
 
 const line = (o: Partial<LineDraft>): LineDraft => ({ ...emptyLine(o.serviceType ?? ""), ...o });
@@ -202,6 +202,33 @@ describe("parseRevision", () => {
   });
 });
 
+describe("หลักประกันหลายรายการ", () => {
+  const g = (o: Partial<GuaranteeDraft> = {}): GuaranteeDraft => ({ type: "CASH", amount: "100,000", validFrom: "01/10/2568", validTo: "30/09/2569", note: "", ...o });
+
+  it("เงินสด + e-LG รวมยอดเป็นหลักประกันของฉบับ (แทนช่องยอดเดิม)", () => {
+    const r = parseRevision(draft({ guaranteeAmount: "5", guarantees: [g(), g({ type: "E_LG", amount: "250000.50", validTo: "31/12/2570" })] }));
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.data.guaranteeAmount).toBe("350000.50");
+    expect(r.data.guarantees.map((x) => [x.type, x.amount, x.validFrom, x.validTo])).toEqual([
+      ["CASH", "100000.00", "2025-10-01", "2026-09-30"],
+      ["E_LG", "250000.50", "2025-10-01", "2027-12-31"],
+    ]);
+  });
+
+  it("ไม่มีรายการ → ใช้ช่องยอดเดิม (สัญญาเก่า)", () => {
+    const r = parseRevision(draft({ guaranteeAmount: "1,000" }));
+    expect(r.ok && [r.data.guaranteeAmount, r.data.guarantees.length]).toEqual(["1000.00", 0]);
+  });
+
+  it("ไม่เลือกประเภท / ยอดว่าง / วันสิ้นสุดก่อนวันเริ่ม → error ราย path", () => {
+    const r = parseRevision(draft({ guarantees: [g({ type: "", amount: "" }), g({ validFrom: "01/10/2569", validTo: "01/10/2568" }), g({ validFrom: "" })] }));
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(Object.keys(r.errors).filter((k) => k.startsWith("guarantees."))).toEqual(["guarantees.0.type", "guarantees.0.amount", "guarantees.1.validTo", "guarantees.2.validFrom"]);
+  });
+});
+
 describe("planCores", () => {
   const ex = (id: string, coreNumber: number | null, segmentId = "S") => ({ id, segmentId, coreNumber, status: coreNumber ? "IN_USE" : "PENDING" });
 
@@ -244,5 +271,19 @@ describe("planCores", () => {
     expect(effectivePhaseIndex(ph, "2026-11-10")).toBe(1);
     expect(effectivePhaseIndex(ph, "2024-01-01")).toBe(0);
     expect(effectivePhaseIndex(ph, "2030-01-01")).toBe(1);
+  });
+});
+
+describe("หลักประกันไม่มีวันหมดอายุ", () => {
+  it("เลือกไม่มีวันหมดอายุ → บันทึกได้ โดยไม่ต้องกรอกวันถึง และ validTo เป็น null", () => {
+    const r = parseRevision(draft({ guarantees: [{ type: "CASH", amount: "50000", validFrom: "01/10/2568", validTo: "", noExpiry: true, note: "" }] }));
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.data.guarantees).toEqual([{ id: null, type: "CASH", amount: "50000.00", validFrom: "2025-10-01", validTo: null, note: null }]);
+  });
+
+  it("ไม่เลือกไม่มีวันหมดอายุ และไม่กรอกวันถึง → error", () => {
+    const r = parseRevision(draft({ guarantees: [{ type: "CASH", amount: "50000", validFrom: "01/10/2568", validTo: "", noExpiry: false, note: "" }] }));
+    expect(!r.ok && Object.keys(r.errors)).toEqual(["guarantees.0.validTo"]);
   });
 });

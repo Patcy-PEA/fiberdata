@@ -96,7 +96,9 @@ export function FileViewer({
     ...docs.filter((d) => d.revisionId == null),
     ...(selectedNo != null && selectedNo !== 0 ? docs.filter((d) => d.revisionNo === 0 && d.kind === "CONTRACT") : []),
   ];
-  const shown = ordered.filter((d, i) => ordered.findIndex((x) => x.id === d.id) === i);
+  // ไฟล์สัญญาขึ้นก่อนเสมอ — เป็นไฟล์ที่เปิดโดยค่าเริ่มต้น (sort เสถียร ลำดับอื่นคงเดิม)
+  const unique = ordered.filter((d, i) => ordered.findIndex((x) => x.id === d.id) === i);
+  const shown = [...unique.filter((d) => d.kind === "CONTRACT"), ...unique.filter((d) => d.kind !== "CONTRACT")];
   // "newest" = หลังอัปโหลดเสร็จ เลือกไฟล์ล่าสุดเมื่อรายการรีเฟรช
   const [sel, setSel] = useState<string | null>(null);
   const newest = shown.reduce<DocumentRow | null>((a, d) => (!a || new Date(d.uploadedAt) > new Date(a.uploadedAt) ? d : a), null);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AuditActor, ChangeEvent } from "@/lib/audit/context";
-import { addMonthsIso, expiryNotifications, notificationsForChange, otdrNotifications, workdaysBetween } from "./rules";
+import { addMonthsIso, expiryNotifications, guaranteeExpiryNotifications, notificationsForChange, otdrNotifications, workdaysBetween } from "./rules";
 
 const kbt: AuditActor = { actor: "u1", role: "KBT" };
 const tech: AuditActor = { actor: "u2", role: "TECH" };
@@ -207,6 +207,27 @@ describe("expiryNotifications", () => {
 
   it("ยังไกล / หมดอายุแล้ว / ไม่ใช้งาน → ไม่แจ้ง", () => {
     expect(expiryNotifications([c("2028-12-31"), c("2026-01-01"), c("2026-12-01", "CANCELLED")], "2026-11-09")).toEqual([]);
+  });
+});
+
+describe("guaranteeExpiryNotifications", () => {
+  const g = (validTo: string, id = "g1", type = "E_LG") => ({ contractId: "c1", contractNo: "บ.1/2569", customerName: "ตัวอย่าง", guaranteeId: id, type, amount: "100000", validTo });
+
+  it("เหลือ ≤ 60 วัน → แจ้ง 60; ≤ 30 วัน → แจ้งทั้ง 60 และ 30 ถึง กบท. พร้อมชื่อสัญญา/บริษัท", () => {
+    expect(guaranteeExpiryNotifications([g("2027-01-05")], "2026-11-09").map((n) => n.payload.threshold)).toEqual([60]);
+    const ns = guaranteeExpiryNotifications([g("2026-12-01")], "2026-11-09");
+    expect(ns.map((n) => [n.recipientUnit, n.payload.threshold])).toEqual([
+      ["KBT", 60],
+      ["KBT", 30],
+    ]);
+    expect(ns[0].payload.text).toContain("บ.1/2569");
+    expect(ns[0].payload.text).toContain("ตัวอย่าง");
+    expect(ns[0].dedupeKey).toBe("guarantee:g1:60:2026-12-01");
+  });
+
+  it("ยังไกล / หมดอายุแล้ว → ไม่แจ้ง; หลายรายการแจ้งแยกกัน", () => {
+    expect(guaranteeExpiryNotifications([g("2027-12-31"), g("2026-01-01")], "2026-11-09")).toEqual([]);
+    expect(guaranteeExpiryNotifications([g("2026-11-20", "a", "CASH"), g("2026-11-25", "b")], "2026-11-09")).toHaveLength(4);
   });
 });
 

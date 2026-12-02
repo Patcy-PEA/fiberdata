@@ -39,18 +39,18 @@ describe.skipIf(!reachable)("audit extension (DB)", () => {
     const core = await db.coreAssignment.findFirstOrThrow({ where: { status: "FREE", coreNumber: 1 } });
 
     const seen = await inRollback(async (tx) => {
-      await tx.coreAssignment.update({ where: { id: core.id }, data: { status: "RESERVED" } });
+      await tx.coreAssignment.update({ where: { id: core.id }, data: { status: "FAULTY", statusReason: "integration test" } });
       const logs = await tx.auditLog.findMany({ where: { entityId: core.id } });
-      // เฉพาะแจ้งเตือนของ core ที่ทดสอบ — ฐานข้อมูล dev อาจมีแจ้งเตือน CORE_CHANGED จากการใช้งานจริงอยู่แล้ว
+      // เฉพาะแจ้งเตือนของ core ที่ทดสอบ — ฐานข้อมูล dev อาจมีแจ้งเตือนจากการใช้งานจริงอยู่แล้ว (ชำรุด → แจ้ง กบข./กดส.)
       const notis = await tx.notification.findMany({
-        where: { type: "CORE_CHANGED", payload: { path: ["coreAssignmentId"], equals: core.id } },
+        where: { type: "FAULT", payload: { path: ["coreAssignmentId"], equals: core.id } },
         orderBy: { recipientUnit: "asc" },
       });
       return { logs, notis };
     });
 
-    expect(seen.logs).toHaveLength(1);
-    expect(seen.logs[0]).toMatchObject({ entity: "CoreAssignment", field: "status", oldValue: "FREE", newValue: "RESERVED", actor: "test-kbt", role: "KBT", reason: "integration test" });
+    expect(seen.logs).toHaveLength(2);
+    expect(seen.logs.find((l) => l.field === "status")).toMatchObject({ entity: "CoreAssignment", oldValue: "FREE", newValue: "FAULTY", actor: "test-kbt", role: "KBT", reason: "integration test" });
     expect(seen.notis.map((n) => n.recipientUnit)).toEqual(["KBK", "KDS"]);
     // rollback แล้วไม่เหลืออะไร
     expect(await db.auditLog.count()).toBe(auditBefore);

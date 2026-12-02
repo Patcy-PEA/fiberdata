@@ -42,7 +42,7 @@ export function ContractList({ items, total, filtered }: { items: ContractListIt
           <li key={c.id}>
             <Link
               href={`/contracts/${c.id}`}
-              className={`group relative flex flex-col gap-2.5 px-5 py-4 outline-none transition-colors hover:bg-brand-purple-soft focus-visible:bg-brand-purple-soft focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset ${COLS}`}
+              className={`group relative flex flex-col gap-2.5 px-5 py-4 outline-none transition-colors hover:bg-brand-purple-soft focus-visible:bg-brand-purple-soft focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset ${c.displayStatus === "CANCELLED" ? "bg-danger/5" : ""} ${COLS}`}
             >
               <div className="min-w-0 pr-8 xl:pr-0">
                 <p className="flex items-baseline gap-2 font-semibold text-primary">

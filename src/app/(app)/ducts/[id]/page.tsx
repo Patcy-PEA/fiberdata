@@ -1,11 +1,11 @@
-import { ChevronLeft, Pencil } from "lucide-react";
+import { ChevronLeft, Pencil, Trash2 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { RegionBadge } from "@/components/customers/badges";
-import { DeleteRoute } from "@/components/ducts/delete-route";
+import { ConfirmDelete } from "@/components/customers/confirm-delete";
 import { SegmentFiles } from "@/components/fiber/segment-files";
 import { RentersList } from "@/components/ducts/renters-list";
 import { SubductBar } from "@/components/ducts/subduct-bar";
@@ -109,9 +109,22 @@ async function RouteContent({ params }: { params: PageProps<"/ducts/[id]">["para
         description={description}
         actions={
           canEdit && (
-            <Link href={`/ducts/${r.id}/edit`} className={buttonVariants({ size: "lg" })}>
-              <Pencil aria-hidden="true" /> แก้ไข
-            </Link>
+            <>
+              <Link href={`/ducts/${r.id}/edit`} className={buttonVariants({ size: "lg" })}>
+                <Pencil aria-hidden="true" /> แก้ไข
+              </Link>
+              <ConfirmDelete
+                action={deleteRoute.bind(null, r.id)}
+                title="ยืนยันลบจุดนี้?"
+                description={`${title}${r.lineItemCount > 0 || r.bookingCount > 0 ? " จะถูกซ่อนจากรายการและตัวเลือกในสัญญา แต่สัญญาเดิมที่เคยใช้ยังเปิดดูได้เป็นประวัติ" : " พร้อมท่อใหญ่และท่อย่อยจะถูกลบออกจากระบบ"} — ประวัติการลบจะถูกบันทึกไว้`}
+                trigger={
+                  <>
+                    <Trash2 aria-hidden="true" /> {r.lineItemCount > 0 || r.bookingCount > 0 ? "ซ่อน" : "ลบ"}
+                  </>
+                }
+                triggerClassName={buttonVariants({ variant: "outline", size: "lg" })}
+              />
+            </>
           )
         }
       />
@@ -141,7 +154,6 @@ async function RouteContent({ params }: { params: PageProps<"/ducts/[id]">["para
           </div>
           <div className="flex min-w-0 flex-col gap-5">
             <Info r={r} />
-            {canEdit && <DeleteRoute action={deleteRoute.bind(null, r.id)} route={title} keepsHistory={r.lineItemCount > 0 || r.bookingCount > 0} />}
           </div>
         </div>
       </div>

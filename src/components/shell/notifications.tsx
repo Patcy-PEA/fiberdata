@@ -1,35 +1,17 @@
 import { connection } from "next/server";
-import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
-import { formatRelativeTh } from "@/lib/format";
-import { NotificationBell, type BellItem } from "./notification-bell";
+import { BELL_LIMIT } from "@/lib/notifications/categories";
+import { loadNotificationRows, toViews } from "@/lib/notifications/load";
+import { NotificationBell } from "./notification-bell";
 
-const NAVY_TYPES = new Set(["ROUTE_CHANGED", "CORE_CHANGED", "OTDR_DUE"]);
-
-/** Server component: โหลดแจ้งเตือนของหน่วยงานผู้ใช้ (ต้องครอบด้วย <Suspense>) */
+/** Server component: โหลดแจ้งเตือนของหน่วยงานผู้ใช้ (ต้องครอบด้วย <Suspense>) — ยังไม่อ่านก่อน รวมไม่เกิน 10 รายการ */
 export async function Notifications() {
   await connection();
   const user = await getCurrentUser();
-  const rows = await db.notification.findMany({
-    where: { recipientUnit: user.unit },
-    orderBy: { createdAt: "desc" },
-    take: 8,
-  });
   const now = new Date();
-
-  const items: BellItem[] = rows.map((n) => {
-    const payload = (n.payload ?? {}) as { text?: string; href?: unknown };
-    // ลิงก์เฉพาะเส้นทางภายใน (ขึ้นต้น "/" และไม่ใช่ "//" หรือ "/\" ที่เบราว์เซอร์ตีความเป็นโดเมนอื่น)
-    const href = typeof payload.href === "string" && /^\/(?![/\\])/.test(payload.href) ? payload.href : undefined;
-    return {
-      id: n.id,
-      href,
-      text: payload.text ?? n.type,
-      timeLabel: formatRelativeTh(n.createdAt, now),
-      unread: n.readAt === null,
-      tone: NAVY_TYPES.has(n.type) ? "navy" : "gold",
-    };
-  });
-
-  return <NotificationBell items={items} />;
+  const rows = await loadNotificationRows(user.unit, now);
+  const unread = rows.filter((r) => r.unread);
+  const shown = [...unread, ...rows.filter((r) => !r.unread)].slice(0, BELL_LIMIT);
+  const items = await toViews(shown, now);
+  return <NotificationBell items={items} unreadCount={unread.length} total={rows.length} />;
 }

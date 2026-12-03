@@ -8,6 +8,8 @@
  * ข้อควรระวัง: ใน callback ต้องใช้ `tx` ที่ได้รับ ไม่ใช่ `db` — ไม่เช่นนั้นการแก้ไขจะอยู่นอก transaction
  */
 import { Prisma } from "@/generated/prisma/client";
+import { loadMuted } from "@/lib/notifications/load-muted";
+import { dropMuted } from "@/lib/notifications/mute";
 import { notificationsForChange } from "@/lib/notifications/rules";
 import { currentAudit, type AuditStore, type ChangeEvent, type ChangeOp } from "./context";
 import { diffRows, snapshot } from "./diff";
@@ -60,7 +62,8 @@ async function record(store: AuditStore, e: ChangeEvent) {
   if (rows.length === 0) return; // update ที่ไม่มีอะไรเปลี่ยน
   await store.tx.auditLog.createMany({ data: rows });
 
-  const drafts = notificationsForChange(e, store, store.now);
+  const raw = notificationsForChange(e, store, store.now);
+  const drafts = raw.length ? dropMuted(raw, await loadMuted(store.tx)) : raw; // เคารพหมวดที่หน่วยงานปิดรับ
   if (drafts.length) {
     await store.tx.notification.createMany({
       data: drafts.map((d) => ({ recipientUnit: d.recipientUnit, type: d.type, payload: d.payload, sendEmail: d.sendEmail, dedupeKey: d.dedupeKey })),

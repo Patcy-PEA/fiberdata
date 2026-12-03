@@ -58,6 +58,17 @@ describe.skipIf(!reachable)("audit extension (DB)", () => {
     expect((await db.coreAssignment.findUniqueOrThrow({ where: { id: core.id } })).status).toBe("FREE");
   });
 
+  it("หน่วยงานปิดรับหมวด → ไม่สร้างแจ้งเตือนหมวดนั้นให้หน่วยงานนั้น (หน่วยอื่นยังได้) แล้ว rollback", async () => {
+    const core = await db.coreAssignment.findFirstOrThrow({ where: { status: "FREE", coreNumber: 1 } });
+    const units = await inRollback(async (tx) => {
+      await tx.notificationMute.create({ data: { unit: "KBK", category: "FAULT" } });
+      await tx.coreAssignment.update({ where: { id: core.id }, data: { status: "FAULTY", statusReason: "integration test" } });
+      const notis = await tx.notification.findMany({ where: { type: "FAULT", payload: { path: ["coreAssignmentId"], equals: core.id } } });
+      return notis.map((n) => n.recipientUnit);
+    });
+    expect(units).toEqual(["KDS"]);
+  });
+
   it("ยกเลิกสัญญา → แจ้ง กปร. + ตั้งให้ส่งอีเมล", async () => {
     const c = await db.contract.findFirstOrThrow({ where: { status: "ACTIVE" } });
     const notis = await inRollback(async (tx) => {

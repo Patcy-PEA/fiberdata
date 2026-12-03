@@ -143,6 +143,7 @@ branch `feat/reservations` (worktree `D:\Fiberdata-reservations`) — **ยั�
 | ไฟล์แนบต่อรายการ: `Document.guaranteeId` (ON DELETE SET NULL, migration `20261202150000_guarantee_files`); ฟอร์มอัปโหลดทีละไฟล์ต่อแถว; การ์ด/ป็อปโอเวอร์แสดงลิงก์ไฟล์ของรายการ; แก้ไขฉบับ relink ไฟล์เดิมไปแถวใหม่ (`editRevisionTx`) | done (ตรวจเบราว์เซอร์แล้ว; relink ยังไม่มี DB test) | ตรวจแล้วกับฉบับ 2 บ.113/2569 |
 | ป้ายหัวสัญญา/ฉบับ ใช้ประเภทจากรายการของฉบับที่ดู (หลายประเภทต่อด้วย " + ") | done | ฉบับเก่าไม่มีรายการ ใช้ประเภทระดับสัญญา |
 | ยังไม่ทำ: แจ้งเตือน "หมดอายุแล้ว", backfill สัญญาเก่า, DB test ของ relink ตอนแก้ไขฉบับ | todo | สัญญาเก่าแสดงเฉพาะยอดรวมเดิม |
+| เมนูผู้ใช้มุมขวาบน: หน้า `/profile` (อ่านอย่างเดียวจาก `getCurrentUser`) และ `/settings/notifications` (เปิด/ปิดหมวดแจ้งเตือนต่อหน่วยงาน — model `NotificationMute`, migration `20261203100000_notification_mute`; audit ครบ; `dropMuted` ตัดแจ้งเตือนที่ปิดรับใน audit extension + scheduler) — branch `feat/profile-notification-settings` | done | ตรวจเบราว์เซอร์เดสก์ท็อป+มือถือ 375px; ยังไม่ทำ: ออกจากระบบ (รอ auth), ตั้งค่ารายบุคคล/อีเมล |
 
 ## ข้อควรรู้
 - ฟอร์มแผงข้าง (`panelBody` ใน `components/fiber/side-panel.tsx`) ใช้ `*:shrink-0` — ช่องข้างในห้ามหดในกล่องเลื่อน ไม่งั้นข้อความยาวล้นทับช่องถัดไป (แก้ 2026-11-23, branch `fix/form-panel-shrink`)

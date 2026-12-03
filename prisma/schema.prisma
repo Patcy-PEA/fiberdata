@@ -860,6 +860,18 @@ model Notification {
   @@index([recipientUnit, readAt])
 }
 
+/// รูปโปรไฟล์ของผู้ใช้ (ไม่มีแถว = ใช้ชื่อย่อหน่วยงานแทน) — ไฟล์เก็บใน storage อ้างอิง fileKey
+/// หมวดแจ้งเตือนที่หน่วยงาน "ปิดรับ" (มีแถว = ปิด; ไม่มีแถว = รับตามปกติ) — แจ้งเตือนผูกกับหน่วยงาน ไม่ใช่รายบุคคล
+model NotificationMute {
+  id        String   @id @default(cuid())
+  unit      OrgUnit
+  /// NotifCategory (src/lib/notifications/categories.ts)
+  category  String
+  createdAt DateTime @default(now())
+
+  @@unique([unit, category])
+}
+
 /// ไฟล์เก็บใน object storage อ้างอิงด้วย fileKey; owner ระบุด้วย FK ที่ไม่เป็น null
 model Document {
   id         String       @id @default(cuid())

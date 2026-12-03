@@ -155,6 +155,6 @@ export async function loadDeviceTotals() {
     db.bandwidthPort.count(),
     db.bandwidthPort.count({ where: { contractId: null, reservation: { confirmedAt: null } } }),
   ]);
-  // used ไม่รวมที่รอ กบข. ยืนยัน (ใบที่ยืนยันแล้วนับเป็นใช้งาน)
+  // used ไม่รวมที่รอเชื่อมต่อใช้งาน (ใบที่ยืนยันแล้วนับเป็นใช้งาน)
   return { devices, ports: ports._sum.portCount ?? 0, used: all - reserved, reserved };
 }

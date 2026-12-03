@@ -27,11 +27,11 @@ type Customers = { id: string; companyName: string }[];
 
 /** core ที่ใบจองถืออยู่โดยยังไม่มีสัญญา (รอยืนยัน = จอง, ยืนยันแล้ว = ใช้งาน) */
 const heldOf = (c: CoreCell) => (c.reservation && !c.holder && (c.status === "RESERVED" || c.status === "IN_USE") ? c.reservation : null);
-/** core ของใบที่ยังรอ กบข. ยืนยัน */
+/** core ของใบที่ยังรอเชื่อมต่อใช้งาน */
 const isPending = (c: CoreCell) => c.status === "RESERVED" && !!c.reservation;
 
 const cellLabel = (c: CoreCell) =>
-  `core ${c.number} — ${CORE_STATUS_LABEL[c.status]}${c.holder ? ` · ${c.holder.companyName} (${c.holder.contractNo})` : c.usedBy ? ` · ${c.usedBy}` : ""}${isPending(c) ? " · รอ กบข. ยืนยัน" : ""}`;
+  `core ${c.number} — ${CORE_STATUS_LABEL[c.status]}${c.holder ? ` · ${c.holder.companyName} (${c.holder.contractNo})` : c.usedBy ? ` · ${c.usedBy}` : ""}${isPending(c) ? " · รอเชื่อมต่อใช้งาน" : ""}`;
 
 /** core ที่จอง/บันทึกบริษัทใช้งานได้ — ว่าง/กฟภ.ใช้เอง/ชำรุด ที่ไม่ผูกสัญญาและไม่ถูกใบจองถืออยู่ (ตรงกับกฎฝั่งเซิร์ฟเวอร์) */
 const isReservable = (c: CoreCell) => !c.holder && !c.reservation && RESERVABLE_CORE_STATUSES.includes(c.status);
@@ -323,7 +323,7 @@ function CorePanel({
         <div className={panelBody}>
           <p className="rounded-control bg-brand-purple-soft px-4 py-3 text-sm leading-relaxed text-ink-muted">
             {waiting
-              ? "รอ กบข./กดส. ยืนยันการจอง — ยืนยันหรือไม่รับได้จากปุ่ม “รอดำเนินการ”"
+              ? "รอเชื่อมต่อใช้งาน — ยืนยันหรือไม่รับได้จากปุ่ม “รอดำเนินการ”"
               : held.observed
                 ? "บริษัทนี้ใช้ core นี้อยู่แล้ว — รอ กบท. ผูกสัญญา"
                 : "กบข./กดส. ยืนยันแล้ว — core นี้ใช้งานอยู่ รอ กบท. ผูกสัญญา"}

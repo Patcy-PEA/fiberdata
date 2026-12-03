@@ -42,7 +42,7 @@ export const CATEGORIES_BY_UNIT: Record<OrgUnit, NotifCategory[]> = {
 /** แจ้งเตือนเก่า (ก่อนมี payload.todo) — อนุมานจากข้อความเดิม */
 function legacyTodo(type: string, unit: OrgUnit, text: string): boolean {
   if (type === "RESERVATION_CONFIRMED") return !/กฟภ\.\s?ใช้/.test(text); // ภายใน: "กฟภ. ใช้งาน" / ข้อความเก่ากว่า "กฟภ.ใช้เอง"
-  if (type === "RESERVATION_CREATED") return unit === "KBK" ? text.includes("รอ กบข. ยืนยัน") : text.includes("รอผูกสัญญา");
+  if (type === "RESERVATION_CREATED") return unit === "KBK" ? /รอ.*ยืนยัน/.test(text) : text.includes("รอผูกสัญญา");
   return false;
 }
 

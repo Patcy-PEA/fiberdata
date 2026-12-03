@@ -15,8 +15,8 @@ describe("categoryOf", () => {
     expect(categoryOf("RESERVATION_CONFIRMED", "KBT", { text: "กบข./กดส. ยืนยันการจอง core Fiber ของ ก — ใช้งานแล้ว รอ กบท. ผูกสัญญา" })).toBe("TO_LINK");
     expect(categoryOf("RESERVATION_CONFIRMED", "KBT", { text: "กบข./กดส. ยืนยันการจอง core Fiber ของ ก — เป็น กฟภ. ใช้งาน" })).toBe("RESERVATION");
     expect(categoryOf("RESERVATION_CONFIRMED", "KBT", { text: "กบข./กดส. ยืนยันการจอง core Fiber ของ ก — เป็น กฟภ.ใช้เอง" })).toBe("RESERVATION");
-    expect(categoryOf("RESERVATION_CREATED", "KBK", { text: "กบท. ขอจองให้ ก core Fiber — รอ กบข. ยืนยัน" })).toBe("TO_CONFIRM");
-    expect(categoryOf("RESERVATION_CREATED", "KBT", { text: "กบข./กดส. จองให้ ก core Fiber — รอ กบข. ยืนยัน" })).toBe("RESERVATION");
+    expect(categoryOf("RESERVATION_CREATED", "KBK", { text: "กบท. ขอจองให้ ก core Fiber — รอยืนยัน" })).toBe("TO_CONFIRM");
+    expect(categoryOf("RESERVATION_CREATED", "KBT", { text: "กบข./กดส. จองให้ ก core Fiber — รอยืนยัน" })).toBe("RESERVATION");
     expect(categoryOf("RESERVATION_CREATED", "KBT", { text: "กบข./กดส. บันทึกว่า ก ใช้ core Fiber อยู่แล้ว — รอผูกสัญญา" })).toBe("TO_LINK");
   });
   it("ประเภทอื่น", () => {

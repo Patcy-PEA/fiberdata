@@ -7,7 +7,7 @@ const conf = { confirmedAt: new Date("2026-11-30T03:00:00Z") };
 const p = (o: Partial<P>): P => ({ status: "IN_USE", ownerType: "PEA", contractId: null, reservation: null, ...o });
 
 describe("countPorts", () => {
-  it("port ของใบที่รอ กบข. ยืนยัน (ไม่มีสัญญา) นับเป็น reserved ไม่นับเป็น customer/pea/other", () => {
+  it("port ของใบที่รอเชื่อมต่อใช้งาน (ไม่มีสัญญา) นับเป็น reserved ไม่นับเป็น customer/pea/other", () => {
     const c = countPorts(48, [
       p({ ownerType: "CUSTOMER", reservation: pend }),
       p({ ownerType: "PEA", reservation: pend }),

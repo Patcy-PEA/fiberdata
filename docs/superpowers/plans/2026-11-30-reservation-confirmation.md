@@ -126,7 +126,7 @@
 - Consumes: payload `href` แบบเดิม (`/fiber?reservations=1` | `/bandwidth?reservations=1`)
 - Produces: `NotificationType` เพิ่ม `"RESERVATION_CONFIRMED" | "RESERVATION_REJECTED"`
 
-- [ ] **Step 1: เขียนเทสต์ที่ล้ม** — สร้างใบโดย `KBT` → `toTech` ข้อความ "… รอ กบข. ยืนยัน"; โดย `TECH` → แจ้ง `KBT` "กบข./กดส. จองให้ … — รอ กบข. ยืนยัน" (ไม่แจ้ง TECH เอง); update ใบ `confirmedAt` null→มีค่า → แจ้ง `KBT` `RESERVATION_CONFIRMED` (ภายนอก: "รอ กบท. ผูกสัญญา"; ภายใน: แจ้งว่า core เป็น กฟภ.ใช้เอง); update ใบเป็น `CANCELLED` พร้อม `decisionNote` ใหม่ → แจ้ง `KBT` `RESERVATION_REJECTED` พร้อมเหตุผล; update ใบอื่น (แก้รายละเอียด/ผูกสัญญา) → ไม่แจ้ง; `CoreAssignment`: งด `CORE_CHANGED` เมื่อ before เป็น `RESERVED`+rid (ยืนยัน — มีแล้ว), และเมื่อ before เป็น `IN_USE` ที่มี rid และไม่มี `serviceLineItemId` (ผูกสัญญา/ยกเลิกใบที่ยืนยันแล้ว); core ที่ผูกสัญญาแล้วถูกสัญญาคืน (before มี `serviceLineItemId`) ยังแจ้งตามเดิม
+- [ ] **Step 1: เขียนเทสต์ที่ล้ม** — สร้างใบโดย `KBT` → `toTech` ข้อความ "… รอเชื่อมต่อใช้งาน"; โดย `TECH` → แจ้ง `KBT` "กบข./กดส. จองให้ … — รอเชื่อมต่อใช้งาน" (ไม่แจ้ง TECH เอง); update ใบ `confirmedAt` null→มีค่า → แจ้ง `KBT` `RESERVATION_CONFIRMED` (ภายนอก: "รอ กบท. ผูกสัญญา"; ภายใน: แจ้งว่า core เป็น กฟภ.ใช้เอง); update ใบเป็น `CANCELLED` พร้อม `decisionNote` ใหม่ → แจ้ง `KBT` `RESERVATION_REJECTED` พร้อมเหตุผล; update ใบอื่น (แก้รายละเอียด/ผูกสัญญา) → ไม่แจ้ง; `CoreAssignment`: งด `CORE_CHANGED` เมื่อ before เป็น `RESERVED`+rid (ยืนยัน — มีแล้ว), และเมื่อ before เป็น `IN_USE` ที่มี rid และไม่มี `serviceLineItemId` (ผูกสัญญา/ยกเลิกใบที่ยืนยันแล้ว); core ที่ผูกสัญญาแล้วถูกสัญญาคืน (before มี `serviceLineItemId`) ยังแจ้งตามเดิม
 - [ ] **Step 2: รันให้ล้ม** `npx vitest run src/lib/notifications`
 - [ ] **Step 3: implement** ใน `case "Reservation"` (create: ข้อความใหม่ตามบทบาท; update: ตรวจ `before.confirmedAt`/`after.confirmedAt` และ `after.status === "CANCELLED" && after.decisionNote && !before.decisionNote`) และขยายเงื่อนไขงดใน `case "CoreAssignment"`
 - [ ] **Step 4: รันให้ผ่าน** + `tsc` + `eslint`
@@ -187,8 +187,8 @@
 - Consumes: Task 5 (`ReservationRow` ใหม่), Task 6 (actions)
 - Produces: `ReservationsPanel` รับพร็อพ `mayConfirm: boolean` เพิ่ม (ส่งจาก `ReservationsButton` ด้วย `canConfirm(user.role)`); `ReservationCard` รับ `mayConfirm: boolean` (`OpenReservationsSection` ส่งต่อพร็อพเดียวกัน; อัปเดตผู้เรียก `OpenReservationsSection` ในหน้า `/fiber/[id]` และ `/bandwidth/devices/[id]`)
 
-- [ ] **Step 1: แท็บ** — `ALL` (ค่าเริ่มต้น: ใบรอยืนยัน + ใบ `CONFIRMED` ภายนอกที่ยังไม่ผูก), `WAIT_CONFIRM` ("รอ กบข. ยืนยัน": `status OPEN`), `WAIT_CONTRACT` ("รอผูกสัญญา": `CONFIRMED` + ภายนอก); เอาแท็บ "ภายใน กฟภ." ออก; ใบ `LINKED`/`CANCELLED`/`CONFIRMED` ภายในไม่แสดง; ตัวเลขบนปุ่ม "การจอง (n)" = `mayConfirm ? จำนวนรอยืนยัน : จำนวนรอผูกสัญญา` (aria-label บอกความหมาย)
-- [ ] **Step 2: การ์ด/รายละเอียด** — ป้ายสถานะ: `OPEN` "รอ กบข. ยืนยัน", `CONFIRMED` ภายนอก "ยืนยันแล้ว · รอผูกสัญญา" (แสดงผู้ยืนยัน/เวลา); `TECH` เห็นปุ่ม **ยืนยันการจอง** (primary, ใช้ `ConfirmDelete` ที่มี `confirmLabel`) และ **ไม่รับ** (กล่องมี textarea `note` บังคับ ผิด → แสดง `errors.note`) เฉพาะใบ `OPEN`; คำแนะนำ "ผูกด้วย core …" แสดงเฉพาะ `CONFIRMED`; "แก้ไข"/"ยกเลิกการจอง"/แนบไฟล์ใช้ได้ทั้ง `OPEN` และ `CONFIRMED`; `STATUS_TONE`/`statusText` รองรับ `CONFIRMED`
+- [ ] **Step 1: แท็บ** — `ALL` (ค่าเริ่มต้น: ใบรอยืนยัน + ใบ `CONFIRMED` ภายนอกที่ยังไม่ผูก), `WAIT_CONFIRM` ("รอเชื่อมต่อใช้งาน": `status OPEN`), `WAIT_CONTRACT` ("รอผูกสัญญา": `CONFIRMED` + ภายนอก); เอาแท็บ "ภายใน กฟภ." ออก; ใบ `LINKED`/`CANCELLED`/`CONFIRMED` ภายในไม่แสดง; ตัวเลขบนปุ่ม "การจอง (n)" = `mayConfirm ? จำนวนรอยืนยัน : จำนวนรอผูกสัญญา` (aria-label บอกความหมาย)
+- [ ] **Step 2: การ์ด/รายละเอียด** — ป้ายสถานะ: `OPEN` "รอเชื่อมต่อใช้งาน", `CONFIRMED` ภายนอก "ยืนยันแล้ว · รอผูกสัญญา" (แสดงผู้ยืนยัน/เวลา); `TECH` เห็นปุ่ม **ยืนยันการจอง** (primary, ใช้ `ConfirmDelete` ที่มี `confirmLabel`) และ **ไม่รับ** (กล่องมี textarea `note` บังคับ ผิด → แสดง `errors.note`) เฉพาะใบ `OPEN`; คำแนะนำ "ผูกด้วย core …" แสดงเฉพาะ `CONFIRMED`; "แก้ไข"/"ยกเลิกการจอง"/แนบไฟล์ใช้ได้ทั้ง `OPEN` และ `CONFIRMED`; `STATUS_TONE`/`statusText` รองรับ `CONFIRMED`
 - [ ] **Step 3:** `tsc` + `eslint` ผ่าน
 - [ ] **Step 4: Commit** `feat(reservations): หน้าต่างการจองแสดงรอยืนยัน และปุ่มยืนยัน/ไม่รับ`
 
@@ -202,9 +202,9 @@
 **Interfaces:**
 - Consumes: Task 5 (`CoreCell.reservation.confirmed`), Task 1 (`isHeldCore`/`isPendingCore` — import ใน client component ได้เพราะเป็น pure)
 
-- [ ] **Step 1: `CorePanel`** — `held` เปลี่ยนจาก `cell.status === "RESERVED"` เป็น `isHeldCore(...)` (ใช้ `cell.reservation` + `holder`): core ที่ถืออยู่ทั้งรอยืนยันและยืนยันแล้วแสดงข้อมูลใบจอง (หน่วยงาน ผู้ขอ เหตุผล) แก้สถานะที่นี่ไม่ได้; core รอยืนยันมีป้าย "รอ กบข. ยืนยัน"; ย้ายเลข (`MoveReserved`) แสดงเฉพาะ core ที่ `isPendingCore`; ปุ่มถังขยะ "ยกเลิกจอง core N" คงไว้ทั้งสองกรณี
+- [ ] **Step 1: `CorePanel`** — `held` เปลี่ยนจาก `cell.status === "RESERVED"` เป็น `isHeldCore(...)` (ใช้ `cell.reservation` + `holder`): core ที่ถืออยู่ทั้งรอยืนยันและยืนยันแล้วแสดงข้อมูลใบจอง (หน่วยงาน ผู้ขอ เหตุผล) แก้สถานะที่นี่ไม่ได้; core รอยืนยันมีป้าย "รอเชื่อมต่อใช้งาน"; ย้ายเลข (`MoveReserved`) แสดงเฉพาะ core ที่ `isPendingCore`; ปุ่มถังขยะ "ยกเลิกจอง core N" คงไว้ทั้งสองกรณี
 - [ ] **Step 2: ตาราง core/โหมดเลือก/ตัวเลือก "จอง"** — `isFree` ไม่เปลี่ยน (core ที่ถืออยู่ไม่ว่าง); ตรวจว่าสี `IN_USE` ของ core ที่ยืนยันแล้ว (ไม่มี holder) แสดงถูกและ `aria-label`/`title` ใช้ชื่อหน่วยงานแทนสัญญา
-- [ ] **Step 3: `AssignForm`** — `selectable = own || isClaimableCore-เทียบเท่า` (FREE ไม่มี holder, RESERVED ไม่มี `reservation`, ใบยืนยันแล้วที่ถืออยู่); core รอยืนยัน (`isPendingCore`) **เลือกไม่ได้** ป้าย "รอ กบข. ยืนยัน — เลือกไม่ได้"; คำเตือนหน่วยงานไม่ตรงคงไว้สำหรับ core ที่ถืออยู่ของใบยืนยันแล้ว; แก้ข้อความ `LineCoresPanel` ให้ตรงชุดที่เลือกได้ใหม่
+- [ ] **Step 3: `AssignForm`** — `selectable = own || isClaimableCore-เทียบเท่า` (FREE ไม่มี holder, RESERVED ไม่มี `reservation`, ใบยืนยันแล้วที่ถืออยู่); core รอยืนยัน (`isPendingCore`) **เลือกไม่ได้** ป้าย "รอเชื่อมต่อใช้งาน — เลือกไม่ได้"; คำเตือนหน่วยงานไม่ตรงคงไว้สำหรับ core ที่ถืออยู่ของใบยืนยันแล้ว; แก้ข้อความ `LineCoresPanel` ให้ตรงชุดที่เลือกได้ใหม่
 - [ ] **Step 4:** `tsc` + `eslint` ผ่าน
 - [ ] **Step 5: Commit** `feat(reservations): แผง core แสดงรอยืนยัน/ยืนยันแล้ว และกันผูก core ที่รอยืนยัน`
 
@@ -218,7 +218,7 @@
 **Interfaces:**
 - Consumes: Task 5 (`PortRow.reservation.confirmed`, `loadOpenReservedPorts` ที่คืนเฉพาะใบยืนยันแล้ว)
 
-- [ ] **Step 1: `port-grid`** — `heldOf` แยกเป็น `pendingOf(p)` (ใบรอยืนยัน → สี/ป้าย "จอง · รอ กบข. ยืนยัน") และ `heldOf(p)` (ใบที่ถืออยู่ทั้งสองแบบ ไม่มีสัญญา → ใช้แสดงข้อมูลใบ/ถังขยะ "ยกเลิกจอง"); port ของใบที่ยืนยันแล้วแสดงสีตามเจ้าของ; ย้ายเลข (`MovePort`) เฉพาะ `pendingOf`; legend "จอง" ใช้ตัวนับใหม่
+- [ ] **Step 1: `port-grid`** — `heldOf` แยกเป็น `pendingOf(p)` (ใบรอยืนยัน → สี/ป้าย "จอง · รอเชื่อมต่อใช้งาน") และ `heldOf(p)` (ใบที่ถืออยู่ทั้งสองแบบ ไม่มีสัญญา → ใช้แสดงข้อมูลใบ/ถังขยะ "ยกเลิกจอง"); port ของใบที่ยืนยันแล้วแสดงสีตามเจ้าของ; ย้ายเลข (`MovePort`) เฉพาะ `pendingOf`; legend "จอง" ใช้ตัวนับใหม่
 - [ ] **Step 2: `route-ports` (`ReservedPicker`)** — ตัวเลือกมาจาก `loadOpenReservedPorts` ที่กรองใบยืนยันแล้วอยู่แล้ว; ตรวจข้อความช่วยเหลือให้บอกว่า "แสดงเฉพาะ port ที่ กบข. ยืนยันแล้ว"
 - [ ] **Step 3:** `tsc` + `eslint` ผ่าน
 - [ ] **Step 4: Commit** `feat(reservations): แผง port แสดงรอยืนยัน/ยืนยันแล้ว และผูกได้เฉพาะ port ที่ยืนยัน`
@@ -238,7 +238,7 @@
 
 - [ ] **Step 1: เขียนเทสต์ที่ล้ม** — `devRoleOverride({ NODE_ENV: "production", DEV_AS_ROLE: "TECH" })` → `null` (ห้ามทำงานบน production); `{ NODE_ENV: "development", DEV_AS_ROLE: "TECH" }` → `"TECH"`; ค่าอื่น (`"KBT"`, `"ADMIN"`, ว่าง) → `null`
 - [ ] **Step 2: implement** + ปรับ `getCurrentUser`; ระบุคอมเมนต์ `shortcut: dev-only role switch, remove when real auth lands`
-- [ ] **Step 3: ตรวจเบราว์เซอร์** — รัน dev server จาก worktree ด้วย `DEV_AS_ROLE=TECH`: (ก) KBT จองหลาย core → core ขึ้น "จอง"+รอ กบข. ยืนยัน, ผูกสัญญาไม่ได้; (ข) TECH ยืนยันใบภายใน → core "กฟภ.ใช้เอง", ใบหาย; ยืนยันใบภายนอก → core "ใช้งาน" ไม่มีสัญญา, ใบอยู่แท็บรอผูกสัญญา, ผูกด้วยคำแนะนำได้ → ใบ `LINKED`; (ค) ไม่รับพร้อมเหตุผล → core ว่าง; (ง) TECH จองเองแล้วรอยืนยัน; (จ) port เทียบเท่า; (ฉ) แจ้งเตือนที่กระดิ่งของแต่ละฝ่าย; เก็บกวาดข้อมูลทดสอบที่สร้างเอง (อย่าแตะใบ "กบข." เดิมของผู้ใช้); คืน `DEV_AS_ROLE` ให้ไม่ตั้งค่า
+- [ ] **Step 3: ตรวจเบราว์เซอร์** — รัน dev server จาก worktree ด้วย `DEV_AS_ROLE=TECH`: (ก) KBT จองหลาย core → core ขึ้น "จอง"+รอเชื่อมต่อใช้งาน, ผูกสัญญาไม่ได้; (ข) TECH ยืนยันใบภายใน → core "กฟภ.ใช้เอง", ใบหาย; ยืนยันใบภายนอก → core "ใช้งาน" ไม่มีสัญญา, ใบอยู่แท็บรอผูกสัญญา, ผูกด้วยคำแนะนำได้ → ใบ `LINKED`; (ค) ไม่รับพร้อมเหตุผล → core ว่าง; (ง) TECH จองเองแล้วรอยืนยัน; (จ) port เทียบเท่า; (ฉ) แจ้งเตือนที่กระดิ่งของแต่ละฝ่าย; เก็บกวาดข้อมูลทดสอบที่สร้างเอง (อย่าแตะใบ "กบข." เดิมของผู้ใช้); คืน `DEV_AS_ROLE` ให้ไม่ตั้งค่า
 - [ ] **Step 4: Commit** `feat(auth): ตัวสลับ role เฉพาะ dev สำหรับทดสอบ กบข./ผู้บริหาร`
 
 ---

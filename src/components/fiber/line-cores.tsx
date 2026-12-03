@@ -169,7 +169,7 @@ export function AssignForm({
             const label = held
               ? `core ${c.number} — จอง${c.reservation ? `: ${c.reservation.orgName}` : ""}${ownHold ? " — ของคู่สัญญานี้" : ""}`
               : waiting
-                ? `core ${c.number} — รอ กบข. ยืนยัน เลือกไม่ได้`
+                ? `core ${c.number} — รอเชื่อมต่อใช้งาน เลือกไม่ได้`
                 : `core ${c.number}${selectable ? "" : ` — ${CORE_STATUS_LABEL[c.status]} เลือกไม่ได้`}`;
             return (
               <li key={c.number}>

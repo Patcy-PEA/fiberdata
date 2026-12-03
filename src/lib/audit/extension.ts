@@ -10,6 +10,7 @@
 import { Prisma } from "@/generated/prisma/client";
 import { loadMuted } from "@/lib/notifications/load-muted";
 import { dropMuted } from "@/lib/notifications/mute";
+import { ROLE_UNIT } from "@/lib/dashboard/format";
 import { notificationsForChange } from "@/lib/notifications/rules";
 import { currentAudit, type AuditStore, type ChangeEvent, type ChangeOp } from "./context";
 import { diffRows, snapshot } from "./diff";
@@ -66,7 +67,14 @@ async function record(store: AuditStore, e: ChangeEvent) {
   const drafts = raw.length ? dropMuted(raw, await loadMuted(store.tx)) : raw; // เคารพหมวดที่หน่วยงานปิดรับ
   if (drafts.length) {
     await store.tx.notification.createMany({
-      data: drafts.map((d) => ({ recipientUnit: d.recipientUnit, type: d.type, payload: d.payload, sendEmail: d.sendEmail, dedupeKey: d.dedupeKey })),
+      // ผู้ทำรายการ (ชื่อ + หน่วยงาน) ติดไปกับแจ้งเตือนด้วย เพื่อแสดงว่าใครเปลี่ยน
+      data: drafts.map((d) => ({
+        recipientUnit: d.recipientUnit,
+        type: d.type,
+        payload: { ...d.payload, actor: `${store.actor} (${ROLE_UNIT[store.role] ?? store.role})` },
+        sendEmail: d.sendEmail,
+        dedupeKey: d.dedupeKey,
+      })),
       skipDuplicates: true,
     });
   }

@@ -9,7 +9,7 @@ describe("reservationStatusText", () => {
     expect(reservationStatusText(r("CONFIRMED", "EXTERNAL", false))).toBe("ยืนยันแล้ว · รอผูกสัญญา");
   });
   it("สถานะอื่นใช้ป้ายพื้นฐาน", () => {
-    expect(reservationStatusText(r("OPEN", "EXTERNAL"))).toBe("รอ กบข. ยืนยัน");
+    expect(reservationStatusText(r("OPEN", "EXTERNAL"))).toBe("รอเชื่อมต่อใช้งาน");
     expect(reservationStatusText(r("CONFIRMED", "INTERNAL"))).toBe("ยืนยันแล้ว");
     expect(reservationStatusText(r("LINKED", "EXTERNAL", true))).toBe("ผูกสัญญาแล้ว");
     expect(reservationStatusText(r("CANCELLED", "EXTERNAL"))).toBe("ยกเลิก");

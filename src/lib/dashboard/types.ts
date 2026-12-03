@@ -4,7 +4,6 @@ export type Tone = "navy" | "gold" | "site" | "duct" | "muted" | "wl" | "opgw";
 
 /** แถวประวัติการแก้ไข: ใคร (ซ้าย) · ทำอะไร กับอะไร · ในหน้าไหน · เมื่อไหร่ · ค่าเดิม→ค่าใหม่ */
 export type HistoryItem = {
-  /** กดแล้วเปิด panel `hist:<id>` */
   id: string;
   actor: string;
   unit: string;
@@ -67,6 +66,31 @@ export type Kpi = {
   tone: Tone;
 };
 
+/** จุดหนึ่งของกราฟแนวโน้มรายได้ (ปี หรือ เดือน) — parts เรียงตาม RevenueTrend.groups */
+export type TrendPoint = {
+  /** ไม่ซ้ำภายในชุดเดียวกัน: "2569" (ปี) หรือ "2569-12" (เดือน) */
+  key: string;
+  label: string;
+  total: number;
+  parts: number[];
+  text: string;
+  partTexts: string[];
+  /** ยอดช่วงเดียวกันของปีก่อน (เส้นเทียบ) — null = ไม่มีข้อมูลปีก่อน */
+  prev: number | null;
+  delta: string | null;
+  deltaTone: "up" | "down" | "flat";
+  /** กดดูรายละเอียดเต็มใน panel นี้ (ถ้ามี) */
+  panelKey?: string;
+};
+
+export type RevenueTrend = {
+  groups: { key: string; label: string; tone: Tone }[];
+  /** เก่า → ใหม่ */
+  years: TrendPoint[];
+  /** ปี พ.ศ. → 12 เดือน (null = ยังไม่ถึงเดือนนั้น) */
+  months: Record<number, (TrendPoint | null)[]>;
+};
+
 export type DashboardView = {
   todayLabel: string;
   scopeLabel: string;
@@ -98,6 +122,8 @@ export type DashboardView = {
     contractCount: number;
   };
   kpis: Kpi[];
+  /** กราฟแนวโน้มรายได้ทุกเขต (ขอบเขตเดียวกับ KPI) */
+  trend: RevenueTrend;
   /** full = เต็มทศนิยม 2 ตำแหน่ง + "บาท" */
   services: { key: string; label: string; tone: Tone; full: string; pct: number }[];
   revTotalFull: string;
@@ -111,7 +137,8 @@ export type DashboardView = {
     pending: string;
     free: string;
   };
-  history: { id: string; title: string; meta: string; icon: IconKey; tone: Tone }[];
+  /** 3 รายการล่าสุด — รูปแบบเดียวกับหน้า "ประวัติทั้งหมด" (HistoryList) */
+  history: HistoryItem[];
   panels: Record<string, DetailPanel>;
   warnings: string[];
 };

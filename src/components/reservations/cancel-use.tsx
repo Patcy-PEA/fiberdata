@@ -94,7 +94,7 @@ export function CancelUseButton({ reservationId, itemId, itemLabel, orgName, onD
   );
 }
 
-/** core/port ที่จองไว้ (รอ กบข. ยืนยัน) → ว่าง */
+/** core/port ที่จองไว้ (รอเชื่อมต่อใช้งาน) → ว่าง */
 export function CancelReserveButton({ reservationId, itemId, itemLabel, orgName, onDone }: ItemProps) {
   return (
     <CancelWithReason

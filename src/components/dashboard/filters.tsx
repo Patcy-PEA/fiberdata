@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, X } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTransition } from "react";
 import {
@@ -142,6 +142,25 @@ export function Filters({ f }: { f: DashboardView["filters"] }) {
         </DropdownMenuContent>
       </DropdownMenu>
     </div>
+  );
+}
+
+/** ล้างตัวกรองกลับเป็นค่าเริ่มต้น (ทุกเขต · รายเดือน · เดือน/ปีล่าสุด) — แสดงเฉพาะตอนมีตัวกรองค้างอยู่ใน URL */
+export function ClearFilters() {
+  const { set, pending } = useFilterNav();
+  const params = useSearchParams();
+  const active = ["r", "p", "m", "f", "y"].some((k) => params.has(k));
+  if (!active) return null;
+  return (
+    <button
+      type="button"
+      disabled={pending}
+      onClick={() => set({ r: null, p: null, m: null, f: null, y: null })}
+      className="flex min-h-10 items-center gap-1.5 rounded-control px-2.5 text-sm text-ink-muted outline-none transition-colors hover:text-primary focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+    >
+      <X className="size-3.5" aria-hidden="true" />
+      ล้างตัวกรอง
+    </button>
   );
 }
 

@@ -3,18 +3,18 @@
 import { ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { NavIcon } from "@/components/shell/nav-icon";
+import { HistoryList } from "@/components/history/history-list";
 import type { DashboardView } from "@/lib/dashboard/types";
 import { cn } from "@/lib/utils";
 import { DetailPanel } from "./detail-panel";
 import { selectTrigger } from "./filters";
 import { RegionCard } from "./region-card";
+import { RevenueTrend } from "./revenue-trend";
 import { ICONS, TONE_CHIP } from "./tone";
 
 const card = "rounded-card border border-border bg-card shadow-card";
 const clickCard =
   "transition-[border-color,box-shadow] duration-150 hover:border-brand-purple/30 hover:shadow-card-hover outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2";
-const rowBtn =
-  "flex w-full rounded-control text-left outline-none transition-colors hover:bg-brand-purple-soft focus-visible:ring-2 focus-visible:ring-ring";
 
 export function Dashboard({ view }: { view: DashboardView }) {
   const [panelKey, setPanelKey] = useState<string | null>(null);
@@ -97,6 +97,7 @@ export function Dashboard({ view }: { view: DashboardView }) {
       {/* ข้อมูลเขต + รายได้ตามประเภทบริการ (ตัวกรองชุดเดียว) เต็มความกว้าง
           ด้านล่าง: การใช้ core ทั้งโครงข่าย | ประวัติล่าสุด */}
       <div className="flex flex-col gap-5">
+        <RevenueTrend trend={view.trend} />
         <RegionCard view={view} open={open} />
 
         <div className="grid min-w-0 items-start gap-5 lg:grid-cols-2">
@@ -193,41 +194,8 @@ export function Dashboard({ view }: { view: DashboardView }) {
                 ยังไม่มีประวัติการแก้ไข
               </p>
             ) : (
-              <ul>
-                {view.history.map((h) => (
-                  <li
-                    key={h.id}
-                    className="border-b border-divider last:border-b-0"
-                  >
-                    <button
-                      type="button"
-                      onClick={open(`hist:${h.id}`)}
-                      aria-haspopup="dialog"
-                      className={cn(
-                        rowBtn,
-                        "-mx-2 w-[calc(100%+16px)] gap-3 rounded-none px-2 py-3.5",
-                      )}
-                    >
-                      <span
-                        className={cn(
-                          "flex size-9 shrink-0 items-center justify-center rounded-control",
-                          TONE_CHIP[h.tone],
-                        )}
-                      >
-                        <NavIcon d={ICONS[h.icon]} />
-                      </span>
-                      <span className="min-w-0">
-                        <span className="block text-base font-medium">
-                          {h.title}
-                        </span>
-                        <span className="mt-0.5 block text-sm text-ink-muted">
-                          {h.meta}
-                        </span>
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
+              <HistoryList items={view.history} />
+
             )}
           </section>
         </div>

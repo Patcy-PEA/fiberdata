@@ -770,7 +770,7 @@ enum ReservationOrgKind {
 }
 
 enum ReservationStatus {
-  OPEN // รอ กบข. ยืนยัน (core/port ถูกกันเป็น "จอง")
+  OPEN // รอเชื่อมต่อใช้งาน (core/port ถูกกันเป็น "จอง")
   CONFIRMED // กบข. ยืนยันแล้ว: ภายนอกรอผูกสัญญา / ภายใน (ถาวร)
   LINKED
   CANCELLED

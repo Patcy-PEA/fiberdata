@@ -359,7 +359,7 @@ export async function loadAssignDevices() {
         portNo: p.portNo,
         routeId: p.routeId,
         status: p.status,
-        /** การจองที่ port นี้อยู่ (รอ กบข. ยืนยัน + ไม่มีสัญญา = สถานะ "จอง" — ดู portState) */
+        /** การจองที่ port นี้อยู่ (รอเชื่อมต่อใช้งาน + ไม่มีสัญญา = สถานะ "จอง" — ดู portState) */
         reservation: p.reservation,
         ownerType: p.ownerType,
         owner: p.ownerCustomer?.companyName ?? p.ownerName ?? (p.status === "IN_USE" ? "ผู้ใช้งาน" : null),

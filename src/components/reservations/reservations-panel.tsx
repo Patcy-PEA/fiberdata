@@ -13,13 +13,13 @@ import { cn } from "@/lib/utils";
 import { isActive, ReservationCard, StatusBadge } from "./reservation-card";
 
 /**
- * แท็บ: ทั้งหมด (ค่าเริ่มต้น) = ใบที่ยังถือ core/port; รอ กบข. ยืนยัน = งานของ กบข.; รอผูกสัญญา แยกเป็น ใช้งานอยู่ (observed) / จอง (ยืนยันแล้ว) — งานของ กบท.
+ * แท็บ: ทั้งหมด (ค่าเริ่มต้น) = ใบที่ยังถือ core/port; รอเชื่อมต่อใช้งาน = งานของ กบข.; รอผูกสัญญา แยกเป็น ใช้งานอยู่ (observed) / จอง (ยืนยันแล้ว) — งานของ กบท.
  * ใบที่ผูกสัญญาแล้ว/ยกเลิก/ภายในที่ยืนยันแล้วไม่แสดง — ประวัติอยู่ใน audit log
  */
 const waitContract = (r: ReservationRow) => r.status === "CONFIRMED" && r.orgKind === "EXTERNAL" && !r.noContract && isActive(r);
 const TABS = [
   { key: "ALL", label: "ทั้งหมด", match: (r: ReservationRow) => isActive(r) && !r.noContract },
-  { key: "WAIT_CONFIRM", label: "รอ กบข. ยืนยัน", match: (r: ReservationRow) => r.status === "OPEN" },
+  { key: "WAIT_CONFIRM", label: "รอเชื่อมต่อใช้งาน", match: (r: ReservationRow) => r.status === "OPEN" },
   { key: "WAIT_RESERVE_CONTRACT", label: "จอง รอผูกสัญญา", match: (r: ReservationRow) => waitContract(r) && !r.observed },
   { key: "WAIT_USE_CONTRACT", label: "ใช้งานอยู่ รอผูกสัญญา", match: (r: ReservationRow) => waitContract(r) && r.observed },
 ] as const;
@@ -93,7 +93,7 @@ export function ReservationsPanel({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        aria-label={`รอดำเนินการ — ทั้งหมด ${counts.ALL} รายการ (รอ กบข. ยืนยัน ${counts.WAIT_CONFIRM}, ใช้งานอยู่ รอผูกสัญญา ${counts.WAIT_USE_CONTRACT}, จอง รอผูกสัญญา ${counts.WAIT_RESERVE_CONTRACT})`}
+        aria-label={`รอดำเนินการ — ทั้งหมด ${counts.ALL} รายการ (รอเชื่อมต่อใช้งาน ${counts.WAIT_CONFIRM}, ใช้งานอยู่ รอผูกสัญญา ${counts.WAIT_USE_CONTRACT}, จอง รอผูกสัญญา ${counts.WAIT_RESERVE_CONTRACT})`}
         className={buttonVariants({ variant: "outline", size: "lg" })}
       >
         รอดำเนินการ ({counts.ALL})

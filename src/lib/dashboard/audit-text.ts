@@ -172,11 +172,33 @@ function details(entity: string, r: Rec | null): { k: string; v: string }[] {
   return out;
 }
 
+const MAX_CORES_SHOWN = 12;
+
+/** ชื่อ core: 1 แกน → "core 5 เส้นทาง A – B" · หลายแกนที่กำหนดพร้อมกัน → "4 core (1, 2, 3, 4) เส้นทาง A – B" */
+/** core ที่แก้พร้อมกันในครั้งเดียว: จำนวนแถว + เลข core ที่รู้ (เรียงแล้ว; core ที่ยังไม่ระบุเลขไม่อยู่ในรายการ) */
+export type CoreBatch = { count: number; cores: number[] };
+
+/**
+ * ชื่อ core: 1 แกนมีเลข → "core 5 เส้นทาง A – B" · 1 แกนยังไม่ระบุเลข → "core ที่ยังไม่ระบุเลข เส้นทาง A – B"
+ * หลายแกน → "4 core (1, 2, 3, 4) เส้นทาง A – B" หรือ "3 core ที่ยังไม่ระบุเลข เส้นทาง A – B"
+ */
+function coreLabel(r: Rec | null, batch?: CoreBatch): string | null {
+  const route = r?.nodeA && r?.nodeB ? ` เส้นทาง ${r.nodeA} – ${r.nodeB}` : "";
+  const count = batch?.count ?? 1;
+  if (count < 2) return r?.coreNumber != null ? recordName("CoreAssignment", r) : route ? `core ที่ยังไม่ระบุเลข${route}` : null;
+  const cores = batch?.cores ?? [];
+  if (cores.length === 0) return `${count} core ที่ยังไม่ระบุเลข${route}`;
+  const shown = cores.slice(0, MAX_CORES_SHOWN).join(", ");
+  const more = cores.length > MAX_CORES_SHOWN ? ` และอีก ${cores.length - MAX_CORES_SHOWN}` : "";
+  return `${count} core (${shown}${more})${route}`;
+}
+
 /**
  * @param names    รหัสอ้างอิง (เขต จังหวัด) → ชื่อ
  * @param records  entityId → ข้อมูลปัจจุบันของรายการ (ใช้ตั้งชื่อเมื่อบันทึกมีแค่ช่องเดียว เช่น ลบเส้นทางแบบ deletedAt)
+ * @param batch    core ที่ถูกแก้พร้อมกันในครั้งเดียว — ใช้รวมรายการ core หลายแกน (ไม่ส่ง = แก้แกนเดียว)
  */
-export function describeAudit(a: AuditIn, names?: Map<string, string>, records?: Map<string, Rec>): AuditText {
+export function describeAudit(a: AuditIn, names?: Map<string, string>, records?: Map<string, Rec>, batch?: CoreBatch): AuditText {
   // ลบแบบเก็บประวัติ (deletedAt) = ลบ / กู้คืน — ไม่ใช่ "แก้ไขช่องวันที่ลบ"
   const softDelete = a.field === "deletedAt";
   // มี field = แก้ทีละช่อง (ค่าเดิมอาจว่าง) · ไม่มี field = เพิ่ม/ลบทั้งรายการ
@@ -194,7 +216,10 @@ export function describeAudit(a: AuditIn, names?: Map<string, string>, records?:
   const entityLabel = ENTITY_LABEL[a.entity] ?? a.entity;
   const unit = ROLE_UNIT[a.role] ?? a.role;
   const who = `${a.actor} (${unit})`;
-  const rec = isRec(a.newValue) ? a.newValue : isRec(a.oldValue) ? a.oldValue : (records?.get(a.entityId) ?? null);
+  // ค่าในประวัติ (เช่น แถวที่สร้างใหม่ไม่มีชื่อเส้นทาง) + ข้อมูลปัจจุบันของรายการ เพื่อให้ได้ชื่อครบ
+  const current = records?.get(a.entityId) ?? null;
+  const snap = isRec(a.newValue) ? a.newValue : isRec(a.oldValue) ? a.oldValue : null;
+  const rec = snap ? { ...current, ...snap } : current;
   const [page, section] =
     a.entity === "Document" ? [documentPage(rec), "เอกสารแนบ"] : (WHERE[a.entity] ?? ["ระบบ", entityLabel]);
   const where = `ใน${page}${section ? ` ส่วน${section}` : ""}`;
@@ -222,13 +247,30 @@ export function describeAudit(a: AuditIn, names?: Map<string, string>, records?:
     };
   }
 
+  // กำหนดสถานะ core ครั้งแรก (แถวใหม่) → "เพิ่ม สถานะ "จอง" · core 5 เส้นทาง A – B"
+  if (a.entity === "CoreAssignment" && action === "เพิ่ม") {
+    const status = fieldValue("CoreAssignment", "status", rec?.status, names);
+    const target = coreLabel(rec, batch);
+    return {
+      title: `เพิ่มสถานะ "${status}"${target ? ` · ${target}` : ""}`,
+      what: `สถานะ "${status}"${target ? ` · ${target}` : ""}`,
+      pageKey: pageKeyOf(page),
+      sentence: `${who} เพิ่มสถานะ "${status}"${target ? ` ของ ${target}` : ""} ${where}`,
+      action,
+      who,
+      page,
+      section,
+      details: [],
+    };
+  }
+
   // แก้ไขทีละช่อง: "แก้ไขสถานะ ในหน้า Fiber optic ส่วนสถานะ core จาก ว่าง เป็น จอง"
   if (action === "แก้ไข" && a.field) {
     // ไม่มีป้ายภาษาไทยของช่องนี้ → ไม่โชว์ชื่อฟิลด์ดิบ (เช่น reservationId) ให้ผู้ใช้เห็น
     const fieldLabel = FIELD_LABEL[a.field] ?? "ข้อมูลอื่น";
     const before = fieldValue(a.entity, a.field, a.oldValue, names);
     const after = fieldValue(a.entity, a.field, a.newValue, names);
-    const target = recordName(a.entity, rec);
+    const target = a.entity === "CoreAssignment" ? coreLabel(rec, batch) : recordName(a.entity, rec);
     // ของอะไร: core → "core 7 เส้นทาง A – B" · อื่น ๆ → `เส้นทาง "A – B"` · ไม่รู้ชื่อ → ชื่อประเภท (ไม่ตัดชื่อด้วย …)
     const of = !target ? entityLabel : a.entity === "CoreAssignment" ? ` ${target}` : `${entityLabel} "${target}"`;
     return {

@@ -93,7 +93,7 @@ describe.skipIf(!reachable)("ผูกสัญญากับ core ที่จ
     });
   });
 
-  it("(e) core ที่รอ กบข. ยืนยันผูกสัญญาไม่ได้: ระบุเลขในแผงได้ error / ระบุในสัญญาตกเป็นรอระบุ core ไม่เปลี่ยน", async () => {
+  it("(e) core ที่รอเชื่อมต่อใช้งานผูกสัญญาไม่ได้: ระบุเลขในแผงได้ error / ระบุในสัญญาตกเป็นรอระบุ core ไม่เปลี่ยน", async () => {
     await rolledBack(async (tx) => {
       const t = await setup(tx);
       const rid = await t.reserveForA([5]);

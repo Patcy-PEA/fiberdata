@@ -36,7 +36,7 @@ const serviceText = (p: PortRow) => (p.serviceType ? (p.serviceType === "OTHER" 
 
 /** การจองที่ port ยังถือไว้อยู่ (จองแล้วยังไม่ผูกสัญญา) */
 const heldOf = (p: PortRow | null) => (p?.reservation && !p.contract ? p.reservation : null);
-/** port ของใบที่ยังรอ กบข. ยืนยัน (สี "จอง"); ใบที่ยืนยันแล้วแสดงสีตามผู้ใช้งาน */
+/** port ของใบที่ยังรอเชื่อมต่อใช้งาน (สี "จอง"); ใบที่ยืนยันแล้วแสดงสีตามผู้ใช้งาน */
 const pendingOf = (p: PortRow | null) => {
   const h = heldOf(p);
   return h && !h.confirmedAt ? h : null;
@@ -44,7 +44,7 @@ const pendingOf = (p: PortRow | null) => {
 
 const cellLabel = (c: Cell) => {
   const held = heldOf(c.port);
-  if (held) return held.confirmedAt ? `${portName(c)} — ยืนยันแล้ว: ${held.orgName} (รอผูกสัญญา)` : `${portName(c)} — จอง: ${held.orgName} (รอ กบข. ยืนยัน)`;
+  if (held) return held.confirmedAt ? `${portName(c)} — ยืนยันแล้ว: ${held.orgName} (รอผูกสัญญา)` : `${portName(c)} — จอง: ${held.orgName} (รอเชื่อมต่อใช้งาน)`;
   const p = c.port;
   // ชำรุด/จอง (ตั้งจากแผง port) ไม่มีผู้ใช้ — แสดงสถานะ + เหตุผล
   if (p && p.status !== "IN_USE") return `${portName(c)} — ${ownerText(p)}${p.note ? `: ${p.note}` : ""}`;
@@ -117,7 +117,7 @@ export function PortGrid({
           const waiting = !!pendingOf(c.port);
           const free = !c.port;
           const on = picking && picks.includes(c.no);
-          // ใบที่รอ กบข. ยืนยัน = สี "จอง"; ใบที่ยืนยันแล้วแสดงตามผู้ใช้งาน; ชำรุด/จอง (ตั้งจากแผง port) ตาม status
+          // ใบที่รอเชื่อมต่อใช้งาน = สี "จอง"; ใบที่ยืนยันแล้วแสดงตามผู้ใช้งาน; ชำรุด/จอง (ตั้งจากแผง port) ตาม status
           const state = waiting ? "RESERVED" : portState(c.port && { status: c.port.status, ownerType: c.port.ownerType });
           const tone = on ? cn(PORT_CELL.RESERVED, "ring-2 ring-brand-purple") : PORT_CELL[state];
           const dark = state !== "FREE" && state !== "OTHER" && state !== "RESERVED";
@@ -147,7 +147,7 @@ export function PortGrid({
                   <>
                     <span className="line-clamp-2 font-medium break-words">{held ? c.port.reservation!.orgName : ownerText(c.port)}</span>
                     {held ? (
-                      <span className={cn("truncate text-xs", dark ? "text-white/80" : "text-ink-muted")}>{waiting ? "จอง · รอ กบข. ยืนยัน" : "ยืนยันแล้ว · รอผูกสัญญา"}</span>
+                      <span className={cn("truncate text-xs", dark ? "text-white/80" : "text-ink-muted")}>{waiting ? "จอง · รอเชื่อมต่อใช้งาน" : "ยืนยันแล้ว · รอผูกสัญญา"}</span>
                     ) : (c.port.contract || serviceText(c.port) || (!c.port.route && c.port.lineOrigin)) && (
                       <span className={cn("truncate text-xs", dark ? "text-white/80" : "text-ink-muted")}>{[c.port.contract?.contractNo, serviceText(c.port), !c.port.route && c.port.lineOrigin ? "ยังไม่ผูกเส้นทาง" : null].filter(Boolean).join(" · ")}</span>
                     )}
@@ -230,7 +230,7 @@ function PortInfo({ p }: { p: PortRow }) {
       <dl className="flex flex-col gap-4">
         <div>
           <dt className="mb-1 text-sm text-ink-muted">สถานะ</dt>
-          <dd className="font-medium">{held.observed ? "บริษัทใช้งานอยู่ — รอผูกสัญญา" : held.confirmedAt ? "กบข./กดส. ยืนยันแล้ว — ใช้งาน รอผูกสัญญา" : "จอง — รอ กบข./กดส. ยืนยัน"}</dd>
+          <dd className="font-medium">{held.observed ? "บริษัทใช้งานอยู่ — รอผูกสัญญา" : held.confirmedAt ? "กบข./กดส. ยืนยันแล้ว — ใช้งาน รอผูกสัญญา" : "จอง — รอเชื่อมต่อใช้งาน"}</dd>
         </div>
         <div>
           <dt className="mb-1 text-sm text-ink-muted">{inUse ? "หน่วยงานที่ใช้งาน" : "หน่วยงานที่จอง"}</dt>

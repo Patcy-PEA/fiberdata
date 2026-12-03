@@ -11,6 +11,7 @@ export function DashboardSkeleton() {
         ))}
       </div>
       <div className="flex flex-col gap-5">
+        <Skeleton className="h-[480px] rounded-card bg-divider" />
         <Skeleton className="h-[440px] rounded-card bg-divider" />
         <div className="grid gap-5 lg:grid-cols-2">
           <Skeleton className="h-[170px] rounded-card bg-divider" />

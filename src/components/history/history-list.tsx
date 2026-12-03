@@ -41,9 +41,9 @@ const initials = (actor: string) =>
 
 /**
  * ประวัติการแก้ไข: ซ้าย = ใคร (บัญชี + หน่วยงาน) · ขวา = บรรทัดเดียวตอบ ทำอะไร (ประเภท) กับอะไร ที่หน้าไหน เมื่อไหร่
- * แล้วตามด้วยค่าเดิม→ค่าใหม่ (ถ้ามี) · ส่ง onOpen เมื่ออยากให้กดแถวได้ (ไม่ส่ง = แสดงอย่างเดียว)
+ * แล้วตามด้วยค่าเดิม→ค่าใหม่ (ถ้ามี) · แสดงอย่างเดียว ไม่มีการกดแถว
  */
-export function HistoryList({ items, onOpen }: { items: HistoryItem[]; onOpen?: (key: string) => void }) {
+export function HistoryList({ items }: { items: HistoryItem[] }) {
   return (
     <ul>
       {items.map((h) => {
@@ -75,18 +75,8 @@ export function HistoryList({ items, onOpen }: { items: HistoryItem[]; onOpen?: 
           </>
         );
         return (
-          <li key={h.id} className="border-b border-divider last:border-b-0">
-            {onOpen ? (
-              <button
-                type="button"
-                onClick={() => onOpen(`hist:${h.id}`)}
-                className="-mx-2 flex w-[calc(100%+16px)] items-start gap-3 rounded-lg px-2 py-3.5 text-left outline-none hover:bg-brand-purple-soft focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                {body}
-              </button>
-            ) : (
-              <div className="flex items-start gap-3 py-3.5">{body}</div>
-            )}
+          <li key={h.id} className="flex items-start gap-3 border-b border-divider py-3.5 last:border-b-0">
+            {body}
           </li>
         );
       })}

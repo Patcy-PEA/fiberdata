@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "ตั้งค่าการแจ
 
 const HINT: Record<NotifCategory, string> = {
   TO_LINK: "การจองที่ยืนยันแล้วหรือพบว่าใช้งานอยู่ — รอ กบท. ผูกกับสัญญา",
-  TO_CONFIRM: "การจองใหม่ที่รอ กบข. ยืนยัน",
+  TO_CONFIRM: "การจองใหม่ที่รอเชื่อมต่อใช้งาน",
   RESERVATION: "การจอง/การยืนยัน/การไม่รับจอง ที่ไม่ต้องดำเนินการต่อ",
   CHANGE: "เทคนิคเพิ่ม แก้ไข หรือลบ core / port / ทรัพย์สิน / ท่อ ที่เกี่ยวกับบริษัท",
   FAULT: "core หรือ port ชำรุด",

@@ -73,7 +73,7 @@ export function ReservationCard({
         {row.phone && <span className="text-ink-muted"> · {row.phone}</span>}
       </p>
       <p className="text-sm break-words whitespace-pre-line text-ink-muted">{row.reason}</p>
-      {row.status === "OPEN" && !mayConfirm && <p className="text-sm text-ink-muted">รอ กบข./กดส. ยืนยันก่อน core/port จึงเป็นสถานะใช้งาน และจึงผูกสัญญาได้</p>}
+      {row.status === "OPEN" && !mayConfirm && <p className="text-sm text-ink-muted">รอเชื่อมต่อใช้งานก่อน core/port จึงเป็นสถานะใช้งาน และจึงผูกสัญญาได้</p>}
       {row.confirmedAt && (
         <p className="text-sm text-ink-muted">{row.observed ? `บันทึกการใช้งานเมื่อ ${formatDateTimeBE(row.confirmedAt)} โดย ${row.confirmedBy ?? "-"}` : `กบข./กดส. ยืนยันแล้วเมื่อ ${formatDateTimeBE(row.confirmedAt)}`}</p>
       )}
@@ -304,7 +304,7 @@ const kindOf = (r: ReservationRow) =>
     : r.observed
       ? { text: "ใช้งานอยู่ · รอผูกสัญญา", tone: CORE_CELL.IN_USE, order: 2 }
       : r.status === "OPEN"
-      ? { text: "รอ กบข. ยืนยัน", tone: CORE_CELL.RESERVED, order: 0 }
+      ? { text: "รอเชื่อมต่อใช้งาน", tone: CORE_CELL.RESERVED, order: 0 }
       : { text: "จอง · รอผูกสัญญา", tone: "border-brand-gold/60 bg-brand-gold/15 text-ink", order: 1 };
 
 /**

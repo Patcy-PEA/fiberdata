@@ -1,7 +1,7 @@
 import "server-only";
 import type { OrgUnit } from "@/generated/prisma/enums";
 import { db } from "@/lib/db";
-import { formatNotifDateTh } from "@/lib/format";
+import { formatDateTimeBE, formatNotifDateTh } from "@/lib/format";
 import { CATEGORY_ACTION, categoryOf, retentionStart, type NotifCategory } from "./categories";
 
 type Payload = Record<string, unknown>;
@@ -27,6 +27,19 @@ export type NotifView = {
 };
 
 const str = (v: unknown) => (typeof v === "string" && v ? v : undefined);
+/** ชื่อหน้าที่ลิงก์ไป เช่น /bandwidth/… → "หน้า Bandwidth" */
+const PAGE_LABEL: [string, string][] = [
+  ["/bandwidth", "หน้า Bandwidth"],
+  ["/fiber", "หน้า Fiber optic"],
+  ["/contracts", "หน้าสัญญา"],
+  ["/customers", "หน้าคู่สัญญา"],
+  ["/sites", "หน้าสถานที่"],
+  ["/ducts", "หน้าท่อร้อยสาย"],
+  ["/rates", "อัตราค่าบริการ"],
+  ["/documents", "หน้าเอกสาร"],
+  ["/reservations", "หน้าการจอง"],
+];
+const pageLabelOf = (href?: string) => PAGE_LABEL.find(([p]) => href?.startsWith(p))?.[1];
 /** ลิงก์เฉพาะเส้นทางภายใน (ขึ้นต้น "/" และไม่ใช่ "//" หรือ "/\" ที่เบราว์เซอร์ตีความเป็นโดเมนอื่น) */
 const safeHref = (v: unknown) => (typeof v === "string" && /^\/(?![/\\])/.test(v) ? v : undefined);
 
@@ -81,8 +94,11 @@ export async function toViews(rows: NotifRow[], now: Date): Promise<NotifView[]>
     const device = str(p.deviceId) ? devMap.get(String(p.deviceId)) : undefined;
     const raw = str(p.text) ?? r.type;
     const legacy = p.subject === undefined ? splitLegacyText(raw) : null;
-    const subject = [company, route, device ? `${device.name} · ${device.site.name}` : undefined, legacy?.subject ?? str(p.subject)].filter(Boolean).join(" · ");
     const href = safeHref(p.href) ?? (device ? `/bandwidth/${device.siteId}` : undefined);
+    // บรรทัดที่สอง: เปลี่ยนเป็นอะไร · ที่หน้าไหน · เมื่อไหร่ แล้วตามด้วยบริษัท/เส้นทาง/อุปกรณ์
+    const subject = [str(p.actor) && `ทำโดย ${str(p.actor)}`, str(p.change), pageLabelOf(href), `${formatDateTimeBE(r.createdAt)} น.`, company, route, device ? `${device.name} · ${device.site.name}` : undefined, legacy?.subject ?? str(p.subject)]
+      .filter(Boolean)
+      .join(" · ");
 
     const label = CATEGORY_ACTION[r.category];
     let actionDone: boolean | undefined;

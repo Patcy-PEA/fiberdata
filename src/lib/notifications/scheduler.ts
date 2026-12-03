@@ -1,6 +1,8 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { retentionStart } from "./categories";
+import { loadMuted } from "./load-muted";
+import { dropMuted } from "./mute";
 import { expiryNotifications, guaranteeExpiryNotifications, otdrNotifications, type NotificationDraft } from "./rules";
 
 const isoBangkok = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(d);
@@ -68,7 +70,7 @@ export async function runScheduledNotifications(now: Date = new Date()) {
   ];
 
   const { count } = await db.notification.createMany({
-    data: drafts.map((d) => ({
+    data: dropMuted(drafts, await loadMuted(db)).map((d) => ({
       recipientUnit: d.recipientUnit,
       type: d.type,
       payload: d.payload as Prisma.InputJsonObject,

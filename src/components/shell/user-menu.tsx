@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -26,8 +27,12 @@ export function UserMenu({ initials, unitName, roleLabel }: Props) {
           <p className="mt-0.5 text-xs text-ink-muted">สิทธิ์: {roleLabel}</p>
         </div>
         <DropdownMenuSeparator className="bg-divider" />
-        <DropdownMenuItem className="rounded-lg px-3 py-2.5 text-sm">โปรไฟล์</DropdownMenuItem>
-        <DropdownMenuItem className="rounded-lg px-3 py-2.5 text-sm">ตั้งค่าการแจ้งเตือน</DropdownMenuItem>
+        <DropdownMenuItem render={<Link href="/profile" />} className="rounded-lg px-3 py-2.5 text-sm">
+          โปรไฟล์
+        </DropdownMenuItem>
+        <DropdownMenuItem render={<Link href="/settings/notifications" />} className="rounded-lg px-3 py-2.5 text-sm">
+          ตั้งค่าการแจ้งเตือน
+        </DropdownMenuItem>
         <DropdownMenuItem variant="destructive" className="rounded-lg px-3 py-2.5 text-sm">
           ออกจากระบบ
         </DropdownMenuItem>

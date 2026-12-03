@@ -30,9 +30,9 @@ import {
   ymOf,
 } from "./format";
 import { loadHistory } from "@/lib/history/load";
-import type { DashboardView, DetailPanel, DetailRow, Tone } from "./types";
+import type { DashboardView, DetailPanel, DetailRow, Tone, TrendPoint } from "./types";
 
-const GROUP_TONE: Record<ServiceGroup, Tone> = { fiber: "navy", bw: "gold", site: "site", duct: "duct" };
+const GROUP_TONE: Record<ServiceGroup, Tone> = { fiber: "navy", bw: "gold", site: "site", duct: "wl" };
 
 /** ประวัติที่ดึงมาทั้งหมด (แสดงเต็มในแผง "ประวัติทั้งหมด"; การ์ดหน้าแรกแสดงแค่บางส่วน) */
 const HISTORY_LIMIT = 50;
@@ -320,7 +320,7 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
       kv: [
         { k: "เฉลี่ยต่อเดือน", v: fmtShortTh(total.dividedBy(months.length)) },
         { k: "เดือนสูงสุด", v: MONTHS_TH[Number(months[maxIdx].slice(5)) - 1] },
-        ...SERVICE_GROUPS.filter((x) => !g[x.key].isZero()).map((x) => ({ k: `${x.label} ${current ? "สะสม" : "ทั้งปี"}`, v: fmtShortTh(g[x.key]) })),
+        ...SERVICE_GROUPS.map((x) => ({ k: `${x.label} ${current ? "สะสม" : "ทั้งปี"}`, v: fmtShortTh(g[x.key]) })),
       ],
       note: dataNote,
     };
@@ -458,7 +458,6 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
   // ───── ประวัติ (AuditLog) ─────
   // แปลงเป็นข้อความภาษาไทยในโมดูลกลาง `lib/history` (ใช้ร่วมกับหน้าเส้นทาง Fiber / Bandwidth)
   const hist = await loadHistory({}, HISTORY_LIMIT, now);
-  for (const h of hist) panels[`hist:${h.item.id}`] = h.panel;
   panels.histAll = {
     eyebrow: "ประวัติการแก้ไข",
     title: "ประวัติทั้งหมด",
@@ -548,6 +547,53 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
     emptyRowsText: "ยังไม่มีสัญญาในขอบเขตนี้",
   };
 
+  // ───── กราฟแนวโน้มรายได้ (ทุกเขต): รายปี + รายเดือนของแต่ละปี พร้อมยอดช่วงเดียวกันของปีก่อนไว้เทียบ ─────
+  const trendPoint = (key: string, label: string, ms: YearMonth[], prevMs: YearMonth[] | null, panelKey?: string): TrendPoint => {
+    const parts = (list: YearMonth[]) =>
+      SERVICE_GROUPS.map((g) => sum(list.map((m) => groupTotals(revenue.get(m))[g.key])));
+    const p = parts(ms);
+    const total = sum(p);
+    const prevTotal = prevMs ? sum(parts(prevMs)) : null;
+    const ch = prevTotal ? pctChange(total, prevTotal) : null;
+    return {
+      key,
+      label,
+      total: total.toNumber(),
+      parts: p.map((x) => x.toNumber()),
+      text: `${fmtInt(Math.round(total.toNumber()))} บาท`,
+      partTexts: p.map((x) => `${fmtInt(Math.round(x.toNumber()))} บาท`),
+      prev: prevTotal ? prevTotal.toNumber() : null,
+      delta: ch === null ? null : `${ch >= 0 ? "+" : ""}${ch.toFixed(1)}%`,
+      deltaTone: ch === null || Math.abs(ch) < 0.05 ? "flat" : ch > 0 ? "up" : "down",
+      panelKey,
+    };
+  };
+  const trendYears = years.slice(0, 8).reverse(); // ปีเก่า → ใหม่ (8 ปีล่าสุด — มากกว่านี้แท่งแคบเกินอ่าน)
+  const trend: DashboardView["trend"] = {
+    groups: SERVICE_GROUPS.map((g) => ({ key: g.key, label: g.label, tone: GROUP_TONE[g.key] })),
+    years: trendYears.map((y) => {
+      const cut = y === kYear ? ym.slice(5) : "12"; // ปีปัจจุบันเทียบกับปีก่อน "ถึงเดือนเดียวกัน"
+      return trendPoint(
+        String(y),
+        yearBarLabel(y),
+        monthsOfYear(y),
+        y > firstYear ? monthsBetween(`${toCE(y) - 1}-01`, `${toCE(y) - 1}-${cut}` as YearMonth) : null,
+        panels[ytdKey(y)] ? ytdKey(y) : undefined,
+      );
+    }),
+    months: Object.fromEntries(
+      trendYears.map((y) => [
+        y,
+        Array.from({ length: 12 }, (_, i) => {
+          const mo = i + 1;
+          if (y === kYear && mo > kMonth) return null;
+          const k = revKey(ymOf(y, mo));
+          return trendPoint(`${y}-${mo}`, MONTHS_TH[i], [ymOf(y, mo)], y > firstYear ? [ymOf(y - 1, mo)] : null, panels[k] ? k : undefined);
+        }),
+      ]),
+    ),
+  };
+
   const totalPeriod = periodTotal.toNumber();
   return {
     todayLabel: formatFullDateTh(now),
@@ -566,6 +612,7 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
     },
     region,
     kpis,
+    trend,
     services: SERVICE_GROUPS.map((g) => ({
       key: g.key,
       label: g.label,
@@ -586,7 +633,7 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
       pending: fmtInt(coreAll.pending),
       free: fmtInt(coreAll.free),
     },
-    history: hist.slice(0, 4).map((h) => ({ id: h.item.id, ...h.card })),
+    history: hist.slice(0, 3).map((h) => h.item),
     panels,
     warnings,
   };

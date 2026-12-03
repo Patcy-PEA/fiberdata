@@ -205,7 +205,7 @@ export function DetailPanel({
                 <div>
                   <h3 className="mb-1.5 text-sm font-semibold">{panel.rowsTitle}</h3>
                   {panel.history && panel.history.length > 0 ? (
-                    <HistoryList items={panel.history} onOpen={onNavigate} />
+                    <HistoryList items={panel.history} />
                   ) : panel.rows && panel.rows.length > 0 ? (
                     <RowList rows={panel.rows} />
                   ) : (

@@ -2,9 +2,9 @@ import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { formatDateTimeBE, formatRelativeTh } from "@/lib/format";
-import { describeAudit, type PageKey, type Rec } from "@/lib/dashboard/audit-text";
+import { describeAudit, type CoreBatch, type PageKey, type Rec } from "@/lib/dashboard/audit-text";
 import { ROLE_UNIT } from "@/lib/dashboard/format";
-import type { DetailPanel, HistoryItem, IconKey, Tone } from "@/lib/dashboard/types";
+import type { HistoryItem, IconKey, Tone } from "@/lib/dashboard/types";
 
 /** ไอคอน + สีประจำหน้า สำหรับรายการประวัติ (สีมาจาก token ของระบบ) */
 export const PAGE_STYLE: Record<PageKey, { icon: IconKey; tone: Tone }> = {
@@ -23,10 +23,6 @@ export const PAGE_STYLE: Record<PageKey, { icon: IconKey; tone: Tone }> = {
 export type HistoryEntry = {
   /** แถวประวัติ (ใช้กับ HistoryList / HistoryCard) */
   item: HistoryItem;
-  /** แผงรายละเอียดของรายการนี้ (ใช้ใน Dashboard) */
-  panel: DetailPanel;
-  /** การ์ดหน้าแรก: ไอคอน/สีตามหน้า + 2 บรรทัด */
-  card: { title: string; meta: string; icon: IconKey; tone: Tone };
 };
 
 /**
@@ -49,7 +45,7 @@ export async function loadHistory(where: Prisma.AuditLogWhereInput, take: number
     db.fiberSegment.findMany({ where: { id: { in: idsOf("FiberSegment") } }, select: { id: true, nodeA: true, nodeB: true, totalCores: true } }),
     db.coreAssignment.findMany({
       where: { id: { in: idsOf("CoreAssignment") } },
-      select: { id: true, coreNumber: true, segment: { select: { nodeA: true, nodeB: true } } },
+      select: { id: true, coreNumber: true, segmentId: true, segment: { select: { nodeA: true, nodeB: true } } },
     }),
     db.customer.findMany({ where: { id: { in: idsOf("Customer") } }, select: { id: true, companyName: true } }),
     db.contract.findMany({ where: { id: { in: idsOf("Contract") } }, select: { id: true, contractNo: true } }),
@@ -57,37 +53,54 @@ export async function loadHistory(where: Prisma.AuditLogWhereInput, take: number
   ]);
   const records = new Map<string, Rec>([
     ...segRecs.map((r) => [r.id, r] as [string, Rec]),
-    ...coreRecs.map((r) => [r.id, { coreNumber: r.coreNumber, nodeA: r.segment.nodeA, nodeB: r.segment.nodeB }] as [string, Rec]),
+    ...coreRecs.map((r) => [r.id, { coreNumber: r.coreNumber, segmentId: r.segmentId, nodeA: r.segment.nodeA, nodeB: r.segment.nodeB }] as [string, Rec]),
     ...custRecs.map((r) => [r.id, r] as [string, Rec]),
     ...contractRecs.map((r) => [r.id, r] as [string, Rec]),
     ...portRecs.map((r) => [r.id, { portNo: r.portNo, deviceName: r.device.name }] as [string, Rec]),
   ]);
 
-  return audits.map((a): HistoryEntry => {
-    const t = describeAudit(a, names, records);
-    const { icon, tone } = PAGE_STYLE[t.pageKey];
+  // core หลายแกนที่กดบันทึกพร้อมกัน = แถวจาก transaction เดียวกัน (at เท่ากัน) ของเส้นทางเดียวกัน และการแก้แบบเดียวกัน → รวมเป็นรายการเดียว
+  const asRec = (v: unknown) => (typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Rec) : null);
+  const batches: (typeof audits)[] = [];
+  const open = new Map<string, (typeof audits)[number][]>();
+  for (const a of audits) {
+    if (a.entity !== "CoreAssignment") {
+      batches.push([a]);
+      continue;
+    }
+    const seg = asRec(a.newValue)?.segmentId ?? asRec(a.oldValue)?.segmentId ?? records.get(a.entityId)?.segmentId;
+    const change = a.field ? `${a.field}:${JSON.stringify(a.oldValue)}>${JSON.stringify(a.newValue)}` : `create:${JSON.stringify(asRec(a.newValue)?.status ?? null)}`;
+    // เทียบถึงวินาที: แถวของการบันทึกเดียวกันอาจมี at ต่างกันเป็นมิลลิวินาที
+    const key = [a.actor, Math.floor(a.at.getTime() / 1000), String(seg), change].join("|");
+    const hit = open.get(key);
+    if (hit) hit.push(a);
+    else {
+      const batch = [a];
+      batches.push(batch);
+      open.set(key, batch);
+    }
+  }
+
+  return batches.map((batch): HistoryEntry => {
+    const a = batch[0];
+    const coreBatch: CoreBatch | undefined =
+      batch.length > 1
+        ? {
+            count: batch.length,
+            cores: batch
+              .map((x) => (asRec(x.newValue) ?? asRec(x.oldValue) ?? records.get(x.entityId))?.coreNumber)
+              .filter((n): n is number => typeof n === "number")
+              .sort((x, y) => x - y),
+          }
+        : undefined;
+    const t = describeAudit(a, names, records, coreBatch);
+    const { tone } = PAGE_STYLE[t.pageKey];
     const unit = ROLE_UNIT[a.role] ?? a.role;
     const relative = formatRelativeTh(a.at, now);
     const when = `${formatDateTimeBE(a.at)} น.`;
     const id = String(a.id);
     return {
       item: { id, actor: a.actor, unit, action: t.action, what: t.what, page: t.page, tone, relative, when, diff: t.change },
-      // การ์ดหน้าแรก: บรรทัดแรก = ใคร ทำอะไร กับอะไร · บรรทัดสอง = ที่หน้าไหน หน่วยงาน เมื่อไหร่
-      card: { title: `${a.actor} ${t.title}`, meta: `${t.page} · ${unit} · ${relative}`, icon, tone },
-      panel: {
-        eyebrow: "ประวัติการแก้ไข",
-        title: t.title,
-        subtitle: `${when} (${relative})`,
-        diff: t.change,
-        kv: [
-          { k: "ผู้ทำรายการ", v: t.who },
-          { k: "วันที่และเวลา", v: when },
-          { k: "หน้า", v: t.page },
-          { k: "ส่วน", v: t.section },
-          ...t.details,
-          ...(a.reason ? [{ k: "เหตุผล", v: a.reason }] : []),
-        ],
-      },
     };
   });
 }

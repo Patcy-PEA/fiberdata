@@ -4,7 +4,7 @@ import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import type { DashboardView } from "@/lib/dashboard/types";
 import { cn } from "@/lib/utils";
-import { Filters, RegionPicker } from "./filters";
+import { ClearFilters, Filters, RegionPicker } from "./filters";
 import { regionBg, TONE_BG } from "./tone";
 
 /** กล่องย่อยภายในการ์ด — แยกส่วนรายได้กับสัญญาให้ชัด */
@@ -70,6 +70,7 @@ export function RegionCard({
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <RegionPicker f={view.filters} />
         <Filters f={view.filters} />
+        <ClearFilters />
       </div>
 
       {/* ตัวเลขสรุป */}

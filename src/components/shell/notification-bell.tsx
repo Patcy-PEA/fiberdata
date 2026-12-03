@@ -9,14 +9,12 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import type { NotifView } from "@/lib/notifications/load";
 
 /**
- * กระดิ่งแจ้งเตือน — แสดง "ยังไม่อ่าน" ก่อน แล้วตามด้วย "อ่านแล้ว" รวมไม่เกิน 10 รายการ
+ * กระดิ่งแจ้งเตือน — รายการล่าสุดก่อน (ไม่แยกหมวดยังไม่อ่าน/อ่านแล้ว; ที่ยังไม่อ่านดูจากจุดสีและตัวหนา) รวมไม่เกิน 10 รายการ
  * (ที่เหลือดูได้ในหน้า /notifications แยกตามประเภท)
  */
 export function NotificationBell({ items, unreadCount, total }: { items: NotifView[]; unreadCount: number; total: number }) {
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
-  const unread = items.filter((i) => i.unread);
-  const read = items.filter((i) => !i.unread);
   const close = () => setOpen(false);
 
   return (
@@ -52,8 +50,11 @@ export function NotificationBell({ items, unreadCount, total }: { items: NotifVi
           <p className="border-t border-divider px-4 py-10 text-center text-sm text-ink-muted">ไม่มีการแจ้งเตือน</p>
         ) : (
           <div className="max-h-[min(540px,calc(100dvh-190px))] overflow-y-auto overscroll-contain border-t border-divider px-1.5 pb-1.5">
-            {unread.length > 0 && <Section label="ยังไม่อ่าน" count={unreadCount} items={unread} onNavigate={close} />}
-            {read.length > 0 && <Section label="อ่านแล้ว" items={read} onNavigate={close} />}
+            <ul>
+              {items.map((n) => (
+                <NotificationRow key={n.id} n={n} onNavigate={close} />
+              ))}
+            </ul>
           </div>
         )}
 
@@ -66,22 +67,6 @@ export function NotificationBell({ items, unreadCount, total }: { items: NotifVi
         </Link>
       </PopoverContent>
     </Popover>
-  );
-}
-
-function Section({ label, count, items, onNavigate }: { label: string; count?: number; items: NotifView[]; onNavigate: () => void }) {
-  return (
-    <section aria-label={label}>
-      <h3 className="px-3 pt-3 pb-1 text-xs font-semibold tracking-wide text-ink-muted">
-        {label}
-        {count ? ` (${count})` : ""}
-      </h3>
-      <ul>
-        {items.map((n) => (
-          <NotificationRow key={n.id} n={n} onNavigate={onNavigate} />
-        ))}
-      </ul>
-    </section>
   );
 }
 

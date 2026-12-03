@@ -1,14 +1,13 @@
 import { Suspense } from "react";
-import { getCurrentUser, ROLE_LABEL } from "@/lib/auth";
+import { CurrentUserMenu } from "./current-user-menu";
 import { MobileNav } from "./mobile-nav";
 import { NotificationBellSkeleton } from "./notification-bell";
 import { Notifications } from "./notifications";
 import { Logo } from "./sidebar";
-import { UserMenu } from "./user-menu";
+import { UserMenuSkeleton } from "./user-menu-skeleton";
 
 /** แถบบนจอแคบ (< md): ☰ · โลโก้ · กระดิ่ง · ผู้ใช้ ในแถวเดียว — แทน sidebar และปุ่มขวาของ PageHeader */
-export async function MobileTopBar() {
-  const user = await getCurrentUser();
+export function MobileTopBar() {
   return (
     <div className="sticky top-0 z-30 flex items-center gap-2 border-b border-border bg-sidebar px-3 py-2 md:hidden">
       <MobileNav />
@@ -17,7 +16,9 @@ export async function MobileTopBar() {
         <Suspense fallback={<NotificationBellSkeleton />}>
           <Notifications />
         </Suspense>
-        <UserMenu initials={user.initials} unitName={user.unitName} roleLabel={ROLE_LABEL[user.role]} />
+        <Suspense fallback={<UserMenuSkeleton />}>
+          <CurrentUserMenu />
+        </Suspense>
       </div>
     </div>
   );

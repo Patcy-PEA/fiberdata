@@ -9,22 +9,17 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-type Props = { initials: string; unitName: string; roleLabel: string; avatarSrc?: string | null };
+type Props = { initials: string; unitName: string; roleLabel: string };
 
 /** วงกลมผู้ใช้ → โปรไฟล์ / ตั้งค่าการแจ้งเตือน / ออกจากระบบ (TODO(auth): ต่อเมื่อมีระบบล็อกอิน) */
-export function UserMenu({ initials, unitName, roleLabel, avatarSrc }: Props) {
+export function UserMenu({ initials, unitName, roleLabel }: Props) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label={`บัญชีผู้ใช้: ${unitName}`}
         className="flex size-11 items-center justify-center overflow-hidden rounded-full border-2 border-surface bg-primary pt-px text-sm leading-none font-semibold text-primary-foreground shadow-[0_0_0_1px_var(--input)] outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
       >
-        {avatarSrc ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={avatarSrc} alt="" className="size-full object-cover" />
-        ) : (
-          initials
-        )}
+        {initials}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" sideOffset={6} className="w-[220px] rounded-xl p-1.5 shadow-menu ring-border">
         <div className="px-3 pt-2 pb-2.5">

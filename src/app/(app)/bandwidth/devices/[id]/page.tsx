@@ -210,7 +210,7 @@ async function DeviceContent({ params }: { params: PageProps<"/bandwidth/devices
             <p className="mb-4 text-sm text-ink-muted">{canEdit ? "กด port เพื่อกำหนดว่าใครใช้ (คู่สัญญา/สัญญา/เส้นทาง หรือระบบงาน กฟภ.) ย้าย หรือล้าง · จองหลาย port ได้จากปุ่มด้านขวา" : "กด port เพื่อดูผู้ใช้งาน"}</p>
             <PortGrid device={d} ports={d.ports} counts={d.counts} options={portOptions} canReserve={canEdit} customers={customers} />
             <div className="mt-5 flex flex-col gap-3 empty:hidden">
-              <OpenReservationsSection rows={reservations} customers={customers} canEdit={canEdit} mayConfirm={canConfirm(user.role)} />
+              <OpenReservationsSection rows={reservations} customers={customers} canEdit={canEdit} mayConfirm={canConfirm(user.role)} viewerId={user.id} />
             </div>
           </section>
           <div className="flex min-w-0 flex-col gap-5">

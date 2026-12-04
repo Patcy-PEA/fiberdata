@@ -27,7 +27,7 @@ export type PortRow = {
   serviceTypeOther: string | null;
   note: string | null;
   /** การจองที่ port นี้อยู่ — null = ไม่ได้มาจากการจอง (ยังจองไว้อยู่ = มีการจองและยังไม่ผูกสัญญา) */
-  reservation: { id: string; orgName: string; requesterName: string; phone: string | null; reason: string; confirmedAt: Date | null; observed: boolean } | null;
+  reservation: { id: string; orgName: string; requesterName: string; phone: string | null; reason: string; confirmedAt: Date | null; observed: boolean; usedSince: Date | null; connectedAt: Date | null } | null;
   updatedBy: string;
   updatedAt: Date;
 };
@@ -63,7 +63,7 @@ export async function getDevice(id: string) {
           note: true,
           reservationId: true,
           contractId: true,
-          reservation: { select: { id: true, orgName: true, requesterName: true, phone: true, reason: true, confirmedAt: true, observed: true } },
+          reservation: { select: { id: true, orgName: true, requesterName: true, phone: true, reason: true, confirmedAt: true, observed: true, usedSince: true, connectedAt: true } },
           updatedBy: true,
           updatedAt: true,
         },
@@ -153,6 +153,6 @@ export async function loadDeviceTotals() {
     db.bandwidthPort.count(),
     db.bandwidthPort.count({ where: { contractId: null, reservation: { confirmedAt: null } } }),
   ]);
-  // used ไม่รวมที่รอเชื่อมต่อใช้งาน (ใบที่ยืนยันแล้วนับเป็นใช้งาน)
+  // used ไม่รวมที่รอ กบข. ยืนยันจอง (ใบที่ยืนยันแล้วนับเป็นใช้งาน)
   return { devices, ports: ports._sum.portCount ?? 0, used: all - reserved, reserved };
 }

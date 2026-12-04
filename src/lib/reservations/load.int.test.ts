@@ -124,7 +124,7 @@ describe.skipIf(!reachable)("reservations load (DB)", () => {
 
       const rows = new Map((await reservationsOfSegment(a.id, tx)).map((r) => [r.id, r]));
       // เลือกให้ไม่เกินจำนวนที่รอระบุ (2 จาก 3 core ที่จอง)
-      // ใบที่ยังรอเชื่อมต่อใช้งานยังผูกไม่ได้ → ไม่มีคำแนะนำ
+      // ใบที่ยังรอ กบข. ยืนยันจองยังผูกไม่ได้ → ไม่มีคำแนะนำ
       expect(rows.get(ext)!.suggestions).toEqual([]);
       ok(await confirmReservationTx(tx, ext, "test-tech"));
       rows.clear();

@@ -12,7 +12,7 @@ export async function ReservationsButton({ kind }: { kind: ReservationKind }) {
   const [rows, { customers }, user] = await Promise.all([listReservations(kind), loadReservationOptions(), getCurrentUser()]);
   return (
     <Suspense fallback={null}>
-      <ReservationsPanel kind={kind} rows={rows} customers={customers} canEdit={canReserve(user.role)} mayConfirm={canConfirm(user.role)} />
+      <ReservationsPanel kind={kind} rows={rows} customers={customers} canEdit={canReserve(user.role)} mayConfirm={canConfirm(user.role)} viewerId={user.id} />
     </Suspense>
   );
 }

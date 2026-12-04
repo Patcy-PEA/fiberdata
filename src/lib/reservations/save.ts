@@ -42,9 +42,9 @@ const reservationData = (i: ReservationInput, orgName: string) => ({
 });
 
 /** observed = พบว่าหน่วยงานภายนอกใช้อยู่แล้ว: ใบยืนยันแล้วทันที (confirmedBy = ผู้บันทึก) core เป็น "ใช้งาน" ไม่ผ่านขั้น กบข. ยืนยัน; รับเฉพาะหน่วยงานภายนอก */
-export type CreateOpts = { observed?: boolean };
+export type CreateOpts = { observed?: boolean; /** วันที่บริษัทเริ่มใช้งาน (เฉพาะ observed) */ usedSince?: Date };
 const OBSERVED_EXTERNAL_ONLY = { errors: { orgKind: "บันทึกการใช้งานได้เฉพาะหน่วยงานภายนอก" } } as const;
-const observedData = (observed: boolean, actor: string) => (observed ? { observed: true, confirmedAt: new Date(), confirmedBy: actor } : {});
+const observedData = (opts: CreateOpts, actor: string) => (opts.observed ? { observed: true, confirmedAt: new Date(), confirmedBy: actor, usedSince: opts.usedSince ?? null } : {});
 
 export async function createCoreReservationTx(tx: TX, segmentId: string, numbers: number[], input: ReservationInput, actor: string, opts: CreateOpts = {}): Promise<Saved<{ id: string }>> {
   const observed = !!opts.observed;
@@ -57,7 +57,7 @@ export async function createCoreReservationTx(tx: TX, segmentId: string, numbers
   const planned = planReserveCores(rows, numbers, seg.totalCores);
   if (!planned.ok) return { errors: { cores: planned.error } };
 
-  const r = await tx.reservation.create({ data: { kind: "FIBER", ...reservationData(input, org.orgName), ...observedData(observed, actor), createdBy: actor }, select: { id: true } });
+  const r = await tx.reservation.create({ data: { kind: "FIBER", ...reservationData(input, org.orgName), ...observedData(opts, actor), createdBy: actor }, select: { id: true } });
   for (const [i, id] of planned.plan.ids.entries()) {
     const claimed = await tx.coreAssignment.updateMany({ where: { id, ...CLAIMABLE }, data: { status: observed ? "IN_USE" : "RESERVED", reservationId: r.id, statusReason: input.reason, usedBy: org.orgName } });
     if (claimed.count !== 1) throw new ReservationConflict(`core ${numbers[i]} ไม่ว่าง`);
@@ -79,7 +79,7 @@ export async function createPortReservationTx(tx: TX, deviceId: string, numbers:
   const planned = planReservePorts(dev.portCount, used, numbers);
   if (!planned.ok) return { errors: { ports: planned.error } };
 
-  const r = await tx.reservation.create({ data: { kind: "BANDWIDTH", ...reservationData(input, org.orgName), ...observedData(observed, actor), createdBy: actor }, select: { id: true } });
+  const r = await tx.reservation.create({ data: { kind: "BANDWIDTH", ...reservationData(input, org.orgName), ...observedData(opts, actor), createdBy: actor }, select: { id: true } });
   for (const portNo of planned.plan.numbers)
     await tx.bandwidthPort
       .create({ data: { deviceId, portNo, reservationId: r.id, ...portOwnerOf({ ...input, orgName: org.orgName }), note: input.reason, updatedBy: actor } })
@@ -183,12 +183,12 @@ const PENDING_ROW = (id: string) => ({ id, status: "OPEN" as const, confirmedAt:
  * ภายใน: core → กฟภ.ใช้เอง และล้าง reservationId ทั้ง core/port (กลายเป็นรายการปกติ)
  * core ที่อ่านได้ต้องยังเป็น "จอง" ของใบนี้ตอนเขียน ไม่งั้นโยน ReservationConflict ย้อนทั้ง tx
  */
-export async function confirmReservationTx(tx: TX, id: string, actor: string): Promise<Saved> {
+export async function confirmReservationTx(tx: TX, id: string, actor: string, connectDate: Date | null = null): Promise<Saved> {
   const r = await tx.reservation.findUnique({ where: { id }, select: { status: true, confirmedAt: true, orgKind: true } });
   if (!r) return MISSING_RESERVATION;
   if (r.status !== "OPEN" || r.confirmedAt) return NOT_PENDING;
   // ยึดใบก่อนด้วย update แบบมีเงื่อนไข (row lock) — คนที่สองที่ยืนยัน/ไม่รับ/ยกเลิกพร้อมกันได้ 0 แถว
-  const won = await tx.reservation.updateMany({ where: PENDING_ROW(id), data: { confirmedAt: new Date(), confirmedBy: actor } });
+  const won = await tx.reservation.updateMany({ where: PENDING_ROW(id), data: { confirmedAt: new Date(), confirmedBy: actor, connectDate } });
   if (won.count !== 1) return NOT_PENDING;
   const ids = (await tx.coreAssignment.findMany({ where: { reservationId: id, status: "RESERVED" }, select: { id: true } })).map((c) => c.id);
   const internal = r.orgKind === "INTERNAL";
@@ -199,6 +199,19 @@ export async function confirmReservationTx(tx: TX, id: string, actor: string): P
   if (moved.count !== ids.length) throw new ReservationConflict("core ของการจองนี้ถูกเปลี่ยนไประหว่างยืนยัน — โหลดหน้าใหม่แล้วลองอีกครั้ง");
   if (internal) await tx.bandwidthPort.updateMany({ where: { reservationId: id, contractId: null }, data: { reservationId: null } });
   await syncReservationsTx(tx, [id]);
+  return { ok: true };
+}
+
+/**
+ * กบข./กดส. บันทึกว่าเชื่อมต่อใช้งานแล้ว (ใบภายนอกที่ยืนยันแล้ว รอเชื่อมต่อใช้งาน) — เก็บวันที่เชื่อมต่อจริง และเปลี่ยนเป็นใบ "ใช้งานอยู่ รอผูกสัญญา" (observed)
+ * core/port คงเดิม (ยืนยันแล้ว = ใช้งาน) เปลี่ยนแค่ธงกับวันที่
+ */
+export async function connectReservationTx(tx: TX, id: string, connectedAt: Date): Promise<Saved> {
+  const r = await tx.reservation.findUnique({ where: { id }, select: { status: true, orgKind: true, observed: true, noContract: true } });
+  if (!r) return MISSING_RESERVATION;
+  if (r.status !== "CONFIRMED" || r.orgKind !== "EXTERNAL" || r.observed || r.noContract) return { message: "ใบนี้ไม่ได้อยู่ในสถานะรอเชื่อมต่อใช้งาน — โหลดหน้าใหม่แล้วลองอีกครั้ง" };
+  const won = await tx.reservation.updateMany({ where: { id, status: "CONFIRMED", orgKind: "EXTERNAL", observed: false, noContract: false }, data: { observed: true, connectedAt } });
+  if (won.count !== 1) return { message: "ใบนี้ถูกเปลี่ยนไปแล้ว — โหลดหน้าใหม่แล้วลองอีกครั้ง" };
   return { ok: true };
 }
 

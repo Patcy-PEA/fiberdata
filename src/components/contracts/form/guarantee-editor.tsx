@@ -6,7 +6,7 @@ import { uploadPending } from "@/app/(app)/contracts/document-actions";
 import { Field, inputCls } from "@/components/customers/form-bits";
 import { D, formatBaht } from "@/lib/billing";
 import { GUARANTEE_TYPE_LABEL } from "@/lib/contracts/labels";
-import { emptyGuarantee, type AttachmentDraft, type GuaranteeDraft, type GuaranteeFileRef } from "@/lib/contracts/validate";
+import { emptyGuarantee, formatDmyInput, type AttachmentDraft, type GuaranteeDraft, type GuaranteeFileRef } from "@/lib/contracts/validate";
 import { ACCEPTED_TYPES } from "@/lib/documents/upload";
 import { cn } from "@/lib/utils";
 import { fp } from "./bits";
@@ -23,11 +23,15 @@ export function GuaranteeEditor({
   onChange,
   errors,
   suggested,
+  contractValue,
 }: {
   items: GuaranteeDraft[];
   onChange: (next: GuaranteeDraft[]) => void;
   errors: Record<string, string>;
+  /** 10% ของมูลค่าสัญญา (จัดรูปแล้ว) */
   suggested: string | null;
+  /** มูลค่าทั้งสัญญา (จัดรูปแล้ว) — null = ยังคำนวณไม่ได้ (ระยะยังกรอกไม่ครบ) */
+  contractValue: string | null;
 }) {
   const set = (i: number, patch: Partial<GuaranteeDraft>) => onChange(items.map((g, j) => (j === i ? { ...g, ...patch } : g)));
   const total = items.reduce((s, g) => (NUM.test(g.amount.trim()) ? s.plus(D(g.amount.trim().replace(/,/g, ""))) : s), D(0));
@@ -37,9 +41,18 @@ export function GuaranteeEditor({
       <h2 id="g-title" className="mb-1 text-lg font-semibold">
         หลักประกันสัญญา
       </h2>
-      <p className="mb-4 text-sm text-ink-muted">
-        {suggested ? `ปกติ 10% ของมูลค่าสัญญา ≈ ${suggested} บาท · ` : ""}วางได้หลายรายการ (เช่น เงินสดร่วมกับ e-LG) · ระบบแจ้งเตือน กบท. เมื่อใกล้หมดอายุ · แนบไฟล์รายละเอียดในแต่ละรายการได้
-      </p>
+      <div className="mb-4 flex flex-col gap-1 text-sm text-ink-muted">
+        <p>
+          {contractValue && suggested ? (
+            <>
+              มูลค่าสัญญา <span className="font-semibold text-ink tabular-nums">{contractValue}</span> บาท · ปกติ 10% = <span className="font-semibold text-ink tabular-nums">{suggested}</span> บาท
+            </>
+          ) : (
+            "ระบุวันเริ่ม–สิ้นสุดของทุกระยะเพื่อคำนวณมูลค่าสัญญาและยอด 10%"
+          )}
+        </p>
+        <p>สามารถวางหลักประกันได้มากกว่า 1 รายการ (เช่น เงินสดร่วมกับ e-LG) · ระบบแจ้งเตือน กบท. เมื่อใกล้หมดอายุ · แนบไฟล์รายละเอียดในแต่ละรายการได้</p>
+      </div>
 
       <ul className="flex flex-col gap-3">
         {items.map((g, i) => {
@@ -58,7 +71,7 @@ export function GuaranteeEditor({
                 </button>
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
-                <Field id={`${p}.type`} label="ประเภท" required error={errors[`${p}.type`]}>
+                <Field id={`${p}.type`} label="ประเภท" error={errors[`${p}.type`]}>
                   <select {...fp(`${p}.type`, errors)} value={g.type} onChange={(e) => set(i, { type: e.target.value as GuaranteeDraft["type"] })} className={cn(field, "pr-8")}>
                     <option value="">— เลือกประเภท —</option>
                     {Object.entries(GUARANTEE_TYPE_LABEL).map(([k, v]) => (
@@ -68,18 +81,29 @@ export function GuaranteeEditor({
                     ))}
                   </select>
                 </Field>
-                <Field id={`${p}.amount`} label="จำนวนเงิน (บาท)" required error={errors[`${p}.amount`]}>
-                  <input {...fp(`${p}.amount`, errors)} value={g.amount} onChange={(e) => set(i, { amount: e.target.value })} inputMode="decimal" className={cn(field, "tabular-nums")} />
+                <Field id={`${p}.amount`} label="จำนวนเงิน (บาท)" error={errors[`${p}.amount`]}>
+                  <input
+                    {...fp(`${p}.amount`, errors)}
+                    value={g.amount}
+                    onChange={(e) => set(i, { amount: e.target.value })}
+                    // กด Tab ตอนช่องว่าง = ใส่ยอดแนะนำ (รายการเดียว) แล้วไปช่องถัดไปตามปกติ
+                    onKeyDown={(e) => {
+                      if (e.key === "Tab" && !e.shiftKey && !g.amount.trim() && items.length === 1 && suggested) set(i, { amount: suggested });
+                    }}
+                    inputMode="decimal"
+                    placeholder={items.length === 1 && suggested ? suggested : undefined}
+                    className={cn(field, "tabular-nums")}
+                  />
                 </Field>
-                <Field id={`${p}.validFrom`} label="มีผลตั้งแต่" required hint="วว/ดด/ปปปป (พ.ศ.)" error={errors[`${p}.validFrom`]}>
-                  <input {...fp(`${p}.validFrom`, errors)} value={g.validFrom} onChange={(e) => set(i, { validFrom: e.target.value })} placeholder="11/02/2569" className={cn(field, "tabular-nums")} />
+                <Field id={`${p}.validFrom`} label="มีผลตั้งแต่" hint="วว/ดด/ปปปป (พ.ศ.)" error={errors[`${p}.validFrom`]}>
+                  <input {...fp(`${p}.validFrom`, errors)} value={g.validFrom} onChange={(e) => set(i, { validFrom: formatDmyInput(e.target.value) })} placeholder="11/02/2569" className={cn(field, "tabular-nums")} />
                 </Field>
-                <Field id={`${p}.validTo`} label="ถึงวันที่" required hint="วว/ดด/ปปปป (พ.ศ.)" error={errors[`${p}.validTo`]}>
+                <Field id={`${p}.validTo`} label="ถึงวันที่" hint="วว/ดด/ปปปป (พ.ศ.)" error={errors[`${p}.validTo`]}>
                   <input
                     {...fp(`${p}.validTo`, errors)}
                     disabled={!!g.noExpiry}
                     value={g.noExpiry ? "" : g.validTo}
-                    onChange={(e) => set(i, { validTo: e.target.value })}
+                    onChange={(e) => set(i, { validTo: formatDmyInput(e.target.value) })}
                     placeholder="10/02/2570"
                     className={cn(field, "tabular-nums")}
                   />

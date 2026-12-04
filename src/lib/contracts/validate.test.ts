@@ -1,6 +1,39 @@
 import { describe, expect, it } from "vitest";
 import { effectivePhaseIndex, planCores } from "./cores";
 import { GUARANTEE_TYPE_LABEL } from "./labels";
+import { formatContractNoInput, formatDmyInput } from "./validate";
+
+describe("formatContractNoInput — เลขที่สัญญาพิมพ์ปีต่อท้ายได้เลย", () => {
+  it("ปี พ.ศ. ต่อท้ายเลขที่ → แทรก /", () => {
+    expect(formatContractNoInput("บ.22568")).toBe("บ.2/2568");
+    expect(formatContractNoInput("บ.12569")).toBe("บ.1/2569");
+    expect(formatContractNoInput("บ.1232569")).toBe("บ.123/2569");
+  });
+  it("ยังไม่ถึงปี / มี / แล้ว / ไม่ใช่ปี → คงเดิม", () => {
+    expect(formatContractNoInput("บ.2256")).toBe("บ.2256");
+    expect(formatContractNoInput("บ.2/2569")).toBe("บ.2/2569");
+    expect(formatContractNoInput("บ.12325")).toBe("บ.12325");
+    expect(formatContractNoInput("บ.2")).toBe("บ.2");
+  });
+});
+
+describe("formatDmyInput — พิมพ์วันที่แบบไม่ต้องใส่ /", () => {
+  it("ตัวเลขล้วนแทรก / ให้เอง", () => {
+    expect(formatDmyInput("1")).toBe("1");
+    expect(formatDmyInput("11022")).toBe("11/02/2");
+    expect(formatDmyInput("11022569")).toBe("11/02/2569");
+    expect(formatDmyInput("110225699")).toBe("11/02/2569");
+  });
+  it("ยึดตาม / ที่พิมพ์เอง และลบ / แล้วยังถูก", () => {
+    expect(formatDmyInput("1/2/2569")).toBe("1/2/2569");
+    expect(formatDmyInput("11/")).toBe("11/");
+    expect(formatDmyInput("11")).toBe("11");
+    expect(formatDmyInput("11/025")).toBe("11/02/5");
+  });
+  it("ตัดอักษรที่ไม่ใช่ตัวเลข", () => {
+    expect(formatDmyInput("ab")).toBe("");
+  });
+});
 import {
   computeLine,
   computePhase,

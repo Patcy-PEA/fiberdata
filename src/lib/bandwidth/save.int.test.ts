@@ -35,7 +35,7 @@ async function fixture(tx: TX) {
   return { site, customer, other, contract };
 }
 
-const device = (siteId: string, o: Partial<DeviceInput> = {}): DeviceInput => ({ siteId, kind: "ROUTER", name: "Router ทดสอบ", standard: true, atOffice: false, portCount: 16, note: null, ...o });
+const device = (siteId: string, o: Partial<DeviceInput> = {}): DeviceInput => ({ siteId, kind: "ROUTER", name: "Router ทดสอบ", portCount: 16, note: null, ...o });
 const port = (o: Partial<PortInput> = {}): PortInput => ({
   status: "IN_USE",
   ownerType: "PEA",
@@ -281,7 +281,7 @@ describe.skipIf(!reachable)("saveRoutePortTx (integration)", () => {
       ok(await saveRoutePortTx(tx, r.id, true, `new:${f.site.id}`, 5, port({ routeId: r.id }), "t"));
       const devs = await tx.bandwidthDevice.findMany({ where: { siteId: f.site.id } });
       expect(devs).toHaveLength(1);
-      expect(devs[0]).toMatchObject({ kind: "ACCESS_SWITCH", portCount: 48, standard: true });
+      expect(devs[0]).toMatchObject({ kind: "ACCESS_SWITCH", portCount: 48 });
       expect((await tx.bandwidthPort.findFirstOrThrow({ where: { deviceId: devs[0].id, portNo: 5 } })).routeId).toBe(r.id);
       ok(await saveRoutePortTx(tx, r.id, true, `new:${f.site.id}`, 6, port({ routeId: r.id }), "t"));
       expect(await tx.bandwidthDevice.count({ where: { siteId: f.site.id } })).toBe(1);

@@ -22,6 +22,7 @@ import { PageHeader } from "@/components/shell/page-header";
 import { buttonVariants } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth";
 import { loadContractPortsByRoute } from "@/lib/bandwidth/load";
+import { loadPortTargets } from "@/lib/bandwidth/load-routes";
 import { loadCoreAssignTargets } from "@/lib/contracts/load-cores";
 import { GUARANTEE_TYPE_LABEL } from "@/lib/contracts/labels";
 import { getContract, type ContractDetail } from "@/lib/contracts/load-detail";
@@ -110,6 +111,18 @@ async function ContractContent({ params, searchParams }: PageProps<"/contracts/[
   // port ของเส้นทาง Bandwidth ที่สัญญานี้ใช้ — จับคู่กับรายการด้วย bandwidthRouteId
   const hasBandwidth = services?.groups.some((g) => g.kind === "BANDWIDTH");
   const bwPorts = hasBandwidth ? await loadContractPortsByRoute(c.id) : undefined;
+  // กบท. และ กบข./กดส. ระบุ port ได้จากหน้านี้ — โหลดอุปกรณ์ของเส้นทางที่รายการยังระบุ port ไม่ครบ
+  const bwPendingRoutes =
+    (user.role === "TECH" || user.role === "KBT") && services
+      ? [
+          ...new Set(
+            services.groups.flatMap((g) =>
+              g.kind === "BANDWIDTH" ? g.rows.filter((r) => r.line.bandwidthRouteId && (bwPorts?.[r.line.bandwidthRouteId]?.length ?? 0) < (r.line.circuitCount ?? 1)).map((r) => r.line.bandwidthRouteId!) : [],
+            ),
+          ),
+        ]
+      : [];
+  const bwTargets = await loadPortTargets(bwPendingRoutes);
 
   return (
     <>
@@ -197,7 +210,7 @@ async function ContractContent({ params, searchParams }: PageProps<"/contracts/[
           </div>
           <div className="flex min-w-0 flex-col gap-5">
             {services && services.groups.length > 0 ? (
-              <ServiceTables groups={services.groups} total={services.total} title={title} assign={assign} bwPorts={bwPorts} />
+              <ServiceTables groups={services.groups} total={services.total} title={title} assign={assign} bwPorts={bwPorts} bwTargets={bwTargets} contract={{ id: c.id, contractNo: c.contractNo, companyName: c.customer.companyName }} />
             ) : (
               <div className={cn(card, "min-w-0")}>
                 <EmptyState>ยังไม่มีรายการบริการในฉบับนี้</EmptyState>

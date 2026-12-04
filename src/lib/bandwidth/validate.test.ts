@@ -1,42 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { portHint } from "./standard";
 import { parseDevice, parsePort, parseRoute } from "./validate";
 
 const src = (o: Record<string, string>) => ({ get: (k: string) => o[k] ?? null });
 
-describe("portHint (ชื่อแนะนำตามมาตรฐาน กฟภ.)", () => {
-  const router = { kind: "ROUTER" as const, standard: true, atOffice: false };
-  it("Router: สถานีไฟฟ้า/สำนักงานใช้คอลัมน์ต่างกัน, port 9–16 มีเลขชุดที่สอง", () => {
-    expect(portHint(router, 1)).toEqual({ label: "CSCS/SCPS (Redundant)", alt: null, surge: false });
-    expect(portHint({ ...router, atOffice: true }, 1)?.label).toBe("ระบบงานในอนาคต");
-    expect(portHint({ ...router, atOffice: true }, 14)?.label).toBe("CCTV for กฟฟ.จุดรวมงาน");
-    expect(portHint(router, 9)).toMatchObject({ label: "CSCS/SCPS (Main)", alt: 1 });
-    expect(portHint(router, 17)).toBeNull();
-  });
-  it("Access Switch: ช่วง port + Surge Protection, port 33–48 มีเลขชุดที่สอง", () => {
-    const sw = { kind: "ACCESS_SWITCH" as const, standard: true, atOffice: false };
-    expect(portHint(sw, 12)).toEqual({ label: "Digital Power Meter (DPM)", alt: null, surge: true });
-    expect(portHint(sw, 26)?.surge).toBe(true);
-    expect(portHint(sw, 27)?.surge).toBe(false);
-    expect(portHint(sw, 40)).toMatchObject({ label: "CSCS/SCPS for Non-PEA (SPP & VSPP)", alt: 8 });
-    expect(portHint(sw, 48)).toMatchObject({ label: "Up Link to IP Access Router", alt: 16 });
-    expect(portHint(sw, 49)).toBeNull();
-  });
-  it("ไม่ใช้มาตรฐาน → ไม่มีชื่อแนะนำ", () => {
-    expect(portHint({ ...router, standard: false }, 1)).toBeNull();
-  });
-});
-
 describe("parseDevice", () => {
-  const ok = { siteId: "s1", kind: "ROUTER", name: " Router  ชั้น 2 ", portCount: "16", standard: "1", atOffice: "1" };
+  const ok = { siteId: "s1", kind: "ROUTER", name: " Router  ชั้น 2 ", portCount: "16" };
   it("แปลงค่า + ตัดช่องว่าง", () => {
-    expect(parseDevice(src(ok))).toEqual({ ok: true, data: { siteId: "s1", kind: "ROUTER", name: "Router ชั้น 2", standard: true, atOffice: true, portCount: 16, note: null } });
-  });
-  it("atOffice ใช้กับ Router มาตรฐานเท่านั้น", () => {
-    const r = parseDevice(src({ ...ok, kind: "ACCESS_SWITCH" }));
-    expect(r.ok && r.data.atOffice).toBe(false);
-    const r2 = parseDevice(src({ ...ok, standard: "" }));
-    expect(r2.ok && r2.data).toMatchObject({ standard: false, atOffice: false });
+    expect(parseDevice(src(ok))).toEqual({ ok: true, data: { siteId: "s1", kind: "ROUTER", name: "Router ชั้น 2", portCount: 16, note: null } });
   });
   it("ตรวจช่องบังคับและจำนวน port", () => {
     const r = parseDevice(src({ kind: "X", portCount: "1.5" }));

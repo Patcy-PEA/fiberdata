@@ -5,7 +5,10 @@ import { loadLocationOptions, type LocationOptions } from "@/lib/customers/load"
 import { db } from "@/lib/db";
 import type { RouteLite as BandwidthRouteLite } from "@/lib/bandwidth/route-key";
 import type { RouteLite } from "@/lib/ducts/compute";
+import type { SegmentFormOptions } from "@/lib/fiber/load";
 import { loadRouteLites } from "@/lib/ducts/load";
+import { loadSiteFormOptions } from "@/lib/sites/load";
+import { isPlaceholderSite } from "@/lib/sites/validate";
 
 export type SegmentOption = {
   id: string;
@@ -31,10 +34,14 @@ export type ContractFormOptions = {
   points: string[];
   /** เขต/จังหวัดสำหรับแผงเพิ่มคู่สัญญาใหม่ (ชุดเดียวกับหน้าคู่สัญญา) */
   locations: LocationOptions;
+  /** เขต/จังหวัดสำหรับแผงเพิ่มสถานที่ (ชุดเดียวกับหน้าสถานที่) */
+  siteOptions: SegmentFormOptions;
+  /** ชื่อสถานที่ในทะเบียนสถานที่ (ชื่อหลัก + ชื่ออื่น) — ใช้กับรายการหมวด "สถานที่" โดยเฉพาะ */
+  siteNames: string[];
 };
 
 export async function loadContractFormOptions(): Promise<ContractFormOptions> {
-  const [customers, regions, segments, lineEnds, locations, ductRoutes, bandwidthRoutes] = await Promise.all([
+  const [customers, regions, segments, lineEnds, locations, ductRoutes, bandwidthRoutes, sites, siteOptions] = await Promise.all([
     db.customer.findMany({ orderBy: { companyName: "asc" }, select: { id: true, companyName: true, regionId: true } }),
     db.region.findMany({ orderBy: { sortOrder: "asc" } }),
     db.fiberSegment.findMany({
@@ -46,6 +53,8 @@ export async function loadContractFormOptions(): Promise<ContractFormOptions> {
     loadLocationOptions(),
     loadRouteLites(),
     db.bandwidthRoute.findMany({ where: { deletedAt: null }, orderBy: [{ origin: "asc" }, { destination: "asc" }], select: { id: true, origin: true, destination: true, region: { select: { code: true } } } }),
+    db.site.findMany({ select: { name: true, aliases: { select: { name: true } } } }),
+    loadSiteFormOptions(),
   ]);
   const points = new Set<string>();
   const add = (v: string | null) => {
@@ -68,6 +77,15 @@ export async function loadContractFormOptions(): Promise<ContractFormOptions> {
     add(l.origin);
     add(l.destination);
   }
+  // สถานที่ในทะเบียน (ชื่อหลัก + ชื่ออื่น) — ชื่อวงเล็บ เช่น "(ยังไม่ได้นำเข้า)" ไม่ใช่สถานที่จริง
+  const siteNames = new Set<string>();
+  for (const s of sites) {
+    for (const n of [s.name, ...s.aliases.map((a) => a.name)])
+      if (!isPlaceholderSite(n)) {
+        add(n);
+        siteNames.add(n.trim());
+      }
+  }
   return {
     ductRoutes,
     bandwidthRoutes: bandwidthRoutes.map((r) => ({ id: r.id, origin: r.origin, destination: r.destination, regionCode: r.region?.code ?? null })),
@@ -85,6 +103,8 @@ export async function loadContractFormOptions(): Promise<ContractFormOptions> {
     })),
     points: [...points].sort((a, b) => a.localeCompare(b, "th")),
     locations,
+    siteOptions,
+    siteNames: [...siteNames].sort((a, b) => a.localeCompare(b, "th")),
   };
 }
 

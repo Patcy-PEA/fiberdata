@@ -128,6 +128,43 @@ export function orderLinesBySection(lines: LineDraft[]): LineDraft[] {
   return [...lines].sort((a, b) => rank(a.serviceType) - rank(b.serviceType));
 }
 
+/**
+ * เลขที่สัญญา เช่น "บ.2/2569": เมื่อพิมพ์ปี พ.ศ. 25xx/26xx ต่อท้ายเลขที่ (ไม่มี "/") ระบบแทรก "/" ให้เอง
+ * shortcut: ดูจากปีที่ขึ้นต้นด้วย 25/26 เท่านั้น เลขที่ที่ท้ายด้วย 25xx/26xx โดยไม่ตั้งใจจะถูกแทรก "/" ด้วย
+ */
+export function formatContractNoInput(raw: string): string {
+  if (raw.includes("/")) return raw;
+  const m = raw.match(/^(.*?)(\d+)$/);
+  if (!m || m[2].length < 5) return raw;
+  const year = m[2].slice(-4);
+  if (!/^2[56]\d\d$/.test(year)) return raw;
+  return `${m[1]}${m[2].slice(0, -4)}/${year}`;
+}
+
+/**
+ * พิมพ์วันที่ขณะกรอก: พิมพ์แค่ตัวเลขก็ได้ ระบบแทรก "/" ให้เอง (วว/ดด/ปปปป) — ถ้าพิมพ์ "/" เองก็ยึดตามที่พิมพ์
+ * shortcut: ไม่ตรวจค่าวันที่ระหว่างพิมพ์ (ตรวจตอนบันทึกด้วย parseDmyBE)
+ */
+export function formatDmyInput(raw: string): string {
+  const caps = [2, 2, 4];
+  const parts = [""];
+  for (const c of raw) {
+    if (c === "/") {
+      if (parts[parts.length - 1] !== "" && parts.length < 3) parts.push("");
+      continue;
+    }
+    if (!/\d/.test(c)) continue;
+    let i = parts.length - 1;
+    if (parts[i].length >= caps[i]) {
+      if (parts.length >= 3) continue;
+      parts.push("");
+      i++;
+    }
+    parts[i] += c;
+  }
+  return parts.join("/");
+}
+
 /** "1/10/2568" หรือ "01/10/2568" (พ.ศ.) → "2025-10-01"; ไม่ถูกต้อง → null */
 export function parseDmyBE(s: string): string | null {
   const m = s.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
@@ -358,6 +395,9 @@ export function parseRevision(d: RevisionDraft): Result<ParsedRevision> {
   const guarantees: ParsedGuarantee[] = [];
   (d.guarantees ?? []).forEach((x, i) => {
     const path = `guarantees.${i}`;
+    // รายการที่ไม่มียอด/วันที่/หมายเหตุ/ไฟล์ = ยังไม่ได้กรอก ไม่นับเป็นหลักประกัน (ค่าประเภทตั้งต้นไม่นับ) — กรอกบางส่วนจึงเป็นข้อผิดพลาด
+    const blank = !x.amount.trim() && !x.validFrom.trim() && !x.validTo.trim() && !x.note.trim() && !x.noExpiry && !x.files?.length;
+    if (blank) return;
     const amount = parseNum(x.amount);
     const from = parseDmyBE(x.validFrom);
     const noExpiry = !!x.noExpiry;

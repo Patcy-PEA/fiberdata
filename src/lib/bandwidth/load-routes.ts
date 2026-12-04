@@ -4,6 +4,7 @@ import { D, fromDbDate } from "@/lib/billing";
 import { effectivePhaseIndex } from "@/lib/contracts/cores";
 import type { RegionRef } from "@/lib/customers/compute";
 import { db, type DB, type TX } from "@/lib/db";
+import { pickableDevices, type PickDevice } from "./route-devices";
 
 const byThai = (a: string, b: string) => a.localeCompare(b, "th", { numeric: true });
 const todayBangkok = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date());
@@ -377,6 +378,24 @@ export async function loadAssignDevices() {
     .sort((a, b) => byThai(a.siteName, b.siteName) || byThai(a.name, b.name));
 }
 export type AssignDevice = Awaited<ReturnType<typeof loadAssignDevices>>[number];
+
+/** อุปกรณ์ที่เลือกวาง port ได้ของแต่ละเส้นทาง (routeId → อุปกรณ์) — ใช้แผง "ระบุ port" ในหน้าสัญญา ตรรกะเดียวกับหน้าเส้นทาง */
+export async function loadPortTargets(routeIds: string[]): Promise<Record<string, PickDevice[]>> {
+  if (!routeIds.length) return {};
+  const [routes, all] = await Promise.all([
+    db.bandwidthRoute.findMany({
+      where: { id: { in: routeIds }, deletedAt: null },
+      select: { id: true, origin: true, destination: true, originSite: { select: { id: true, name: true } }, destinationSite: { select: { id: true, name: true } }, ports: { select: { deviceId: true } } },
+    }),
+    loadAssignDevices(),
+  ]);
+  return Object.fromEntries(
+    routes.map((r) => {
+      const ends: RouteEnd[] = [{ role: "ต้นทาง", name: r.originSite?.name ?? r.origin, siteId: r.originSite?.id ?? null }, ...(r.destination ? [{ role: "ปลายทาง" as const, name: r.destinationSite?.name ?? r.destination, siteId: r.destinationSite?.id ?? null }] : [])];
+      return [r.id, pickableDevices({ ends, routePortDeviceIds: r.ports.map((p) => p.deviceId), all, hasContracts: true, canEdit: true })];
+    }),
+  );
+}
 
 /**
  * id ของ port ที่เคยถูก "ล้าง/ลบ" ออกจากเส้นทางนี้ — AuditLog ไม่มีคอลัมน์เส้นทาง แต่แถวที่ถูกลบถูกบันทึกทั้งแถวเป็น oldValue (มี routeId)

@@ -77,7 +77,7 @@ export async function ensureRouteDeviceTx(tx: TX, routeId: string, siteId: strin
   if (siteId !== r.originSiteId && siteId !== r.destinationSiteId) return { errors: { deviceId: "สถานที่นี้ไม่ใช่ปลายของเส้นทาง" } };
   const have = await tx.bandwidthDevice.findFirst({ where: { siteId, kind: "ACCESS_SWITCH" }, orderBy: { createdAt: "asc" }, select: { id: true } });
   if (have) return { ok: true, id: have.id };
-  return createDeviceTx(tx, { siteId, kind: "ACCESS_SWITCH", name: "OT Switch", standard: true, atOffice: false, portCount: DEFAULT_PORTS.ACCESS_SWITCH, note: "สร้างอัตโนมัติจากการกำหนด port ของเส้นทาง" }, actor);
+  return createDeviceTx(tx, { siteId, kind: "ACCESS_SWITCH", name: "OT Switch", portCount: DEFAULT_PORTS.ACCESS_SWITCH, note: "สร้างอัตโนมัติจากการกำหนด port ของเส้นทาง" }, actor);
 }
 
 export async function saveRoutePortTx(tx: TX, routeId: string, isNew: boolean, deviceId: string, portNo: number, d: PortInput, actor: string): Promise<Saved> {

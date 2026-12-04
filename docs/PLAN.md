@@ -146,6 +146,18 @@ branch `feat/reservations` (worktree `D:\Fiberdata-reservations`) — **ยั�
 | ยังไม่ทำ: แจ้งเตือน "หมดอายุแล้ว", backfill สัญญาเก่า, DB test ของ relink ตอนแก้ไขฉบับ | todo | สัญญาเก่าแสดงเฉพาะยอดรวมเดิม |
 | เมนูผู้ใช้มุมขวาบน: หน้า `/profile` (อ่านอย่างเดียวจาก `getCurrentUser`) และ `/settings/notifications` (เปิด/ปิดหมวดแจ้งเตือนต่อหน่วยงาน — model `NotificationMute`, migration `20261203100000_notification_mute`; audit ครบ; `dropMuted` ตัดแจ้งเตือนที่ปิดรับใน audit extension + scheduler) — branch `feat/profile-notification-settings` | done | ตรวจเบราว์เซอร์เดสก์ท็อป+มือถือ 375px; ยังไม่ทำ: ออกจากระบบ (รอ auth), ตั้งค่ารายบุคคล/อีเมล |
 
+## I. ฟอร์มสัญญา: เส้นทางใหม่ / สรุปก่อนบันทึก / ปิดมาตรฐานอุปกรณ์ — branch `feat/contracts-new-route-notice`
+
+| ขั้น | สถานะ | หมายเหตุ |
+|---|---|---|
+| ทุกหมวดบริการใช้ UI แบบ Dark Fiber: แถว "มีในระบบแล้ว" (เขียว) / "เส้นทางใหม่" (มิ้น) / สถานที่ไม่รู้จัก (ม่วง); ปลายทางล็อกจนกว่าต้นทางจะรู้จัก; เส้นทาง Bandwidth/ท่อใหม่บันทึกลงทะเบียนของตัวเอง | done | `service-section.tsx`, `lib/contracts/routes.ts` (`newRoutesOf`, `pairedRoutes`), `load-form.ts` (`siteNames`) |
+| ป๊อปอัปยืนยันเส้นทางใหม่ (`new-route-dialog.tsx`): ระยะ km, ลูกศร →, ปุ่ม "ยืนยัน" | done | ตรวจเบราว์เซอร์แล้ว |
+| ป๊อปอัปสรุปก่อนบันทึก (`change-summary-dialog.tsx`): สร้างใหม่ (ไม่มีรายการ), เพิ่มเอกสาร/แก้ไข (รายการที่เปลี่ยน ค่าเดิม→ใหม่ จาก `edit-diff.ts`); หัวสี `tone` (สร้างใหม่ = ชมพู `fd-pink`) | done | ตรวจเบราว์เซอร์โหมดเพิ่มเอกสาร+สร้างใหม่ (ไม่บันทึกจริง) |
+| "รอระบุ port" ในหน้าสัญญาเปิดแผง `pick-port-sheet.tsx` (กบท./กบข.) แทนการลิงก์ไปหน้าเส้นทาง | done | ยังไม่ทดสอบการบันทึก port จริงจากหน้าสัญญา |
+| ปิดฟีเจอร์ "ใช้ค่ามาตรฐาน กฟภ." ของอุปกรณ์ Bandwidth (ฟอร์ม, หน้ารายละเอียด, ตาราง `portHint`, ชื่อแนะนำใน port grid) | done | คอลัมน์ DB `standard`/`atOffice` ยังอยู่ ยังไม่มี migration ลบ; ยังไม่ได้ดูในเบราว์เซอร์ |
+| ลบช่อง "เอกสารอ้างอิง" ออกจากฟอร์ม; หมวด/แถวในหน้ารายละเอียดเรียงรายการล่าสุดขึ้นก่อน (`groupServices`) | done | ค่า `documentRefs` ใน DB ยังอยู่ |
+| ยังไม่ทำ: ทดสอบบันทึกสัญญาจริงจากทุกโหมดในเบราว์เซอร์, ลบคอลัมน์ `standard`/`atOffice`/`documentRefs` ด้วย migration (ถ้าผู้ใช้ต้องการ), จับคู่แถวใน `diffRevision` ด้วย id ถ้ามีการแก้เส้นทางหลายแถวพร้อมกัน | todo | |
+
 ## ข้อควรรู้
 - ฟอร์มแผงข้าง (`panelBody` ใน `components/fiber/side-panel.tsx`) ใช้ `*:shrink-0` — ช่องข้างในห้ามหดในกล่องเลื่อน ไม่งั้นข้อความยาวล้นทับช่องถัดไป (แก้ 2026-11-23, branch `fix/form-panel-shrink`)
 - dev server :3000 ต้อง restart หลัง migrate/generate; ตรวจในเบราว์เซอร์ด้วย prod build `fiberdata-prod` (:3005)

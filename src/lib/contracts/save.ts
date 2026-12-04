@@ -266,6 +266,21 @@ const asInput = (no: number, rev: ParsedRevision) => ({
   phases: rev.phases.map((p) => ({ phaseNo: p.phaseNo, effectiveStart: p.effectiveStart, effectiveEnd: p.effectiveEnd, monthlyTotal: p.monthlyTotal })),
 });
 
+/**
+ * เขตของสัญญาเมื่อไม่ได้เลือกเขตในฟอร์ม: ใช้เขตของเส้นทางที่ผูกแล้ว (ช่วงสาย/ท่อ/Bandwidth ที่มีในทะเบียน) รายการแรกที่มีเขต
+ * shortcut: เส้นทางใหม่ที่เพิ่งสร้างตอนบันทึกยังไม่มีเขต จึงไม่นับ — ถ้าไม่มีเลย = null (ตามช่วงสาย)
+ */
+async function regionOfRoutesTx(tx: TX, rev: ParsedRevision): Promise<string | null> {
+  const lines = rev.phases.flatMap((p) => p.lines);
+  const ids = (k: "fiberSegmentId" | "conduitRouteId" | "bandwidthRouteId") => lines.flatMap((l) => (l[k] ? [l[k]] : []));
+  const [segs, ducts, bws] = await Promise.all([
+    tx.fiberSegment.findMany({ where: { id: { in: ids("fiberSegmentId") } }, select: { regionId: true } }),
+    tx.conduitRoute.findMany({ where: { id: { in: ids("conduitRouteId") } }, select: { regionId: true } }),
+    tx.bandwidthRoute.findMany({ where: { id: { in: ids("bandwidthRouteId") } }, select: { regionId: true } }),
+  ]);
+  return [...segs, ...ducts, ...bws].find((r) => r.regionId)?.regionId ?? null;
+}
+
 export async function createContractTx(tx: TX, h: ParsedHeader, rev: ParsedRevision, today: string, attachments: RevisionAttachment[] = []): Promise<Out> {
   const { files, errors } = await storedAttachments(attachments);
   if (await tx.contract.findUnique({ where: { contractNo: h.contractNo }, select: { id: true } })) errors.contractNo = "เลขที่สัญญานี้มีในระบบแล้ว";
@@ -276,12 +291,14 @@ export async function createContractTx(tx: TX, h: ParsedHeader, rev: ParsedRevis
   rev = await resolveSegmentsTx(tx, rev, { regionId: h.regionId, contractNo: h.contractNo });
   rev = await resolveDuctRoutesTx(tx, rev, { regionId: h.regionId, contractNo: h.contractNo });
   rev = await resolveBandwidthRoutesTx(tx, rev, { regionId: h.regionId, contractNo: h.contractNo });
+  const regionId = h.regionId ?? (await regionOfRoutesTx(tx, rev));
 
   const total = contractValueWith([], asInput(0, rev));
   const guarantee = rev.guaranteeAmount ?? (total ? guaranteeAmount(total).toFixed(2) : null);
   const c = await tx.contract.create({
     data: {
       ...h,
+      regionId,
       signedDate: rev.signedDate ? asDate(rev.signedDate) : null,
       startDate: asDate(rev.phases[0].effectiveStart),
       endDate: asDate(rev.phases.at(-1)!.effectiveEnd),
@@ -289,7 +306,7 @@ export async function createContractTx(tx: TX, h: ParsedHeader, rev: ParsedRevis
     },
     select: { id: true },
   });
-  const { revisionId, needs, guaranteeIds } = await writeRevision(tx, c.id, 0, { ...rev, revisionType: "ORIGINAL" }, total?.toFixed(2) ?? null, guarantee, today, h.regionId);
+  const { revisionId, needs, guaranteeIds } = await writeRevision(tx, c.id, 0, { ...rev, revisionType: "ORIGINAL" }, total?.toFixed(2) ?? null, guarantee, today, regionId);
   await applyCores(tx, c.id, needs);
   await syncDuctsTx(tx, c.id, today);
   for (const f of files) await attachToRevision(tx, f, c.id, revisionId, guaranteeIds);

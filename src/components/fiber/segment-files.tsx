@@ -24,29 +24,35 @@ export type FileActions = {
   remove: (documentId: string) => Promise<FormState>;
 };
 
-export function SegmentFiles({ route, files, canEdit, actions, subject = "เส้นทาง" }: { route: string; files: SegmentFile[]; canEdit: boolean; actions: FileActions; subject?: string }) {
+export function SegmentFiles({ route, files, canEdit, actions, subject = "เส้นทาง", compact = false }: { route: string; files: SegmentFile[]; canEdit: boolean; actions: FileActions; subject?: string; /** ในแผงรายละเอียด — ไม่ใส่กรอบการ์ด หัวข้อเล็ก */ compact?: boolean }) {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<SegmentFile | null>(null);
   const [viewing, setViewing] = useState<SegmentFile | null>(null);
 
   return (
-    <section aria-labelledby="files-title" className="rounded-card border border-border bg-card shadow-card">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-divider px-5 py-4">
+    <section aria-labelledby="files-title" className={cn(!compact && "rounded-card border border-border bg-card shadow-card")}>
+      <div className={cn("flex flex-wrap items-center justify-between gap-3", compact ? "pb-2" : "border-b border-divider px-5 py-4")}>
         <div>
-          <h2 id="files-title" className="text-lg font-semibold">
-            ไฟล์แนบ
-          </h2>
-          <p className="text-sm text-ink-muted">{files.length ? `${files.length} ไฟล์ · เอกสารและรูปที่เกี่ยวข้อง` : `เอกสารและรูปที่เกี่ยวข้องกับ${subject}`}</p>
+          {compact ? (
+            <h2 id="files-title" className="text-sm font-medium text-ink-muted">
+              ไฟล์แนบ{files.length > 0 && <span className="tabular-nums"> · {files.length} ไฟล์</span>}
+            </h2>
+          ) : (
+            <h2 id="files-title" className="text-lg font-semibold">
+              ไฟล์แนบ
+            </h2>
+          )}
+          {!compact && <p className="text-sm text-ink-muted">{files.length ? `${files.length} ไฟล์ · เอกสารและรูปที่เกี่ยวข้อง` : `เอกสารและรูปที่เกี่ยวข้องกับ${subject}`}</p>}
         </div>
         {canEdit && (
-          <button type="button" onClick={() => setOpen(true)} className={buttonVariants({ variant: "outline" })}>
+          <button type="button" onClick={() => setOpen(true)} className={buttonVariants({ variant: "outline", size: compact ? "sm" : "default" })}>
             <Paperclip aria-hidden="true" /> แนบไฟล์
           </button>
         )}
       </div>
 
       {files.length === 0 ? (
-        <p className="px-5 py-8 text-center text-sm text-ink-muted">ยังไม่มีไฟล์แนบ{canEdit ? " — กด “แนบไฟล์”" : ""}</p>
+        <p className={cn("text-sm text-ink-muted", compact ? "py-2" : "px-5 py-8 text-center")}>ยังไม่มีไฟล์แนบ{canEdit ? " — กด “แนบไฟล์”" : ""}</p>
       ) : (
         <ul className="divide-y divide-divider">
           {files.map((f) => (

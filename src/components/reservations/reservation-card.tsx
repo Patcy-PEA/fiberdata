@@ -1,20 +1,22 @@
 "use client";
 
-import { ChevronRight } from "lucide-react";
+import { Popover } from "@base-ui/react/popover";
+import { CalendarCheck, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { useActionState, useEffect, useState } from "react";
-import { attachReservationFile, confirmReservation, deleteReservationFile, markNoContract, rejectReservation, unmarkNoContract, updateReservation, updateReservationFile, type FormState } from "@/app/(app)/reservations/actions";
+import { attachReservationFile, confirmReservation, connectReservation, deleteReservationFile, markNoContract, rejectReservation, unmarkNoContract, updateReservation, updateReservationFile, type FormState } from "@/app/(app)/reservations/actions";
 import { Field, fieldProps, FormMessage, inputCls } from "@/components/customers/form-bits";
 import { CORE_CELL } from "@/components/fiber/core-tone";
 import { SegmentFiles } from "@/components/fiber/segment-files";
 import { keepValues, panelBody, panelFooter, SidePanel } from "@/components/fiber/side-panel";
 import { buttonVariants } from "@/components/ui/button";
 import { SheetClose } from "@/components/ui/sheet";
-import { formatDateTimeBE } from "@/lib/format";
+import { formatDateTh, formatDateTimeBE } from "@/lib/format";
 import { ORG_KIND_LABEL, reservationStatusText } from "@/lib/reservations/labels";
 import type { ReservationItem, ReservationRow } from "@/lib/reservations/load";
 import { cn } from "@/lib/utils";
-import { CancelReservationButton } from "./cancel-use";
+import { BeDateInput, toBEText } from "./be-date-input";
+import { CancelConnectionButton, CancelReservationButton } from "./cancel-use";
 import { ReservationForm } from "./reservation-form";
 
 type Customers = { id: string; companyName: string }[];
@@ -39,6 +41,7 @@ export function ReservationCard({
   customers,
   canEdit,
   mayConfirm,
+  viewerId,
   flat = false,
   short = false,
 }: {
@@ -47,6 +50,8 @@ export function ReservationCard({
   canEdit: boolean;
   /** กบข./กดส.: ยืนยัน/ไม่รับใบที่รอยืนยัน */
   mayConfirm: boolean;
+  /** ผู้ที่เปิดดู — แก้ไข/ยกเลิกได้เฉพาะใบที่ตัวเองบันทึก (createdBy) */
+  viewerId: string;
   flat?: boolean;
   /** อยู่ในหน้าของเส้นทาง/อุปกรณ์นั้นอยู่แล้ว — แสดงรายการแค่ "core 1" ไม่ซ้ำชื่อเส้นทาง */
   short?: boolean;
@@ -55,28 +60,87 @@ export function ReservationCard({
   const [rejecting, setRejecting] = useState(false);
   const [markingNoContract, setMarkingNoContract] = useState(false);
   const editable = canEdit && isActive(row);
+  const manageable = editable && row.createdBy === viewerId;
   // บริษัทภายนอกที่ใช้อยู่/ยืนยันแล้ว แต่ไม่อยู่ในกลุ่มที่ต้องทำสัญญา — ตั้งเป็น "ไม่ต้องทำสัญญา" ได้ (ยกเลิกภายหลังได้)
-  const canMarkNoContract = editable && row.status === "CONFIRMED" && row.orgKind === "EXTERNAL" && !row.noContract;
+  const waitContract = editable && row.status === "CONFIRMED" && row.orgKind === "EXTERNAL" && !row.noContract;
+  // รอเชื่อมต่อใช้งาน (ยังไม่ observed) → กบข./กดส. กด "เชื่อมต่อใช้งาน" แทน; ใช้งานอยู่แล้ว (observed) จึงตั้งไม่ต้องทำสัญญาได้
+  const canConnect = waitContract && mayConfirm && !row.observed;
+  const canMarkNoContract = waitContract && row.observed;
   const deciding = mayConfirm && row.status === "OPEN";
 
   return (
-    <article className={cn("flex flex-col gap-3", !flat && "rounded-card border border-border bg-card px-4 py-4 shadow-card")}>
-      <div className="flex items-start gap-3">
+    <article className={cn("flex flex-col gap-4", !flat && "rounded-card border border-border bg-card px-4 py-4 shadow-card")}>
+      <header className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
-          <h3 className={cn("font-semibold break-words", flat && "text-lg")}>{row.orgName}</h3>
+          <h3 className={cn("font-semibold break-words", flat ? "text-lg" : "text-base")}>{row.orgName}</h3>
           <p className="text-sm text-ink-muted">{ORG_KIND_LABEL[row.orgKind]}</p>
         </div>
         <StatusBadge row={row} />
-      </div>
-      <p className="text-sm break-words">
-        {row.observed ? "ผู้บันทึก" : "ผู้ขอ"} {row.requesterName}
-        {row.phone && <span className="text-ink-muted"> · {row.phone}</span>}
-      </p>
-      <p className="text-sm break-words whitespace-pre-line text-ink-muted">{row.reason}</p>
-      {row.status === "OPEN" && !mayConfirm && <p className="text-sm text-ink-muted">รอเชื่อมต่อใช้งานก่อน core/port จึงเป็นสถานะใช้งาน และจึงผูกสัญญาได้</p>}
-      {row.confirmedAt && (
-        <p className="text-sm text-ink-muted">{row.observed ? `บันทึกการใช้งานเมื่อ ${formatDateTimeBE(row.confirmedAt)} โดย ${row.confirmedBy ?? "-"}` : `กบข./กดส. ยืนยันแล้วเมื่อ ${formatDateTimeBE(row.confirmedAt)}`}</p>
-      )}
+      </header>
+      <dl className="grid grid-cols-[88px_minmax(0,1fr)] items-baseline gap-x-4 gap-y-2.5 rounded-control bg-surface px-4 py-3.5 text-sm ring-1 ring-border">
+        <dt className="text-ink-muted">{row.observed && !row.connectedAt ? "ผู้บันทึก" : "ผู้ขอ"}</dt>
+        <dd className="break-words">
+          {row.requesterName}
+          {row.phone && <span className="text-ink-muted"> · {row.phone}</span>}
+        </dd>
+        {row.reason && (
+          <>
+            <dt className="text-ink-muted">เหตุผล</dt>
+            <dd className="break-words whitespace-pre-line">{row.reason}</dd>
+          </>
+        )}
+        {row.items.length > 0 && (
+          <>
+            <dt className="text-ink-muted">{row.observed ? "รายการที่ใช้งาน" : "รายการที่จอง"}</dt>
+            <dd>
+              <ul className="flex flex-col gap-1">
+                {row.items.map((it) => (
+                  <li key={it.id}>
+                    <Link href={it.href} className={cn(link, "break-words")}>
+                      {short ? it.label.split(" · ")[0] : it.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </dd>
+          </>
+        )}
+        {row.contract && (
+          <>
+            <dt className="text-ink-muted">สัญญา</dt>
+            <dd>
+              <Link href={`/contracts/${row.contract.id}`} className={cn(link, "font-medium")}>
+                {row.contract.contractNo}
+              </Link>
+            </dd>
+          </>
+        )}
+        {row.connectDate && (
+          <>
+            <dt className="text-ink-muted">แผนเชื่อมต่อ</dt>
+            <dd className="break-words">{formatDateTh(row.connectDate)}</dd>
+          </>
+        )}
+        {row.connectedAt && (
+          <>
+            <dt className="text-ink-muted">เชื่อมต่อจริง</dt>
+            <dd className="break-words">{formatDateTh(row.connectedAt)}</dd>
+          </>
+        )}
+        {row.usedSince && (
+          <>
+            <dt className="text-ink-muted">วันที่ใช้งาน</dt>
+            <dd className="break-words">{formatDateTh(row.usedSince)}</dd>
+          </>
+        )}
+        {row.confirmedAt && (
+          <>
+            <dt className="text-ink-muted">{row.observed && !row.connectedAt ? "บันทึกการใช้งาน" : "ยืนยันเมื่อ"}</dt>
+            <dd className="break-words">{row.observed && !row.connectedAt ? `${formatDateTimeBE(row.confirmedAt)} · ${row.confirmedBy ?? "-"}` : formatDateTimeBE(row.confirmedAt)}</dd>
+          </>
+        )}
+      </dl>
+      {row.status === "OPEN" && !mayConfirm && <p className="text-sm leading-relaxed text-ink-muted">รอ กบข. ยืนยันจองก่อน core/port จึงเป็นสถานะใช้งาน และจึงผูกสัญญาได้</p>}
       {row.noContract && (
         <div className="flex flex-wrap items-center gap-2 rounded-control border border-border bg-muted px-3 py-2.5">
           <p className="min-w-0 flex-1 basis-44 text-sm leading-relaxed">
@@ -87,24 +151,25 @@ export function ReservationCard({
         </div>
       )}
       {deciding && (
-        <div className="flex flex-wrap items-center gap-2 rounded-control border border-brand-purple/40 bg-brand-purple-soft px-3 py-2.5">
-          <p className="min-w-0 flex-1 basis-44 text-sm">ยืนยันแล้ว: ภายใน → กฟภ. ใช้งาน, ภายนอก → บริษัทใช้งาน (รอผูกสัญญา)</p>
-          <ConfirmButton id={row.id} />
-          <button type="button" onClick={() => setRejecting(true)} className={cn(outlineLg, "text-danger")}>
-            ไม่รับ
-          </button>
+        <div className="flex flex-col gap-3 rounded-control border border-brand-purple/40 bg-brand-purple-soft px-4 py-3.5">
+          <p className="text-sm leading-relaxed">เมื่อกดยืนยันการจอง สถานะจะเปลี่ยนเป็น รอเชื่อมต่อใช้งาน</p>
+          <div className="flex flex-wrap items-start justify-end gap-2">
+            <button type="button" onClick={() => setRejecting(true)} className={cn(buttonVariants({ variant: "outline", size: "sm" }), "text-danger")}>
+              ปฏิเสธการจอง
+            </button>
+            <DatePopoverButton
+              orgName={row.orgName}
+              label="ยืนยันการจอง"
+              fieldLabel="แผนการเชื่อมต่อใช้งาน"
+              action={confirmReservation.bind(null, row.id)}
+              pendingLabel="กำลังยืนยัน…"
+              optional
+            />
+          </div>
           <SidePanel open={rejecting} onClose={() => setRejecting(false)} eyebrow={row.orgName} title="ไม่รับการจอง">
             {rejecting && <RejectForm id={row.id} onDone={() => setRejecting(false)} />}
           </SidePanel>
         </div>
-      )}
-      {row.contract && (
-        <p className="text-sm">
-          สัญญา{" "}
-          <Link href={`/contracts/${row.contract.id}`} className={cn(link, "font-medium")}>
-            {row.contract.contractNo}
-          </Link>
-        </p>
       )}
       {editable && row.status === "CONFIRMED" && row.suggestions.length > 0 && (
         <ul className="flex flex-col gap-2" aria-label="สัญญาที่รอระบุ core">
@@ -120,36 +185,34 @@ export function ReservationCard({
           ))}
         </ul>
       )}
-      {row.items.length > 0 && (
-        <div className="flex flex-col gap-1.5 border-t border-divider pt-3 text-sm">
-          <h4 className="font-medium">
-            {row.observed ? "รายการที่ใช้งาน" : "รายการที่จอง"} <span className="tabular-nums">{row.items.length}</span> รายการ
-          </h4>
-          <ul className="flex flex-col gap-1.5">
-            {row.items.map((it) => (
-              <li key={it.id}>
-                <Link href={it.href} className={cn(link, "break-words")}>
-                  {short ? it.label.split(" · ")[0] : it.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
+      {(row.files.length > 0 || editable) && (
+        <div className="border-t border-divider pt-3">
+          <SegmentFiles
+            compact
+            route={row.orgName}
+            subject={row.observed ? "การใช้งาน" : "การจอง"}
+            files={row.files}
+            canEdit={editable}
+            actions={{ attach: attachReservationFile.bind(null, row.id), update: updateReservationFile.bind(null, row.id), remove: deleteReservationFile.bind(null, row.id) }}
+          />
         </div>
       )}
-      {(row.files.length > 0 || editable) && (
-        <SegmentFiles
-          route={row.orgName}
-          subject={row.observed ? "การใช้งาน" : "การจอง"}
-          files={row.files}
-          canEdit={editable}
-          actions={{ attach: attachReservationFile.bind(null, row.id), update: updateReservationFile.bind(null, row.id), remove: deleteReservationFile.bind(null, row.id) }}
-        />
-      )}
-      {editable && (
+      {(canConnect || canMarkNoContract || manageable) && (
         <div className="flex flex-wrap justify-end gap-2 border-t border-divider pt-3">
+          {canConnect && <CancelConnectionButton reservationId={row.id} orgName={row.orgName} />}
+          {canConnect && (
+            <DatePopoverButton
+              orgName={row.orgName}
+              label="เชื่อมต่อใช้งาน"
+              fieldLabel="วันที่เชื่อมต่อใช้งาน"
+              initial={toBEText(row.connectDate)}
+              action={connectReservation.bind(null, row.id)}
+              pendingLabel="กำลังบันทึก…"
+            />
+          )}
           {canMarkNoContract && (
             <>
-              <button type="button" onClick={() => setMarkingNoContract(true)} className={outlineLg}>
+              <button type="button" onClick={() => setMarkingNoContract(true)} className={buttonVariants({ variant: "outline", size: "sm" })}>
                 ไม่ต้องทำสัญญา
               </button>
               <SidePanel open={markingNoContract} onClose={() => setMarkingNoContract(false)} eyebrow={row.orgName} title="ไม่ต้องทำสัญญา">
@@ -157,42 +220,99 @@ export function ReservationCard({
               </SidePanel>
             </>
           )}
-          <button type="button" onClick={() => setEditing(true)} className={outlineLg}>
-            แก้ไข
-          </button>
-          {!row.observed && <CancelReservationButton reservationId={row.id} orgName={row.orgName} />}
-          <SidePanel open={editing} onClose={() => setEditing(false)} eyebrow={row.orgName} title="แก้ไขการจอง">
-            {editing && (
-              <ReservationForm
-                action={updateReservation.bind(null, row.id)}
-                customers={customers}
-                observed={row.observed}
-                initial={{ requesterName: row.requesterName, phone: row.phone, orgKind: row.orgKind, orgName: row.orgName, customerId: row.customerId, reason: row.reason }}
-                header={<ItemChecklist items={row.items.filter((i) => i.open)} />}
-                submitLabel="บันทึก"
-                onDone={() => setEditing(false)}
-              />
-            )}
-          </SidePanel>
+          {manageable && (
+            <>
+              <button type="button" onClick={() => setEditing(true)} className={outlineLg}>
+                แก้ไข
+              </button>
+              {!row.observed && <CancelReservationButton reservationId={row.id} orgName={row.orgName} />}
+              <SidePanel open={editing} onClose={() => setEditing(false)} eyebrow={row.orgName} title="แก้ไขการจอง">
+                {editing && (
+                  <ReservationForm
+                    action={updateReservation.bind(null, row.id)}
+                    customers={customers}
+                    observed={row.observed}
+                    initial={{ requesterName: row.requesterName, phone: row.phone, orgKind: row.orgKind, orgName: row.orgName, customerId: row.customerId, reason: row.reason }}
+                    header={<ItemChecklist items={row.items.filter((i) => i.open)} />}
+                    submitLabel="บันทึก"
+                    onDone={() => setEditing(false)}
+                  />
+                )}
+              </SidePanel>
+            </>
+          )}
         </div>
       )}
     </article>
   );
 }
 
-/** ปุ่มยืนยันการจองทั้งใบ (กบข./กดส.) */
-function ConfirmButton({ id }: { id: string }) {
-  const [state, formAction, pending] = useActionState<FormState>(() => confirmReservation(id), {});
+type DateAction = (prev: FormState, fd: FormData) => Promise<FormState>;
+type DatePopoverProps = {
+  orgName: string;
+  /** ข้อความบนปุ่ม + หัวป๊อปอัป + ปุ่มบันทึก */
+  label: string;
+  fieldLabel: string;
+  /** ค่าเริ่มต้นในช่อง (ว/ด/ปปปป พ.ศ.) */
+  initial?: string;
+  action: DateAction;
+  pendingLabel: string;
+  /** ปุ่มบนการ์ดแบบ outline (เช่น "เชื่อมต่อใช้งาน") หรือปุ่มหลัก */
+  outline?: boolean;
+  /** เว้นว่างได้ (ยังไม่ทราบแผนเชื่อมต่อใช้งาน) */
+  optional?: boolean;
+};
+
+/** ปุ่มที่กดแล้วเด้งป๊อปอัปใกล้ปุ่มให้ระบุวันที่ (ยืนยันการจอง = แผนเชื่อมต่อ, เชื่อมต่อใช้งาน = วันที่เชื่อมต่อจริง) ก่อนบันทึก */
+function DatePopoverButton(p: DatePopoverProps) {
+  const [open, setOpen] = useState(false);
   return (
-    <form action={formAction} className="flex flex-col items-end gap-1">
-      <button type="submit" disabled={pending} className={buttonVariants({ size: "lg" })}>
-        {pending ? "กำลังยืนยัน…" : "ยืนยันการจอง"}
-      </button>
-      {state.message && (
-        <p role="alert" className="text-sm text-danger">
-          {state.message}
+    <Popover.Root open={open} onOpenChange={setOpen}>
+      <Popover.Trigger className={buttonVariants({ size: "sm", variant: p.outline ? "outline" : "default" })}>{p.label}</Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Positioner side="top" align="end" sideOffset={8} className="z-[60]">
+          <Popover.Popup className="w-[min(360px,calc(100vw-2rem))] origin-(--transform-origin) overflow-hidden rounded-card bg-popover text-sm shadow-[0_18px_48px_-10px_rgba(14,42,71,0.45)] ring-1 ring-border transition duration-150 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0">
+            {open && <DateForm {...p} onDone={() => setOpen(false)} />}
+          </Popover.Popup>
+        </Popover.Positioner>
+      </Popover.Portal>
+    </Popover.Root>
+  );
+}
+
+/** ระบุวันที่ (พิมแบบ ว/ด/ปปปป พ.ศ.) — เซิร์ฟเวอร์แปลงเป็น ค.ศ. และตรวจความถูกต้อง */
+function DateForm({ orgName, label, fieldLabel, initial = "", action, pendingLabel, optional = false, onDone }: DatePopoverProps & { onDone: () => void }) {
+  const [state, formAction, pending] = useActionState<FormState, FormData>(action, {});
+  const e = state.errors ?? {};
+  useEffect(() => {
+    if (state.ok) onDone();
+  }, [state, onDone]);
+  return (
+    <form onSubmit={keepValues(formAction)} noValidate className="flex flex-col">
+      <div className="flex items-start gap-3 border-b border-divider bg-brand-purple-soft px-4 py-3.5">
+        <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-full bg-brand-purple/15 text-primary">
+          <CalendarCheck className="size-4" />
+        </span>
+        <div className="min-w-0">
+          <Popover.Title className="font-semibold text-primary">{label}</Popover.Title>
+          <Popover.Description className="mt-0.5 break-words text-xs text-ink-muted">{orgName}</Popover.Description>
+        </div>
+      </div>
+      <div className="flex flex-col gap-3 px-4 py-3.5">
+        <FormMessage message={state.message} />
+        <Field id="connectDate" label={fieldLabel} required={!optional} error={e.connectDate}>
+          <BeDateInput id="connectDate" name="connectDate" initial={initial} />
+        </Field>
+        <p className="-mt-2 text-xs text-ink-muted">
+          ว/ด/ปปปป (พ.ศ.){optional && " · ยังไม่ทราบแผน เว้นว่างไว้ได้"}
         </p>
-      )}
+      </div>
+      <div className="flex justify-end gap-2 border-t border-divider px-4 py-3">
+        <Popover.Close className={buttonVariants({ variant: "outline", size: "sm" })}>ยกเลิก</Popover.Close>
+        <button type="submit" disabled={pending} className={buttonVariants({ size: "sm" })}>
+          {pending ? pendingLabel : label}
+        </button>
+      </div>
     </form>
   );
 }
@@ -304,14 +424,14 @@ const kindOf = (r: ReservationRow) =>
     : r.observed
       ? { text: "ใช้งานอยู่ · รอผูกสัญญา", tone: CORE_CELL.IN_USE, order: 2 }
       : r.status === "OPEN"
-      ? { text: "รอเชื่อมต่อใช้งาน", tone: CORE_CELL.RESERVED, order: 0 }
-      : { text: "จอง · รอผูกสัญญา", tone: "border-brand-gold/60 bg-brand-gold/15 text-ink", order: 1 };
+      ? { text: "รอ กบข. ยืนยันจอง", tone: CORE_CELL.RESERVED, order: 0 }
+      : { text: "รอเชื่อมต่อใช้งาน", tone: "border-brand-gold/60 bg-brand-gold/15 text-ink", order: 1 };
 
 /**
  * ใบที่ยังถือ core/port (หน้าเส้นทาง/อุปกรณ์) เป็นรายการสรุปแถวละใบ มีป้ายประเภทท้ายแถว —
  * กดแถวเพื่อดูรายละเอียดและจัดการ (ยืนยัน/แก้ไข/ยกเลิก/แนบไฟล์/ผูกสัญญา) ในแผงข้าง; ไม่มีแถว → ไม่แสดง
  */
-export function OpenReservationsSection({ rows, customers, canEdit, mayConfirm }: { rows: ReservationRow[]; customers: Customers; canEdit: boolean; mayConfirm: boolean }) {
+export function OpenReservationsSection({ rows, customers, canEdit, mayConfirm, viewerId }: { rows: ReservationRow[]; customers: Customers; canEdit: boolean; mayConfirm: boolean; viewerId: string }) {
   const [openId, setOpenId] = useState<string | null>(null);
   // เรียงตามงานที่ต้องทำก่อน: รอยืนยัน → รอผูกสัญญา → บริษัทใช้งาน
   const open = rows.filter(isActive).sort((a, b) => kindOf(a).order - kindOf(b).order);
@@ -342,7 +462,7 @@ export function OpenReservationsSection({ rows, customers, canEdit, mayConfirm }
       <SidePanel open={picked !== null} onClose={() => setOpenId(null)} eyebrow={picked ? kindOf(picked).text : undefined} title={picked?.orgName ?? "การจอง"}>
         {picked && (
           <div className={panelBody}>
-            <ReservationCard row={picked} customers={customers} canEdit={canEdit} mayConfirm={mayConfirm} short flat />
+            <ReservationCard row={picked} customers={customers} canEdit={canEdit} mayConfirm={mayConfirm} viewerId={viewerId} short flat />
           </div>
         )}
       </SidePanel>

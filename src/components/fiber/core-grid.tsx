@@ -14,24 +14,30 @@ import type { CoreCounts } from "@/lib/fiber/compute";
 import { CORE_STATUS_LABEL, SETTABLE_CORE_STATUSES } from "@/lib/fiber/labels";
 import { RESERVABLE_CORE_STATUSES } from "@/lib/reservations/compute";
 import type { CoreCell } from "@/lib/fiber/load";
-import { formatDateTimeBE, formatDmyBE } from "@/lib/format";
+import { formatDateTh, formatDateTimeBE, formatDmyBE } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { CORE_CELL, CORE_DOT, CoreStatusBadge } from "./core-tone";
 import { keepValues, panelBody, panelFooter, SidePanel } from "./side-panel";
 
 /** ช่อง core กว้างอย่างน้อย 44px (touch target) — จำนวนคอลัมน์ปรับตามความกว้าง */
 export const coreGridCls = "grid grid-cols-[repeat(auto-fill,minmax(44px,1fr))] gap-2";
+
+/** วันที่ ว/ด/ปปปป (พ.ศ.) ตามเวลาไทย */
+function bkkDmyBE(d: Date) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Bangkok", day: "2-digit", month: "2-digit", year: "numeric" }).formatToParts(d).map((x) => [x.type, x.value]));
+  return `${p.day}/${p.month}/${Number(p.year) + 543}`;
+}
 export const coreCellCls = "flex aspect-square min-h-11 w-full items-center justify-center rounded-control border text-sm font-semibold tabular-nums";
 
 type Customers = { id: string; companyName: string }[];
 
 /** core ที่ใบจองถืออยู่โดยยังไม่มีสัญญา (รอยืนยัน = จอง, ยืนยันแล้ว = ใช้งาน) */
 const heldOf = (c: CoreCell) => (c.reservation && !c.holder && (c.status === "RESERVED" || c.status === "IN_USE") ? c.reservation : null);
-/** core ของใบที่ยังรอเชื่อมต่อใช้งาน */
+/** core ของใบที่ยังรอ กบข. ยืนยันจอง */
 const isPending = (c: CoreCell) => c.status === "RESERVED" && !!c.reservation;
 
 const cellLabel = (c: CoreCell) =>
-  `core ${c.number} — ${CORE_STATUS_LABEL[c.status]}${c.holder ? ` · ${c.holder.companyName} (${c.holder.contractNo})` : c.usedBy ? ` · ${c.usedBy}` : ""}${isPending(c) ? " · รอเชื่อมต่อใช้งาน" : ""}`;
+  `core ${c.number} — ${CORE_STATUS_LABEL[c.status]}${c.holder ? ` · ${c.holder.companyName} (${c.holder.contractNo})` : c.usedBy ? ` · ${c.usedBy}` : ""}${isPending(c) ? " · รอ กบข. ยืนยันจอง" : ""}`;
 
 /** core ที่จอง/บันทึกบริษัทใช้งานได้ — ว่าง/กฟภ.ใช้เอง/ชำรุด ที่ไม่ผูกสัญญาและไม่ถูกใบจองถืออยู่ (ตรงกับกฎฝั่งเซิร์ฟเวอร์) */
 const isReservable = (c: CoreCell) => !c.holder && !c.reservation && RESERVABLE_CORE_STATUSES.includes(c.status);
@@ -261,6 +267,12 @@ function CorePanel({
               <dd className="tabular-nums">{held.phone}</dd>
             </div>
           )}
+          {(held.connectedAt ?? held.usedSince) && (
+            <div>
+              <dt className="mb-1 text-sm text-ink-muted">{held.connectedAt ? "เชื่อมต่อใช้งานเมื่อ" : "วันที่ใช้งาน"}</dt>
+              <dd>{formatDateTh(new Date((held.connectedAt ?? held.usedSince)!))}</dd>
+            </div>
+          )}
           <div>
             <dt className="mb-1 text-sm text-ink-muted">{held.observed ? "รายละเอียดที่พบ" : inUse ? "เหตุผลที่ขอใช้" : "เหตุผลการจอง"}</dt>
             <dd className="break-words whitespace-pre-line">{held.reason}</dd>
@@ -305,6 +317,11 @@ function CorePanel({
           )}
         </dd>
       </div>
+      {held?.confirmedAt && (
+        <div className="text-sm text-ink-muted">
+          {held.confirmedBy ?? "-"} · {bkkDmyBE(held.confirmedAt)}
+        </div>
+      )}
     </dl>
   );
 
@@ -323,7 +340,7 @@ function CorePanel({
         <div className={panelBody}>
           <p className="rounded-control bg-brand-purple-soft px-4 py-3 text-sm leading-relaxed text-ink-muted">
             {waiting
-              ? "รอเชื่อมต่อใช้งาน — ยืนยันหรือไม่รับได้จากปุ่ม “รอดำเนินการ”"
+              ? "รอ กบข. ยืนยันจอง — ยืนยันหรือไม่รับได้จากปุ่ม “รอดำเนินการ”"
               : held.observed
                 ? "บริษัทนี้ใช้ core นี้อยู่แล้ว — รอ กบท. ผูกสัญญา"
                 : "กบข./กดส. ยืนยันแล้ว — core นี้ใช้งานอยู่ รอ กบท. ผูกสัญญา"}

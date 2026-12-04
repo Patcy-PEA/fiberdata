@@ -11,6 +11,7 @@ import { SheetClose } from "@/components/ui/sheet";
 import { ORG_KIND_LABEL } from "@/lib/reservations/labels";
 import type { ReservationInput } from "@/lib/reservations/validate";
 import { cn } from "@/lib/utils";
+import { BeDateInput } from "./be-date-input";
 
 type Customers = { id: string; companyName: string }[];
 
@@ -135,7 +136,15 @@ export function ReservationForm({
             />
           </Field>
         )}
-        <Field id="reason" label={observed ? "รายละเอียดที่พบ" : "เหตุผลการจอง"} required error={e.reason}>
+        {observed && !initial && (
+          <>
+            <Field id="usedSince" label="วันที่ใช้งาน" required error={e.usedSince}>
+              <BeDateInput id="usedSince" name="usedSince" />
+            </Field>
+            <p className="-mt-2 text-xs text-ink-muted">วันที่บริษัทเริ่มใช้งาน — ว/ด/ปปปป (พ.ศ.)</p>
+          </>
+        )}
+        <Field id="reason" label={observed ? "รายละเอียดที่พบ (ไม่บังคับ)" : "เหตุผลการจอง"} required={!observed} error={e.reason}>
           <textarea {...fieldProps("reason", e.reason)} defaultValue={initial?.reason ?? ""} rows={3} maxLength={500} className={cn(inputCls, "min-h-24 py-2.5 leading-relaxed")} />
         </Field>
       </div>

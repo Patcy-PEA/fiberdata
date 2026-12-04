@@ -1,12 +1,12 @@
 import type { AssetOwnerType, BandwidthPortStatus } from "@/generated/prisma/enums";
 
-/** สถานะที่แสดง (สี/ป้าย/นับ): ว่าง = ไม่มีแถว; ชำรุด/จอง = status หรือ port ของการจองที่รอเชื่อมต่อใช้งาน (ยังไม่มีสัญญา); นอกนั้นตามผู้ใช้งาน */
+/** สถานะที่แสดง (สี/ป้าย/นับ): ว่าง = ไม่มีแถว; ชำรุด/จอง = status หรือ port ของการจองที่รอ กบข. ยืนยันจอง (ยังไม่มีสัญญา); นอกนั้นตามผู้ใช้งาน */
 export type PortState = AssetOwnerType | "RESERVED" | "FAULTY" | "FREE";
 
 type HeldLike = { contractId?: string | null; reservation?: { confirmedAt: Date | null } | null };
 type PortLike = HeldLike & { status: BandwidthPortStatus; ownerType: AssetOwnerType | null };
 
-/** port ของการจองที่รอเชื่อมต่อใช้งาน (ยังไม่มีสัญญา) = จอง; ใบที่ยืนยันแล้ว/ผูกสัญญาแล้ว = นับตามเจ้าของ (กติกาเดียวกับ PR #12/#18) */
+/** port ของการจองที่รอ กบข. ยืนยันจอง (ยังไม่มีสัญญา) = จอง; ใบที่ยืนยันแล้ว/ผูกสัญญาแล้ว = นับตามเจ้าของ (กติกาเดียวกับ PR #12/#18) */
 export const heldByReservation = (p: HeldLike) => !!p.reservation && !p.reservation.confirmedAt && !p.contractId;
 
 export const portState = (p: PortLike | null | undefined): PortState => {

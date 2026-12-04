@@ -98,7 +98,7 @@ export type CoreRow = { id: string; coreNumber: number | null; status: CoreStatu
 
 /**
  * core ที่สัญญาผูกได้: ว่าง / "จอง" แบบเดิม (ไม่มีการจองในระบบ) / core ของใบภายนอกที่ กบข. ยืนยันแล้ว (ใช้งาน ไม่มีสัญญา)
- * core ที่รอเชื่อมต่อใช้งาน (จอง + มีการจอง) ผูกไม่ได้
+ * core ที่รอ กบข. ยืนยันจอง (จอง + มีการจอง) ผูกไม่ได้
  */
 export const isClaimableCore = (c: Pick<CoreRow, "status" | "serviceLineItemId" | "reservationId">) =>
   !c.serviceLineItemId && ((c.status === "FREE" && !c.reservationId) || (c.status === "RESERVED" && !c.reservationId) || (c.status === "IN_USE" && !!c.reservationId));

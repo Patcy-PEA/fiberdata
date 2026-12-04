@@ -16,7 +16,7 @@ type CoreHold = { status: CoreStatus; serviceLineItemId: string | null; reservat
 /** core ที่ใบจองยังถืออยู่โดยไม่มีสัญญา: รอยืนยัน (RESERVED) หรือยืนยันแล้วของใบภายนอก (IN_USE ไม่มีรายการบริการ) */
 export const isHeldCore = (c: CoreHold) => c.reservationId != null && c.serviceLineItemId == null && (c.status === "RESERVED" || c.status === "IN_USE");
 
-/** core ของใบจองที่ยังรอเชื่อมต่อใช้งาน */
+/** core ของใบจองที่ยังรอ กบข. ยืนยันจอง */
 export const isPendingCore = (c: CoreHold) => c.status === "RESERVED" && c.reservationId != null;
 
 /**

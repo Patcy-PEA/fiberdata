@@ -158,6 +158,18 @@ branch `feat/reservations` (worktree `D:\Fiberdata-reservations`) — **ยั�
 | ลบช่อง "เอกสารอ้างอิง" ออกจากฟอร์ม; หมวด/แถวในหน้ารายละเอียดเรียงรายการล่าสุดขึ้นก่อน (`groupServices`) | done | ค่า `documentRefs` ใน DB ยังอยู่ |
 | ยังไม่ทำ: ทดสอบบันทึกสัญญาจริงจากทุกโหมดในเบราว์เซอร์, ลบคอลัมน์ `standard`/`atOffice`/`documentRefs` ด้วย migration (ถ้าผู้ใช้ต้องการ), จับคู่แถวใน `diffRevision` ด้วย id ถ้ามีการแก้เส้นทางหลายแถวพร้อมกัน | todo | |
 
+## J. ยืนยันการจอง → แผน/วันที่เชื่อมต่อ, วันที่ใช้งาน, ยกเลิกการเชื่อมต่อ — branch `feat/reservations-gkb-confirm-label`
+
+| ขั้น | สถานะ | หมายเหตุ |
+|---|---|---|
+| เปลี่ยนป้าย: "รอ กบข. ยืนยันจอง" (ใบ OPEN) / "รอเชื่อมต่อใช้งาน" (ใบยืนยันแล้ว ยังไม่ observed) ทั้งระบบ | done | ยังไม่ได้แก้ docs/REQUIREMENTS.md และคอมเมนต์ใน schema.prisma ให้ตรง |
+| ยืนยันการจอง: ป๊อปอัปใกล้ปุ่ม ช่อง "แผนการเชื่อมต่อใช้งาน" พิมแบบ ว/ด/ปปปป พ.ศ. (พิมตัวเลขแล้วใส่ `/` ให้เอง), เว้นว่างได้ (ยังไม่ทราบแผน) → `Reservation.connectDate` (migration `20261204120000_reservation_connect_date`) | done | `parseOptionalConnectDate` ใน `lib/reservations/validate.ts` |
+| รอเชื่อมต่อใช้งาน: ปุ่ม "เชื่อมต่อใช้งาน" (กบข./กดส.) → ป๊อปอัปวันที่เชื่อมต่อจริง ค่าเริ่มต้นจากแผน → `connectedAt` (migration `20261204130000_reservation_connected_at`), ใบเปลี่ยนเป็น observed = "ใช้งานอยู่ รอผูกสัญญา"; ปุ่ม "ไม่ต้องทำสัญญา" เหลือเฉพาะใบ observed | done | `connectReservation`/`connectReservationTx` |
+| ยกเลิกการเชื่อมต่อ (รอเชื่อมต่อใช้งาน, กบข./กดส.): เหตุผลบังคับ → คืน core/port ทั้งใบเป็นว่าง (`cancelConnection`, ใช้ `cancelReservationTx`); audit ใส่เหตุผล | done | ตีความว่า "ยกเลิกใบทั้งใบ" ไม่ใช่ย้อนไปรอยืนยัน — รอผู้ใช้ยืนยันความหมาย |
+| บันทึกว่าบริษัทใช้งานอยู่แล้ว (core/port สถานะ "บริษัทใช้งาน"): ช่อง "วันที่ใช้งาน" บังคับ → `Reservation.usedSince` (migration `20261204140000_reservation_used_since`); "รายละเอียดที่พบ" ไม่บังคับ; แสดงในแผง core/port และการ์ดใบจอง | done | `parseUsedSince`, `BeDateInput` (`components/reservations/be-date-input.tsx`) |
+| แผง core: แถว "บันทึกเมื่อ · โดย" อยู่ล่างสุด (รูปแบบ `ผู้ใช้ · ว/ด/ปปปป`) | done | ยังไม่ได้ทำใน port (มี "แก้ไขล่าสุด" อยู่แล้ว) |
+| ยังไม่ทำ: แสดงชื่อผู้ใช้แทน id (ต้องเชื่อม AppUser ตอนเปิด auth จริง), ฟอร์มแก้ไขใบเก่าให้แก้วันที่ใช้งานได้, ตรวจ flow บันทึกจริง (เชื่อมต่อ/ยกเลิกการเชื่อมต่อ/บันทึกการใช้งาน) ในเบราว์เซอร์ — ยังไม่ได้กดบันทึกเพราะฐานข้อมูลใช้ร่วมกัน | todo | ยังไม่ได้เปิด PR |
+
 ## ข้อควรรู้
 - ฟอร์มแผงข้าง (`panelBody` ใน `components/fiber/side-panel.tsx`) ใช้ `*:shrink-0` — ช่องข้างในห้ามหดในกล่องเลื่อน ไม่งั้นข้อความยาวล้นทับช่องถัดไป (แก้ 2026-11-23, branch `fix/form-panel-shrink`)
 - dev server :3000 ต้อง restart หลัง migrate/generate; ตรวจในเบราว์เซอร์ด้วย prod build `fiberdata-prod` (:3005)

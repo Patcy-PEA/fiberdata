@@ -99,7 +99,7 @@ describe("planLineCores", () => {
     r[10] = used(11, "L");
     expect(planLineCores(r, "L", [], 24)).toEqual({ ok: true, plan: { claim: [], release: ["c4", "c11"], removePending: [], createPending: 2 } });
   });
-  it("core ที่จอง: รอเชื่อมต่อใช้งานผูกไม่ได้; ยืนยันแล้ว (ใช้งานไม่มีสัญญา) และจองแบบเดิมผูกได้", () => {
+  it("core ที่จอง: รอ กบข. ยืนยันจองผูกไม่ได้; ยืนยันแล้ว (ใช้งานไม่มีสัญญา) และจองแบบเดิมผูกได้", () => {
     const r = [...rows];
     r[4] = { ...free(5), status: "RESERVED", reservationId: "r1" };
     r[5] = { ...free(6), status: "IN_USE", reservationId: "r1" };

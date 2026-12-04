@@ -6,7 +6,7 @@ export type PortCounts = { total: number; customer: number; pea: number; other: 
 type PortForCount = { status: BandwidthPortStatus; ownerType: AssetOwnerType | null; contractId: string | null; reservation: { confirmedAt: Date | null } | null };
 
 /**
- * สรุปการใช้ port: จอง = port ของใบที่รอเชื่อมต่อใช้งาน (ยังไม่มีสัญญา) หรือ status RESERVED (ตั้งจากแผง port);
+ * สรุปการใช้ port: จอง = port ของใบที่รอ กบข. ยืนยันจอง (ยังไม่มีสัญญา) หรือ status RESERVED (ตั้งจากแผง port);
  * ชำรุด = status FAULTY; ใบที่ยืนยันแล้ว/ผูกสัญญาแล้ว = นับตามเจ้าของ
  */
 export function countPorts(total: number, ports: PortForCount[]): PortCounts {

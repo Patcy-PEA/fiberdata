@@ -25,6 +25,11 @@ export type ReservationRow = {
   createdBy: string;
   /** กบข./กดส. ยืนยันเมื่อ/โดย (ว่าง = รอยืนยัน) */
   confirmedAt: Date | null;
+  /** แผนเชื่อมต่อใช้งาน (ตอนยืนยันการจอง) / วันที่เชื่อมต่อจริง (ตอนกดเชื่อมต่อใช้งาน) */
+  connectDate: Date | null;
+  connectedAt: Date | null;
+  /** วันที่บริษัทเริ่มใช้งาน (ใบ observed) */
+  usedSince: Date | null;
   confirmedBy: string | null;
   /** เหตุผลที่ไม่รับ */
   decisionNote: string | null;
@@ -55,6 +60,9 @@ const rowSelect = {
   createdAt: true,
   createdBy: true,
   confirmedAt: true,
+  connectDate: true,
+  connectedAt: true,
+  usedSince: true,
   confirmedBy: true,
   decisionNote: true,
   observed: true,

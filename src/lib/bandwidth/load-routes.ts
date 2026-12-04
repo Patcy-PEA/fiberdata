@@ -143,7 +143,7 @@ export type RoutePort = {
   status: BandwidthPortStatus;
   ownerType: AssetOwnerType | null;
   ownerName: string | null;
-  /** ชื่อที่แสดง: บริษัทคู่สัญญา หรือชื่อระบบงาน/ผู้ใช้ — null เมื่อชำรุด/จอง (ไม่มีผู้ใช้) */
+  /** ชื่อที่แสดง: บริษัท หรือชื่อระบบงาน/ผู้ใช้ — null เมื่อชำรุด/จอง (ไม่มีผู้ใช้) */
   owner: string | null;
   contractId: string | null;
   contractNo: string | null;
@@ -378,6 +378,13 @@ export async function loadAssignDevices() {
     .sort((a, b) => byThai(a.siteName, b.siteName) || byThai(a.name, b.name));
 }
 export type AssignDevice = Awaited<ReturnType<typeof loadAssignDevices>>[number];
+
+/** ชื่อเส้นทางแบบเดียวกับหัวข้อหน้าเส้นทาง (routeId → "ต้นทาง → ปลายทาง") */
+export async function loadRouteNames(routeIds: string[]): Promise<Record<string, string>> {
+  if (!routeIds.length) return {};
+  const routes = await db.bandwidthRoute.findMany({ where: { id: { in: routeIds }, deletedAt: null }, select: { id: true, origin: true, destination: true } });
+  return Object.fromEntries(routes.map((r) => [r.id, r.destination ? `${r.origin} → ${r.destination}` : r.origin]));
+}
 
 /** อุปกรณ์ที่เลือกวาง port ได้ของแต่ละเส้นทาง (routeId → อุปกรณ์) — ใช้แผง "ระบุ port" ในหน้าสัญญา ตรรกะเดียวกับหน้าเส้นทาง */
 export async function loadPortTargets(routeIds: string[]): Promise<Record<string, PickDevice[]>> {

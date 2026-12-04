@@ -10,7 +10,7 @@ import { db } from "@/lib/db";
 import { loadLocationOptions } from "@/lib/customers/load";
 import { updateCustomer } from "../../actions";
 
-export const metadata: Metadata = { title: "แก้ไขคู่สัญญา · Fiber Data" };
+export const metadata: Metadata = { title: "แก้ไขบริษัท · Fiber Data" };
 
 async function EditCustomer({ params }: { params: PageProps<"/customers/[id]/edit">["params"] }) {
   await connection();
@@ -25,7 +25,7 @@ async function EditCustomer({ params }: { params: PageProps<"/customers/[id]/edi
 
   return (
     <>
-      <PageHeader title="แก้ไขข้อมูลคู่สัญญา" description={c.companyName} />
+      <PageHeader title="แก้ไขข้อมูลบริษัท" description={c.companyName} />
       {user.role === "KBT" ? (
         <CustomerForm action={updateCustomer.bind(null, c.id)} initial={c} cancelHref={back} submitLabel="บันทึกการแก้ไข" locations={locations} />
       ) : (
@@ -37,7 +37,7 @@ async function EditCustomer({ params }: { params: PageProps<"/customers/[id]/edi
 
 export default function EditCustomerPage({ params }: PageProps<"/customers/[id]/edit">) {
   return (
-    <Suspense fallback={<PageHeader title="แก้ไขข้อมูลคู่สัญญา" />}>
+    <Suspense fallback={<PageHeader title="แก้ไขข้อมูลบริษัท" />}>
       <EditCustomer params={params} />
     </Suspense>
   );

@@ -87,7 +87,7 @@ export type DeviceFormOptions = Awaited<ReturnType<typeof loadDeviceFormOptions>
 
 export type PortContractOption = { id: string; contractNo: string; customerId: string; status: ContractStatus };
 
-/** คู่สัญญาทั้งหมด + สัญญาที่มีรายการ Bandwidth (สัญญาที่ยกเลิกไม่แสดง) + เส้นทางในทะเบียน (ไม่รวมที่ซ่อน) */
+/** บริษัททั้งหมด + สัญญาที่มีรายการ Bandwidth (สัญญาที่ยกเลิกไม่แสดง) + เส้นทางในทะเบียน (ไม่รวมที่ซ่อน) */
 export async function loadPortOptions() {
   const [customers, contracts, routes] = await Promise.all([
     db.customer.findMany({ select: { id: true, companyName: true } }),

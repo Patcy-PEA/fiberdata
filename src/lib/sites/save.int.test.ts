@@ -75,7 +75,7 @@ describe.skipIf(!reachable)("sites save (DB)", () => {
     });
   });
 
-  it("ทรัพย์สิน: เจ้าของคู่สัญญาต้องใช้สถานที่นี้; แนบไฟล์ตอนเพิ่ม; แก้ไข; ลบพร้อมไฟล์คืน fileKey", async () => {
+  it("ทรัพย์สิน: เจ้าของบริษัทต้องใช้สถานที่นี้; แนบไฟล์ตอนเพิ่ม; แก้ไข; ลบพร้อมไฟล์คืน fileKey", async () => {
     const site = await db.site.findFirst({ where: { lineItems: { some: {} } }, select: { id: true } });
     if (!site) return;
     const owners = await siteCustomerIds(db, site.id);

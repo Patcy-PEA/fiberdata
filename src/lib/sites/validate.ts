@@ -169,7 +169,7 @@ export type AssetInput = {
   name: string;
   detail: string | null;
   ownerType: AssetOwnerType;
-  /** ownerType = CUSTOMER — action ตรวจว่าเป็นคู่สัญญาของสถานที่นี้ */
+  /** ownerType = CUSTOMER — action ตรวจว่าเป็นบริษัทของสถานที่นี้ */
   ownerCustomerId: string | null;
   /** ownerType = OTHER */
   ownerName: string | null;
@@ -196,7 +196,7 @@ export function parseAsset(src: Source): Parsed<AssetInput> {
   if (!OWNER_TYPES.includes(owner)) errors.ownerType = "เลือกเจ้าของทรัพย์สิน";
   else if (owner === "CUSTOMER") {
     ownerCustomerId = orNull(text(src, "ownerCustomerId"));
-    if (!ownerCustomerId) errors.ownerCustomerId = "เลือกคู่สัญญาที่เป็นเจ้าของ";
+    if (!ownerCustomerId) errors.ownerCustomerId = "เลือกบริษัทที่เป็นเจ้าของ";
   } else if (owner === "PEA") {
     // กฟภ. ต้องระบุหน่วยงานที่เป็นเจ้าของ (เช่น กฟฉ.3 นครราชสีมา, ฝ่ายเทคนิค)
     ownerName = orNull(text(src, "ownerName"));

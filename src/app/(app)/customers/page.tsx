@@ -38,7 +38,7 @@ async function AddButton() {
   if (user.role !== "KBT") return null;
   return (
     <Link href="/customers/new" className={buttonVariants({ size: "lg" })}>
-      <Plus aria-hidden="true" /> เพิ่มคู่สัญญา
+      <Plus aria-hidden="true" /> เพิ่มบริษัท
     </Link>
   );
 }

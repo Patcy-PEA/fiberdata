@@ -8,7 +8,7 @@ import { isHeldCore } from "./compute";
 /** รายการที่จอง 1 รายการ (core หรือ port) — id = id ของแถว; open = ใบยังถืออยู่ (ไม่มีสัญญา) ยกเลิกจองได้ */
 export type ReservationItem = { id: string; label: string; href: string; open: boolean };
 
-/** สัญญาของคู่สัญญาเดียวกันที่ยังรอระบุ core บนเส้นทางที่จองไว้ — href เปิดแผงระบุเลข core พร้อมเลือก core ที่จองไว้ให้ */
+/** สัญญาของบริษัทเดียวกันที่ยังรอระบุ core บนเส้นทางที่จองไว้ — href เปิดแผงระบุเลข core พร้อมเลือก core ที่จองไว้ให้ */
 export type ReservationSuggestion = { href: string; contractNo: string; pending: number; cores: number[] };
 
 export type ReservationRow = {
@@ -88,7 +88,7 @@ function toRow({ cores, ports, contractId, documents, ...r }: Raw, contractNos: 
 }
 
 /**
- * ใบจอง Fiber ที่ยังเปิดและเลือกคู่สัญญาเดิมไว้ → หา "รอระบุ" (core ไม่มีเลข) ของสัญญาคู่สัญญาเดียวกันบนเส้นทางเดียวกับ core ที่จอง
+ * ใบจอง Fiber ที่ยังเปิดและเลือกบริษัทเดิมไว้ → หา "รอระบุ" (core ไม่มีเลข) ของสัญญาบริษัทเดียวกันบนเส้นทางเดียวกับ core ที่จอง
  * shortcut: จับคู่ด้วย customerId อย่างเดียว (ใบจองที่พิมพ์ชื่อเองไม่มีคำแนะนำ)
  */
 async function lineSuggestions(client: Client, rows: Raw[]): Promise<Map<string, ReservationSuggestion[]>> {

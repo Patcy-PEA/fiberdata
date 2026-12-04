@@ -102,8 +102,8 @@ describe("parseAsset", () => {
     const bad = parseAsset(form({ name: "UPS", ownerType: "PEA", ownerName: "ฝ่ายเทคนิค", installedAt: "31/02/2569" }));
     expect(bad.ok === false && bad.errors.installedAt).toBe("วันที่ไม่ถูกต้อง (วว/ดด/ปปปป พ.ศ.)");
   });
-  it("คู่สัญญาต้องเลือกบริษัท", () => {
-    expect(parseAsset(form({ installedAt: "11/02/2569", name: "Switch", ownerType: "CUSTOMER" }))).toEqual({ ok: false, errors: { ownerCustomerId: "เลือกคู่สัญญาที่เป็นเจ้าของ" } });
+  it("บริษัทต้องเลือกบริษัท", () => {
+    expect(parseAsset(form({ installedAt: "11/02/2569", name: "Switch", ownerType: "CUSTOMER" }))).toEqual({ ok: false, errors: { ownerCustomerId: "เลือกบริษัทที่เป็นเจ้าของ" } });
     const r = parseAsset(form({ installedAt: "11/02/2569", name: "Switch", ownerType: "CUSTOMER", ownerCustomerId: "c1", ownerName: "x" }));
     expect(r.ok && [r.data.ownerCustomerId, r.data.ownerName]).toEqual(["c1", null]);
   });

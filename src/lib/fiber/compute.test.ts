@@ -49,7 +49,7 @@ describe("filterSegments", () => {
   ];
   const ids = (q: Parameters<typeof filterSegments>[1]) => filterSegments(items, q).map((s) => s.id);
 
-  it("ค้นจากจุดต้นทาง/ปลายทาง จังหวัด เลขที่สัญญา ชื่อคู่สัญญา (ไม่สนช่องว่าง)", () => {
+  it("ค้นจากจุดต้นทาง/ปลายทาง จังหวัด เลขที่สัญญา ชื่อบริษัท (ไม่สนช่องว่าง)", () => {
     expect(ids({ q: "เกาะสี ชัง" })).toEqual(["b"]);
     expect(ids({ q: "ชลบุรี" })).toEqual(["b"]);
     expect(ids({ q: "บ.2/2569" })).toEqual(["a"]);

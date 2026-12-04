@@ -66,7 +66,7 @@ describe.skipIf(!reachable)("deleteCustomerCascade (DB)", () => {
       }),
     ).rejects.toBeInstanceOf(Rollback);
   });
-  it("findSharedContracts: สัญญาของรายอื่นที่มีคู่สัญญานี้ในกลุ่มใช้ร่วม — ไม่ซ้ำสัญญา ไม่นับสัญญาของตัวเอง", async () => {
+  it("findSharedContracts: สัญญาของรายอื่นที่มีบริษัทนี้ในกลุ่มใช้ร่วม — ไม่ซ้ำสัญญา ไม่นับสัญญาของตัวเอง", async () => {
     const owners = await db.customer.findMany({
       where: { contracts: { some: { revisions: { some: {} } } } },
       select: { id: true, companyName: true, contracts: { select: { contractNo: true, revisions: { select: { id: true } } } } },

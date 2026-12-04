@@ -28,7 +28,7 @@ export type AuditIn = {
 export type PageKey = "customers" | "contracts" | "fiber" | "sites" | "bandwidth" | "ducts" | "reservations" | "documents" | "rates" | "system";
 
 const PAGE_KEY: Record<string, PageKey> = {
-  "หน้าคู่สัญญา": "customers",
+  "หน้าบริษัท": "customers",
   "หน้าสัญญา": "contracts",
   "หน้า Fiber optic": "fiber",
   "หน้าสถานที่": "sites",
@@ -63,8 +63,8 @@ const isRec = (v: unknown): v is Rec => typeof v === "object" && v !== null && !
 
 /** หน้า + ส่วนของแต่ละตาราง */
 const WHERE: Record<string, [string, string]> = {
-  Customer: ["หน้าคู่สัญญา", "ข้อมูลบริษัท"],
-  CustomerContact: ["หน้าคู่สัญญา", "ผู้ประสานงาน"],
+  Customer: ["หน้าบริษัท", "ข้อมูลบริษัท"],
+  CustomerContact: ["หน้าบริษัท", "ผู้ประสานงาน"],
   Contract: ["หน้าสัญญา", "ข้อมูลสัญญา"],
   ContractRevision: ["หน้าสัญญา", "การแก้ไขสัญญา (Revision)"],
   RevisionSharePartner: ["หน้าสัญญา", "บริษัทที่ใช้ร่วม"],
@@ -94,7 +94,7 @@ function documentPage(r: Rec | null): string {
   if (!r) return "เอกสาร";
   if (r.fiberSegmentId) return "หน้า Fiber optic";
   if (r.contractId || r.revisionId) return "หน้าสัญญา";
-  if (r.customerId) return "หน้าคู่สัญญา";
+  if (r.customerId) return "หน้าบริษัท";
   if (r.ductBookingId) return "หน้าท่อร้อยสาย";
   if (r.reservationId) return "หน้าต่างการจอง";
   if (r.siteId || r.siteAssetId) return "หน้าสถานที่";
@@ -138,7 +138,7 @@ export function fieldValue(entity: string, field: string | null, v: unknown, nam
   if (typeof v === "boolean") return v ? "ใช่" : "ไม่ใช่";
   if (field === "status" && typeof v === "string") return STATUS_LABEL[entity]?.[v] ?? v;
   if (field === "customerGroup" && typeof v === "string") return CUSTOMER_GROUP_LABEL[v] ?? v;
-  if (field === "ownerType" && typeof v === "string") return ({ PEA: "กฟภ.", CUSTOMER: "คู่สัญญา", OTHER: "อื่น ๆ" } as Record<string, string>)[v] ?? v;
+  if (field === "ownerType" && typeof v === "string") return ({ PEA: "กฟภ.", CUSTOMER: "บริษัท", OTHER: "อื่น ๆ" } as Record<string, string>)[v] ?? v;
   if (field === "serviceType" && typeof v === "string") return SERVICE_TYPE_LABEL[v as keyof typeof SERVICE_TYPE_LABEL] ?? v;
   if (field === "kind" && typeof v === "string") return DOCUMENT_KIND_LABEL[v as keyof typeof DOCUMENT_KIND_LABEL] ?? v;
   if (field === "revisionType" && typeof v === "string") return REVISION_TYPE_LABEL[v as keyof typeof REVISION_TYPE_LABEL] ?? v;

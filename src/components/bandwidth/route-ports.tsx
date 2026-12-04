@@ -44,6 +44,7 @@ function StatusBadge({ state, className }: { state: PortState; className?: strin
  */
 export function RoutePorts({
   routeId,
+  routeName,
   ends,
   ports,
   devices: all,
@@ -53,11 +54,13 @@ export function RoutePorts({
   canEdit,
 }: {
   routeId: string;
+  /** ชื่อเส้นทางแสดงในแผงระบุ port */
+  routeName: string;
   ends: RouteEnd[];
   ports: RoutePort[];
   devices: AssignDevice[];
   contracts: RouteContract[];
-  /** คู่สัญญาทั้งหมด — ใช้ในฟอร์มใบจอง (เลือกบริษัทผู้ขอ) */
+  /** บริษัททั้งหมด — ใช้ในฟอร์มใบจอง (เลือกบริษัทผู้ขอ) */
   customers: { id: string; companyName: string }[];
   /** port ที่ กบข. ยืนยันการจองแล้วและยังไม่ผูกสัญญา (ทุกอุปกรณ์) — port ที่รอยืนยันผูกไม่ได้ */
   reserved: ReservedPort[];
@@ -240,6 +243,7 @@ export function RoutePorts({
           open
           onClose={() => setPickFor(null)}
           routeId={routeId}
+          routeName={routeName}
           contract={picking}
           left={Math.max(1, need(picking) - given(picking))}
           devices={devices}
@@ -511,7 +515,7 @@ function PortPanel({
         {radio === "CUSTOMER" && (
           <>
             {contracts.length > 0 && (
-              <Field id="contractId" label="สัญญา" hint="ผู้ใช้งาน = คู่สัญญาของสัญญาที่เลือก · ไม่เลือก = หน่วยงานอื่นที่ใช้อยู่ (กรอกชื่อ)" error={e.contractId}>
+              <Field id="contractId" label="สัญญา" hint="ผู้ใช้งาน = บริษัทของสัญญาที่เลือก · ไม่เลือก = หน่วยงานอื่นที่ใช้อยู่ (กรอกชื่อ)" error={e.contractId}>
                 <select {...fieldProps("contractId", e.contractId)} value={contractId} onChange={(x) => setContractId(x.target.value)} className={cn(inputCls, "h-11 pr-8")}>
                   <option value="">— ไม่ผูกสัญญา (กรอกชื่อ) —</option>
                   {contracts.map((k) => (
@@ -577,7 +581,7 @@ function PortPanel({
 
 /**
  * "ใช้ port ที่จองไว้" — ผูก port ที่จองกับเส้นทางนี้ + สัญญาที่เลือก (การจองเป็น "ผูกสัญญาแล้ว")
- * การจองของคู่สัญญาเดียวกับสัญญาที่เลือกขึ้นก่อนและเน้น; ของหน่วยงานอื่นเตือนแต่ยังผูกได้ (เช่น จองในนามหน่วยงานย่อย/ชื่อสะกดต่างกัน)
+ * การจองของบริษัทเดียวกับสัญญาที่เลือกขึ้นก่อนและเน้น; ของหน่วยงานอื่นเตือนแต่ยังผูกได้ (เช่น จองในนามหน่วยงานย่อย/ชื่อสะกดต่างกัน)
  */
 function ReservedPicker({ routeId, contracts, rows, onDone }: { routeId: string; contracts: RouteContract[]; rows: ReservedPort[]; onDone: () => void }) {
   const [pending, start] = useTransition();
@@ -634,9 +638,9 @@ function ReservedPicker({ routeId, contracts, rows, onDone }: { routeId: string;
                     </span>
                     <span className={cn("break-words", match ? "text-primary" : "text-ink-muted")}>
                       จองโดย {r.orgName}
-                      {match && " · คู่สัญญาของสัญญาที่เลือก"}
+                      {match && " · บริษัทของสัญญาที่เลือก"}
                     </span>
-                    {contractId && !match && <span className="text-ink">ไม่ใช่คู่สัญญาของสัญญาที่เลือก — ตรวจสอบให้แน่ใจก่อนผูก (ผูกได้)</span>}
+                    {contractId && !match && <span className="text-ink">ไม่ใช่บริษัทของสัญญาที่เลือก — ตรวจสอบให้แน่ใจก่อนผูก (ผูกได้)</span>}
                   </button>
                 </li>
               );

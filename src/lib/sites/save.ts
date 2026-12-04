@@ -221,7 +221,7 @@ export async function siteForLineTx(tx: TX, origin: string, regionId: string | n
 
 // ───────────── ทรัพย์สิน ─────────────
 
-/** คู่สัญญาที่มีรายการบริการในสถานที่นี้ (ทุกฉบับแก้ไข) — ตัวเลือกเจ้าของทรัพย์สิน */
+/** บริษัทที่มีรายการบริการในสถานที่นี้ (ทุกฉบับแก้ไข) — ตัวเลือกเจ้าของทรัพย์สิน */
 export const siteCustomerIds = async (tx: Pick<TX, "customer">, siteId: string): Promise<string[]> =>
   (
     await tx.customer.findMany({
@@ -233,7 +233,7 @@ export const siteCustomerIds = async (tx: Pick<TX, "customer">, siteId: string):
 async function checkOwner(tx: TX, siteId: string, d: AssetInput): Promise<FieldErrors | null> {
   if (d.ownerType !== "CUSTOMER" || !d.ownerCustomerId) return null;
   const ids = await siteCustomerIds(tx, siteId);
-  return ids.includes(d.ownerCustomerId) ? null : { ownerCustomerId: "เลือกได้เฉพาะคู่สัญญาที่ใช้สถานที่นี้" };
+  return ids.includes(d.ownerCustomerId) ? null : { ownerCustomerId: "เลือกได้เฉพาะบริษัทที่ใช้สถานที่นี้" };
 }
 
 const assetData = (d: AssetInput) => ({ name: d.name, detail: d.detail, ownerType: d.ownerType, ownerCustomerId: d.ownerCustomerId, ownerName: d.ownerName, installedAt: new Date(d.installedAt) });

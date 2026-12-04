@@ -182,7 +182,7 @@ export type SiteAssetRow = {
   ownerCustomerId: string | null;
   /** ชื่อที่แสดง: กฟภ. / ชื่อบริษัท / ชื่อที่กรอกเอง */
   ownerLabel: string;
-  /** กฟภ. = หน่วยงาน, อื่น ๆ = ชื่อที่กรอก (null เมื่อเป็นคู่สัญญา) */
+  /** กฟภ. = หน่วยงาน, อื่น ๆ = ชื่อที่กรอก (null เมื่อเป็นบริษัท) */
   ownerName: string | null;
   /** วันที่ติดตั้งอุปกรณ์ "YYYY-MM-DD" (ค.ศ.) */
   installedAt: string;
@@ -208,7 +208,7 @@ export type SiteDetail = {
   contracts: SiteContract[];
   assets: SiteAssetRow[];
   maintenanceFiles: SiteFile[];
-  /** ตัวเลือกเจ้าของทรัพย์สินแบบคู่สัญญา */
+  /** ตัวเลือกเจ้าของทรัพย์สินแบบบริษัท */
   owners: { id: string; companyName: string; contractNos: string[] }[];
   /** ชื่ออื่นของสถานที่ (จากการรวม / เปลี่ยนชื่อ) */
   aliases: string[];
@@ -272,7 +272,7 @@ export async function getSite(id: string): Promise<SiteDetail | null> {
       detail: a.detail,
       ownerType: a.ownerType,
       ownerCustomerId: a.ownerCustomerId,
-      ownerLabel: a.ownerType === "PEA" ? "กฟภ." : a.ownerType === "CUSTOMER" ? (a.ownerCustomer?.companyName ?? "คู่สัญญา") : (a.ownerName ?? "อื่น ๆ"),
+      ownerLabel: a.ownerType === "PEA" ? "กฟภ." : a.ownerType === "CUSTOMER" ? (a.ownerCustomer?.companyName ?? "บริษัท") : (a.ownerName ?? "อื่น ๆ"),
       ownerName: a.ownerName,
       installedAt: a.installedAt.toISOString().slice(0, 10),
       createdAt: a.createdAt,

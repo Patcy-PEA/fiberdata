@@ -91,7 +91,7 @@ export function SiteList({ items, filtered }: { items: SiteListItem[]; filtered:
                       </span>
                     )}
                   </span>
-                  <span className="block truncate text-sm text-ink-muted">{s.contractNos.length ? `${s.currentContracts ? "" : "เคยใช้ใน "}${s.contractNos.join(", ")}` : "ยังไม่มีสัญญา"}</span>
+                  <span className="block text-sm text-ink-muted">{s.contractNos.length ? `${s.currentContracts ? "" : "เคยใช้ใน "}${s.contractNos.join(", ")}` : "ยังไม่มีสัญญา"}</span>
                 </span>
                 <span className="xl:text-center">{s.region ? <RegionBadge region={s.region} /> : <span className="text-sm text-ink-subtle">ไม่ระบุเขต</span>}</span>
                 <span className="text-base max-xl:text-sm max-xl:text-ink-muted">{s.province ?? <span className="text-ink-subtle">—</span>}</span>

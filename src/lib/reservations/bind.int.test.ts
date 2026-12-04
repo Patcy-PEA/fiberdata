@@ -41,7 +41,7 @@ const sample: SegmentInput = {
   note: null,
 };
 
-/** เส้นทางใหม่ + ตัวช่วยจองให้คู่สัญญา A / สร้างสัญญาของคู่สัญญา B ที่ใช้ 1 core บนเส้นทางนั้น (coreNumbers = "" → รอระบุ) */
+/** เส้นทางใหม่ + ตัวช่วยจองให้บริษัท A / สร้างสัญญาของบริษัท B ที่ใช้ 1 core บนเส้นทางนั้น (coreNumbers = "" → รอระบุ) */
 async function setup(tx: TX) {
   const [a, b] = await tx.customer.findMany({ select: { id: true }, orderBy: { id: "asc" }, take: 2 });
   const s = await createSegmentTx(tx, sample);

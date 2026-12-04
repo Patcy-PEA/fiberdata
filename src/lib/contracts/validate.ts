@@ -23,7 +23,7 @@ export type LineDraft = {
   rate: string;
   /** ว่าง = ใช้ยอดที่คำนวณ */
   monthlyAmount: string;
-  /** id บริษัทที่ใช้ร่วมของแถวนี้ (ไม่รวมคู่สัญญา) — มีอย่างน้อย 1 = ใช้ร่วม; ค่าบริการ = ยอดเต็ม ÷ (1 + จำนวนบริษัท) */
+  /** id บริษัทที่ใช้ร่วมของแถวนี้ (ไม่รวมบริษัท) — มีอย่างน้อย 1 = ใช้ร่วม; ค่าบริการ = ยอดเต็ม ÷ (1 + จำนวนบริษัท) */
   sharedWith: string[];
   /** เก็บไว้แสดงข้อมูลเก่าเท่านั้น — ไม่ใช้คำนวณแล้ว */
   shareRatio: string;
@@ -458,7 +458,7 @@ export function parseHeader(d: ContractHeaderDraft): Result<ParsedHeader> {
   const no = d.contractNo.trim().replace(/\s+/g, "");
   if (!no) errors.contractNo = "ระบุเลขที่สัญญา";
   else if (!CONTRACT_NO_RE.test(no)) errors.contractNo = "รูปแบบ บ.เลขที่/ปี พ.ศ. เช่น บ.2/2569";
-  if (!d.customerId) errors.customerId = "เลือกคู่สัญญา";
+  if (!d.customerId) errors.customerId = "เลือกบริษัท";
   const years = Number(d.autoRenewYears || 3);
   if (!Number.isInteger(years) || years < 0 || years > 30) errors.autoRenewYears = "จำนวนปี 0–30";
   const days = Number(d.paymentDays || 45);

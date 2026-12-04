@@ -78,7 +78,7 @@ export function parsePort(src: Source): Parsed<PortInput> {
   const routeId = orNull(text(src, "routeId"));
   if (ownerType === "CUSTOMER") {
     ownerCustomerId = orNull(text(src, "ownerCustomerId"));
-    if (!ownerCustomerId) errors.ownerCustomerId = "เลือกคู่สัญญา";
+    if (!ownerCustomerId) errors.ownerCustomerId = "เลือกบริษัท";
     contractId = orNull(text(src, "contractId"));
   } else if (ownerType === "PEA" || ownerType === "OTHER") {
     ownerName = orNull(text(src, "ownerName"));

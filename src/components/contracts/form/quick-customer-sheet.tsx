@@ -16,7 +16,7 @@ const TAX_HINT = "ตัวเลข 13 หลัก ใส่ขีดหรื
 const REGION_HINT = "ถ้าไม่ระบุ ระบบใช้เขต/จังหวัดจากเส้นทาง Fiber ในสัญญา";
 const field = cn(inputCls, "h-11");
 
-/** เพิ่มคู่สัญญาที่ยังไม่มีในระบบจากฟอร์มสัญญา — ไม่ออกจากหน้า ข้อมูลที่กรอกค้างอยู่ไม่หาย */
+/** เพิ่มบริษัทที่ยังไม่มีในระบบจากฟอร์มสัญญา — ไม่ออกจากหน้า ข้อมูลที่กรอกค้างอยู่ไม่หาย */
 export function QuickCustomerSheet({ open, ...rest }: Props) {
   return (
     <Sheet open={open} onOpenChange={(o) => !o && rest.onClose()}>
@@ -35,7 +35,7 @@ function SheetBody({ initialName, customers, locations, onClose, onCreated }: Om
   const [address, setAddress] = useState("");
   const [regionId, setRegionId] = useState("");
   const [provinceId, setProvinceId] = useState("");
-  // เลือกเขต → เหลือเฉพาะจังหวัดในเขตนั้น (พฤติกรรมเดียวกับหน้าเพิ่มคู่สัญญา)
+  // เลือกเขต → เหลือเฉพาะจังหวัดในเขตนั้น (พฤติกรรมเดียวกับหน้าเพิ่มบริษัท)
   const provinces = regionId ? locations.provinces.filter((p) => p.regionIds.includes(regionId) || p.id === provinceId) : locations.provinces;
   const [confirmed, setConfirmed] = useState(false);
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
@@ -58,8 +58,8 @@ function SheetBody({ initialName, customers, locations, onClose, onCreated }: Om
   return (
     <>
       <SheetHeader className="px-5 pt-5">
-        <SheetTitle className="text-lg font-semibold">เพิ่มคู่สัญญาใหม่</SheetTitle>
-        <SheetDescription className="text-sm text-ink-muted">บันทึกข้อมูลบริษัท แล้วเพิ่มผู้ประสานงานได้ที่หน้าคู่สัญญา</SheetDescription>
+        <SheetTitle className="text-lg font-semibold">เพิ่มบริษัทใหม่</SheetTitle>
+        <SheetDescription className="text-sm text-ink-muted">บันทึกข้อมูลบริษัท แล้วเพิ่มผู้ประสานงานได้ที่หน้าบริษัท</SheetDescription>
       </SheetHeader>
       <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-5">
         <Field id="qc-companyName" label="ชื่อบริษัท / หน่วยงาน" required error={errors.companyName}>
@@ -80,7 +80,7 @@ function SheetBody({ initialName, customers, locations, onClose, onCreated }: Om
         </Field>
         {similar && (
           <div role="alert" className="flex flex-col gap-2 rounded-control border border-brand-gold bg-brand-gold/10 px-3.5 py-3 text-sm text-ink">
-            <p>มีคู่สัญญาชื่อใกล้เคียง: {similar.companyName}</p>
+            <p>มีบริษัทชื่อใกล้เคียง: {similar.companyName}</p>
             <label className="flex min-h-10 cursor-pointer items-center gap-2.5">
               <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} className="size-4 accent-primary" />
               เป็นคนละบริษัท ต้องการเพิ่มใหม่
@@ -100,7 +100,7 @@ function SheetBody({ initialName, customers, locations, onClose, onCreated }: Om
             className={cn(field, "tabular-nums")}
           />
         </Field>
-        <Field id="qc-customerGroup" label="กลุ่มคู่สัญญา" error={errors.customerGroup}>
+        <Field id="qc-customerGroup" label="กลุ่มบริษัท" error={errors.customerGroup}>
           <select id="qc-customerGroup" value={customerGroup} onChange={(e) => setCustomerGroup(e.target.value)} className={cn(field, "pr-8")}>
             <option value="">— ไม่ระบุ —</option>
             {CUSTOMER_GROUPS.map((g) => (
@@ -175,7 +175,7 @@ function SheetBody({ initialName, customers, locations, onClose, onCreated }: Om
           ยกเลิก
         </button>
         <button type="button" onClick={submit} disabled={pending} className={buttonVariants({ size: "lg" })}>
-          {pending ? "กำลังบันทึก…" : "บันทึกคู่สัญญา"}
+          {pending ? "กำลังบันทึก…" : "บันทึกบริษัท"}
         </button>
       </div>
     </>

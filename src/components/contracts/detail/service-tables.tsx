@@ -107,7 +107,7 @@ function BandwidthPorts({ ports }: { ports: ContractPort[] }) {
   );
 }
 
-function ServiceCard({ g, assign, bwPorts, bwTargets, contract }: { g: ServiceGroup; assign?: Record<string, CoreAssignTarget>; bwPorts?: Record<string, ContractPort[]>; bwTargets?: Record<string, PickDevice[]>; contract: PortContract }) {
+function ServiceCard({ g, assign, bwPorts, bwTargets, bwRouteNames, contract }: { g: ServiceGroup; assign?: Record<string, CoreAssignTarget>; bwPorts?: Record<string, ContractPort[]>; bwTargets?: Record<string, PickDevice[]>; bwRouteNames?: Record<string, string>; contract: PortContract }) {
   const spec = COLS[g.kind];
   const span = spec.cols.length + 1;
   return (
@@ -161,6 +161,7 @@ function ServiceCard({ g, assign, bwPorts, bwTargets, contract }: { g: ServiceGr
                         <p className="mt-1">
                           <PendingPorts
                             routeId={r.line.bandwidthRouteId}
+                            routeName={bwRouteNames?.[r.line.bandwidthRouteId] ?? ""}
                             href={r.href}
                             contract={contract}
                             left={(r.line.circuitCount ?? 1) - (bwPorts?.[r.line.bandwidthRouteId]?.length ?? 0)}
@@ -220,6 +221,7 @@ export function ServiceTables({
   assign,
   bwPorts,
   bwTargets,
+  bwRouteNames,
   contract,
 }: {
   groups: ServiceGroup[];
@@ -231,13 +233,15 @@ export function ServiceTables({
   bwPorts?: Record<string, ContractPort[]>;
   /** bandwidthRouteId → อุปกรณ์ที่เลือกวาง port ได้ (กบท./กบข./กดส. เท่านั้น — ไม่มี = ลิงก์ไปหน้าเส้นทาง) */
   bwTargets?: Record<string, PickDevice[]>;
+  /** bandwidthRouteId → ชื่อเส้นทาง (ต้นทาง → ปลายทาง) แสดงในแผงระบุ port */
+  bwRouteNames?: Record<string, string>;
   contract: PortContract;
 }) {
   const diff = D(total).minus(sum(groups.map((g) => g.subtotal)));
   return (
     <div className="flex min-w-0 flex-col gap-3">
       {groups.map((g) => (
-        <ServiceCard key={g.serviceType} g={g} assign={assign} bwPorts={bwPorts} bwTargets={bwTargets} contract={contract} />
+        <ServiceCard key={g.serviceType} g={g} assign={assign} bwPorts={bwPorts} bwTargets={bwTargets} bwRouteNames={bwRouteNames} contract={contract} />
       ))}
       {!diff.isZero() && <p className="px-1 text-sm text-ink-muted tabular-nums">ส่วนต่างตามสัญญา {formatBaht(diff)} บาท</p>}
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-card bg-primary px-5 py-3.5 text-white">

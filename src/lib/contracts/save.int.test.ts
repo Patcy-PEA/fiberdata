@@ -356,7 +356,7 @@ describe.skipIf(!reachable)("สร้าง/แก้ไขสัญญา (DB)
     expect(await db.contract.count()).toBe(before.contracts);
   });
 
-  it("ใช้ร่วมรายแถว: บันทึกคู่ร่วมต่อแถว + รวมที่ฉบับ; ใส่คู่สัญญาของตัวเอง/ไม่รู้จัก → error ราย path ไม่เขียนอะไร", async () => {
+  it("ใช้ร่วมรายแถว: บันทึกคู่ร่วมต่อแถว + รวมที่ฉบับ; ใส่บริษัทของตัวเอง/ไม่รู้จัก → error ราย path ไม่เขียนอะไร", async () => {
     const [own, other, third] = await db.customer.findMany({ take: 3, orderBy: { id: "asc" }, select: { id: true } });
     const before = { contracts: await db.contract.count(), partners: await db.revisionSharePartner.count(), lineShares: await db.lineSharePartner.count(), audit: await db.auditLog.count() };
     let seen: Record<string, unknown> = {};
@@ -387,9 +387,9 @@ describe.skipIf(!reachable)("สร้าง/แก้ไขสัญญา (DB)
     const items = seen.items as { shareRatio: unknown; sharePartners: { customerId: string }[] }[];
     expect(items.map((i) => i.sharePartners.map((p) => p.customerId))).toEqual([[other.id], [other.id, third.id].sort(), []]);
     expect(items.map((i) => (i.shareRatio == null ? null : Number(i.shareRatio)))).toEqual([0.5, 0.333333, null]);
-    expect(seen.own).toEqual({ errors: { "phases.0.lines.0.sharedWith": "คู่สัญญาของฉบับนี้ไม่ต้องเลือกในกลุ่มใช้ร่วม" } });
+    expect(seen.own).toEqual({ errors: { "phases.0.lines.0.sharedWith": "บริษัทของฉบับนี้ไม่ต้องเลือกในกลุ่มใช้ร่วม" } });
     expect(seen.unknown).toEqual({ errors: { "phases.0.lines.1.sharedWith": "ไม่พบบริษัทที่ใช้ร่วม" } });
-    expect(seen.reviseOwn).toEqual({ errors: { "phases.0.lines.0.sharedWith": "คู่สัญญาของฉบับนี้ไม่ต้องเลือกในกลุ่มใช้ร่วม" } });
+    expect(seen.reviseOwn).toEqual({ errors: { "phases.0.lines.0.sharedWith": "บริษัทของฉบับนี้ไม่ต้องเลือกในกลุ่มใช้ร่วม" } });
     expect(seen.written).toBe(0);
     expect(await db.contract.count()).toBe(before.contracts);
     expect(await db.revisionSharePartner.count()).toBe(before.partners);
@@ -644,7 +644,7 @@ describe.skipIf(!reachable)("สร้าง/แก้ไขสัญญา (DB)
     expect(await db.auditLog.count()).toBe(before.audit);
     expect(await db.coreAssignment.count()).toBe(before.cores);
   });
-  it("แก้ข้อมูลหัวสัญญา: เปลี่ยนเลขที่/หมายเหตุได้ ไม่แตะฉบับ, เลขซ้ำ/คู่ใช้ร่วมเป็นคู่สัญญาไม่ได้, บันทึกประวัติ แล้ว rollback", async () => {
+  it("แก้ข้อมูลหัวสัญญา: เปลี่ยนเลขที่/หมายเหตุได้ ไม่แตะฉบับ, เลขซ้ำ/คู่ใช้ร่วมเป็นบริษัทไม่ได้, บันทึกประวัติ แล้ว rollback", async () => {
     const [customer, partner] = await db.customer.findMany({ select: { id: true }, take: 2 });
     const other = await db.contract.findFirstOrThrow({ select: { contractNo: true } });
     const before = { contracts: await db.contract.count(), audit: await db.auditLog.count() };

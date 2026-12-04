@@ -137,7 +137,7 @@ export function ContractForm(props: Props) {
           })),
         },
   );
-  // รายชื่อคู่สัญญาอยู่ใน state เพื่อให้บริษัทที่เพิ่งเพิ่มจากฟอร์มนี้ขึ้นในทั้งสองช่องเลือกทันที (ไม่ reload ฟอร์ม)
+  // รายชื่อบริษัทอยู่ใน state เพื่อให้บริษัทที่เพิ่งเพิ่มจากฟอร์มนี้ขึ้นในทั้งสองช่องเลือกทันที (ไม่ reload ฟอร์ม)
   const [customers, setCustomers] = useState(options.customers);
   const [quick, setQuick] = useState<{ target: "customer" } | { target: "partner"; pi: number; li: number } | null>(null);
   const [quickName, setQuickName] = useState("");
@@ -184,9 +184,9 @@ export function ContractForm(props: Props) {
   const initial = useRef(JSON.stringify({ header, rev, attachments, reason }));
   const isDirty = () => JSON.stringify({ header, rev, attachments, reason }) !== initial.current;
 
-  // คู่สัญญาหลักของสัญญา — ไม่ให้เป็นคู่ใช้ร่วมของแถวใด
+  // บริษัทหลักของสัญญา — ไม่ให้เป็นคู่ใช้ร่วมของแถวใด
   const mainCustomerId = props.mode === "create" || showHeader ? header.customerId : props.customerId;
-  /** เอาบริษัทออกจากคู่ใช้ร่วมของทุกแถว (เมื่อถูกเลือกเป็นคู่สัญญาหลัก) */
+  /** เอาบริษัทออกจากคู่ใช้ร่วมของทุกแถว (เมื่อถูกเลือกเป็นบริษัทหลัก) */
   const dropPartner = (r: RevisionDraft, id: string): RevisionDraft => ({
     ...r,
     phases: r.phases.map((p) => ({
@@ -347,7 +347,7 @@ export function ContractForm(props: Props) {
         subtitle: `เลขที่ ${header.contractNo.trim() || "—"} · ${customer?.companyName ?? "—"}`,
         facts: [
           { label: "เลขที่สัญญา", value: header.contractNo.trim() },
-          { label: "คู่สัญญา", value: customer?.companyName ?? "" },
+          { label: "บริษัท", value: customer?.companyName ?? "" },
           { label: "เขต", value: region ? `${region.code} ${region.office}` : "" },
           { label: "ต่ออายุอัตโนมัติ", value: header.autoRenewYears.trim() ? `${header.autoRenewYears.trim()} ปี` : "" },
           { label: "ค่าบริการ", value: monthly },
@@ -469,14 +469,14 @@ export function ContractForm(props: Props) {
                     className={field}
                   />
                 </Field>
-                <Field id="customerId" label="คู่สัญญา" required error={errors.customerId}>
+                <Field id="customerId" label="บริษัท" required error={errors.customerId}>
                   <CustomerCombobox
                     id="customerId"
                     customers={customers}
                     value={header.customerId}
                     onChange={(customerId) => {
                       setHeader({ ...header, customerId });
-                      // เลือกเป็นคู่สัญญาหลักแล้ว ต้องไม่เป็นคู่ใช้ร่วมของแถวใดด้วย
+                      // เลือกเป็นบริษัทหลักแล้ว ต้องไม่เป็นคู่ใช้ร่วมของแถวใดด้วย
                       setRev((r) => dropPartner(r, customerId));
                     }}
                     onCreate={(name) => openQuick({ target: "customer" }, name)}

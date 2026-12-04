@@ -90,7 +90,7 @@ export async function movePort(deviceId: string, from: number, _prev: FormState,
 
 /**
  * เพิ่ม/แก้ไข port ของเส้นทางหนึ่ง ๆ (หน้า /bandwidth/routes/[routeId]) — เลือกสัญญาที่ใช้เส้นทางนี้ได้ (ไม่เลือก = port ของ กฟภ./อื่น ๆ)
- * คู่สัญญาอ่านจากสัญญาฝั่งเซิร์ฟเวอร์เสมอ ไม่เชื่อค่าจากฟอร์ม; isNew = เพิ่มใหม่ (ห้ามทับ port ที่มีผู้ใช้แล้ว)
+ * บริษัทอ่านจากสัญญาฝั่งเซิร์ฟเวอร์เสมอ ไม่เชื่อค่าจากฟอร์ม; isNew = เพิ่มใหม่ (ห้ามทับ port ที่มีผู้ใช้แล้ว)
  */
 export async function saveRoutePort(routeId: string, isNew: boolean, _prev: FormState, fd: FormData): Promise<FormState> {
   const actor = await editor();
@@ -102,7 +102,7 @@ export async function saveRoutePort(routeId: string, isNew: boolean, _prev: Form
   const contractId = String(fd.get("contractId") ?? "").trim();
   fd.set("routeId", routeId);
   fd.delete("ownerCustomerId");
-  // ชำรุด/จอง ไม่มีผู้ใช้/สัญญา (parsePort ล้างให้เอง); ผู้ใช้งานจากสัญญา = คู่สัญญาของสัญญานั้น
+  // ชำรุด/จอง ไม่มีผู้ใช้/สัญญา (parsePort ล้างให้เอง); ผู้ใช้งานจากสัญญา = บริษัทของสัญญานั้น
   const inUse = (String(fd.get("status") ?? "") || "IN_USE") === "IN_USE";
   if (contractId && inUse) {
     const k = await db.contract.findUnique({ where: { id: contractId }, select: { customerId: true } });

@@ -19,7 +19,7 @@ import { formatDateTimeBE, formatDmyBE } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { deleteCustomer } from "../actions";
 
-export const metadata: Metadata = { title: "คู่สัญญา · Fiber Data" };
+export const metadata: Metadata = { title: "บริษัท · Fiber Data" };
 
 const CABLE_LABEL: Record<string, string> = { ADSS: "ADSS", FIG8: "Fig-8", OPGW: "OPGW", SUBMARINE: "Submarine" };
 const card = "rounded-card border border-border bg-card shadow-card";
@@ -33,7 +33,7 @@ function BackLink() {
       href="/customers"
       className="mb-2 inline-flex min-h-10 items-center gap-1 rounded-control px-1.5 text-sm font-medium text-ink-muted outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <ChevronLeft className="size-4" aria-hidden="true" /> คู่สัญญาทั้งหมด
+      <ChevronLeft className="size-4" aria-hidden="true" /> บริษัททั้งหมด
     </Link>
   );
 }
@@ -57,7 +57,7 @@ function CompanyInfo({ c }: { c: CustomerDetail }) {
       </h2>
       <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
         <Info label="เลขประจำตัวผู้เสียภาษี">{c.taxId ? <span className="tabular-nums">{formatTaxId(c.taxId)}</span> : <Empty />}</Info>
-        <Info label="กลุ่มคู่สัญญา">{c.customerGroup ? GROUP_LABEL[c.customerGroup] : <Empty />}</Info>
+        <Info label="กลุ่มบริษัท">{c.customerGroup ? GROUP_LABEL[c.customerGroup] : <Empty />}</Info>
         <Info label="จังหวัด">{c.provinces.length ? c.provinces.join(", ") : <Empty>—</Empty>}</Info>
         <Info label="ที่อยู่" className="sm:col-span-2 lg:col-span-3">
           {c.address ? <span className="whitespace-pre-line">{c.address}</span> : <Empty />}
@@ -87,7 +87,7 @@ function Stats({ c }: { c: CustomerDetail }) {
           </p>
         </div>
       ))}
-      {/* เขต/จังหวัด: จากช่วงสาย Fiber ในสัญญาของคู่สัญญา (ข้อมูลคู่สัญญาไม่มีเขตโดยตรง และที่อยู่มักเป็นสำนักงานใหญ่) */}
+      {/* เขต/จังหวัด: จากช่วงสาย Fiber ในสัญญาของบริษัท (ข้อมูลบริษัทไม่มีเขตโดยตรง และที่อยู่มักเป็นสำนักงานใหญ่) */}
       <div className={cn(card, "px-5 py-4")}>
         <p className="mb-1.5 text-sm text-ink-muted">เขตที่ใช้บริการ</p>
         {c.regions.length ? (
@@ -216,7 +216,7 @@ async function CustomerContent({ params }: { params: PageProps<"/customers/[id]"
   return (
     <>
       <BackLink />
-      <PageHeader title={c.companyName} description={c.customerGroup ? `คู่สัญญากลุ่ม ${GROUP_LABEL[c.customerGroup]}` : "ข้อมูลบริษัท ผู้ประสานงาน สัญญา และเส้นทางที่ใช้"} actions={actions} />
+      <PageHeader title={c.companyName} description={c.customerGroup ? `บริษัทกลุ่ม ${GROUP_LABEL[c.customerGroup]}` : "ข้อมูลบริษัท ผู้ประสานงาน สัญญา และเส้นทางที่ใช้"} actions={actions} />
       <div className="flex flex-col gap-5">
         <Stats c={c} />
         <CompanyInfo c={c} />
@@ -241,7 +241,7 @@ export default function CustomerPage({ params }: PageProps<"/customers/[id]">) {
       fallback={
         <>
           <BackLink />
-          <PageHeader title="คู่สัญญา" />
+          <PageHeader title="บริษัท" />
           <DetailSkeleton />
         </>
       }

@@ -17,7 +17,7 @@ async function NewContract({ searchParams }: PageProps<"/contracts/new">) {
   const user = await getCurrentUser();
   if (user.role !== "KBT") return <ReadOnly backHref="/contracts" />;
   const [options, sp] = await Promise.all([loadContractFormOptions(), searchParams]);
-  // เปิดจากหน้าลูกค้า (?customer=) → เลือกคู่สัญญาไว้ให้
+  // เปิดจากหน้าลูกค้า (?customer=) → เลือกบริษัทไว้ให้
   const customerId = options.customers.find((c) => c.id === one(sp.customer))?.id;
   return (
     <ContractForm mode="create" action={createContract} options={options} cancelHref="/contracts" submitLabel="บันทึกสัญญา" initialHeader={customerId ? { customerId } : undefined} />

@@ -2,7 +2,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 export function ListSkeleton() {
   return (
-    <div className="flex flex-col gap-4" aria-busy="true" aria-label="กำลังโหลดรายการคู่สัญญา">
+    <div className="flex flex-col gap-4" aria-busy="true" aria-label="กำลังโหลดรายการบริษัท">
       <div className="flex flex-wrap gap-2">
         <Skeleton className="h-10 min-w-60 flex-1 rounded-control" />
         <Skeleton className="h-10 w-28 rounded-control" />
@@ -27,7 +27,7 @@ export function ListSkeleton() {
 
 export function DetailSkeleton() {
   return (
-    <div className="flex flex-col gap-5" aria-busy="true" aria-label="กำลังโหลดข้อมูลคู่สัญญา">
+    <div className="flex flex-col gap-5" aria-busy="true" aria-label="กำลังโหลดข้อมูลบริษัท">
       <Skeleton className="h-40 rounded-card" />
       <div className="grid gap-5 lg:grid-cols-[3fr_2fr]">
         <Skeleton className="h-64 rounded-card" />

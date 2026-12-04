@@ -5,7 +5,7 @@ import { startTransition, type FormEvent, type ReactNode } from "react";
 import { Sheet, SheetClose, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 
-/** แผงเลื่อนจากขวา 440px (แบบเดียวกับแผงผู้ประสานงานในหน้าคู่สัญญา) — children เป็น body + footer ของแผง */
+/** แผงเลื่อนจากขวา 440px (แบบเดียวกับแผงผู้ประสานงานในหน้าบริษัท) — children เป็น body + footer ของแผง */
 export function SidePanel({ open, onClose, eyebrow, title, wide = false, children }: { open: boolean; onClose: () => void; eyebrow?: string; title: string; /** หน้าต่างกว้าง (รายการ + รายละเอียด) แทน 440px */ wide?: boolean; children: ReactNode }) {
   return (
     <Sheet open={open} onOpenChange={(o) => !o && onClose()}>

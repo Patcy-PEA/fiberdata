@@ -18,7 +18,7 @@ import { fileInputCls, MULTI_HINT, SiteFiles } from "./site-files";
 
 type Owner = SiteDetail["owners"][number];
 
-const OWNER_LABEL: Record<AssetOwnerType, string> = { PEA: "กฟภ.", CUSTOMER: "คู่สัญญา", OTHER: "อื่น ๆ" };
+const OWNER_LABEL: Record<AssetOwnerType, string> = { PEA: "กฟภ.", CUSTOMER: "บริษัท", OTHER: "อื่น ๆ" };
 const OWNER_ORDER: AssetOwnerType[] = ["PEA", "CUSTOMER", "OTHER"];
 
 const chip = (on: boolean) =>
@@ -40,7 +40,7 @@ function OwnerPill({ a, owners }: { a: SiteAssetRow; owners: Owner[] }) {
     return (
       <>
         <span className="inline-flex rounded-full bg-svc-site/15 px-2.5 py-0.5 text-xs font-medium break-words text-primary">{a.ownerLabel}</span>
-        <span className="mt-1 block text-xs text-ink-subtle">คู่สัญญา{nos.length > 0 && ` · ${nos.join(", ")}`}</span>
+        <span className="mt-1 block text-xs text-ink-subtle">บริษัท{nos.length > 0 && ` · ${nos.join(", ")}`}</span>
       </>
     );
   }
@@ -233,7 +233,7 @@ function AssetForm({ siteId, owners, asset, onDone }: { siteId: string; owners: 
     if (state.ok) onDone();
   }, [state, onDone]);
 
-  const customerHint = owners.length ? "เลือกจากคู่สัญญาที่ใช้สถานที่นี้ — ไม่มีในรายการให้เลือก “อื่น ๆ” แล้วพิมพ์ชื่อเอง" : "ยังไม่มีสัญญาที่ใช้สถานที่นี้ — เลือก “อื่น ๆ” แล้วพิมพ์ชื่อเจ้าของ";
+  const customerHint = owners.length ? "เลือกจากบริษัทที่ใช้สถานที่นี้ — ไม่มีในรายการให้เลือก “อื่น ๆ” แล้วพิมพ์ชื่อเอง" : "ยังไม่มีสัญญาที่ใช้สถานที่นี้ — เลือก “อื่น ๆ” แล้วพิมพ์ชื่อเจ้าของ";
 
   return (
     <form onSubmit={keepValues(formAction)} noValidate className="flex min-h-0 flex-1 flex-col">
@@ -271,9 +271,9 @@ function AssetForm({ siteId, owners, asset, onDone }: { siteId: string; owners: 
           )}
         </fieldset>
         {owner === "CUSTOMER" && (
-          <Field id="ownerCustomerId" label="คู่สัญญา" required hint={customerHint} error={e.ownerCustomerId}>
+          <Field id="ownerCustomerId" label="บริษัท" required hint={customerHint} error={e.ownerCustomerId}>
             <select {...fieldProps("ownerCustomerId", e.ownerCustomerId, customerHint)} defaultValue={asset?.ownerCustomerId ?? owners[0]?.id ?? ""} className={cn(inputCls, "h-11 pr-8")}>
-              {owners.length === 0 && <option value="">— ไม่มีคู่สัญญา —</option>}
+              {owners.length === 0 && <option value="">— ไม่มีบริษัท —</option>}
               {owners.map((o) => (
                 <option key={o.id} value={o.id}>
                   {o.companyName}

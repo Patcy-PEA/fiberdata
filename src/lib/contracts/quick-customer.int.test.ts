@@ -24,10 +24,10 @@ async function inRollback<T>(fn: (tx: TX) => Promise<T>): Promise<T> {
   return out as T;
 }
 
-describe.skipIf(!reachable)("เพิ่มคู่สัญญาจากฟอร์มสัญญา (DB)", () => {
+describe.skipIf(!reachable)("เพิ่มบริษัทจากฟอร์มสัญญา (DB)", () => {
   afterAll(() => db.$disconnect());
 
-  it("สร้างคู่สัญญาได้ → id มีอยู่ใน transaction แล้ว rollback", async () => {
+  it("สร้างบริษัทได้ → id มีอยู่ใน transaction แล้ว rollback", async () => {
     const before = await db.customer.count();
     const seen = await inRollback(async (tx) => {
       const r = await quickCreateCustomerTx(tx, { companyName: "บริษัท ตัวอย่างทดสอบ จำกัด", taxId: "0-1055-99999-99-9", customerGroup: "OPERATOR" });

@@ -18,7 +18,7 @@ describe("parseDevice", () => {
 });
 
 describe("parsePort", () => {
-  it("คู่สัญญา + สัญญา + เส้นทาง (ไม่เขียนคอลัมน์วงจรแบบเดิม แม้ฟอร์มเก่าส่ง circuit มา)", () => {
+  it("บริษัท + สัญญา + เส้นทาง (ไม่เขียนคอลัมน์วงจรแบบเดิม แม้ฟอร์มเก่าส่ง circuit มา)", () => {
     const r = parsePort(src({ ownerType: "CUSTOMER", ownerCustomerId: "c1", contractId: "k1", routeId: "r1", circuit: "[\"A\",null]", serviceType: "L2VPN_P2P" }));
     expect(r).toEqual({
       ok: true,
@@ -35,7 +35,7 @@ describe("parsePort", () => {
     const bad = parsePort(src({ status: "FREE" }));
     expect(!bad.ok && Object.keys(bad.errors)).toEqual(["status"]);
   });
-  it("routeId: ผูกเส้นทางได้ทั้ง port กฟภ. และคู่สัญญา (ไม่ต้องมีสัญญา)", () => {
+  it("routeId: ผูกเส้นทางได้ทั้ง port กฟภ. และบริษัท (ไม่ต้องมีสัญญา)", () => {
     const a = parsePort(src({ ownerType: "PEA", ownerName: "INMS", routeId: " r1 " }));
     expect(a.ok && a.data).toMatchObject({ routeId: "r1", contractId: null });
     const b = parsePort(src({ ownerType: "CUSTOMER", ownerCustomerId: "c1", contractId: "k1", routeId: "r1" }));

@@ -22,7 +22,7 @@ export const PORT_DOT: Record<PortState, string> = {
 };
 
 export const portSummary = (c: PortCounts) =>
-  [`คู่สัญญา ${c.customer}`, c.pea ? `ระบบงาน กฟภ. ${c.pea}` : "", c.other ? `อื่น ๆ ${c.other}` : "", c.reserved ? `จอง ${c.reserved}` : "", c.faulty ? `ชำรุด ${c.faulty}` : "", `ว่าง ${c.free}`, `จาก ${c.total} port`]
+  [`บริษัท ${c.customer}`, c.pea ? `ระบบงาน กฟภ. ${c.pea}` : "", c.other ? `อื่น ๆ ${c.other}` : "", c.reserved ? `จอง ${c.reserved}` : "", c.faulty ? `ชำรุด ${c.faulty}` : "", `ว่าง ${c.free}`, `จาก ${c.total} port`]
     .filter(Boolean)
     .join(" · ");
 

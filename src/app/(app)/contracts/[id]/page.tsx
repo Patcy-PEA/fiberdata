@@ -22,7 +22,7 @@ import { PageHeader } from "@/components/shell/page-header";
 import { buttonVariants } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth";
 import { loadContractPortsByRoute } from "@/lib/bandwidth/load";
-import { loadPortTargets } from "@/lib/bandwidth/load-routes";
+import { loadPortTargets, loadRouteNames } from "@/lib/bandwidth/load-routes";
 import { loadCoreAssignTargets } from "@/lib/contracts/load-cores";
 import { GUARANTEE_TYPE_LABEL } from "@/lib/contracts/labels";
 import { getContract, type ContractDetail } from "@/lib/contracts/load-detail";
@@ -91,12 +91,12 @@ async function ContractContent({ params, searchParams }: PageProps<"/contracts/[
     if (phase.phaseNo > 1) prevLabel = `ระยะที่ ${prev.phaseNo}`;
     else {
       const prevRev = c.revisions.find((r) => r.phases.some((p) => p.id === prev.id));
-      prevLabel = prevRev ? `${revisionLabel(prevRev.revisionNo)}${prevRev.phases.length > 1 ? ` ระยะที่ ${prev.phaseNo}` : ""}` : "ครั้งก่อน";
+      prevLabel = prevRev ? `${prevRev.revisionNo > 0 ? "ข้อตกลงแก้ไขเพิ่มเติม " : ""}${revisionLabel(prevRev.revisionNo)}${prevRev.phases.length > 1 ? ` ระยะที่ ${prev.phaseNo}` : ""}` : "ครั้งก่อน";
     }
   }
   const title = revision ? `${revisionLabel(revision.revisionNo)}${revision.phases.length > 1 && phase ? ` · ระยะที่ ${phase.phaseNo}` : ""}` : "";
   const revisionRefs = c.revisions.map((r) => ({ id: r.id, revisionNo: r.revisionNo }));
-  // แผงแก้ไขหัวสัญญา (กบท., ทุกสัญญายกเว้นที่ยกเลิก) — โหลดรายชื่อคู่สัญญา/เขตเฉพาะเมื่อแก้ได้
+  // แผงแก้ไขหัวสัญญา (กบท., ทุกสัญญายกเว้นที่ยกเลิก) — โหลดรายชื่อบริษัท/เขตเฉพาะเมื่อแก้ได้
   const headerEdit = canEdit && !cancelled ? await loadHeaderEdit(c) : null;
   // ประเภทหลักประกันตามรายการของฉบับที่ดู (เช่น "เงินสด + e-LG"); ฉบับเก่าที่ไม่มีรายการใช้ประเภทระดับสัญญา
   const guaranteeKinds = [...new Set(revision?.guarantees.map((g) => GUARANTEE_TYPE_LABEL[g.type]) ?? [])];
@@ -122,7 +122,7 @@ async function ContractContent({ params, searchParams }: PageProps<"/contracts/[
           ),
         ]
       : [];
-  const bwTargets = await loadPortTargets(bwPendingRoutes);
+  const [bwTargets, bwRouteNames] = await Promise.all([loadPortTargets(bwPendingRoutes), loadRouteNames(bwPendingRoutes)]);
 
   return (
     <>
@@ -210,7 +210,7 @@ async function ContractContent({ params, searchParams }: PageProps<"/contracts/[
           </div>
           <div className="flex min-w-0 flex-col gap-5">
             {services && services.groups.length > 0 ? (
-              <ServiceTables groups={services.groups} total={services.total} title={title} assign={assign} bwPorts={bwPorts} bwTargets={bwTargets} contract={{ id: c.id, contractNo: c.contractNo, companyName: c.customer.companyName }} />
+              <ServiceTables groups={services.groups} total={services.total} title={title} assign={assign} bwPorts={bwPorts} bwTargets={bwTargets} bwRouteNames={bwRouteNames} contract={{ id: c.id, contractNo: c.contractNo, companyName: c.customer.companyName }} />
             ) : (
               <div className={cn(card, "min-w-0")}>
                 <EmptyState>ยังไม่มีรายการบริการในฉบับนี้</EmptyState>

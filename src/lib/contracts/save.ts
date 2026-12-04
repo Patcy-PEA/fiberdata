@@ -118,9 +118,9 @@ async function segmentErrors(tx: TX, rev: ParsedRevision): Promise<FieldErrors> 
 }
 
 export const SHARED_WITH_UNKNOWN = "ไม่พบบริษัทที่ใช้ร่วม";
-export const SHARED_WITH_OWN = "คู่สัญญาของฉบับนี้ไม่ต้องเลือกในกลุ่มใช้ร่วม";
+export const SHARED_WITH_OWN = "บริษัทของฉบับนี้ไม่ต้องเลือกในกลุ่มใช้ร่วม";
 
-/** บริษัทที่ใช้ร่วมของแต่ละแถวต้องมีจริง และไม่รวมคู่สัญญาของฉบับนี้ — error ราย path "phases.i.lines.j.sharedWith" */
+/** บริษัทที่ใช้ร่วมของแต่ละแถวต้องมีจริง และไม่รวมบริษัทของฉบับนี้ — error ราย path "phases.i.lines.j.sharedWith" */
 async function partnerErrors(tx: TX, ownCustomerId: string, rev: ParsedRevision): Promise<FieldErrors> {
   const errors: FieldErrors = {};
   if (!rev.sharedWith.length) return errors;
@@ -284,7 +284,7 @@ async function regionOfRoutesTx(tx: TX, rev: ParsedRevision): Promise<string | n
 export async function createContractTx(tx: TX, h: ParsedHeader, rev: ParsedRevision, today: string, attachments: RevisionAttachment[] = []): Promise<Out> {
   const { files, errors } = await storedAttachments(attachments);
   if (await tx.contract.findUnique({ where: { contractNo: h.contractNo }, select: { id: true } })) errors.contractNo = "เลขที่สัญญานี้มีในระบบแล้ว";
-  if (!(await tx.customer.findUnique({ where: { id: h.customerId }, select: { id: true } }))) errors.customerId = "ไม่พบคู่สัญญา";
+  if (!(await tx.customer.findUnique({ where: { id: h.customerId }, select: { id: true } }))) errors.customerId = "ไม่พบบริษัท";
   if (h.regionId && !(await tx.region.findUnique({ where: { id: h.regionId }, select: { id: true } }))) errors.regionId = "เขตไม่ถูกต้อง";
   Object.assign(errors, await segmentErrors(tx, rev), await ductRouteErrors(tx, rev), await bandwidthRouteErrors(tx, rev), await partnerErrors(tx, h.customerId, rev));
   if (Object.keys(errors).length) return { errors };
@@ -426,7 +426,7 @@ export async function editRevisionTx(
   if (header) {
     const dup = await tx.contract.findUnique({ where: { contractNo: header.contractNo }, select: { id: true } });
     if (dup && dup.id !== contractId) errors.contractNo = "เลขที่สัญญานี้มีในระบบแล้ว";
-    if (!(await tx.customer.findUnique({ where: { id: header.customerId }, select: { id: true } }))) errors.customerId = "ไม่พบคู่สัญญา";
+    if (!(await tx.customer.findUnique({ where: { id: header.customerId }, select: { id: true } }))) errors.customerId = "ไม่พบบริษัท";
     if (header.regionId && !(await tx.region.findUnique({ where: { id: header.regionId }, select: { id: true } }))) errors.regionId = "เขตไม่ถูกต้อง";
   }
   Object.assign(errors, await segmentErrors(tx, rev), await ductRouteErrors(tx, rev), await bandwidthRouteErrors(tx, rev), await partnerErrors(tx, customerId, rev));
@@ -547,7 +547,7 @@ export async function deleteRevisionTx(tx: TX, contractId: string, revisionNo: n
 export const CUSTOMER_IS_PARTNER = "บริษัทนี้อยู่ในกลุ่มใช้ร่วมของสัญญานี้ — เอาออกจากกลุ่มใช้ร่วมก่อน";
 
 /**
- * แก้ข้อมูลหัวสัญญา (เลขที่ คู่สัญญา เขต ประเภทหลักประกัน ต่ออายุ หมายเหตุ) ของทุกสัญญา — ไม่แตะฉบับ/รายการบริการ
+ * แก้ข้อมูลหัวสัญญา (เลขที่ บริษัท เขต ประเภทหลักประกัน ต่ออายุ หมายเหตุ) ของทุกสัญญา — ไม่แตะฉบับ/รายการบริการ
  * ค่าเดิม/ค่าใหม่ทุกช่องบันทึกใน audit log โดย extension
  */
 export async function updateContractHeaderTx(tx: TX, contractId: string, h: ParsedHeader): Promise<Out> {
@@ -556,7 +556,7 @@ export async function updateContractHeaderTx(tx: TX, contractId: string, h: Pars
   const errors: FieldErrors = {};
   const dup = await tx.contract.findUnique({ where: { contractNo: h.contractNo }, select: { id: true } });
   if (dup && dup.id !== contractId) errors.contractNo = "เลขที่สัญญานี้มีในระบบแล้ว";
-  if (!(await tx.customer.findUnique({ where: { id: h.customerId }, select: { id: true } }))) errors.customerId = "ไม่พบคู่สัญญา";
+  if (!(await tx.customer.findUnique({ where: { id: h.customerId }, select: { id: true } }))) errors.customerId = "ไม่พบบริษัท";
   else {
     const partner =
       (await tx.revisionSharePartner.count({ where: { customerId: h.customerId, revision: { contractId } } })) +

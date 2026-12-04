@@ -20,6 +20,7 @@ export function PickPortSheet({
   open,
   onClose,
   routeId,
+  routeName,
   contract,
   left,
   devices,
@@ -28,6 +29,8 @@ export function PickPortSheet({
   open: boolean;
   onClose: () => void;
   routeId: string;
+  /** ชื่อเส้นทางที่แสดงในแผง (ต้นทาง → ปลายทาง) */
+  routeName: string;
   contract: { id: string; contractNo: string; companyName: string };
   /** จำนวน port ที่สัญญายังขาด = เลือกได้ไม่เกินนี้ (1 วงจร = 1 port) */
   left: number;
@@ -79,7 +82,11 @@ export function PickPortSheet({
       {device && (
         <div className="flex min-h-0 flex-1 flex-col">
           <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-6 py-5">
-            <p className="text-sm text-ink-muted">เลือก port ว่างที่สัญญานี้ใช้ — เลือกได้หลาย port (สัญญานี้ยังขาด {left} port: 1 วงจร = 1 port) แล้วกดบันทึก · แก้ service type/หมายเหตุภายหลังได้ที่ช่อง port</p>
+            <p className="text-sm text-ink-muted">
+              เลือก port number ของเส้นทาง <span className="font-medium text-primary">{routeName}</span>
+              <br />
+              รวมจำนวน {left} port (1 วงจร = 1 port)
+            </p>
             {devices.length > 1 ? (
               <>
                 <label htmlFor="pick-device" className="sr-only">

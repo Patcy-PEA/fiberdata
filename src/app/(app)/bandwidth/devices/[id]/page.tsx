@@ -41,7 +41,7 @@ function Stats({ d }: { d: DeviceDetail }) {
   const c = d.counts;
   const stats = [
     { label: "port ทั้งหมด", value: c.total, dot: null },
-    { label: "คู่สัญญา", value: c.customer, dot: "bg-primary" },
+    { label: "บริษัท", value: c.customer, dot: "bg-primary" },
     { label: "ระบบงาน กฟภ. / อื่น ๆ", value: c.pea + c.other, dot: "bg-svc-wl" },
     { label: "จอง", value: c.reserved, dot: "bg-brand-purple" },
     { label: "ว่าง", value: c.free, dot: null },
@@ -207,7 +207,7 @@ async function DeviceContent({ params }: { params: PageProps<"/bandwidth/devices
             <h2 id="ports-title" className="text-lg font-semibold">
               การใช้งาน port
             </h2>
-            <p className="mb-4 text-sm text-ink-muted">{canEdit ? "กด port เพื่อกำหนดว่าใครใช้ (คู่สัญญา/สัญญา/เส้นทาง หรือระบบงาน กฟภ.) ย้าย หรือล้าง · จองหลาย port ได้จากปุ่มด้านขวา" : "กด port เพื่อดูผู้ใช้งาน"}</p>
+            <p className="mb-4 text-sm text-ink-muted">{canEdit ? "กด port เพื่อกำหนดว่าใครใช้ (บริษัท/สัญญา/เส้นทาง หรือระบบงาน กฟภ.) ย้าย หรือล้าง · จองหลาย port ได้จากปุ่มด้านขวา" : "กด port เพื่อดูผู้ใช้งาน"}</p>
             <PortGrid device={d} ports={d.ports} counts={d.counts} options={portOptions} canReserve={canEdit} customers={customers} />
             <div className="mt-5 flex flex-col gap-3 empty:hidden">
               <OpenReservationsSection rows={reservations} customers={customers} canEdit={canEdit} mayConfirm={canConfirm(user.role)} viewerId={user.id} />

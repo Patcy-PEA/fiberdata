@@ -29,7 +29,7 @@ const choice =
 
 const portName = (c: Cell) => `port ${c.no}`;
 const ownerText = (p: PortRow) =>
-  p.status !== "IN_USE" ? PORT_STATE_LABEL[portState(p)] : p.ownerType === "CUSTOMER" ? (p.ownerCustomer?.companyName ?? "คู่สัญญา") : (p.ownerName ?? PORT_OWNER_LABEL[p.ownerType ?? "OTHER"]);
+  p.status !== "IN_USE" ? PORT_STATE_LABEL[portState(p)] : p.ownerType === "CUSTOMER" ? (p.ownerCustomer?.companyName ?? "บริษัท") : (p.ownerName ?? PORT_OWNER_LABEL[p.ownerType ?? "OTHER"]);
 const routeText = (o: string, d: string | null) => (d ? `${o} → ${d}` : `${o} (จุดเดียว)`);
 const serviceText = (p: PortRow) => (p.serviceType ? (p.serviceType === "OTHER" ? (p.serviceTypeOther ?? "อื่น ๆ") : SERVICE_TYPE_LABEL[p.serviceType]) : null);
 
@@ -92,7 +92,7 @@ export function PortGrid({
     setPicks([]);
   };
   const legend = [
-    ["CUSTOMER", "คู่สัญญา", counts.customer],
+    ["CUSTOMER", "บริษัท", counts.customer],
     ["PEA", "ระบบงาน กฟภ.", counts.pea],
     ["OTHER", "อื่น ๆ", counts.other],
     ["RESERVED", "จอง", counts.reserved],
@@ -488,7 +488,7 @@ function PortForm({ device, cell, options, onDone }: { device: Device; cell: Cel
 
         {owner === "CUSTOMER" ? (
           <>
-            <Field id="ownerCustomerId" label="คู่สัญญา" required error={e.ownerCustomerId}>
+            <Field id="ownerCustomerId" label="บริษัท" required error={e.ownerCustomerId}>
               <select
                 {...fieldProps("ownerCustomerId", e.ownerCustomerId)}
                 value={customerId}
@@ -498,7 +498,7 @@ function PortForm({ device, cell, options, onDone }: { device: Device; cell: Cel
                 }}
                 className={cn(inputCls, "h-11 pr-8")}
               >
-                <option value="">— เลือกคู่สัญญา —</option>
+                <option value="">— เลือกบริษัท —</option>
                 {options.customers.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.companyName}
@@ -506,7 +506,7 @@ function PortForm({ device, cell, options, onDone }: { device: Device; cell: Cel
                 ))}
               </select>
             </Field>
-            <Field id="contractId" label="สัญญา" hint={customerId && !contracts.length ? "คู่สัญญานี้ยังไม่มีสัญญาที่มีรายการ Bandwidth" : "ไม่บังคับ — สัญญาที่ฉบับล่าสุดมีรายการ Bandwidth"} error={e.contractId}>
+            <Field id="contractId" label="สัญญา" hint={customerId && !contracts.length ? "บริษัทนี้ยังไม่มีสัญญาที่มีรายการ Bandwidth" : "ไม่บังคับ — สัญญาที่ฉบับล่าสุดมีรายการ Bandwidth"} error={e.contractId}>
               <select
                 {...fieldProps("contractId", e.contractId)}
                 value={contractId}

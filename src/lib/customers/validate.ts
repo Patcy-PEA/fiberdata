@@ -1,5 +1,5 @@
 /**
- * ตรวจและแปลงข้อมูลจากฟอร์มคู่สัญญา/ผู้ประสานงาน (pure — มี unit test)
+ * ตรวจและแปลงข้อมูลจากฟอร์มบริษัท/ผู้ประสานงาน (pure — มี unit test)
  * ค่าว่างแปลงเป็น null เพื่อเก็บลงฟิลด์ optional
  */
 import type { ContactRole, CustomerGroup } from "@/generated/prisma/enums";
@@ -13,7 +13,7 @@ export type CustomerInput = {
   taxId: string | null;
   customerGroup: CustomerGroup | null;
   address: string | null;
-  /** เขต/จังหวัดของคู่สัญญา (ไม่บังคับ) — action ตรวจว่ามีอยู่จริงในฐานข้อมูล; สถานะไม่อยู่ในฟอร์ม เพราะคำนวณจากสัญญา */
+  /** เขต/จังหวัดของบริษัท (ไม่บังคับ) — action ตรวจว่ามีอยู่จริงในฐานข้อมูล; สถานะไม่อยู่ในฟอร์ม เพราะคำนวณจากสัญญา */
   regionId: string | null;
   provinceId: string | null;
 };
@@ -64,7 +64,7 @@ export function parseCustomer(src: Source): Parsed<CustomerInput> {
 
   const groupRaw = text(src, "customerGroup");
   const customerGroup = groupRaw ? oneOf(CUSTOMER_GROUPS, groupRaw) ?? null : null;
-  if (groupRaw && !customerGroup) errors.customerGroup = "กลุ่มคู่สัญญาไม่ถูกต้อง";
+  if (groupRaw && !customerGroup) errors.customerGroup = "กลุ่มบริษัทไม่ถูกต้อง";
 
   const address = orNull(textBlock(src, "address"));
   if (address && address.length > 1000) errors.address = "ที่อยู่ยาวเกิน 1,000 ตัวอักษร";

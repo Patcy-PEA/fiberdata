@@ -71,7 +71,7 @@ export function ChangeSummary({
       )}
       {s && (
         <div className="flex flex-col gap-1.5 px-1 text-sm">
-          <p className="text-ink-muted">เทียบกับ{prevLabel}</p>
+          <p className="font-semibold text-ink-muted underline underline-offset-4">เทียบกับ{prevLabel}</p>
           {s.added.length > 0 && (
             <p>
               <span className="font-medium text-success">เพิ่ม</span> {s.added.map((x) => `${SERVICE_TYPE_LABEL[x.serviceType]} ${x.count} ${UNIT[x.serviceType]}`).join(" · ")}

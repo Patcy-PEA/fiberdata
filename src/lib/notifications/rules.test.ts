@@ -70,7 +70,7 @@ describe("notificationsForChange", () => {
         notificationsForChange(ev({ model: "CoreAssignment", op: "update", before: { ...held, status: "FREE", reservationId: null }, after: { ...held, status: "RESERVED" } }), tech, now),
       ).toEqual([]);
     });
-    it("port ของคู่สัญญา / ทรัพย์สินของบริษัท / การจองท่อ → กบท.; ไม่ใช่ของบริษัท → ไม่แจ้ง", () => {
+    it("port ของบริษัท / ทรัพย์สินของบริษัท / การจองท่อ → กบท.; ไม่ใช่ของบริษัท → ไม่แจ้ง", () => {
       const port = { status: "IN_USE", portNo: 3, ownerCustomerId: "c1", deviceId: "d1" };
       expect(notificationsForChange(ev({ model: "BandwidthPort", op: "create", after: port }), tech, now)[0].payload.text).toBe("กบข./กดส. เพิ่ม port 3");
       expect(notificationsForChange(ev({ model: "BandwidthPort", op: "create", after: { ...port, ownerCustomerId: null } }), tech, now)).toEqual([]);

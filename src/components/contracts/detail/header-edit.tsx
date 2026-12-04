@@ -39,7 +39,7 @@ export function HeaderEdit({
   initial: HeaderValues;
   customers: { id: string; companyName: string }[];
   regions: { id: string; code: string; office: string }[];
-  /** บริษัทในกลุ่มใช้ร่วมของสัญญานี้ — เป็นคู่สัญญาหลักไม่ได้ */
+  /** บริษัทในกลุ่มใช้ร่วมของสัญญานี้ — เป็นบริษัทหลักไม่ได้ */
   partnerIds: string[];
 }) {
   const [open, setOpen] = useState(false);
@@ -89,7 +89,7 @@ function HeaderForm({
         <Field id="contractNo" label="เลขที่สัญญา" required hint="เช่น บ.2/2569" error={e.contractNo}>
           <input {...fieldProps("contractNo", e.contractNo)} name="contractNo" value={v.contractNo} onChange={set("contractNo")} maxLength={30} className={field} />
         </Field>
-        <Field id="customerId" label="คู่สัญญา" required error={e.customerId}>
+        <Field id="customerId" label="บริษัท" required error={e.customerId}>
           <CustomerCombobox
             id="customerId"
             customers={customers}

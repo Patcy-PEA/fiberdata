@@ -50,7 +50,7 @@ export type SegmentListItem = {
   province: string | null;
   district: string | null;
   cores: CoreCounts;
-  /** สัญญา/คู่สัญญาที่ใช้เส้นทางนี้ (ฉบับแก้ไขล่าสุดของแต่ละสัญญา) */
+  /** สัญญา/บริษัทที่ใช้เส้นทางนี้ (ฉบับแก้ไขล่าสุดของแต่ละสัญญา) */
   contractNos: string[];
   companies: string[];
 };
@@ -59,7 +59,7 @@ export type FiberQuery = { q?: string; region?: string; cable?: string; usage?: 
 
 const squash = (s: string) => s.toLowerCase().replace(/\s+/g, "");
 
-/** กรองรายการเส้นทาง — ค้นจุดต้นทาง/ปลายทาง จังหวัด อำเภอ เลขที่สัญญา ชื่อคู่สัญญา; เขต; ชนิดสาย; การใช้งาน */
+/** กรองรายการเส้นทาง — ค้นจุดต้นทาง/ปลายทาง จังหวัด อำเภอ เลขที่สัญญา ชื่อบริษัท; เขต; ชนิดสาย; การใช้งาน */
 export function filterSegments(items: SegmentListItem[], query: FiberQuery): SegmentListItem[] {
   const q = squash(query.q?.trim() ?? "");
   return items.filter((s) => {

@@ -32,7 +32,7 @@ const PAGE_LABEL: [string, string][] = [
   ["/bandwidth", "หน้า Bandwidth"],
   ["/fiber", "หน้า Fiber optic"],
   ["/contracts", "หน้าสัญญา"],
-  ["/customers", "หน้าคู่สัญญา"],
+  ["/customers", "หน้าบริษัท"],
   ["/sites", "หน้าสถานที่"],
   ["/ducts", "หน้าท่อร้อยสาย"],
   ["/rates", "อัตราค่าบริการ"],

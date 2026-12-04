@@ -204,7 +204,7 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
   }));
   const coreAll = summarizeCores(segIn);
 
-  // ───── สัญญา / คู่สัญญา ─────
+  // ───── สัญญา / บริษัท ─────
   const newThisYear = scoped.filter((c) => c.signedDate && toBE(Number(c.signedDate.slice(0, 4))) === kYear);
   const newPrevYear = scoped.filter((c) => c.signedDate && toBE(Number(c.signedDate.slice(0, 4))) === kYear - 1).length;
   const parties = new Map(scoped.map((c) => [c.customerId, c]));
@@ -393,11 +393,11 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
     groupCounts.set(label, (groupCounts.get(label) ?? 0) + 1);
   }
   panels.party = {
-    eyebrow: "คู่สัญญา",
-    title: "คู่สัญญาตามกลุ่ม",
+    eyebrow: "บริษัท",
+    title: "บริษัทตามกลุ่ม",
     subtitle: regionLabel,
-    big: { label: "จำนวนคู่สัญญา", value: fmtInt(parties.size) },
-    rowsTitle: "กลุ่มคู่สัญญา",
+    big: { label: "จำนวนบริษัท", value: fmtInt(parties.size) },
+    rowsTitle: "กลุ่มบริษัท",
     rows: [...groupCounts.entries()]
       .sort((a, b) => b[1] - a[1])
       .map(([label, n]) => ({ label, value: `${n} ราย`, barPct: pct(n, parties.size), tone: "navy" as Tone })),
@@ -500,7 +500,7 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
       icon: "doc",
       tone: "navy",
     },
-    { id: "party", label: "จำนวนคู่สัญญา", value: fmtInt(parties.size), deltaTone: "none", note: "บริษัท / หน่วยงาน", icon: "org", tone: "navy" },
+    { id: "party", label: "จำนวนบริษัท", value: fmtInt(parties.size), deltaTone: "none", note: "บริษัท / หน่วยงาน", icon: "org", tone: "navy" },
   ];
 
   // ───── การ์ดข้อมูลเขต + รายได้ตามประเภทบริการ (ใช้ตัวกรองเดียวกัน: เขต/ทุกเขต + ช่วงเวลา) ─────
@@ -532,7 +532,7 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
     stats: [
       { k: revenueLabel, v: fmtShortTh(periodTotal) },
       { k: "จำนวนสัญญา", v: fmtInt(cardScoped.length) },
-      { k: "คู่สัญญา", v: fmtInt(new Set(cardScoped.map((c) => c.customerId)).size) },
+      { k: "บริษัท", v: fmtInt(new Set(cardScoped.map((c) => c.customerId)).size) },
       { k: "ใช้ core", v: scopeCore.total ? `${pct(scopeCore.inUse, scopeCore.total)}%` : "—" },
     ],
     topContracts: scopeRows.slice(0, 3),

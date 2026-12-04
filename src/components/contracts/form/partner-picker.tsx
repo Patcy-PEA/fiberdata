@@ -9,7 +9,7 @@ import { CREATE_ID, CREATE_ITEM_CLASS, createLabel, withCreateItem, type Custome
 
 /**
  * เลือกบริษัทที่ใช้ร่วมกัน (หารค่าบริการ) ของแถวหนึ่ง — เลือกได้หลายบริษัท แสดงเป็นชิป
- * ไม่รวมคู่สัญญาหลักของสัญญา (exclude)
+ * ไม่รวมบริษัทหลักของสัญญา (exclude)
  */
 export function PartnerPicker({
   id = "sharedWith",
@@ -25,7 +25,7 @@ export function PartnerPicker({
   id?: string;
   customers: Customer[];
   value: string[];
-  /** id คู่สัญญาหลัก — ไม่ให้เลือกซ้ำ */
+  /** id บริษัทหลัก — ไม่ให้เลือกซ้ำ */
   exclude: string;
   onChange: (ids: string[]) => void;
   onCreate?: (typed: string) => void;

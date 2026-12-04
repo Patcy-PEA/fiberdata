@@ -25,11 +25,11 @@ const CLAIMABLE = { status: { in: RESERVABLE_CORE_STATUSES }, serviceLineItemId:
 /** คืน core เป็นว่าง (ใช้ทุกที่ที่ปล่อยการจอง) */
 export const FREED_CORE = { status: "FREE", serviceLineItemId: null, statusReason: null, usedBy: null, reservationId: null } as const;
 
-/** ชื่อหน่วยงานที่จะบันทึก — เลือกคู่สัญญา → ใช้ชื่อบริษัทของคู่สัญญา */
+/** ชื่อหน่วยงานที่จะบันทึก — เลือกบริษัท → ใช้ชื่อบริษัทของบริษัท */
 async function resolveOrgName(tx: TX, i: ReservationInput): Promise<{ orgName: string } | { errors: FieldErrors }> {
   if (!i.customerId) return { orgName: i.orgName };
   const c = await tx.customer.findUnique({ where: { id: i.customerId }, select: { companyName: true } });
-  return c ? { orgName: c.companyName } : { errors: { customerId: "ไม่พบคู่สัญญานี้" } };
+  return c ? { orgName: c.companyName } : { errors: { customerId: "ไม่พบบริษัทนี้" } };
 }
 
 const reservationData = (i: ReservationInput, orgName: string) => ({
@@ -91,7 +91,7 @@ export async function createPortReservationTx(tx: TX, deviceId: string, numbers:
   return { ok: true, id: r.id };
 }
 
-/** ผูก port ที่จองไว้กับเส้นทางของสัญญา — contractId ต้องมีรายการ Bandwidth ที่ชี้เส้นทางนั้น; อุปกรณ์ต้องอยู่ที่ปลายเส้นทาง; เจ้าของเป็นคู่สัญญา; การจองคำนวณสถานะใหม่ */
+/** ผูก port ที่จองไว้กับเส้นทางของสัญญา — contractId ต้องมีรายการ Bandwidth ที่ชี้เส้นทางนั้น; อุปกรณ์ต้องอยู่ที่ปลายเส้นทาง; เจ้าของเป็นบริษัท; การจองคำนวณสถานะใหม่ */
 export async function bindPortTx(tx: TX, deviceId: string, portNo: number, bind: { routeId: string; contractId: string }, actor: string): Promise<Saved> {
   const p = await tx.bandwidthPort.findUnique({ where: { deviceId_portNo: { deviceId, portNo } }, select: { id: true, reservationId: true, contractId: true, reservation: { select: { confirmedAt: true } } } });
   if (!p?.reservationId || p.contractId) return { message: "port นี้ไม่ได้จองไว้" };

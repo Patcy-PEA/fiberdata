@@ -105,7 +105,7 @@ describe.skipIf(!reachable)("reservations load (DB)", () => {
       expect(reserved).toEqual([{ deviceId: dev.id, portNo: 3, deviceName: "อุปกรณ์ทดสอบ (ตัวอย่าง)", siteName: site.name, reservationId: portRes, orgName: customer.companyName, customerId: customer.id }]);
     });
   });
-  it("suggestions: ใบจองภายนอกที่เลือกคู่สัญญาเดิม → แนะนำสัญญาเดียวกันที่รอระบุ core บนเส้นทางนั้น (ภายใน/ชื่อพิมพ์เอง/คู่สัญญาอื่น ไม่แนะนำ)", async () => {
+  it("suggestions: ใบจองภายนอกที่เลือกบริษัทเดิม → แนะนำสัญญาเดียวกันที่รอระบุ core บนเส้นทางนั้น (ภายใน/ชื่อพิมพ์เอง/บริษัทอื่น ไม่แนะนำ)", async () => {
     await rolledBack(async (tx) => {
       const a = ok(await createSegmentTx(tx, segment("S")));
       const customer = await tx.customer.create({ data: { companyName: "บริษัท ตัวอย่างแนะนำผูก จำกัด" } });

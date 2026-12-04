@@ -22,7 +22,7 @@ async function rolledBack(fn: (tx: TX) => Promise<void>) {
   ).rejects.toBeInstanceOf(Rollback);
 }
 
-/** สถานที่ + คู่สัญญา + สัญญาตัวอย่างที่มีวงจร Bandwidth 2 วงจร (ต้นทาง–ปลายทาง และจุดเดียว) */
+/** สถานที่ + บริษัท + สัญญาตัวอย่างที่มีวงจร Bandwidth 2 วงจร (ต้นทาง–ปลายทาง และจุดเดียว) */
 async function fixture(tx: TX) {
   const site = await tx.site.create({ data: { name: "สฟฟ.ทดสอบ Bandwidth (ตัวอย่าง)", nameKey: `test-bw-${Date.now()}` } });
   const customer = await tx.customer.create({ data: { companyName: "บริษัท ตัวอย่าง Bandwidth จำกัด" } });
@@ -57,7 +57,7 @@ const ok = <T extends object>(r: T) => {
 afterAll(() => db.$disconnect());
 
 describe.skipIf(!reachable)("bandwidth save (integration)", () => {
-  it("กำหนด port: ระบบงาน กฟภ. / คู่สัญญา+สัญญา, ตรวจคู่สัญญาต้องตรงกับสัญญา", async () => {
+  it("กำหนด port: ระบบงาน กฟภ. / บริษัท+สัญญา, ตรวจบริษัทต้องตรงกับสัญญา", async () => {
     await rolledBack(async (tx) => {
       const f = await fixture(tx);
       const { id } = ok(await createDeviceTx(tx, device(f.site.id), "test-tech"));
@@ -100,7 +100,7 @@ describe.skipIf(!reachable)("bandwidth save (integration)", () => {
     });
   });
 
-  it("ลบสัญญา → port ตัดสัญญา/วงจรแบบเดิม (lineOrigin) ออก; ลบคู่สัญญา → port กลับเป็นว่าง", async () => {
+  it("ลบสัญญา → port ตัดสัญญา/วงจรแบบเดิม (lineOrigin) ออก; ลบบริษัท → port กลับเป็นว่าง", async () => {
     await rolledBack(async (tx) => {
       const f = await fixture(tx);
       const { id } = ok(await createDeviceTx(tx, device(f.site.id), "test-tech"));
@@ -227,7 +227,7 @@ describe.skipIf(!reachable)("bandwidth port ผูกเส้นทาง (inte
     });
   });
 
-  it("setPort ปฏิเสธ ownerCustomerId ที่ไม่ใช่คู่สัญญาของสัญญา", async () => {
+  it("setPort ปฏิเสธ ownerCustomerId ที่ไม่ใช่บริษัทของสัญญา", async () => {
     await rolledBack(async (tx) => {
       const f = await withRoute(tx);
       const r = await setPortTx(tx, f.dev, 1, port({ ownerType: "CUSTOMER", ownerName: null, ownerCustomerId: f.other.id, contractId: f.contract.id, routeId: f.routeId }), "test-tech");
@@ -239,7 +239,7 @@ describe.skipIf(!reachable)("bandwidth port ผูกเส้นทาง (inte
     await rolledBack(async (tx) => {
       const f = await withRoute(tx);
       ok(await setPortTx(tx, f.dev, 1, port({ routeId: f.routeId }), "test-tech"));
-      // คู่สัญญาไม่มีสัญญาก็ผูกเส้นทางได้
+      // บริษัทไม่มีสัญญาก็ผูกเส้นทางได้
       ok(await setPortTx(tx, f.dev, 2, port({ ownerType: "CUSTOMER", ownerName: null, ownerCustomerId: f.customer.id, routeId: f.routeId }), "test-tech"));
       expect(await tx.bandwidthPort.count({ where: { deviceId: f.dev, routeId: f.routeId, contractId: null } })).toBe(2);
     });
@@ -254,7 +254,7 @@ describe.skipIf(!reachable)("bandwidth port ผูกเส้นทาง (inte
     });
   });
 
-  it("ลบคู่สัญญา → port ของคู่สัญญานั้นถูกลบ (ตามเดิม)", async () => {
+  it("ลบบริษัท → port ของบริษัทนั้นถูกลบ (ตามเดิม)", async () => {
     await rolledBack(async (tx) => {
       const f = await withRoute(tx);
       ok(await setPortTx(tx, f.dev, 1, port({ ownerType: "CUSTOMER", ownerName: null, ownerCustomerId: f.customer.id, contractId: f.contract.id, routeId: f.routeId }), "test-tech"));

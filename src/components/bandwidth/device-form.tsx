@@ -19,7 +19,7 @@ const choice =
   "flex min-h-11 cursor-pointer items-center gap-2.5 rounded-control border border-input bg-surface px-3.5 text-sm has-checked:border-brand-purple has-checked:bg-brand-purple-soft has-checked:font-semibold has-checked:text-primary has-focus-visible:ring-2 has-focus-visible:ring-ring";
 
 /** ปุ่ม + แผงฟอร์มอุปกรณ์: ไม่มี deviceId = เพิ่มอุปกรณ์ใหม่ */
-export function DeviceFormButton({ deviceId, initial, options, defaultSiteId, siteChoices, defaultKind }: { deviceId?: string; initial?: DeviceFormValues; options: DeviceFormOptions; /** เพิ่มอุปกรณ์จากหน้าจุด — เลือกสถานที่ให้ล่วงหน้า */ defaultSiteId?: string; /** เพิ่มจากหน้าวงจร — เลือกสถานที่ได้เฉพาะปลายของวงจร (แทนรายการสถานที่ทั้งระบบ) */ siteChoices?: SiteChoice[]; /** ชนิดเริ่มต้นตอนเพิ่มใหม่ (วงจรของคู่สัญญา → Access Switch) */ defaultKind?: BandwidthDeviceKind }) {
+export function DeviceFormButton({ deviceId, initial, options, defaultSiteId, siteChoices, defaultKind }: { deviceId?: string; initial?: DeviceFormValues; options: DeviceFormOptions; /** เพิ่มอุปกรณ์จากหน้าจุด — เลือกสถานที่ให้ล่วงหน้า */ defaultSiteId?: string; /** เพิ่มจากหน้าวงจร — เลือกสถานที่ได้เฉพาะปลายของวงจร (แทนรายการสถานที่ทั้งระบบ) */ siteChoices?: SiteChoice[]; /** ชนิดเริ่มต้นตอนเพิ่มใหม่ (วงจรของบริษัท → Access Switch) */ defaultKind?: BandwidthDeviceKind }) {
   const [open, setOpen] = useState(false);
   const editing = !!deviceId;
   return (

@@ -5,7 +5,7 @@ export type QuickCustomerInput = { companyName: string; taxId: string; customerG
 export type QuickCustomerResult = { customer: { id: string; companyName: string; regionId: string | null } } | { errors: FieldErrors };
 
 /**
- * เพิ่มคู่สัญญาจากฟอร์มสัญญา — ช่องและกฎตรวจเหมือนหน้าเพิ่มคู่สัญญา (ผู้ประสานงานเพิ่มทีหลังได้ที่หน้าคู่สัญญา)
+ * เพิ่มบริษัทจากฟอร์มสัญญา — ช่องและกฎตรวจเหมือนหน้าเพิ่มบริษัท (ผู้ประสานงานเพิ่มทีหลังได้ที่หน้าบริษัท)
  * ต้องเรียกภายใน auditedTransaction
  */
 export async function quickCreateCustomerTx(tx: TX, input: QuickCustomerInput): Promise<QuickCustomerResult> {
@@ -20,7 +20,7 @@ export async function quickCreateCustomerTx(tx: TX, input: QuickCustomerInput): 
   const parsed = parseCustomer(src);
   if (!parsed.ok) return { errors: parsed.errors };
 
-  // เขต/จังหวัดที่เลือกต้องมีอยู่จริง (ข้อความเดียวกับหน้าคู่สัญญา)
+  // เขต/จังหวัดที่เลือกต้องมีอยู่จริง (ข้อความเดียวกับหน้าบริษัท)
   const errors: FieldErrors = {};
   if (parsed.data.regionId && !(await tx.region.findUnique({ where: { id: parsed.data.regionId }, select: { id: true } }))) errors.regionId = "เขตไม่ถูกต้อง";
   if (parsed.data.provinceId && !(await tx.province.findUnique({ where: { id: parsed.data.provinceId }, select: { id: true } }))) errors.provinceId = "จังหวัดไม่ถูกต้อง";

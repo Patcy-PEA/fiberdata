@@ -69,7 +69,7 @@ describe.skipIf(!reachable)("reservations save (DB)", () => {
     });
   });
 
-  it("(b) จอง core ที่ไม่ว่างซ้ำ → error และไม่เปลี่ยนอะไร; เส้นทางลบแล้ว/ไม่พบคู่สัญญา → error", async () => {
+  it("(b) จอง core ที่ไม่ว่างซ้ำ → error และไม่เปลี่ยนอะไร; เส้นทางลบแล้ว/ไม่พบบริษัท → error", async () => {
     await rolledBack(async (tx) => {
       const { segmentId, core, reserve } = await setup(tx);
       const id = await reserve([5]);
@@ -79,7 +79,7 @@ describe.skipIf(!reachable)("reservations save (DB)", () => {
       expect(await core(4)).toMatchObject({ status: "FREE", reservationId: null });
       expect(await tx.reservation.count()).toBe(before);
 
-      expect(await createCoreReservationTx(tx, segmentId, [4], { ...input, orgKind: "EXTERNAL", customerId: "no-such" }, "test-kbt")).toEqual({ errors: { customerId: "ไม่พบคู่สัญญานี้" } });
+      expect(await createCoreReservationTx(tx, segmentId, [4], { ...input, orgKind: "EXTERNAL", customerId: "no-such" }, "test-kbt")).toEqual({ errors: { customerId: "ไม่พบบริษัทนี้" } });
       const customer = await db.customer.findFirstOrThrow({ select: { id: true, companyName: true } });
       const ok = await createCoreReservationTx(tx, segmentId, [4], { ...input, orgKind: "EXTERNAL", customerId: customer.id }, "test-kbt");
       expect(ok).toMatchObject({ ok: true });
@@ -285,7 +285,7 @@ describe.skipIf(!reachable)("reservations save (DB)", () => {
     });
   });
 
-  /** สถานที่ + อุปกรณ์ 8 port + คู่สัญญา/สัญญาตัวอย่างที่ใช้เส้นทาง "สนญ." (จุดเดียว ผูกสถานที่นี้) ในทะเบียนเส้นทาง */
+  /** สถานที่ + อุปกรณ์ 8 port + บริษัท/สัญญาตัวอย่างที่ใช้เส้นทาง "สนญ." (จุดเดียว ผูกสถานที่นี้) ในทะเบียนเส้นทาง */
   async function portSetup(tx: TX) {
     const site = await tx.site.create({ data: { name: "สฟฟ.ทดสอบจอง port (ตัวอย่าง)", nameKey: `test-rsv-${Date.now()}` } });
     const customer = await tx.customer.create({ data: { companyName: "บริษัท ตัวอย่างจอง port จำกัด" } });
@@ -317,7 +317,7 @@ describe.skipIf(!reachable)("reservations save (DB)", () => {
       expect(await createPortReservationTx(tx, f.dev, [2, 3], input, "test-kbt")).toEqual({ errors: { ports: "port 3 ไม่ว่าง" } });
       expect(await createPortReservationTx(tx, f.dev, [9], input, "test-kbt")).toMatchObject({ errors: { ports: expect.any(String) } });
       expect(await createPortReservationTx(tx, "no-such", [1], input, "test-kbt")).toMatchObject({ message: expect.any(String) });
-      expect(await createPortReservationTx(tx, f.dev, [1], { ...input, orgKind: "EXTERNAL", customerId: "no-such" }, "test-kbt")).toEqual({ errors: { customerId: "ไม่พบคู่สัญญานี้" } });
+      expect(await createPortReservationTx(tx, f.dev, [1], { ...input, orgKind: "EXTERNAL", customerId: "no-such" }, "test-kbt")).toEqual({ errors: { customerId: "ไม่พบบริษัทนี้" } });
       expect(await tx.reservation.count()).toBe(before);
       expect(await tx.bandwidthPort.count({ where: { deviceId: f.dev } })).toBe(2);
 
@@ -442,7 +442,7 @@ describe.skipIf(!reachable)("reservations save (DB)", () => {
     });
   });
 
-  it("ลบคู่สัญญา: port ของคู่สัญญาถูกลบ → การจองที่เคยผูกแล้วยัง LINKED (สัญญาถูกลบ → contractId ว่างตาม FK)", async () => {
+  it("ลบบริษัท: port ของบริษัทถูกลบ → การจองที่เคยผูกแล้วยัง LINKED (สัญญาถูกลบ → contractId ว่างตาม FK)", async () => {
     await rolledBack(async (tx) => {
       const f = await portSetup(tx);
       const id = await f.reserve([3]);

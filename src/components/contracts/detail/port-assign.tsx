@@ -18,11 +18,14 @@ const focus = "outline-none focus-visible:ring-2 focus-visible:ring-ring";
 export function PendingPorts({
   routeId,
   href,
+  routeName,
   contract,
   left,
   devices,
 }: {
   routeId: string;
+  /** ชื่อเส้นทางส่งต่อไปแผงระบุ port */
+  routeName: string;
   href: string;
   contract: { id: string; contractNo: string; companyName: string };
   /** port ที่สัญญายังขาด (จำนวนวงจร − port ที่ระบุแล้ว) */
@@ -43,7 +46,7 @@ export function PendingPorts({
         {text}
         <ChevronRight className="size-3.5" aria-hidden="true" />
       </button>
-      {open && <PickPortSheet open onClose={() => setOpen(false)} routeId={routeId} contract={contract} left={left} devices={devices} />}
+      {open && <PickPortSheet open onClose={() => setOpen(false)} routeId={routeId} routeName={routeName} contract={contract} left={left} devices={devices} />}
     </>
   );
 }

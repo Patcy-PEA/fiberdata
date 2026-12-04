@@ -21,7 +21,7 @@ describe("withCreateItem", () => {
     expect(withCreateItem(cs, "", false)).toBe(cs);
   });
   it("ข้อความบนรายการ", () => {
-    expect(createLabel("")).toBe("+ เพิ่มคู่สัญญาใหม่");
-    expect(createLabel("ก")).toBe('+ เพิ่มคู่สัญญาใหม่: "ก"');
+    expect(createLabel("")).toBe("+ เพิ่มบริษัทใหม่");
+    expect(createLabel("ก")).toBe('+ เพิ่มบริษัทใหม่: "ก"');
   });
 });

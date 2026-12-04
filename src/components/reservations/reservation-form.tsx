@@ -95,7 +95,7 @@ export function ReservationForm({
           )}
         </fieldset>
         {orgKind === "EXTERNAL" && (
-          <Field id="customerId" label="คู่สัญญา (พิมพ์ค้นหา)" error={e.customerId}>
+          <Field id="customerId" label="บริษัท (พิมพ์ค้นหา)" error={e.customerId}>
             <input type="hidden" name="customerId" value={customerId} />
             <CustomerCombobox
               id="customerId"
@@ -107,12 +107,12 @@ export function ReservationForm({
                 setOrgName(typed);
               }}
               invalid={!!e.customerId}
-              createText={(t) => (t ? `ใช้ชื่อ “${t}” (ไม่ใช่คู่สัญญาเดิม)` : "ไม่ใช่คู่สัญญาเดิม — พิมพ์ชื่อเอง")}
+              createText={(t) => (t ? `ใช้ชื่อ “${t}” (ไม่ใช่บริษัทเดิม)` : "ไม่ใช่บริษัทเดิม — พิมพ์ชื่อเอง")}
             />
           </Field>
         )}
         <Field id="orgName" label="ชื่อหน่วยงาน" required error={e.orgName}>
-          {/* ช่องที่ disabled ไม่ถูกส่งไปกับฟอร์ม — ส่งชื่อคู่สัญญาผ่าน hidden input (server ใช้ชื่อจากคู่สัญญาอยู่แล้ว) */}
+          {/* ช่องที่ disabled ไม่ถูกส่งไปกับฟอร์ม — ส่งชื่อบริษัทผ่าน hidden input (server ใช้ชื่อจากบริษัทอยู่แล้ว) */}
           {customer && <input type="hidden" name="orgName" value={customer.companyName} />}
           <input
             {...fieldProps("orgName", e.orgName)}

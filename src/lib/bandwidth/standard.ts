@@ -16,7 +16,7 @@ export const SERVICE_TYPE_LABEL: Record<BandwidthServiceType, string> = {
 };
 export const SERVICE_TYPES = Object.keys(SERVICE_TYPE_LABEL) as BandwidthServiceType[];
 
-export const PORT_OWNER_LABEL: Record<AssetOwnerType, string> = { CUSTOMER: "คู่สัญญา", PEA: "ระบบงาน กฟภ.", OTHER: "อื่น ๆ" };
+export const PORT_OWNER_LABEL: Record<AssetOwnerType, string> = { CUSTOMER: "บริษัท", PEA: "ระบบงาน กฟภ.", OTHER: "อื่น ๆ" };
 
 /** สรุปชนิดอุปกรณ์ เช่น "Router 1 · Access Switch 2" */
 export function deviceSummary(devices: { kind: BandwidthDeviceKind }[]) {

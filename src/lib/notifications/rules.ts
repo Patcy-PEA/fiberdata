@@ -129,7 +129,7 @@ export function notificationsForChange(e: ChangeEvent, actor: AuditActor, now: D
           return actor.role === "KBT" ? toKbk(text, false) : [{ recipientUnit: "KBT", type: "RESERVATION_CREATED", sendEmail: false, payload: payload(`${text} — รอผูกสัญญา`, true) }];
         }
         if (actor.role === "KBT") return toKbk(`กบท. ขอจอง ${what} — รอยืนยัน`, true);
-        // เทคนิคจอง: กบท. รับทราบเฉพาะการจองของบริษัท/คู่สัญญา (ภายใน กฟภ. ไม่เกี่ยวกับบริษัท); กบข. ต้องยืนยัน (ถ้า กดส. เป็นผู้จอง)
+        // เทคนิคจอง: กบท. รับทราบเฉพาะการจองของบริษัท/บริษัท (ภายใน กฟภ. ไม่เกี่ยวกับบริษัท); กบข. ต้องยืนยัน (ถ้า กดส. เป็นผู้จอง)
         const out = toKbk(`${unitName(actor)} จอง ${what} — รอยืนยัน`, true);
         if (row.orgKind !== "INTERNAL") out.push({ recipientUnit: "KBT", type: "RESERVATION_CREATED", sendEmail: false, payload: payload(`${unitName(actor)} จอง ${what}`, false) });
         return out;

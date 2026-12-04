@@ -39,8 +39,6 @@ export async function getDevice(id: string) {
       id: true,
       name: true,
       kind: true,
-      standard: true,
-      atOffice: true,
       portCount: true,
       note: true,
       createdBy: true,

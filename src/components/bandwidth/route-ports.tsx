@@ -13,10 +13,12 @@ import type { BandwidthServiceType } from "@/generated/prisma/enums";
 import type { AssignDevice, RouteContract, RouteEnd, RoutePort } from "@/lib/bandwidth/load-routes";
 import { ReservationForm } from "@/components/reservations/reservation-form";
 import { heldByReservation, PORT_REASON_HINT, PORT_STATE_LABEL, portState, SETTABLE_PORT_STATES, type PortState, type SettablePortState } from "@/lib/bandwidth/port-state";
-import { DEFAULT_PORTS, DEVICE_KIND_LABEL, NEW_DEVICE_PREFIX, SERVICE_TYPE_LABEL, SERVICE_TYPES } from "@/lib/bandwidth/standard";
+import { pickableDevices } from "@/lib/bandwidth/route-devices";
+import { DEVICE_KIND_LABEL, NEW_DEVICE_PREFIX, SERVICE_TYPE_LABEL, SERVICE_TYPES } from "@/lib/bandwidth/standard";
 import { formatDateTimeBE } from "@/lib/format";
 import type { ReservedPort } from "@/lib/reservations/load";
 import { cn } from "@/lib/utils";
+import { PickPortSheet } from "./pick-port-sheet";
 import { PORT_CELL, PORT_DOT } from "./port-tone";
 
 const card = "rounded-card border border-border bg-card shadow-card";
@@ -62,52 +64,12 @@ export function RoutePorts({
   canEdit: boolean;
 }) {
   const linked = ends.some((e) => e.siteId);
-  const real = (
-    linked
-      ? [
-          ...ends.flatMap((e) => (e.siteId ? all.filter((d) => d.siteId === e.siteId).map((d) => ({ ...d, role: e.role as string })) : [])),
-          // อุปกรณ์ที่ไม่ได้อยู่ที่ปลายเส้นทางแต่มี port ของเส้นทางนี้อยู่ (เช่น ผูกมือภายหลัง) ต้องเลือกดูได้
-          ...all.filter((d) => ports.some((p) => p.deviceId === d.id)).map((d) => ({ ...d, role: "" })),
-        ]
-      : all.map((d) => ({ ...d, role: "" }))
-  ).filter((d, i, a) => a.findIndex((x) => x.id === d.id) === i);
-  // ยังไม่มีอุปกรณ์แต่เส้นทางมีสัญญาใช้ (ลูกค้าต่อที่ OT Switch) → แสดง Access Switch 48 port เริ่มต้นให้กำหนดได้เลย; ระบบสร้างอุปกรณ์จริงตอนบันทึก port แรก
-  const defaultEnd = canEdit && contracts.length > 0 && real.length === 0 ? ends.find((e) => e.siteId) : undefined;
-  const devices = defaultEnd
-    ? [{ id: `${NEW_DEVICE_PREFIX}${defaultEnd.siteId}`, name: "OT Switch", kind: "ACCESS_SWITCH" as const, siteId: defaultEnd.siteId!, siteName: defaultEnd.name, portCount: DEFAULT_PORTS.ACCESS_SWITCH, ports: [] as DevicePort[], role: defaultEnd.role as string }]
-    : real;
+  const devices = pickableDevices({ ends, routePortDeviceIds: ports.map((p) => p.deviceId), all, hasContracts: contracts.length > 0, canEdit });
   const first = devices.find((d) => d.id === ports[0]?.deviceId) ?? devices.find((d) => d.kind === "ACCESS_SWITCH") ?? devices[0];
   const [deviceId, setDeviceId] = useState(first?.id ?? "");
   const [openNo, setOpenNo] = useState<number | null>(null);
   // กด "ระบุ port" ของสัญญา → แผงเลือก port ว่างจากตาราง (เลือกได้หลาย port ตามจำนวนวงจรที่ยังขาด) → บันทึก (ผู้ใช้งานมาจากสัญญา จึงไม่ต้องกรอกอะไรอีก)
   const [pickFor, setPickFor] = useState<string | null>(null);
-  const [picked, setPicked] = useState<number[]>([]);
-  const [pickErr, setPickErr] = useState("");
-  const [saving, startSaving] = useTransition();
-  const closePick = () => {
-    setPickFor(null);
-    setPicked([]);
-    setPickErr("");
-  };
-  // บันทึกทีละ port (แต่ละ port เป็น transaction + audit log ของตัวเอง); พลาดตัวไหนหยุดและแสดงข้อผิดพลาด ตัวที่บันทึกแล้วคงอยู่ (เอาออกจากรายการที่เลือก)
-  const assignAll = (contractId: string, deviceId: string, nos: number[]) =>
-    startSaving(async () => {
-      const done: number[] = [];
-      for (const portNo of nos) {
-        const fd = new FormData();
-        fd.set("deviceId", deviceId);
-        fd.set("portNo", String(portNo));
-        fd.set("contractId", contractId);
-        const r = await saveRoutePort(routeId, true, {}, fd);
-        if (!r.ok) {
-          setPicked((cur) => cur.filter((n) => !done.includes(n)));
-          setPickErr(`port ${portNo}: ${r.message ?? Object.values(r.errors ?? {})[0] ?? "บันทึกไม่สำเร็จ"}${done.length ? ` (บันทึกแล้ว ${done.length} port)` : ""}`);
-          return;
-        }
-        done.push(portNo);
-      }
-      closePick();
-    });
   // อุปกรณ์ที่เลือกหายไปหลังบันทึก (อุปกรณ์เริ่มต้นกลายเป็นของจริง) → กลับไปตัวแรก
   const device = devices.find((d) => d.id === deviceId) ?? first;
   const isNewDevice = !!device?.id.startsWith(NEW_DEVICE_PREFIX);
@@ -139,8 +101,6 @@ export function RoutePorts({
   const waiting = contracts.filter((k) => given(k) < need(k));
   const waitingPorts = waiting.reduce((s, k) => s + need(k) - given(k), 0);
   const picking = contracts.find((k) => k.id === pickFor);
-  /** จำนวน port ที่สัญญานี้ยังขาด = เลือกได้ไม่เกินนี้ (1 วงจร = 1 port) */
-  const left = picking ? Math.max(1, need(picking) - given(picking)) : 0;
   const free = count("FREE");
   const open = openNo ? byNo.get(openNo) : undefined;
 
@@ -237,11 +197,7 @@ export function RoutePorts({
                 {canEdit && device && free > 0 && (
                   <button
                     type="button"
-                    onClick={() => {
-                      setPicked([]);
-                      setPickErr("");
-                      setPickFor(k.id);
-                    }}
+                    onClick={() => setPickFor(k.id)}
                     className={cn(buttonVariants({ variant: "outline" }), "shrink-0")}>
                     ระบุ port
                   </button>
@@ -278,55 +234,18 @@ export function RoutePorts({
         </div>
       )}
 
-      <SidePanel open={!!picking && !!device} onClose={closePick} eyebrow={picking ? `${picking.companyName} · ${picking.contractNo}` : undefined} title="ระบุ port">
-        {picking && device && (
-          <div className="flex min-h-0 flex-1 flex-col">
-            <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-6 py-5">
-              <p className="text-sm text-ink-muted">
-                เลือก port ว่างบน {device.siteName} · {device.name} ที่สัญญานี้ใช้ — เลือกได้หลาย port (สัญญานี้ยังขาด {left} port: 1 วงจร = 1 port) แล้วกดบันทึก · แก้ service type/หมายเหตุภายหลังได้ที่ช่อง port · เปลี่ยนอุปกรณ์ได้ที่ช่องเลือกอุปกรณ์ด้านนอก
-              </p>
-              <p className="text-sm font-medium tabular-nums">
-                เลือกแล้ว {picked.length} จาก {left} port{picked.length ? ` (${[...picked].sort((a, b) => a - b).join(", ")})` : ""}
-              </p>
-              {pickErr && (
-                <p role="alert" className="text-sm text-danger">
-                  {pickErr}
-                </p>
-              )}
-              <ul className="grid grid-cols-[repeat(auto-fill,minmax(48px,1fr))] gap-2" aria-label="เลือก port">
-                {cells.map((n) => {
-                  const taken = byNo.has(n);
-                  const on = picked.includes(n);
-                  return (
-                    <li key={n}>
-                      <button
-                        type="button"
-                        disabled={taken || saving || (!on && picked.length >= left)}
-                        aria-pressed={on}
-                        onClick={() => setPicked((cur) => (cur.includes(n) ? cur.filter((x) => x !== n) : [...cur, n]))}
-                        aria-label={taken ? `port ${n} — ไม่ว่าง` : `port ${n} — ${on ? "เลือกอยู่" : "ว่าง"}`}
-                        className={cn(
-                          "flex h-12 w-full items-center justify-center rounded-control border text-base font-semibold tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                          on ? "border-primary bg-primary text-white ring-2 ring-primary/30" : PORT_CELL[stateOf(n)],
-                          (taken || (!on && picked.length >= left)) && "opacity-50",
-                        )}
-                      >
-                        {n}
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-            <div className={cn(panelFooter, "mt-auto")}>
-              <SheetClose className={buttonVariants({ variant: "outline", size: "lg" })}>ยกเลิก</SheetClose>
-              <button type="button" disabled={saving || picked.length === 0} onClick={() => assignAll(picking.id, device.id, [...picked].sort((a, b) => a - b))} className={buttonVariants({ size: "lg" })}>
-                {saving ? "กำลังบันทึก…" : picked.length ? `บันทึก ${picked.length} port` : "บันทึก"}
-              </button>
-            </div>
-          </div>
-        )}
-      </SidePanel>
+      {picking && device && (
+        <PickPortSheet
+          key={picking.id}
+          open
+          onClose={() => setPickFor(null)}
+          routeId={routeId}
+          contract={picking}
+          left={Math.max(1, need(picking) - given(picking))}
+          devices={devices}
+          initialDeviceId={device.id}
+        />
+      )}
 
       <SidePanel open={openNo !== null && !!device} onClose={() => setOpenNo(null)} eyebrow="รายละเอียด port" title={openNo ? `port ${openNo}` : "port"}>
         {/* key = เลข port เท่านั้น: อุปกรณ์เริ่มต้น (new:…) กลายเป็นของจริงตอนบันทึกครั้งแรก ถ้า key ตามอุปกรณ์แผงจะถูกสร้างใหม่ก่อนปิด */}

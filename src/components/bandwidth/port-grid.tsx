@@ -1,6 +1,5 @@
 "use client";
 
-import { Zap } from "lucide-react";
 import Link from "next/link";
 import { useActionState, useEffect, useState } from "react";
 import { clearPort, movePort, setPort, type FormState } from "@/app/(app)/bandwidth/actions";
@@ -15,20 +14,20 @@ import { SheetClose } from "@/components/ui/sheet";
 import type { AssetOwnerType, BandwidthDeviceKind, BandwidthServiceType } from "@/generated/prisma/enums";
 import type { PortCounts, PortOptions, PortRow } from "@/lib/bandwidth/load";
 import { PORT_STATE_LABEL, portState } from "@/lib/bandwidth/port-state";
-import { PORT_OWNER_LABEL, portHint, SERVICE_TYPE_LABEL, SERVICE_TYPES, type PortHint } from "@/lib/bandwidth/standard";
+import { PORT_OWNER_LABEL, SERVICE_TYPE_LABEL, SERVICE_TYPES } from "@/lib/bandwidth/standard";
 import { formatDateTimeBE } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { PORT_CELL, PORT_DOT } from "./port-tone";
 
-type Device = { id: string; kind: BandwidthDeviceKind; standard: boolean; atOffice: boolean; portCount: number };
-type Cell = { no: number; port: PortRow | null; hint: PortHint | null };
+type Device = { id: string; kind: BandwidthDeviceKind; portCount: number };
+type Cell = { no: number; port: PortRow | null };
 type Customers = { id: string; companyName: string }[];
 
 const OWNERS: AssetOwnerType[] = ["CUSTOMER", "PEA", "OTHER"];
 const choice =
   "flex min-h-11 cursor-pointer items-center gap-2 rounded-control border border-input bg-surface px-3 text-sm has-checked:border-brand-purple has-checked:bg-brand-purple-soft has-checked:font-semibold has-checked:text-primary has-focus-visible:ring-2 has-focus-visible:ring-ring";
 
-const portName = (c: Cell) => `port ${c.no}${c.hint?.alt ? ` (${c.hint.alt})` : ""}`;
+const portName = (c: Cell) => `port ${c.no}`;
 const ownerText = (p: PortRow) =>
   p.status !== "IN_USE" ? PORT_STATE_LABEL[portState(p)] : p.ownerType === "CUSTOMER" ? (p.ownerCustomer?.companyName ?? "คู่สัญญา") : (p.ownerName ?? PORT_OWNER_LABEL[p.ownerType ?? "OTHER"]);
 const routeText = (o: string, d: string | null) => (d ? `${o} → ${d}` : `${o} (จุดเดียว)`);
@@ -48,13 +47,13 @@ const cellLabel = (c: Cell) => {
   const p = c.port;
   // ชำรุด/จอง (ตั้งจากแผง port) ไม่มีผู้ใช้ — แสดงสถานะ + เหตุผล
   if (p && p.status !== "IN_USE") return `${portName(c)} — ${ownerText(p)}${p.note ? `: ${p.note}` : ""}`;
-  return `${portName(c)} — ${p ? `${PORT_OWNER_LABEL[p.ownerType ?? "OTHER"]}: ${ownerText(p)}${p.contract ? ` (${p.contract.contractNo})` : ""}` : `ว่าง${c.hint ? ` · แนะนำ ${c.hint.label}` : ""}`}`;
+  return `${portName(c)} — ${p ? `${PORT_OWNER_LABEL[p.ownerType ?? "OTHER"]}: ${ownerText(p)}${p.contract ? ` (${p.contract.contractNo})` : ""}` : "ว่าง"}`;
 };
 
 const focusRing = "outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2";
 
 /**
- * port ทุกช่องของอุปกรณ์ ลงสีตามผู้ใช้งาน — กดเพื่อดู/กำหนดว่าใครใช้ (port ว่างแสดงชื่อแนะนำตามมาตรฐาน กฟภ. เป็นตัวอักษรจาง)
+ * port ทุกช่องของอุปกรณ์ ลงสีตามผู้ใช้งาน — กดเพื่อดู/กำหนดว่าใครใช้
  * canReserve (กบท./กบข./กดส.): โหมด "เลือกจองหลาย port" เลือก port ว่างหลายช่องแล้วจองครั้งเดียว (spec §5)
  */
 export function PortGrid({
@@ -74,7 +73,7 @@ export function PortGrid({
 }) {
   const [openNo, setOpenNo] = useState<number | null>(null);
   const byNo = new Map(ports.map((p) => [p.portNo, p]));
-  const cells: Cell[] = Array.from({ length: device.portCount }, (_, i) => ({ no: i + 1, port: byNo.get(i + 1) ?? null, hint: portHint(device, i + 1) }));
+  const cells: Cell[] = Array.from({ length: device.portCount }, (_, i) => ({ no: i + 1, port: byNo.get(i + 1) ?? null }));
   const selected = cells.find((c) => c.no === openNo) ?? null;
   const [picking, setPicking] = useState(false);
   const [rawPicks, setPicks] = useState<number[]>([]);
@@ -140,8 +139,6 @@ export function PortGrid({
               >
                 <span className="flex items-center gap-1.5 font-semibold tabular-nums">
                   P{c.no}
-                  {c.hint?.alt && <span className={cn("font-normal", dark ? "text-white/75" : "text-ink-muted")}>({c.hint.alt})</span>}
-                  {c.hint?.surge && <Zap className="ml-auto size-3.5 shrink-0" aria-hidden="true" />}
                 </span>
                 {c.port ? (
                   <>
@@ -153,7 +150,7 @@ export function PortGrid({
                     )}
                   </>
                 ) : (
-                  <span className="line-clamp-2 text-xs break-words text-ink-subtle">{c.hint ? c.hint.label : "ว่าง"}</span>
+                  <span className="line-clamp-2 text-xs break-words text-ink-subtle">ว่าง</span>
                 )}
               </button>
             </li>
@@ -185,14 +182,9 @@ export function PortGrid({
             {label} <span className="font-semibold text-ink tabular-nums">{n}</span>
           </li>
         ))}
-        {device.standard && (
-          <li className="flex items-center gap-1.5">
-            <Zap className="size-3.5" aria-hidden="true" /> with Surge Protection · ตัวอักษรจาง = ชื่อการใช้งานแนะนำตามมาตรฐาน กฟภ.
-          </li>
-        )}
       </ul>
 
-      <SidePanel open={selected !== null} onClose={() => setOpenNo(null)} eyebrow={selected?.hint ? `แนะนำ: ${selected.hint.label}` : "การใช้งาน port"} title={selected ? portName(selected) : "port"}>
+      <SidePanel open={selected !== null} onClose={() => setOpenNo(null)} eyebrow="การใช้งาน port" title={selected ? portName(selected) : "port"}>
         {selected && (
           // key รวมสถานะการจอง — ปล่อย/ผูกแล้วแผงเริ่มใหม่ตามสถานะใหม่
           <PortPanel
@@ -367,7 +359,7 @@ function PortPanel({
   if (!options) {
     return (
       <>
-        <div className={panelBody}>{p ? <PortInfo p={p} /> : <p className="text-ink-muted">port นี้ว่าง{cell.hint ? ` — ชื่อการใช้งานแนะนำ: ${cell.hint.label}` : ""}</p>}</div>
+        <div className={panelBody}>{p ? <PortInfo p={p} /> : <p className="text-ink-muted">port นี้ว่าง</p>}</div>
         <div className={panelFooter}>
           <SheetClose className={buttonVariants({ variant: "outline", size: "lg" })}>ปิด</SheetClose>
         </div>
@@ -467,7 +459,7 @@ function PortForm({ device, cell, options, onDone }: { device: Device; cell: Cel
   }, [state, onDone]);
 
   const contracts = options.contracts.filter((k) => k.customerId === customerId);
-  const nameHint = owner === "PEA" ? (cell.hint?.label ?? "เช่น CSCS/SCPS, Teleprotection, AMI") : "ชื่อหน่วยงาน/บริษัทที่ใช้ port นี้";
+  const nameHint = owner === "PEA" ? "เช่น CSCS/SCPS, Teleprotection, AMI" : "ชื่อหน่วยงาน/บริษัทที่ใช้ port นี้";
 
   return (
     <form onSubmit={keepValues(formAction)} noValidate className="flex flex-1 flex-col">

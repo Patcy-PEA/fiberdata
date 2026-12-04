@@ -1,14 +1,18 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { ContractPort } from "@/lib/bandwidth/load";
+import type { PickDevice } from "@/lib/bandwidth/route-devices";
 import { D, formatBaht, sum } from "@/lib/billing";
 import type { CoreAssignTarget } from "@/lib/contracts/load-cores";
 import type { LineItemRow } from "@/lib/contracts/load-detail";
 import type { ServiceType } from "@/generated/prisma/enums";
 import type { ServiceGroup, ServiceGroupKind } from "@/lib/contracts/view";
 import { cn } from "@/lib/utils";
-import { card, pendingPill, pill } from "./bits";
+import { card, pill } from "./bits";
 import { CoreNumbers } from "./core-assign";
+import { PendingPorts } from "./port-assign";
+
+type PortContract = { id: string; contractNo: string; companyName: string };
 
 /** วงกลมเลขข้อ — สีตามประเภทบริการ (ตรงกับจุดสีในรายการ/ตัวกรอง); สีอ่อน (ทอง, ทราย) ใช้ตัวอักษร primary */
 const CIRCLE: Record<ServiceType, string> = {
@@ -103,7 +107,7 @@ function BandwidthPorts({ ports }: { ports: ContractPort[] }) {
   );
 }
 
-function ServiceCard({ g, assign, bwPorts }: { g: ServiceGroup; assign?: Record<string, CoreAssignTarget>; bwPorts?: Record<string, ContractPort[]> }) {
+function ServiceCard({ g, assign, bwPorts, bwTargets, contract }: { g: ServiceGroup; assign?: Record<string, CoreAssignTarget>; bwPorts?: Record<string, ContractPort[]>; bwTargets?: Record<string, PickDevice[]>; contract: PortContract }) {
   const spec = COLS[g.kind];
   const span = spec.cols.length + 1;
   return (
@@ -149,17 +153,23 @@ function ServiceCard({ g, assign, bwPorts }: { g: ServiceGroup; assign?: Record<
                   {g.kind === "ROUTE" && (r.line.cores.numbered.length > 0 || r.line.cores.pending > 0) && (
                     <CoreNumbers numbered={r.line.cores.numbered} pending={r.line.cores.pending} href={r.href} target={assign?.[r.line.id]} />
                   )}
-                  {g.kind === "BANDWIDTH" &&
-                    r.line.bandwidthRouteId &&
-                    (bwPorts?.[r.line.bandwidthRouteId]?.length ? (
-                      <BandwidthPorts ports={bwPorts[r.line.bandwidthRouteId]} />
-                    ) : (
-                      <p className="mt-1">
-                        <Link href={r.href} title="ระบุ port ที่หน้าเส้นทาง" className={cn(pendingPill, "outline-none hover:bg-brand-gold/30 focus-visible:ring-2 focus-visible:ring-ring")}>
-                          รอระบุ port
-                        </Link>
-                      </p>
-                    ))}
+                  {g.kind === "BANDWIDTH" && r.line.bandwidthRouteId && (
+                    <>
+                      {!!bwPorts?.[r.line.bandwidthRouteId]?.length && <BandwidthPorts ports={bwPorts[r.line.bandwidthRouteId]} />}
+                      {/* 1 วงจร = 1 port: ระบุไม่ครบจำนวนวงจรยังขึ้น "รอระบุ port" */}
+                      {(bwPorts?.[r.line.bandwidthRouteId]?.length ?? 0) < (r.line.circuitCount ?? 1) && (
+                        <p className="mt-1">
+                          <PendingPorts
+                            routeId={r.line.bandwidthRouteId}
+                            href={r.href}
+                            contract={contract}
+                            left={(r.line.circuitCount ?? 1) - (bwPorts?.[r.line.bandwidthRouteId]?.length ?? 0)}
+                            devices={bwTargets?.[r.line.bandwidthRouteId]}
+                          />
+                        </p>
+                      )}
+                    </>
+                  )}
                   {r.line.sharedWith.length > 0 && <p className="mt-1 text-xs break-words text-ink-muted">ใช้ร่วมกับ: {r.line.sharedWith.map((x) => x.companyName).join(", ")}</p>}
                   {!g.rateLabel && r.line.rate && <p className="mt-1 text-xs text-ink-muted tabular-nums">อัตรา {formatBaht(r.line.rate)} บาท</p>}
                 </td>
@@ -209,6 +219,8 @@ export function ServiceTables({
   title,
   assign,
   bwPorts,
+  bwTargets,
+  contract,
 }: {
   groups: ServiceGroup[];
   total: string;
@@ -217,12 +229,15 @@ export function ServiceTables({
   assign?: Record<string, CoreAssignTarget>;
   /** bandwidthRouteId → port ของสัญญานี้ที่ผูกเส้นทางนั้น */
   bwPorts?: Record<string, ContractPort[]>;
+  /** bandwidthRouteId → อุปกรณ์ที่เลือกวาง port ได้ (กบท./กบข./กดส. เท่านั้น — ไม่มี = ลิงก์ไปหน้าเส้นทาง) */
+  bwTargets?: Record<string, PickDevice[]>;
+  contract: PortContract;
 }) {
   const diff = D(total).minus(sum(groups.map((g) => g.subtotal)));
   return (
     <div className="flex min-w-0 flex-col gap-3">
       {groups.map((g) => (
-        <ServiceCard key={g.serviceType} g={g} assign={assign} bwPorts={bwPorts} />
+        <ServiceCard key={g.serviceType} g={g} assign={assign} bwPorts={bwPorts} bwTargets={bwTargets} contract={contract} />
       ))}
       {!diff.isZero() && <p className="px-1 text-sm text-ink-muted tabular-nums">ส่วนต่างตามสัญญา {formatBaht(diff)} บาท</p>}
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-card bg-primary px-5 py-3.5 text-white">

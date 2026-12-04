@@ -127,10 +127,6 @@ function DeviceInfo({ d }: { d: DeviceDetail }) {
           <dd>{DEVICE_KIND_LABEL[d.kind]}</dd>
         </div>
         <div className={row}>
-          <dt className="mb-1 text-sm text-ink-muted">ชื่อการใช้งานแนะนำ</dt>
-          <dd>{d.standard ? (d.kind === "ROUTER" ? `มาตรฐาน กฟภ. · ${d.atOffice ? "สำนักงานการไฟฟ้า" : "สถานีไฟฟ้า"}` : "มาตรฐาน กฟภ.") : <span className="text-ink-subtle">ไม่ใช้</span>}</dd>
-        </div>
-        <div className={row}>
           <dt className="mb-1 text-sm text-ink-muted">การไฟฟ้าเขต</dt>
           <dd>
             {d.site.region ? (
@@ -195,7 +191,7 @@ async function DeviceContent({ params }: { params: PageProps<"/bandwidth/devices
       <DeviceFormButton
         deviceId={d.id}
         options={formOptions}
-        initial={{ siteId: d.site.id, kind: d.kind, name: d.name, standard: d.standard, atOffice: d.atOffice, portCount: d.portCount, note: d.note }}
+        initial={{ siteId: d.site.id, kind: d.kind, name: d.name, portCount: d.portCount, note: d.note }}
       />
     </>
   );

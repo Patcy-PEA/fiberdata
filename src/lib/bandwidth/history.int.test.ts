@@ -38,7 +38,7 @@ describe.skipIf(!reachable)("removedPortIdsOfRoute (integration)", () => {
       const site = await tx.site.create({ data: { name: "สฟฟ.ทดสอบประวัติ (ตัวอย่าง)", nameKey: `test-bw-hist-${Date.now()}` } });
       const a = ok(await createRouteTx(tx, routeInput("ทดสอบประวัติ ก (ตัวอย่าง)"), "t")).id;
       const b = ok(await createRouteTx(tx, routeInput("ทดสอบประวัติ ข (ตัวอย่าง)"), "t")).id;
-      const dev = ok(await createDeviceTx(tx, { siteId: site.id, kind: "ROUTER", name: "Router ทดสอบ", standard: true, atOffice: false, portCount: 8, note: null }, "t")).id;
+      const dev = ok(await createDeviceTx(tx, { siteId: site.id, kind: "ROUTER", name: "Router ทดสอบ", portCount: 8, note: null }, "t")).id;
       ok(await setPortTx(tx, dev, 1, port(a), "t")); // ของ a ถูกล้าง
       ok(await setPortTx(tx, dev, 2, port(a), "t")); // ของ a ยังอยู่
       ok(await setPortTx(tx, dev, 3, port(b), "t")); // ของ b ถูกล้าง

@@ -15,6 +15,8 @@
   --fd-accent: #7e5fd6; /* ม่วง — focus ring, hover */
   --fd-accent-tint: #f2edfb;
   --fd-accent-tint-soft: #f7f4fc;
+  --fd-pink: #b83a7a; /* ชมพู — หัว modal สร้างสัญญาใหม่ (ตัวอักษรขาวบนสีนี้ ≥ 5.5:1) */
+  --fd-pink-soft: #fcf1f6;
   --fd-bg: #fbf7ef; /* ขาวครีม */
   --fd-surface: #ffffff;
   --fd-text: #1f2430;
@@ -97,6 +99,8 @@
   --color-brand-purple: var(--fd-accent);
   --color-brand-purple-tint: var(--fd-accent-tint);
   --color-brand-purple-soft: var(--fd-accent-tint-soft);
+  --color-brand-pink: var(--fd-pink);
+  --color-brand-pink-soft: var(--fd-pink-soft);
   --color-cream: var(--fd-bg);
   --color-surface: var(--fd-surface);
   --color-ink: var(--fd-text);

@@ -136,7 +136,9 @@ function rateLabelOf(kind: ServiceGroupKind, lines: LineItemRow[]): string | nul
 
 export function groupServices(phase: PhaseRow, previous: PhaseRow | null, contractId: string): { groups: ServiceGroup[]; total: string } {
   const newIds = previous ? new Set(unmatched(phase.lineItems, previous.lineItems).map((l) => l.id)) : null;
-  const types = [...new Set(phase.lineItems.map((l) => l.serviceType))].sort((a, b) => SERVICE_ORDER[a] - SERVICE_ORDER[b]);
+  // หมวดที่มีรายการล่าสุด (lineNo มากสุด) อยู่บนสุด; เสมอกันตามลำดับหมวดมาตรฐาน
+  const latest = (t: ServiceType) => Math.max(...phase.lineItems.filter((l) => l.serviceType === t).map((l) => l.lineNo));
+  const types = [...new Set(phase.lineItems.map((l) => l.serviceType))].sort((a, b) => latest(b) - latest(a) || SERVICE_ORDER[a] - SERVICE_ORDER[b]);
   const all = sum(phase.lineItems.map((l) => l.monthlyAmount));
   const gap = D(phase.monthlyTotal).minus(all);
   const groups = types.map((serviceType, i): ServiceGroup => {
@@ -149,7 +151,8 @@ export function groupServices(phase: PhaseRow, previous: PhaseRow | null, contra
       kind,
       label: SERVICE_TYPE_LABEL[serviceType],
       rateLabel: rateLabelOf(kind, lines),
-      rows: lines.map((line) => ({ line, isNew: newIds ? newIds.has(line.id) : false, href: serviceHref(line, contractId) })),
+      // รายการล่าสุด (lineNo มากสุด) อยู่บนสุด
+      rows: [...lines].sort((a, b) => b.lineNo - a.lineNo).map((line) => ({ line, isNew: newIds ? newIds.has(line.id) : false, href: serviceHref(line, contractId) })),
       maintenance,
       subtotal: sum([...lines.map((l) => l.monthlyAmount), maintenance ?? 0]).toFixed(2),
     };

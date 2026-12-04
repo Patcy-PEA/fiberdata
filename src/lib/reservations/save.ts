@@ -23,7 +23,7 @@ export class ReservationConflict extends Error {}
 const CLAIMABLE = { status: { in: RESERVABLE_CORE_STATUSES }, serviceLineItemId: null, reservationId: null };
 
 /** คืน core เป็นว่าง (ใช้ทุกที่ที่ปล่อยการจอง) */
-export const FREED_CORE = { status: "FREE", serviceLineItemId: null, statusReason: null, usedBy: null, reservationId: null } as const;
+export const FREED_CORE = { status: "FREE", serviceLineItemId: null, statusReason: null, usedBy: null, usedSince: null, reservationId: null } as const;
 
 /** ชื่อหน่วยงานที่จะบันทึก — เลือกบริษัท → ใช้ชื่อบริษัทของบริษัท */
 async function resolveOrgName(tx: TX, i: ReservationInput): Promise<{ orgName: string } | { errors: FieldErrors }> {

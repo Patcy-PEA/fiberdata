@@ -141,7 +141,7 @@ export async function releaseInternalCore(segmentId: string, coreNumber: number,
   const note = String(fd.get("note") ?? "").replace(/\r\n/g, "\n").trim();
   if (!note) return { errors: { note: "ระบุเหตุผลที่ยกเลิกการใช้งาน" } };
   if (note.length > 500) return { errors: { note: "เหตุผลยาวเกิน 500 ตัวอักษร" } };
-  const result = await auditedTransaction({ ...actor, reason: `ยกเลิกการใช้งาน: ${note}` }, (tx) => setCoreStatusTx(tx, segmentId, coreNumber, { status: "FREE", statusReason: null, usedBy: null })).catch(
+  const result = await auditedTransaction({ ...actor, reason: `ยกเลิกการใช้งาน: ${note}` }, (tx) => setCoreStatusTx(tx, segmentId, coreNumber, { status: "FREE", statusReason: null, usedBy: null, usedSince: null })).catch(
     logged("releaseInternalCore"),
   );
   if (result && "ok" in result) refresh();

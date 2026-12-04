@@ -461,6 +461,8 @@ model CoreAssignment {
   statusReason      String?
   /// ผู้ใช้ core เมื่อสถานะ กฟภ.ใช้เอง (หน่วยงาน/ผู้รับผิดชอบ)
   usedBy            String?
+  /// วันที่ กฟภ. เริ่มใช้งาน core นี้ (สถานะ กฟภ.ใช้เอง) — ว่างถ้าไม่ใช่สถานะนี้
+  usedSince         DateTime?        @db.Date
   /// การจอง (Reservation) ที่ core นี้ถูกจองไว้ — ว่าง = ไม่ได้จองผ่านระบบจอง
   reservationId     String?
   reservation       Reservation?     @relation(fields: [reservationId], references: [id], onDelete: SetNull)

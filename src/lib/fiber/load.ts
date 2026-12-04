@@ -77,7 +77,7 @@ export type CoreReservation = { id: string; orgName: string; requesterName: stri
 export const coreReservationSelect = { select: { id: true, orgName: true, requesterName: true, phone: true, reason: true, confirmedAt: true, confirmedBy: true, observed: true, usedSince: true, connectedAt: true } } as const;
 
 /** ช่อง core ที่ไม่มีแถวในฐานข้อมูล (ข้อมูลไม่ครบ) แสดงเป็นว่าง */
-export const emptyCoreCell = (number: number): CoreCell => ({ number, id: null, status: "FREE", holder: null, lastLoss: null, statusReason: null, usedBy: null, statusAt: null, statusBy: null, reservation: null });
+export const emptyCoreCell = (number: number): CoreCell => ({ number, id: null, status: "FREE", holder: null, lastLoss: null, statusReason: null, usedBy: null, usedSince: null, statusAt: null, statusBy: null, reservation: null });
 
 export type CoreCell = {
   number: number;
@@ -91,6 +91,8 @@ export type CoreCell = {
   statusReason: string | null;
   /** ผู้ใช้ core เมื่อ กฟภ.ใช้เอง */
   usedBy: string | null;
+  /** วันที่ กฟภ. เริ่มใช้งาน core นี้ (สถานะ กฟภ.ใช้เอง) */
+  usedSince: Date | null;
   /** ตั้งสถานะ (กฟภ.ใช้เอง/ชำรุด) เมื่อไหร่ โดยใคร — จากรายการล่าสุดใน audit log (ว่างถ้าไม่ใช่สองสถานะนี้/ไม่มีประวัติ) */
   statusAt: Date | null;
   statusBy: string | null;
@@ -233,6 +235,7 @@ export async function getSegment(id: string): Promise<SegmentDetail | null> {
       lastLoss: last ? { measuredAt: fromDbDate(last.measuredAt), lossDb: last.lossDb.toString() } : null,
       statusReason: a.statusReason,
       usedBy: a.usedBy,
+      usedSince: a.usedSince,
       statusAt: marks.get(a.id)?.at ?? null,
       statusBy: marks.get(a.id)?.actor ?? null,
       reservation: a.reservation,

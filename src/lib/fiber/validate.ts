@@ -78,17 +78,17 @@ export function parseSegment(src: Source): Parsed<SegmentInput> {
   return { ok: true, data: { nodeA, nodeB, cableType, fiberStandard, totalCores, distanceKm: kmRaw, regionId: orNull(text(src, "regionId")), province, district, note } };
 }
 
-export type CoreStatusInput = { status: CoreStatus; statusReason: string | null; usedBy: string | null };
+export type CoreStatusInput = { status: CoreStatus; statusReason: string | null; usedBy: string | null; usedSince?: Date | null };
 
 /**
  * สถานะที่ กบท. ตั้งเองได้ (ว่าง / กฟภ.ใช้เอง / ชำรุด) — "จอง" ทำผ่านการจองเท่านั้น
- * ทุกสถานะยกเว้นว่างต้องมีเหตุผล; กฟภ.ใช้เองต้องระบุผู้ใช้; ว่าง → ล้างเหตุผลและผู้ใช้
+ * ทุกสถานะยกเว้นว่างต้องมีเหตุผล; กฟภ.ใช้เองต้องระบุผู้ใช้และวันที่ใช้งาน; ว่าง → ล้างเหตุผล ผู้ใช้ และวันที่
  */
 export function parseCoreStatus(src: Source): Parsed<CoreStatusInput> {
   const raw = text(src, "status");
   const status = SETTABLE_CORE_STATUSES.find((s) => s === raw);
   if (!status) return { ok: false, errors: { status: "กรุณาเลือกสถานะ" } };
-  if (status === "FREE") return { ok: true, data: { status, statusReason: null, usedBy: null } };
+  if (status === "FREE") return { ok: true, data: { status, statusReason: null, usedBy: null, usedSince: null } };
 
   const errors: FieldErrors = {};
   const statusReason = orNull(textBlock(src, "statusReason"));
@@ -96,12 +96,16 @@ export function parseCoreStatus(src: Source): Parsed<CoreStatusInput> {
   else if (statusReason.length > 500) errors.statusReason = "เหตุผลยาวเกิน 500 ตัวอักษร";
 
   const usedBy = status === "PEA_INTERNAL" ? orNull(text(src, "usedBy")) : null;
+  let usedSince: Date | null = null;
   if (status === "PEA_INTERNAL") {
     if (!usedBy) errors.usedBy = "กรุณาระบุผู้ใช้งาน (หน่วยงาน/ผู้รับผิดชอบ)";
     else if (usedBy.length > 200) errors.usedBy = "ยาวเกิน 200 ตัวอักษร";
+    const sinceIso = parseDmyBE(text(src, "usedSince"));
+    usedSince = sinceIso ? new Date(sinceIso) : null;
+    if (!usedSince) errors.usedSince = "กรุณาระบุวันที่ใช้งาน (ว/ด/ปปปป พ.ศ.)";
   }
   if (Object.keys(errors).length) return { ok: false, errors };
-  return { ok: true, data: { status, statusReason, usedBy } };
+  return { ok: true, data: { status, statusReason, usedBy, usedSince } };
 }
 
 /**

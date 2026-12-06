@@ -182,6 +182,12 @@ branch `feat/reservations` (worktree `D:\Fiberdata-reservations`) — **ยั�
 | รายการสถานที่: ไม่ตัดข้อความ "เคยใช้ใน…" | done | `sites/site-list.tsx` |
 | ตรวจในเบราว์เซอร์ | todo | ยังไม่ได้ตรวจ เพราะฐานข้อมูลใช้ร่วมกัน |
 
+## L2. หน้าสถานที่: ซ่อนบรรทัดสัญญาใต้ชื่อ — branch `feat/sites-hide-former-contracts`
+
+| ขั้น | สถานะ | หมายเหตุ |
+|---|---|---|
+| รายการสถานที่ไม่แสดงบรรทัดเลขสัญญา/"เคยใช้ใน …"/"ยังไม่มีสัญญา" ใต้ชื่อ (`sites/site-list.tsx`) | done | ช่องค้นหายังค้นด้วยเลขที่สัญญาได้; ข้อมูล `contractNos` ยังคำนวณอยู่ |
+
 ## ข้อควรรู้
 - ฟอร์มแผงข้าง (`panelBody` ใน `components/fiber/side-panel.tsx`) ใช้ `*:shrink-0` — ช่องข้างในห้ามหดในกล่องเลื่อน ไม่งั้นข้อความยาวล้นทับช่องถัดไป (แก้ 2026-11-23, branch `fix/form-panel-shrink`)
 - dev server :3000 ต้อง restart หลัง migrate/generate; ตรวจในเบราว์เซอร์ด้วย prod build `fiberdata-prod` (:3005)

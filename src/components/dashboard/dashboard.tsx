@@ -29,7 +29,7 @@ export function Dashboard({ view }: { view: DashboardView }) {
           aria-hidden="true"
           className="h-[3px] w-[18px] rounded-sm bg-brand-gold"
         />
-        {view.todayLabel}
+        ข้อมูล ณ {view.todayLabel}
         <span aria-hidden="true">·</span>
         <span>{view.scopeLabel}</span>
       </p>

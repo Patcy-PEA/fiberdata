@@ -1,5 +1,6 @@
 "use client";
 
+import { FormSelect } from "@/components/ui/form-select";
 import { Plus, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import { uploadPending } from "@/app/(app)/contracts/document-actions";
@@ -72,14 +73,14 @@ export function GuaranteeEditor({
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field id={`${p}.type`} label="ประเภท" error={errors[`${p}.type`]}>
-                  <select {...fp(`${p}.type`, errors)} value={g.type} onChange={(e) => set(i, { type: e.target.value as GuaranteeDraft["type"] })} className={cn(field, "pr-8")}>
+                  <FormSelect {...fp(`${p}.type`, errors)} value={g.type} onChange={(e) => set(i, { type: e.target.value as GuaranteeDraft["type"] })} className={cn(field, "pr-8")}>
                     <option value="">— เลือกประเภท —</option>
                     {Object.entries(GUARANTEE_TYPE_LABEL).map(([k, v]) => (
                       <option key={k} value={k}>
                         {v}
                       </option>
                     ))}
-                  </select>
+                  </FormSelect>
                 </Field>
                 <Field id={`${p}.amount`} label="จำนวนเงิน (บาท)" error={errors[`${p}.amount`]}>
                   <input

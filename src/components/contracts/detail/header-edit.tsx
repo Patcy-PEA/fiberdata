@@ -1,5 +1,6 @@
 "use client";
 
+import { FormSelect } from "@/components/ui/form-select";
 import { Pencil } from "lucide-react";
 import { useActionState, useEffect, useState } from "react";
 import { updateContractHeader, type HeaderFormState } from "@/app/(app)/contracts/actions";
@@ -101,24 +102,24 @@ function HeaderForm({
           />
         </Field>
         <Field id="regionId" label="เขต (กฟภ.)" error={e.regionId}>
-          <select {...fieldProps("regionId", e.regionId)} name="regionId" value={v.regionId} onChange={set("regionId")} className={cn(field, "pr-8")}>
+          <FormSelect {...fieldProps("regionId", e.regionId)} name="regionId" value={v.regionId} onChange={set("regionId")} className={cn(field, "pr-8")}>
             <option value="">— ตามช่วงสาย —</option>
             {regions.map((r) => (
               <option key={r.id} value={r.id}>
                 {r.code} {r.office}
               </option>
             ))}
-          </select>
+          </FormSelect>
         </Field>
         <Field id="guaranteeType" label="ประเภทหลักประกัน" error={e.guaranteeType}>
-          <select {...fieldProps("guaranteeType", e.guaranteeType)} name="guaranteeType" value={v.guaranteeType} onChange={set("guaranteeType")} className={cn(field, "pr-8")}>
+          <FormSelect {...fieldProps("guaranteeType", e.guaranteeType)} name="guaranteeType" value={v.guaranteeType} onChange={set("guaranteeType")} className={cn(field, "pr-8")}>
             <option value="">— ไม่ระบุ —</option>
             {Object.entries(GUARANTEE_TYPE_LABEL).map(([k, label]) => (
               <option key={k} value={k}>
                 {label}
               </option>
             ))}
-          </select>
+          </FormSelect>
         </Field>
         <Field id="autoRenewYears" label="ต่ออายุอัตโนมัติ (ปี)" error={e.autoRenewYears}>
           <input

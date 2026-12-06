@@ -1,5 +1,6 @@
 "use client";
 
+import { FormSelect } from "@/components/ui/form-select";
 import { FileText, Loader2, PanelLeftClose, Plus, Upload, X } from "lucide-react";
 import { useId, useRef, useState, useTransition } from "react";
 import { uploadPending } from "@/app/(app)/contracts/document-actions";
@@ -254,7 +255,7 @@ export function PdfPane({
                   <label htmlFor={`${id}-kind`} className={label}>
                     ประเภท
                   </label>
-                  <select
+                  <FormSelect
                     id={`${id}-kind`}
                     value={current.kind}
                     onChange={(e) => {
@@ -269,20 +270,20 @@ export function PdfPane({
                         {v === "OTHER" ? "อื่น ๆ (ระบุเอง)" : l}
                       </option>
                     ))}
-                  </select>
+                  </FormSelect>
                 </div>
                 {current.kind === "ANNEX" && (
                   <div>
                     <label htmlFor={`${id}-annex`} className={label}>
                       เลขผนวก
                     </label>
-                    <select id={`${id}-annex`} value={current.annexNo || "1"} onChange={(e) => setCurrent({ annexNo: e.target.value })} className={cn(field, "pr-8")}>
+                    <FormSelect id={`${id}-annex`} value={current.annexNo || "1"} onChange={(e) => setCurrent({ annexNo: e.target.value })} className={cn(field, "pr-8")}>
                       {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
                         <option key={n} value={String(n)}>
                           {n}
                         </option>
                       ))}
-                    </select>
+                    </FormSelect>
                   </div>
                 )}
                 {current.kind === "OTHER" && (

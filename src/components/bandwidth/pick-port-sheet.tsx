@@ -1,5 +1,6 @@
 "use client";
 
+import { FormSelect } from "@/components/ui/form-select";
 import { useState, useTransition } from "react";
 import { saveRoutePort } from "@/app/(app)/bandwidth/actions";
 import { inputCls } from "@/components/customers/form-bits";
@@ -92,7 +93,7 @@ export function PickPortSheet({
                 <label htmlFor="pick-device" className="sr-only">
                   อุปกรณ์
                 </label>
-                <select
+                <FormSelect
                   id="pick-device"
                   value={device.id}
                   onChange={(e) => {
@@ -107,7 +108,7 @@ export function PickPortSheet({
                       {d.siteName} · {d.name} ({DEVICE_KIND_LABEL[d.kind]})
                     </option>
                   ))}
-                </select>
+                </FormSelect>
               </>
             ) : (
               <p className="text-sm font-medium break-words">

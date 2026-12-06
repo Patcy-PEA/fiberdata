@@ -1,5 +1,6 @@
 "use client";
 
+import { FormSelect } from "@/components/ui/form-select";
 import { Pencil, Plus } from "lucide-react";
 import { useActionState, useEffect, useState } from "react";
 import { createDevice, type FormState, updateDevice } from "@/app/(app)/bandwidth/actions";
@@ -73,7 +74,7 @@ function DeviceForm({ deviceId, initial, options, defaultSiteId, siteChoices, de
           </fieldset>
         ) : (
         <Field id="siteId" label="สถานที่ติดตั้ง" required error={e.siteId}>
-          <select {...fieldProps("siteId", e.siteId)} defaultValue={initial?.siteId ?? defaultSiteId ?? ""} required className={cn(inputCls, "h-11 pr-8")}>
+          <FormSelect {...fieldProps("siteId", e.siteId)} defaultValue={initial?.siteId ?? defaultSiteId ?? ""} required className={cn(inputCls, "h-11 pr-8")}>
             <option value="" disabled>
               — เลือกสถานที่ —
             </option>
@@ -82,7 +83,7 @@ function DeviceForm({ deviceId, initial, options, defaultSiteId, siteChoices, de
                 {s.name}
               </option>
             ))}
-          </select>
+          </FormSelect>
         </Field>
         )}
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { FormSelect } from "@/components/ui/form-select";
 import { ChevronDown, ChevronUp, Paperclip, Pencil, Plus, Trash2 } from "lucide-react";
 import { Fragment, useActionState, useEffect, useState } from "react";
 import { addAsset, deleteAsset, type FormState, updateAsset } from "@/app/(app)/sites/actions";
@@ -272,7 +273,7 @@ function AssetForm({ siteId, owners, asset, onDone }: { siteId: string; owners: 
         </fieldset>
         {owner === "CUSTOMER" && (
           <Field id="ownerCustomerId" label="บริษัท" required hint={customerHint} error={e.ownerCustomerId}>
-            <select {...fieldProps("ownerCustomerId", e.ownerCustomerId, customerHint)} defaultValue={asset?.ownerCustomerId ?? owners[0]?.id ?? ""} className={cn(inputCls, "h-11 pr-8")}>
+            <FormSelect {...fieldProps("ownerCustomerId", e.ownerCustomerId, customerHint)} defaultValue={asset?.ownerCustomerId ?? owners[0]?.id ?? ""} className={cn(inputCls, "h-11 pr-8")}>
               {owners.length === 0 && <option value="">— ไม่มีบริษัท —</option>}
               {owners.map((o) => (
                 <option key={o.id} value={o.id}>
@@ -280,7 +281,7 @@ function AssetForm({ siteId, owners, asset, onDone }: { siteId: string; owners: 
                   {o.contractNos.length ? ` · ${o.contractNos.join(", ")}` : ""}
                 </option>
               ))}
-            </select>
+            </FormSelect>
           </Field>
         )}
         {owner === "PEA" && (

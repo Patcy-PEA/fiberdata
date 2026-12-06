@@ -1,5 +1,6 @@
 "use client";
 
+import { FormSelect } from "@/components/ui/form-select";
 import { useState } from "react";
 import type { LocationOptions } from "@/lib/customers/load";
 import { cn } from "@/lib/utils";
@@ -30,7 +31,7 @@ export function LocationFields({
   return (
     <div className="grid gap-5 sm:grid-cols-2">
       <Field id="regionId" label="เขต" hint={HINT} error={errors.regionId}>
-        <select
+        <FormSelect
           {...fieldProps("regionId", errors.regionId, HINT)}
           value={regionId}
           onChange={(e) => {
@@ -48,10 +49,10 @@ export function LocationFields({
               {r.code} {r.office}
             </option>
           ))}
-        </select>
+        </FormSelect>
       </Field>
       <Field id="provinceId" label="จังหวัด" error={errors.provinceId}>
-        <select
+        <FormSelect
           {...fieldProps("provinceId", errors.provinceId)}
           value={provinceId}
           onChange={(e) => {
@@ -68,7 +69,7 @@ export function LocationFields({
               {p.name}
             </option>
           ))}
-        </select>
+        </FormSelect>
       </Field>
     </div>
   );

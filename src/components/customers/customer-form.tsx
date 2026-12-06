@@ -1,5 +1,6 @@
 "use client";
 
+import { FormSelect } from "@/components/ui/form-select";
 import { useActionState, useEffect, useRef } from "react";
 import type { FormState } from "@/app/(app)/customers/actions";
 import { buttonVariants } from "@/components/ui/button";
@@ -85,7 +86,7 @@ export function CustomerForm({
         </Field>
 
         <Field id="customerGroup" label="กลุ่มบริษัท" error={e.customerGroup}>
-          <select
+          <FormSelect
             {...fieldProps("customerGroup", e.customerGroup)}
             defaultValue={val("customerGroup", initial.customerGroup ?? "")}
             className={cn(inputCls, "h-11 pr-8")}
@@ -96,7 +97,7 @@ export function CustomerForm({
                 {g.label}
               </option>
             ))}
-          </select>
+          </FormSelect>
         </Field>
       </div>
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { FormSelect } from "@/components/ui/form-select";
 import { Eye, Plus, Trash2, X } from "lucide-react";
 import { useActionState, useEffect, useState } from "react";
 import { addOtdr, deleteLoss, deleteOtdr, type FormState } from "@/app/(app)/fiber/actions";
@@ -187,7 +188,7 @@ function OtdrForm({ segmentId, totalCores, onDone }: { segmentId: string; totalC
             return (
               <div key={r.key} className="flex flex-col gap-1">
                 <div className="flex items-center gap-2">
-                  <select
+                  <FormSelect
                     name="lossCore"
                     aria-label={`core แถวที่ ${i + 1}`}
                     aria-invalid={err ? true : undefined}
@@ -201,7 +202,7 @@ function OtdrForm({ segmentId, totalCores, onDone }: { segmentId: string; totalC
                         core {n + 1}
                       </option>
                     ))}
-                  </select>
+                  </FormSelect>
                   <input
                     name="lossDb"
                     aria-label={`ค่า Loss (dB) แถวที่ ${i + 1}`}

@@ -16,6 +16,7 @@ import { buttonVariants } from "@/components/ui/button";
 import type { ContractStatus } from "@/generated/prisma/enums";
 import { getCurrentUser } from "@/lib/auth";
 import { getDevice, loadDeviceFormOptions, loadPortOptions, type DeviceDetail } from "@/lib/bandwidth/load";
+import { portState } from "@/lib/bandwidth/port-state";
 import { DEVICE_KIND_LABEL } from "@/lib/bandwidth/standard";
 import { formatDateTimeBE } from "@/lib/format";
 import { reservationsOfDevice } from "@/lib/reservations/load";
@@ -210,7 +211,7 @@ async function DeviceContent({ params }: { params: PageProps<"/bandwidth/devices
             <p className="mb-4 text-sm text-ink-muted">{canEdit ? "กด port เพื่อกำหนดว่าใครใช้ (บริษัท/สัญญา/เส้นทาง หรือระบบงาน กฟภ.) ย้าย หรือล้าง · จองหลาย port ได้จากปุ่มด้านขวา" : "กด port เพื่อดูผู้ใช้งาน"}</p>
             <PortGrid device={d} ports={d.ports} counts={d.counts} options={portOptions} canReserve={canEdit} customers={customers} />
             <div className="mt-5 flex flex-col gap-3 empty:hidden">
-              <OpenReservationsSection rows={reservations} customers={customers} canEdit={canEdit} mayConfirm={canConfirm(user.role)} viewerId={user.id} />
+              <OpenReservationsSection rows={reservations} customers={customers} canEdit={canEdit} mayConfirm={canConfirm(user.role)} viewerId={user.id} peaUsers={d.ports.filter((p) => portState(p) === "PEA").map((p) => ({ name: p.ownerName, at: `port ${p.portNo}` }))} />
             </div>
           </section>
           <div className="flex min-w-0 flex-col gap-5">

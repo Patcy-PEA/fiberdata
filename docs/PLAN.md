@@ -195,6 +195,14 @@ branch `feat/reservations` (worktree `D:\Fiberdata-reservations`) — **ยั�
 |---|---|---|
 | รายการสถานที่ไม่แสดงบรรทัดเลขสัญญา/"เคยใช้ใน …"/"ยังไม่มีสัญญา" ใต้ชื่อ (`sites/site-list.tsx`) | done | ช่องค้นหายังค้นด้วยเลขที่สัญญาได้; ข้อมูล `contractNos` ยังคำนวณอยู่ |
 
+## L3. หัวข้อ "การจองและการใช้งาน" เป็นสรุปสถานะ — branch `feat/reservations-status-summary`
+
+| ขั้น | สถานะ | หมายเหตุ |
+|---|---|---|
+| หัวข้อ "การจองและการใช้งาน N รายการ" (หน้า Fiber + Bandwidth อุปกรณ์ ใช้คอมโพเนนต์เดียวกัน) เปลี่ยนเป็นแถวสรุป จุดสี·สถานะ·จำนวน เฉพาะสถานะที่เกิดขึ้น ไม่มี "ว่าง"; แถว กฟภ. ใช้งาน (ชื่อผู้ใช้/ระบบงาน + core/port) อ่านอย่างเดียวท้ายกล่องรายการ ไม่รวมในแถวสรุป (prop `peaUsers` จากหน้า Fiber และ Bandwidth อุปกรณ์) | done | `reservations/reservation-card.tsx` (`KindSummary`, `kindOf` มี `dot`); lint ผ่าน |
+| ช่อง port หน้าอุปกรณ์ Bandwidth เป็นแบบเดียวกับช่อง core ของ Fiber: สี่เหลี่ยมจัตุรัส ตัวเลขอย่างเดียว ชื่อผู้ใช้/สถานะดูจาก tooltip และแผงที่กด (`port-grid.tsx` ใช้ `coreGridCls`/`coreCellCls`) | done | รายละเอียดผู้ใช้/service type ยังอยู่ในแผงข้างและแถวรายการด้านล่าง |
+| ตรวจในเบราว์เซอร์ | done | หน้า Fiber (:3032) แสดง "ใช้งานอยู่ · รอผูกสัญญา 1" ใต้หัวข้อ; หน้า Bandwidth อุปกรณ์ (:3032) แสดงแถว กฟภ. ใช้งาน ท้ายกล่องเช่นกัน |
+
 ## ข้อควรรู้
 - ฟอร์มแผงข้าง (`panelBody` ใน `components/fiber/side-panel.tsx`) ใช้ `*:shrink-0` — ช่องข้างในห้ามหดในกล่องเลื่อน ไม่งั้นข้อความยาวล้นทับช่องถัดไป (แก้ 2026-11-23, branch `fix/form-panel-shrink`)
 - dev server :3000 ต้อง restart หลัง migrate/generate; ตรวจในเบราว์เซอร์ด้วย prod build `fiberdata-prod` (:3005)

@@ -428,12 +428,13 @@ const kindOf = (r: ReservationRow) =>
       : { text: "รอเชื่อมต่อใช้งาน", tone: "border-brand-gold/60 bg-brand-gold/15 text-ink", dot: CORE_DOT.PENDING, order: 1 };
 
 /** สรุปสถานะที่เกิดขึ้น (นับใบ) ตามลำดับงาน — แสดงเฉพาะสถานะที่มี ไม่มี "ว่าง" */
-function KindSummary({ rows }: { rows: ReservationRow[] }) {
+function KindSummary({ rows, companyCount = 0 }: { rows: ReservationRow[]; companyCount?: number }) {
   const groups = new Map<string, { text: string; dot: string; order: number; count: number }>();
   for (const r of rows) {
     const k = kindOf(r);
     groups.set(k.text, { text: k.text, dot: k.dot, order: k.order, count: (groups.get(k.text)?.count ?? 0) + 1 });
   }
+  if (companyCount > 0) groups.set("บริษัทใช้งาน", { text: "บริษัทใช้งาน", dot: CORE_DOT.IN_USE, order: 4, count: companyCount });
   return (
     <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-muted" aria-label="สรุปสถานะการจองและการใช้งาน">
       {[...groups.values()]
@@ -461,13 +462,14 @@ export function OpenReservationsSection({ rows, customers, canEdit, mayConfirm, 
   // เรียงตามงานที่ต้องทำก่อน: รอยืนยัน → รอผูกสัญญา → บริษัทใช้งาน
   const open = rows.filter(isActive).sort((a, b) => kindOf(a).order - kindOf(b).order);
   if (open.length === 0 && peaUsers.length === 0) return null;
+  const companyCount = peaUsers.filter((u) => u.kind === "COMPANY").length;
   const picked = open.find((r) => r.id === openId) ?? null; // ยกเลิก/ผูกสัญญาแล้วแถวหาย → แผงปิดเอง
   return (
     <section aria-labelledby="open-reservations-title" className="flex flex-col gap-2">
       <h2 id="open-reservations-title" className="text-lg font-semibold">
         การจองและการใช้งาน
       </h2>
-      {open.length > 0 && <KindSummary rows={open} />}
+      {(open.length > 0 || companyCount > 0) && <KindSummary rows={open} companyCount={companyCount} />}
       <ul className="divide-y divide-divider overflow-hidden rounded-card border border-border bg-card shadow-card">
         {open.map((r) => {
           const kind = kindOf(r);

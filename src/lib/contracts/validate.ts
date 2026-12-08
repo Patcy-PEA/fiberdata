@@ -386,6 +386,16 @@ export function parseLine(l: LineDraft, i: number, path: string, errors: FieldEr
   };
 }
 
+/** แถวหลักประกันที่กรอกครบ (ประเภท ยอด>0 วันเริ่ม และวันสิ้นสุดหรือไม่มีวันหมดอายุ) → null ถ้าไม่ครบ */
+export function parseGuaranteeRow(x: GuaranteeDraft): ParsedGuarantee | null {
+  const amount = parseNum(x.amount);
+  const from = parseDmyBE(x.validFrom);
+  const noExpiry = !!x.noExpiry;
+  const to = noExpiry ? null : parseDmyBE(x.validTo);
+  if (!x.type || !amount || amount.lte(0) || !from || (!noExpiry && !to)) return null;
+  return { id: x.id || null, type: x.type, amount: amount.toFixed(2), validFrom: from, validTo: to, note: txt(x.note) };
+}
+
 export function parseRevision(d: RevisionDraft): Result<ParsedRevision> {
   const errors: FieldErrors = {};
   const signedDate = d.signedDate.trim() ? parseDmyBE(d.signedDate) : null;
@@ -394,20 +404,11 @@ export function parseRevision(d: RevisionDraft): Result<ParsedRevision> {
   if (g === undefined || (g && g.lt(0))) errors.guaranteeAmount = "จำนวนเงินไม่ถูกต้อง";
   const guarantees: ParsedGuarantee[] = [];
   (d.guarantees ?? []).forEach((x, i) => {
-    const path = `guarantees.${i}`;
-    // รายการที่ไม่มียอด/วันที่/หมายเหตุ/ไฟล์ = ยังไม่ได้กรอก ไม่นับเป็นหลักประกัน (ค่าประเภทตั้งต้นไม่นับ) — กรอกบางส่วนจึงเป็นข้อผิดพลาด
-    const blank = !x.amount.trim() && !x.validFrom.trim() && !x.validTo.trim() && !x.note.trim() && !x.noExpiry && !x.files?.length;
-    if (blank) return;
-    const amount = parseNum(x.amount);
-    const from = parseDmyBE(x.validFrom);
-    const noExpiry = !!x.noExpiry;
-    const to = noExpiry ? null : parseDmyBE(x.validTo);
-    if (!x.type) errors[`${path}.type`] = "เลือกประเภทหลักประกัน";
-    if (!amount || amount.lte(0)) errors[`${path}.amount`] = "ระบุจำนวนเงินมากกว่า 0";
-    if (!from) errors[`${path}.validFrom`] = "ระบุวันเริ่มมีผล (วว/ดด/ปปปป พ.ศ.)";
-    if (!noExpiry && !to) errors[`${path}.validTo`] = "ระบุวันสิ้นสุด (วว/ดด/ปปปป พ.ศ.) หรือเลือกไม่มีวันหมดอายุ";
-    if (from && to && from > to) errors[`${path}.validTo`] = "วันสิ้นสุดต้องไม่ก่อนวันเริ่ม";
-    if (x.type && amount && amount.gt(0) && from && (to || noExpiry)) guarantees.push({ id: x.id || null, type: x.type, amount: amount.toFixed(2), validFrom: from, validTo: to, note: txt(x.note) });
+    // หลักประกันไม่บังคับ: แถวที่กรอกไม่ครบ (ขาดประเภท/ยอด/วันเริ่ม/วันสิ้นสุด) ข้ามไป ไม่บันทึก — มีแต่วันสิ้นสุดก่อนวันเริ่มที่ยังเป็นข้อผิดพลาด
+    const p = parseGuaranteeRow(x);
+    if (!p) return;
+    if (p.validTo && p.validFrom > p.validTo) errors[`guarantees.${i}.validTo`] = "วันสิ้นสุดต้องไม่ก่อนวันเริ่ม";
+    else guarantees.push(p);
   });
   const guaranteeTotal = guarantees.length ? sum(guarantees.map((x) => D(x.amount))) : null;
   if (!d.phases.length) errors.phases = "ต้องมีอย่างน้อย 1 ระยะ";

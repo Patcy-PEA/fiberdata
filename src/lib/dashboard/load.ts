@@ -496,7 +496,12 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
       label: "สัญญาทั้งหมด",
       value: fmtInt(scoped.length),
       deltaTone: "none",
-      note: near.length ? `ใกล้ครบกำหนด ${near.length} สัญญา` : `ใช้งาน ${active.length} สัญญา`,
+      // ใช้งาน + ยกเลิก (+ ใกล้ครบกำหนดเมื่อมี)
+      note: [
+        `ใช้งาน ${active.length}`,
+        `ยกเลิก ${scoped.filter((c) => c.status === "CANCELLED").length}`,
+        ...(near.length ? [`ใกล้ครบกำหนด ${near.length}`] : []),
+      ].join(" · "),
       icon: "doc",
       tone: "navy",
     },

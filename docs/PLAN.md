@@ -203,6 +203,13 @@ branch `feat/reservations` (worktree `D:\Fiberdata-reservations`) — **ยั�
 | ช่อง port หน้าอุปกรณ์ Bandwidth เป็นแบบเดียวกับช่อง core ของ Fiber: สี่เหลี่ยมจัตุรัส ตัวเลขอย่างเดียว ชื่อผู้ใช้/สถานะดูจาก tooltip และแผงที่กด (`port-grid.tsx` ใช้ `coreGridCls`/`coreCellCls`) | done | รายละเอียดผู้ใช้/service type ยังอยู่ในแผงข้างและแถวรายการด้านล่าง |
 | ตรวจในเบราว์เซอร์ | done | หน้า Fiber (:3032) แสดง "ใช้งานอยู่ · รอผูกสัญญา 1" ใต้หัวข้อ; หน้า Bandwidth อุปกรณ์ (:3032) แสดงแถว กฟภ. ใช้งาน ท้ายกล่องเช่นกัน |
 
+## L4. หัวข้อ "การจองและการใช้งาน" ในหน้าเส้นทาง Bandwidth — branch `feat/bandwidth-route-reservations`
+
+| ขั้น | สถานะ | หมายเหตุ |
+|---|---|---|
+| หน้า `/bandwidth/routes/[id]` ไม่มีหัวข้อนี้ (L3 ทำแค่ Fiber + Bandwidth อุปกรณ์) → ใส่ `OpenReservationsSection` ใต้การ์ด "port บนอุปกรณ์": ใบจองที่ยังถือ port บนเส้นทางนี้ (`reservationsOfRoute` ใน `lib/reservations/load.ts`) + แถว กฟภ. ใช้งาน (port IN_USE ownerType PEA, แสดง "ชื่ออุปกรณ์ · port n") | done | tsc/eslint ผ่าน |
+| ตรวจในเบราว์เซอร์ | done | เส้นทางสถานีไฟฟ้าคลองหนึ่ง (:3034) แสดงแถว กฟภ. ใช้งาน 5 แถว (port 3,4,6,7,8) |
+
 ## ข้อควรรู้
 - ฟอร์มแผงข้าง (`panelBody` ใน `components/fiber/side-panel.tsx`) ใช้ `*:shrink-0` — ช่องข้างในห้ามหดในกล่องเลื่อน ไม่งั้นข้อความยาวล้นทับช่องถัดไป (แก้ 2026-11-23, branch `fix/form-panel-shrink`)
 - dev server :3000 ต้อง restart หลัง migrate/generate; ตรวจในเบราว์เซอร์ด้วย prod build `fiberdata-prod` (:3005)

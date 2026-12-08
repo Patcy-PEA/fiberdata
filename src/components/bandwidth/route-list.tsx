@@ -63,7 +63,7 @@ export function RouteList({ rows, filtered, title }: { rows: RouteRow[]; filtere
         <span className="text-center">เขต</span>
         <span className="text-right">port ที่ใช้</span>
         <span className="text-right">อุปกรณ์</span>
-        <span>สัญญา</span>
+        <span className="xl:pl-8">สัญญา</span>
         <span />
       </div>
       <ul className="divide-y divide-divider">
@@ -102,7 +102,7 @@ export function RouteList({ rows, filtered, title }: { rows: RouteRow[]; filtere
                 <span className="text-ink-muted xl:hidden">อุปกรณ์ </span>
                 {r.sitesLinked ? <span className="font-semibold">{r.devices.toLocaleString("en-US")}</span> : <span className="text-ink-subtle" title="ยังไม่ผูกสถานที่">—</span>}
               </p>
-              <p className="min-w-0 text-sm">
+              <p className="min-w-0 text-sm xl:pl-8">
                 <span className="text-ink-muted xl:hidden">สัญญา </span>
                 {r.contracts.length ? (
                   <>

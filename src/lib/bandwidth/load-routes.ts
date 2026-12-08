@@ -341,7 +341,7 @@ export async function loadAssignDevices() {
           route: { select: { origin: true, destination: true } },
           pairKey: true,
           status: true,
-          reservation: { select: { confirmedAt: true } },
+          reservation: { select: { id: true, confirmedAt: true } },
           ownerType: true,
           ownerName: true,
           ownerUnit: true,

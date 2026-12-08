@@ -169,11 +169,11 @@ async function RouteContent({ params }: { params: PageProps<"/bandwidth/routes/[
   const shown = r.sitesLinked ? pickableDevices({ ends: r.ends, routePortDeviceIds: r.ports.map((p) => p.deviceId), all: devices, hasContracts: r.contracts.length > 0, canEdit }) : [];
   const reservations = await reservationsOfRoute(r.id, shown.map((d) => d.id));
   // ไม่ผูกสถานที่ (shown ว่าง) = เฉพาะ port ของเส้นทางนี้
-  const used = (shown.length ? shown.flatMap((d) => d.ports.map((p) => ({ p, at: `${d.name} · port ${p.portNo}` }))) : r.ports.map((p) => ({ p, at: `${p.deviceName} · port ${p.portNo}` }))).map(({ p, at }) => ({ s: portState(p), name: p.owner, at, contract: p.contractId && p.contractNo ? { id: p.contractId, no: p.contractNo } : null }));
+  const used = (shown.length ? shown.flatMap((d) => d.ports.map((p) => ({ p, at: `${d.name} · port ${p.portNo}` }))) : r.ports.map((p) => ({ p, at: `${p.deviceName} · port ${p.portNo}` }))).map(({ p, at }) => ({ s: portState(p), name: p.owner, at, reservationId: (p as { reservation?: { id?: string } | null }).reservation?.id ?? null, contract: p.contractId && p.contractNo ? { id: p.contractId, no: p.contractNo } : null }));
   // บริษัทใช้งานก่อน แล้วท้ายสุด กฟภ. ใช้งาน (ผู้ใช้สั่ง)
   const peaUsers = [
-    ...used.filter((u) => u.s === "CUSTOMER" || u.s === "OTHER").map((u) => ({ name: u.name, at: u.at, kind: "COMPANY" as const, contract: u.contract })),
-    ...used.filter((u) => u.s === "PEA").map((u) => ({ name: u.name, at: u.at })),
+    ...used.filter((u) => u.s === "CUSTOMER" || u.s === "OTHER").map((u) => ({ name: u.name, at: u.at, kind: "COMPANY" as const, contract: u.contract, reservationId: u.reservationId })),
+    ...used.filter((u) => u.s === "PEA").map((u) => ({ name: u.name, at: u.at, reservationId: u.reservationId })),
   ];
     // port ของเส้นทางสองปลายที่ยังไม่ครบคู่ (จุดเดียวใช้ port เดียว ไม่จับคู่)
   const pairData = r.destination ? routePairs(r.ports, r.originSite?.id ?? null, r.destinationSite?.id ?? null) : null;

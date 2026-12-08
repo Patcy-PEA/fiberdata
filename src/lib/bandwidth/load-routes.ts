@@ -137,6 +137,7 @@ export type RoutePort = {
   id: string;
   deviceId: string;
   deviceName: string;
+  siteId: string;
   siteName: string;
   portCount: number;
   portNo: number;
@@ -150,6 +151,8 @@ export type RoutePort = {
   serviceType: BandwidthServiceType | null;
   serviceTypeOther: string | null;
   note: string | null;
+  /** คู่ของวงจร (ต้นทาง ↔ ปลายทาง) — ดู pairs.ts */
+  pairKey: string | null;
   updatedBy: string;
   updatedAt: Date;
 };
@@ -202,9 +205,10 @@ export async function getRoute(id: string, client: DB | TX = db): Promise<RouteD
           serviceType: true,
           serviceTypeOther: true,
           note: true,
+          pairKey: true,
           updatedBy: true,
           updatedAt: true,
-          device: { select: { id: true, name: true, portCount: true, site: { select: { name: true } } } },
+          device: { select: { id: true, name: true, portCount: true, siteId: true, site: { select: { name: true } } } },
         },
       },
       _count: { select: { lineItems: true } },
@@ -272,6 +276,7 @@ export async function getRoute(id: string, client: DB | TX = db): Promise<RouteD
     id: p.id,
     deviceId: p.device.id,
     deviceName: p.device.name,
+    siteId: p.device.siteId,
     siteName: p.device.site.name,
     portCount: p.device.portCount,
     portNo: p.portNo,
@@ -284,6 +289,7 @@ export async function getRoute(id: string, client: DB | TX = db): Promise<RouteD
     serviceType: p.serviceType,
     serviceTypeOther: p.serviceTypeOther,
     note: p.note,
+    pairKey: p.pairKey,
     updatedBy: p.updatedBy,
     updatedAt: p.updatedAt,
   }));
@@ -332,6 +338,8 @@ export async function loadAssignDevices() {
         select: {
           portNo: true,
           routeId: true,
+          route: { select: { origin: true, destination: true } },
+          pairKey: true,
           status: true,
           reservation: { select: { confirmedAt: true } },
           ownerType: true,
@@ -359,6 +367,10 @@ export async function loadAssignDevices() {
       ports: d.ports.map((p) => ({
         portNo: p.portNo,
         routeId: p.routeId,
+        /** ชื่อเส้นทางของ port (ต้นทาง → ปลายทาง) — แผง port ที่เป็นของเส้นทางอื่นแสดงชื่อ */
+        routeName: p.route ? (p.route.destination ? `${p.route.origin} → ${p.route.destination}` : p.route.origin) : null,
+        /** คู่ของวงจร: สอง port ที่ pairKey เท่ากัน */
+        pairKey: p.pairKey,
         status: p.status,
         /** การจองที่ port นี้อยู่ (รอ กบข. ยืนยันจอง + ไม่มีสัญญา = สถานะ "จอง" — ดู portState) */
         reservation: p.reservation,

@@ -42,7 +42,12 @@ const reservationData = (i: ReservationInput, orgName: string) => ({
 });
 
 /** observed = พบว่าหน่วยงานภายนอกใช้อยู่แล้ว: ใบยืนยันแล้วทันที (confirmedBy = ผู้บันทึก) core เป็น "ใช้งาน" ไม่ผ่านขั้น กบข. ยืนยัน; รับเฉพาะหน่วยงานภายนอก */
-export type CreateOpts = { observed?: boolean; /** วันที่บริษัทเริ่มใช้งาน (เฉพาะ observed) */ usedSince?: Date };
+export type CreateOpts = {
+  observed?: boolean;
+  /** วันที่บริษัทเริ่มใช้งาน (เฉพาะ observed) */ usedSince?: Date;
+  /** บันทึกจากหน้าเส้นทาง Bandwidth → port เป็นของเส้นทางนั้น (กรอบเหลือง/จับคู่ปลายทางได้) — อุปกรณ์ต้องอยู่ที่ปลายเส้นทาง */
+  routeId?: string;
+};
 const OBSERVED_EXTERNAL_ONLY = { errors: { orgKind: "บันทึกการใช้งานได้เฉพาะหน่วยงานภายนอก" } } as const;
 const observedData = (opts: CreateOpts, actor: string) => (opts.observed ? { observed: true, confirmedAt: new Date(), confirmedBy: actor, usedSince: opts.usedSince ?? null } : {});
 
@@ -73,6 +78,10 @@ export async function createPortReservationTx(tx: TX, deviceId: string, numbers:
   if (observed && input.orgKind !== "EXTERNAL") return OBSERVED_EXTERNAL_ONLY;
   const dev = await tx.bandwidthDevice.findUnique({ where: { id: deviceId }, select: { portCount: true } });
   if (!dev) return MISSING_DEVICE;
+  if (opts.routeId) {
+    const end = await deviceAtRouteEndError(tx, opts.routeId, deviceId);
+    if (end) return { errors: { ports: end } };
+  }
   const org = await resolveOrgName(tx, input);
   if ("errors" in org) return org;
   const used = (await tx.bandwidthPort.findMany({ where: { deviceId }, select: { portNo: true } })).map((p) => p.portNo);
@@ -82,7 +91,7 @@ export async function createPortReservationTx(tx: TX, deviceId: string, numbers:
   const r = await tx.reservation.create({ data: { kind: "BANDWIDTH", ...reservationData(input, org.orgName), ...observedData(opts, actor), createdBy: actor }, select: { id: true } });
   for (const portNo of planned.plan.numbers)
     await tx.bandwidthPort
-      .create({ data: { deviceId, portNo, reservationId: r.id, ...portOwnerOf({ ...input, orgName: org.orgName }), note: input.reason, updatedBy: actor } })
+      .create({ data: { deviceId, portNo, reservationId: r.id, ...portOwnerOf({ ...input, orgName: org.orgName }), routeId: opts.routeId ?? null, note: input.reason, updatedBy: actor } })
       .catch((e: unknown) => {
         // unique [deviceId, portNo]: tx อื่นใช้ port นี้ไประหว่างอ่านกับเขียน
         throw (e as { code?: string }).code === "P2002" ? new ReservationConflict(`port ${portNo} ไม่ว่าง`) : e;

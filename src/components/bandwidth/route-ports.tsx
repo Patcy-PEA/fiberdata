@@ -4,7 +4,7 @@ import { FormSelect } from "@/components/ui/form-select";
 import { Clock3 } from "lucide-react";
 import Link from "next/link";
 import { useActionState, useEffect, useState, useTransition } from "react";
-import { clearPort, saveRoutePort, type FormState } from "@/app/(app)/bandwidth/actions";
+import { clearPort, linkRouteEnd, linkRouteEndNewSite, saveRoutePort, type FormState } from "@/app/(app)/bandwidth/actions";
 import { bindReservedPort, createObservedPortUsage, createPortReservation } from "@/app/(app)/reservations/actions";
 import { Field, fieldProps, FormMessage, inputCls } from "@/components/customers/form-bits";
 import { keepValues, panelBody, panelFooter, SidePanel } from "@/components/fiber/side-panel";
@@ -17,8 +17,11 @@ import { heldByReservation, PORT_REASON_HINT, PORT_STATE_LABEL, portState, SETTA
 import { pickableDevices } from "@/lib/bandwidth/route-devices";
 import { DEVICE_KIND_LABEL, NEW_DEVICE_PREFIX, SERVICE_TYPE_LABEL, SERVICE_TYPES } from "@/lib/bandwidth/standard";
 import { formatDateTimeBE } from "@/lib/format";
+import type { PairPort } from "@/lib/bandwidth/pairs";
 import type { ReservedPort } from "@/lib/reservations/load";
 import { cn } from "@/lib/utils";
+import { PairEditSheet } from "./pair-edit-sheet";
+import { PairPortSheet } from "./pair-port-sheet";
 import { PickPortSheet } from "./pick-port-sheet";
 import { PORT_CELL, PORT_DOT, ROUTE_FRAME } from "./port-tone";
 
@@ -53,6 +56,8 @@ export function RoutePorts({
   reserved,
   customers,
   canEdit,
+  partners = {},
+  sites = [],
 }: {
   routeId: string;
   /** ชื่อเส้นทางแสดงในแผงระบุ port */
@@ -66,6 +71,10 @@ export function RoutePorts({
   /** port ที่ กบข. ยืนยันการจองแล้วและยังไม่ผูกสัญญา (ทุกอุปกรณ์) — port ที่รอยืนยันผูกไม่ได้ */
   reserved: ReservedPort[];
   canEdit: boolean;
+  /** "deviceId:portNo" → port คู่ของวงจร (อีกปลาย) */
+  partners?: Record<string, string>;
+  /** สถานที่ทั้งหมด — ผูกสถานที่ให้ปลายที่ยังไม่ผูก (เลือกได้จากช่องอุปกรณ์) */
+  sites?: { id: string; name: string }[];
 }) {
   const linked = ends.some((e) => e.siteId);
   const devices = pickableDevices({ ends, routePortDeviceIds: ports.map((p) => p.deviceId), all, hasContracts: contracts.length > 0, canEdit });
@@ -74,8 +83,15 @@ export function RoutePorts({
   const [openNo, setOpenNo] = useState<number | null>(null);
   // กด "ระบุ port" ของสัญญา → แผงเลือก port ว่างจากตาราง (เลือกได้หลาย port ตามจำนวนวงจรที่ยังขาด) → บันทึก (ผู้ใช้งานมาจากสัญญา จึงไม่ต้องกรอกอะไรอีก)
   const [pickFor, setPickFor] = useState<string | null>(null);
+  // port ที่กำลังเลือกคู่ให้ (กดจากแผง port) → แผงเลือก port อีกปลาย
+  const [pairFor, setPairFor] = useState<{ port: PairPort; side: "ต้นทาง" | "ปลายทาง" } | null>(null);
+  // แก้ไขคู่ของ port ที่จับคู่แล้ว (ต้องระบุเหตุผล)
+  const [editPair, setEditPair] = useState<{ port: PairPort; side: "ต้นทาง" | "ปลายทาง"; partner: string } | null>(null);
   // อุปกรณ์ที่เลือกหายไปหลังบันทึก (อุปกรณ์เริ่มต้นกลายเป็นของจริง) → กลับไปตัวแรก
   const device = devices.find((d) => d.id === deviceId) ?? first;
+  // ปลายที่ยังไม่ผูกสถานที่ (อีกปลายผูกแล้ว) — แสดงในช่องอุปกรณ์ด้วย เลือกแล้วผูกสถานที่ได้ทันที (ไม่ต้องไป "แก้ไขเส้นทาง")
+  const unlinked = canEdit && linked ? ends.filter((e) => !e.siteId && e.name) : [];
+  const unlinkedEnd = unlinked.find((e) => `${UNLINKED}${e.role}` === deviceId);
   const isNewDevice = !!device?.id.startsWith(NEW_DEVICE_PREFIX);
   const byNo = new Map((device?.ports ?? []).map((p) => [p.portNo, p]));
   const cells = device ? Array.from({ length: device.portCount }, (_, i) => i + 1) : [];
@@ -85,6 +101,11 @@ export function RoutePorts({
     return s === "OTHER" ? "CUSTOMER" : s;
   };
   const mine = (n: number) => byNo.get(n)?.routeId === routeId;
+  /** ผูกกับเส้นทางอื่นแล้ว → แสดงจาง ให้ port ของเส้นทางนี้เด่น (ยังกดดูรายละเอียดได้); port ที่ยังไม่ผูกเส้นทาง (เช่น ใบจองที่ยืนยันแล้วรอผูก) ไม่จาง */
+  const elsewhere = (n: number) => {
+    const p = byNo.get(n);
+    return !!p && p.status === "IN_USE" && !!p.routeId && p.routeId !== routeId;
+  };
   // port ที่การจองถือไว้ของอุปกรณ์ที่เลือก (ชื่อหน่วยงานที่จอง) + ที่ผูกได้ = อุปกรณ์ที่ปลายเส้นทาง (server ตรวจซ้ำ)
   const held = new Map(reserved.filter((r) => r.deviceId === device?.id).map((r) => [r.portNo, r]));
   const bindable = reserved.filter((r) => devices.some((d) => d.id === r.deviceId));
@@ -124,26 +145,38 @@ export function RoutePorts({
             <label htmlFor="device" className="sr-only">
               อุปกรณ์
             </label>
-            <FormSelect id="device" value={device.id} onChange={(e) => setDeviceId(e.target.value)} className={cn(inputCls, "h-10 w-auto max-w-full pr-8 text-sm")}>
+            <FormSelect id="device" value={unlinkedEnd ? deviceId : device.id} onChange={(e) => setDeviceId(e.target.value)} className={cn(inputCls, "h-10 w-auto max-w-full pr-8 text-sm")}>
               {devices.map((d) => (
                 <option key={d.id} value={d.id}>
                   {d.role ? `${d.role}: ` : ""}
                   {d.siteName} · {d.name} ({DEVICE_KIND_LABEL[d.kind]})
                 </option>
               ))}
+              {unlinked.map((e) => (
+                <option key={e.role} value={`${UNLINKED}${e.role}`}>
+                  {e.role}: {e.name} (ยังไม่ผูกสถานที่)
+                </option>
+              ))}
             </FormSelect>
-            {isNewDevice ? (
+            {unlinkedEnd ? null : isNewDevice ? (
               <span className="text-sm text-ink-muted">ยังไม่มีอุปกรณ์ — กำหนด port แรกแล้วระบบสร้าง Access Switch 48 port ที่ {device.siteName} ให้</span>
             ) : (
               <Link href={`/bandwidth/devices/${device.id}`} className="text-sm font-medium text-primary underline-offset-4 hover:underline">
                 ดูอุปกรณ์นี้
               </Link>
             )}
+            {!unlinkedEnd && (
             <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-muted">
               <li className="flex items-center gap-1.5">
                 <span aria-hidden="true" className="size-3 rounded-[4px] bg-surface ring-2 ring-button-gold ring-offset-1 ring-offset-card" />
                 เส้นทางนี้ (กรอบ) <span className="font-semibold text-ink tabular-nums">{cells.filter(mine).length}</span>
               </li>
+              {cells.some(elsewhere) && (
+                <li className="flex items-center gap-1.5">
+                  <span aria-hidden="true" className="size-3 rounded-[4px] bg-primary opacity-35" />
+                  เส้นทางอื่น (จาง) <span className="font-semibold text-ink tabular-nums">{cells.filter(elsewhere).length}</span>
+                </li>
+              )}
               {legend
                 .filter(([k]) => count(k) > 0 || k === "CUSTOMER" || k === "FREE")
                 .map(([k, label]) => (
@@ -153,11 +186,15 @@ export function RoutePorts({
                   </li>
                 ))}
             </ul>
+            )}
           </div>
+          {unlinkedEnd ? (
+            <LinkEnd routeId={routeId} end={unlinkedEnd} sites={sites} onLinked={(siteId) => setDeviceId(`${NEW_DEVICE_PREFIX}${siteId}`)} />
+          ) : (
           <ul className="grid grid-cols-[repeat(auto-fill,minmax(56px,1fr))] gap-2" aria-label={`port ทั้ง ${device.portCount} port`}>
             {cells.map((n) => {
               const p = byNo.get(n);
-              const label = held.has(n) ? `port ${n} — จอง: ${held.get(n)!.orgName}` : p ? `port ${n} — ${ownerLabel(p)}${p.contractNo ? ` (${p.contractNo})` : ""}${mine(n) ? " · เส้นทางนี้" : ""}` : `port ${n} — ว่าง`;
+              const label = held.has(n) ? `port ${n} — จอง: ${held.get(n)!.orgName}` : p ? `port ${n} — ${ownerLabel(p)}${p.contractNo ? ` (${p.contractNo})` : ""}${mine(n) ? " · เส้นทางนี้" : ""}${partners[`${device.id}:${n}`] ? ` · คู่กับ ${partners[`${device.id}:${n}`]}` : ""}` : `port ${n} — ว่าง`;
               return (
                 <li key={n}>
                   <button
@@ -166,7 +203,7 @@ export function RoutePorts({
                     aria-label={label}
                     title={label}
                     disabled={!canEdit && !p}
-                    className={cn("flex h-14 w-full items-center justify-center rounded-control border text-base font-semibold tabular-nums outline-none transition-shadow hover:shadow-card-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2", PORT_CELL[stateOf(n)], mine(n) && ROUTE_FRAME)}
+                    className={cn("flex h-14 w-full items-center justify-center rounded-control border text-base font-semibold tabular-nums outline-none transition-shadow hover:shadow-card-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2", PORT_CELL[stateOf(n)], mine(n) && ROUTE_FRAME, elsewhere(n) && "opacity-35 hover:opacity-70")}
                   >
                     {n}
                   </button>
@@ -174,6 +211,7 @@ export function RoutePorts({
               );
             })}
           </ul>
+          )}
         </>
       )}
 
@@ -227,7 +265,32 @@ export function RoutePorts({
         />
       )}
 
-      <SidePanel open={openNo !== null && !!device} onClose={() => setOpenNo(null)} eyebrow="รายละเอียด port" title={openNo ? `port ${openNo}` : "port"}>
+      {editPair && (
+        <PairEditSheet
+          key={editPair.port.id}
+          routeId={routeId}
+          port={editPair.port}
+          side={editPair.side}
+          partner={editPair.partner}
+          candidates={ports.filter((x) => x.status === "IN_USE" && x.siteId !== editPair.port.siteId && x.pairKey !== editPair.port.pairKey)}
+          onClose={() => setEditPair(null)}
+        />
+      )}
+
+      {pairFor && (
+        <PairPortSheet
+          key={pairFor.port.id}
+          routeId={routeId}
+          port={pairFor.port}
+          side={pairFor.side}
+          devices={devices.filter((d) => d.role && d.role !== pairFor.side)}
+          otherEnd={ends.find((e) => e.role !== pairFor.side) ?? { name: "", siteId: null }}
+          sites={sites}
+          onClose={() => setPairFor(null)}
+        />
+      )}
+
+      <SidePanel open={openNo !== null && !!device} onClose={() => setOpenNo(null)} eyebrow={device?.role ? `${device.role} · ${device.siteName} · ${device.name}` : device ? `${device.siteName} · ${device.name}` : "รายละเอียด port"} title={openNo ? `port ${openNo}` : "port"}>
         {/* key = เลข port เท่านั้น: อุปกรณ์เริ่มต้น (new:…) กลายเป็นของจริงตอนบันทึกครั้งแรก ถ้า key ตามอุปกรณ์แผงจะถูกสร้างใหม่ก่อนปิด */}
         {openNo && device && (
           <PortPanel
@@ -240,12 +303,83 @@ export function RoutePorts({
             customers={customers}
             canEdit={canEdit}
             held={held.get(openNo)}
+            partner={partners[`${device.id}:${openNo}`]}
+            endRole={device.role as "ต้นทาง" | "ปลายทาง" | undefined}
+            onPair={
+              ends.length > 1 && device.role && open
+                ? () => {
+                    const row = ports.find((x) => x.deviceId === device.id && x.portNo === openNo);
+                    if (!row) return;
+                    setPairFor({ port: row, side: device.role as "ต้นทาง" | "ปลายทาง" });
+                    setOpenNo(null);
+                  }
+                : undefined
+            }
+            onEditPair={
+              ends.length > 1 && device.role && open
+                ? () => {
+                    const row = ports.find((x) => x.deviceId === device.id && x.portNo === openNo);
+                    if (!row) return;
+                    setEditPair({ port: row, side: device.role as "ต้นทาง" | "ปลายทาง", partner: partners[`${device.id}:${openNo}`] ?? "" });
+                    setOpenNo(null);
+                  }
+                : undefined
+            }
             bindable={bindable}
             onDone={() => setOpenNo(null)}
           />
         )}
       </SidePanel>
     </section>
+  );
+}
+
+const UNLINKED = "unlinked:";
+const NEW_SITE = "__new_site__";
+
+/** ปลายเส้นทางที่ยังไม่ผูกสถานที่: เลือกสถานที่แล้วผูก → มีอุปกรณ์ให้กำหนด port ที่ปลายนั้น (ไม่มีอุปกรณ์ = Access Switch 48 port สร้างให้ตอนกำหนด port แรก) */
+function LinkEnd({ routeId, end, sites, onLinked }: { routeId: string; end: RouteEnd; sites: { id: string; name: string }[]; onLinked: (siteId: string) => void }) {
+  // ชื่อปลายตรงกับสถานที่ในทะเบียน = เลือกไว้; ไม่ตรง = ค่าเริ่มต้น "เพิ่มสถานที่ใหม่ชื่อนี้"
+  const [siteId, setSiteId] = useState(sites.find((s) => s.name === end.name)?.id ?? NEW_SITE);
+  const [msg, setMsg] = useState<string>();
+  const [saving, start] = useTransition();
+  return (
+    <div className="flex flex-col gap-3 rounded-control border border-dashed border-border px-4 py-5">
+      <p className="text-sm">
+        <span className="font-medium">
+          {end.role} “{end.name}”
+        </span>{" "}
+        <span className="text-ink-muted">ยังไม่ผูกสถานที่ในทะเบียน จึงยังไม่มีอุปกรณ์ให้เลือก port — เพิ่มเป็นสถานที่ใหม่ หรือเลือกสถานที่ที่มีอยู่แล้วกดผูก</span>
+      </p>
+      <div className="flex flex-wrap items-end gap-3">
+        <label htmlFor="link-site" className="sr-only">
+          สถานที่{end.role}
+        </label>
+        <FormSelect id="link-site" value={siteId} onChange={(e) => setSiteId(e.target.value)} className={cn(inputCls, "h-11 min-w-64 flex-1 pr-8 text-sm")}>
+          <option value={NEW_SITE}>+ เพิ่มสถานที่ใหม่ “{end.name}”</option>
+          {sites.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.name}
+            </option>
+          ))}
+        </FormSelect>
+        <button
+          type="button"
+          disabled={!siteId || saving}
+          onClick={() =>
+            start(async () => {
+              const r = siteId === NEW_SITE ? await linkRouteEndNewSite(routeId, end.role, end.name) : await linkRouteEnd(routeId, end.role, siteId);
+              if (r.ok && r.siteId) onLinked(r.siteId);
+              else setMsg(r.message ?? Object.values(r.errors ?? {})[0]);
+            })
+          }
+          className={buttonVariants({ size: "lg" })}
+        >
+          {saving ? "กำลังบันทึก…" : siteId === NEW_SITE ? "เพิ่มสถานที่และผูก" : `ผูกสถานที่${end.role}`}
+        </button>
+      </div>
+      <FormMessage message={msg} />
+    </div>
   );
 }
 
@@ -259,6 +393,10 @@ function PortPanel({
   customers,
   canEdit,
   held,
+  partner,
+  onPair,
+  onEditPair,
+  endRole,
   bindable,
   onDone,
 }: {
@@ -271,6 +409,13 @@ function PortPanel({
   canEdit: boolean;
   /** port นี้ถูกการจองถือไว้ (ยังไม่ผูกสัญญา) */
   held: ReservedPort | undefined;
+  /** port คู่ของวงจร (อีกปลาย) */
+  partner?: string;
+  /** กดแล้วเปิดแผงเลือก port อีกปลายให้ port นี้ (เฉพาะ port ของเส้นทางนี้ที่ยังไม่มีคู่ในเส้นทางสองปลาย) */
+  onPair?: () => void;
+  onEditPair?: () => void;
+  /** ปลายของอุปกรณ์ที่เลือก (ต้นทาง/ปลายทาง) */
+  endRole?: "ต้นทาง" | "ปลายทาง";
   /** port ที่จองไว้ซึ่งผูกกับเส้นทางนี้ได้ (อุปกรณ์ที่ปลายเส้นทาง) */
   bindable: ReservedPort[];
   onDone: () => void;
@@ -323,8 +468,32 @@ function PortPanel({
           <dt className="mb-1 text-sm text-ink-muted">เส้นทาง</dt>
           <dd>
             <Link href={`/bandwidth/routes/${p.routeId}`} className="rounded-sm font-medium text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
-              ดูเส้นทางของ port นี้
+              {p.routeName ?? "ดูเส้นทางของ port นี้"}
             </Link>
+          </dd>
+        </div>
+      )}
+      {canEdit && onPair && p?.routeId === routeId && p.status === "IN_USE" && !partner && (
+        <div>
+          <dt className="mb-1 text-sm text-ink-muted">วงจร</dt>
+          <dd className="flex flex-col items-start gap-2">
+            <span className="text-sm text-ink-muted">ยังไม่มีคู่ — เลือก port ที่อีกปลายของเส้นทางให้เป็นวงจรเดียวกัน</span>
+            <button type="button" onClick={onPair} className={buttonVariants({ variant: "outline" })}>
+              เลือก port {endRole === "ต้นทาง" ? "ปลายทาง" : "ต้นทาง"}ให้คู่กัน
+            </button>
+          </dd>
+        </div>
+      )}
+      {p?.routeId && partner && (
+        <div>
+          <dt className="mb-1 text-sm text-ink-muted">คู่กับ (อีกปลายของวงจร)</dt>
+          <dd className="flex flex-col items-start gap-2">
+            <span className="font-medium break-words">{partner}</span>
+            {canEdit && onEditPair && (
+              <button type="button" onClick={onEditPair} className={buttonVariants({ variant: "outline" })}>
+                แก้ไขคู่
+              </button>
+            )}
           </dd>
         </div>
       )}
@@ -354,8 +523,8 @@ function PortPanel({
       <>
         <div className={panelBody}>
           {info}
-          <p className="text-sm text-ink-muted">port นี้จองไว้ให้ {held.orgName}</p>
-          {canEdit && <ReservedPicker routeId={routeId} contracts={contracts} rows={bindable.some((r) => r.deviceId === held.deviceId && r.portNo === held.portNo) ? [held] : []} onDone={onDone} />}
+          <p className="text-sm text-ink-muted">{!p || heldByReservation(p) ? `port นี้จองไว้ให้ ${held.orgName}` : `${held.orgName} ใช้งาน port นี้อยู่ — ยังไม่ได้ผูกกับสัญญา`}</p>
+          {canEdit && (!p || heldByReservation(p)) && <ReservedPicker routeId={routeId} contracts={contracts} rows={bindable.some((r) => r.deviceId === held.deviceId && r.portNo === held.portNo) ? [held] : []} onDone={onDone} />}
         </div>
         <div className={panelFooter}>
           <SheetClose className={buttonVariants({ variant: "outline", size: "lg" })}>ปิด</SheetClose>
@@ -461,6 +630,8 @@ function PortPanel({
         withFiles
       >
         <input type="hidden" name="ports" value={String(portNo)} />
+        {/* บันทึก "บริษัทใช้งาน" จากหน้าเส้นทาง = port ของเส้นทางนี้ (กรอบเหลือง + จับคู่ปลายทางได้) */}
+        {seen && <input type="hidden" name="routeId" value={routeId} />}
       </ReservationForm>
     );
   }
@@ -562,8 +733,8 @@ function PortPanel({
 function ReservedPicker({ routeId, contracts, rows, onDone }: { routeId: string; contracts: RouteContract[]; rows: ReservedPort[]; onDone: () => void }) {
   const [pending, start] = useTransition();
   const [message, setMessage] = useState<string>();
-  // สัญญาเดียว → เลือกให้; หลายสัญญา → ให้ผู้ใช้เลือก
-  const [contractId, setContractId] = useState(contracts.length === 1 ? contracts[0].id : "");
+  // ไม่เลือกสัญญาให้อัตโนมัติ (สัญญาเดียวก็ไม่) — port ที่จองอาจเป็นของบริษัทอื่น ผู้ใช้ต้องเลือกเองว่าจะผูกกับสัญญาไหน
+  const [contractId, setContractId] = useState("");
   const customerId = contracts.find((k) => k.id === contractId)?.customerId;
   const sorted = [...rows].sort((a, b) => Number(!!customerId && b.customerId === customerId) - Number(!!customerId && a.customerId === customerId));
   const bind = (r: ReservedPort) =>

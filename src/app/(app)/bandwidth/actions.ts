@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { auditedTransaction } from "@/lib/audit";
 import { getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { clearPortTx, createDeviceTx, createRouteTx, deleteDeviceTx, deleteRouteTx, movePortTx, saveRoutePortTx, setPortTx, updateDeviceTx, updateRouteTx, type Saved } from "@/lib/bandwidth/save";
+import { clearPortTx, createDeviceTx, createRouteTx, deleteDeviceTx, deleteRouteTx, movePortTx, pairPortsTx, saveRoutePortTx, setPortTx, unpairPortTx, updateDeviceTx, updateRouteTx, type Saved } from "@/lib/bandwidth/save";
 import { parseDevice, parsePort, parseRoute, type FieldErrors } from "@/lib/bandwidth/validate";
 
 /** ผลของ action ที่ใช้กับ useActionState */
@@ -143,4 +143,23 @@ export async function deleteRoute(id: string): Promise<FormState> {
   const result = await auditedTransaction({ ...actor, reason: "ลบเส้นทาง Bandwidth" }, (tx) => deleteRouteTx(tx, id)).catch(logged("deleteRoute"));
   if (!result || !("ok" in result)) return stateOf(result);
   redirect("/bandwidth");
+}
+
+/** จับคู่ port ต้นทาง ↔ ปลายทาง ของเส้นทางเป็นวงจรเดียว (ฟอร์มส่ง a, z = id ของ port) */
+export async function pairRoutePorts(routeId: string, _prev: FormState, fd: FormData): Promise<FormState> {
+  const actor = await editor();
+  if (!actor) return READ_ONLY;
+  const a = String(fd.get("a") ?? "");
+  const z = String(fd.get("z") ?? "");
+  const result = await auditedTransaction({ ...actor, reason: "จับคู่ port ต้นทาง–ปลายทางของวงจร" }, (tx) => pairPortsTx(tx, routeId, a, z, actor.actor)).catch(logged("pairRoutePorts"));
+  if (result && "ok" in result) refresh();
+  return stateOf(result);
+}
+
+export async function unpairRoutePort(routeId: string, portId: string): Promise<FormState> {
+  const actor = await editor();
+  if (!actor) return READ_ONLY;
+  const result = await auditedTransaction({ ...actor, reason: "แยกคู่ port ของวงจร" }, (tx) => unpairPortTx(tx, routeId, portId, actor.actor)).catch(logged("unpairRoutePort"));
+  if (result && "ok" in result) refresh();
+  return stateOf(result);
 }

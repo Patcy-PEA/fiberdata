@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { TX } from "@/lib/db";
 import type { Saved } from "@/lib/sites/save";
 import { syncReservationsTx } from "@/lib/reservations/save";
@@ -53,10 +54,12 @@ export async function setPortTx(tx: TX, deviceId: string, portNo: number, d: Por
   if (!Number.isInteger(portNo) || portNo < 1 || portNo > dev.portCount) return { message: `อุปกรณ์นี้มี port 1–${dev.portCount}` };
   const bad = await portErrors(tx, d);
   if (bad) return { errors: bad };
-  const hit = await tx.bandwidthPort.findUnique({ where: { deviceId_portNo: { deviceId, portNo } }, select: { id: true, reservationId: true } });
+  const hit = await tx.bandwidthPort.findUnique({ where: { deviceId_portNo: { deviceId, portNo } }, select: { id: true, reservationId: true, routeId: true, pairKey: true } });
+  // ย้ายไปเส้นทางอื่น/ชำรุด (routeId เปลี่ยน) → ไม่ใช่คู่ของวงจรเดิมแล้ว
+  const unpair = hit?.pairKey && hit.routeId !== d.routeId ? { pairKey: null } : {};
   // การบันทึกของผู้ใช้แทนที่ข้อความวงจรเดิม (lineOrigin/lineDestination) — ไม่ล้างจะถูก backfill จับคู่ผูกเส้นทางซ้ำตามข้อความเก่า
   const legacy = { lineOrigin: null, lineDestination: null };
-  if (hit) await tx.bandwidthPort.update({ where: { id: hit.id }, data: { ...d, ...legacy, updatedBy: actor } });
+  if (hit) await tx.bandwidthPort.update({ where: { id: hit.id }, data: { ...d, ...legacy, ...unpair, updatedBy: actor } });
   else await tx.bandwidthPort.create({ data: { ...d, ...legacy, deviceId, portNo, updatedBy: actor } });
   // port ที่จองไว้คง reservationId — ผูกสัญญาแล้วการจองต้องคำนวณสถานะใหม่
   if (hit?.reservationId) await syncReservationsTx(tx, [hit.reservationId]);
@@ -166,4 +169,42 @@ export async function deleteRouteTx(tx: TX, id: string): Promise<Saved<{ hidden:
   }
   await tx.bandwidthRoute.delete({ where: { id } });
   return { ok: true, hidden: false };
+}
+
+/**
+ * จับคู่ port ต้นทาง ↔ ปลายทาง เป็นวงจรเดียว — ทั้งสอง port ต้องเป็นของเส้นทางนี้ และอยู่ที่อุปกรณ์ของปลายนั้น
+ * คู่เดิมของแต่ละ port ถูกแยกออก (อีกฝั่งกลายเป็น ยังไม่มีคู่); เขียนทีละแถวให้ audit log บันทึกครบ
+ */
+export async function pairPortsTx(tx: TX, routeId: string, aId: string, zId: string, actor: string): Promise<Saved> {
+  const r = await tx.bandwidthRoute.findUnique({ where: { id: routeId }, select: { originSiteId: true, destinationSiteId: true, destination: true, deletedAt: true } });
+  if (!r || r.deletedAt) return { message: "ไม่พบเส้นทางนี้ในทะเบียน หรือถูกซ่อนแล้ว" };
+  if (!r.destination) return { message: "เส้นทางจุดเดียวใช้ port เดียวต่อวงจร — ไม่ต้องจับคู่" };
+  if (!aId) return { errors: { a: "เลือก port ต้นทาง" } };
+  if (!zId) return { errors: { z: "เลือก port ปลายทาง" } };
+  if (aId === zId) return { errors: { z: "เลือก port คนละตัวกับต้นทาง" } };
+  const rows = await tx.bandwidthPort.findMany({ where: { id: { in: [aId, zId] } }, select: { id: true, routeId: true, pairKey: true, device: { select: { siteId: true } } } });
+  const a = rows.find((x) => x.id === aId);
+  const z = rows.find((x) => x.id === zId);
+  if (!a || a.routeId !== routeId) return { errors: { a: "port ต้นทางนี้ไม่ใช่ port ของเส้นทางนี้แล้ว — โหลดหน้าใหม่" } };
+  if (!z || z.routeId !== routeId) return { errors: { z: "port ปลายทางนี้ไม่ใช่ port ของเส้นทางนี้แล้ว — โหลดหน้าใหม่" } };
+  if (a.device.siteId !== r.originSiteId) return { errors: { a: "port ต้นทางต้องอยู่ที่อุปกรณ์ของสถานที่ต้นทาง" } };
+  if (z.device.siteId !== r.destinationSiteId) return { errors: { z: "port ปลายทางต้องอยู่ที่อุปกรณ์ของสถานที่ปลายทาง" } };
+  const old = [a.pairKey, z.pairKey].filter((k): k is string => !!k);
+  if (old.length) {
+    const partners = await tx.bandwidthPort.findMany({ where: { pairKey: { in: old }, id: { notIn: [aId, zId] } }, select: { id: true } });
+    for (const p of partners) await tx.bandwidthPort.update({ where: { id: p.id }, data: { pairKey: null, updatedBy: actor } });
+  }
+  const key = randomUUID();
+  for (const id of [aId, zId]) await tx.bandwidthPort.update({ where: { id }, data: { pairKey: key, updatedBy: actor } });
+  return { ok: true };
+}
+
+/** แยกคู่ — port ทั้งสองยังเป็นของเส้นทางเดิม แค่ไม่ผูกกันเป็นวงจร */
+export async function unpairPortTx(tx: TX, routeId: string, portId: string, actor: string): Promise<Saved> {
+  const p = await tx.bandwidthPort.findUnique({ where: { id: portId }, select: { routeId: true, pairKey: true } });
+  if (!p || p.routeId !== routeId) return { message: "port นี้ไม่ใช่ port ของเส้นทางนี้แล้ว — โหลดหน้าใหม่" };
+  if (!p.pairKey) return { message: "port นี้ยังไม่มีคู่" };
+  const both = await tx.bandwidthPort.findMany({ where: { pairKey: p.pairKey }, select: { id: true } });
+  for (const x of both) await tx.bandwidthPort.update({ where: { id: x.id }, data: { pairKey: null, updatedBy: actor } });
+  return { ok: true };
 }

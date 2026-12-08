@@ -53,6 +53,7 @@ export function RoutePorts({
   reserved,
   customers,
   canEdit,
+  partners = {},
 }: {
   routeId: string;
   /** ชื่อเส้นทางแสดงในแผงระบุ port */
@@ -66,6 +67,8 @@ export function RoutePorts({
   /** port ที่ กบข. ยืนยันการจองแล้วและยังไม่ผูกสัญญา (ทุกอุปกรณ์) — port ที่รอยืนยันผูกไม่ได้ */
   reserved: ReservedPort[];
   canEdit: boolean;
+  /** "deviceId:portNo" → port คู่ของวงจร (อีกปลาย) */
+  partners?: Record<string, string>;
 }) {
   const linked = ends.some((e) => e.siteId);
   const devices = pickableDevices({ ends, routePortDeviceIds: ports.map((p) => p.deviceId), all, hasContracts: contracts.length > 0, canEdit });
@@ -157,7 +160,7 @@ export function RoutePorts({
           <ul className="grid grid-cols-[repeat(auto-fill,minmax(56px,1fr))] gap-2" aria-label={`port ทั้ง ${device.portCount} port`}>
             {cells.map((n) => {
               const p = byNo.get(n);
-              const label = held.has(n) ? `port ${n} — จอง: ${held.get(n)!.orgName}` : p ? `port ${n} — ${ownerLabel(p)}${p.contractNo ? ` (${p.contractNo})` : ""}${mine(n) ? " · เส้นทางนี้" : ""}` : `port ${n} — ว่าง`;
+              const label = held.has(n) ? `port ${n} — จอง: ${held.get(n)!.orgName}` : p ? `port ${n} — ${ownerLabel(p)}${p.contractNo ? ` (${p.contractNo})` : ""}${mine(n) ? " · เส้นทางนี้" : ""}${partners[`${device.id}:${n}`] ? ` · คู่กับ ${partners[`${device.id}:${n}`]}` : ""}` : `port ${n} — ว่าง`;
               return (
                 <li key={n}>
                   <button

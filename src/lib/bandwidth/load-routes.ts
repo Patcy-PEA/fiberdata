@@ -137,6 +137,7 @@ export type RoutePort = {
   id: string;
   deviceId: string;
   deviceName: string;
+  siteId: string;
   siteName: string;
   portCount: number;
   portNo: number;
@@ -150,6 +151,8 @@ export type RoutePort = {
   serviceType: BandwidthServiceType | null;
   serviceTypeOther: string | null;
   note: string | null;
+  /** คู่ของวงจร (ต้นทาง ↔ ปลายทาง) — ดู pairs.ts */
+  pairKey: string | null;
   updatedBy: string;
   updatedAt: Date;
 };
@@ -202,9 +205,10 @@ export async function getRoute(id: string, client: DB | TX = db): Promise<RouteD
           serviceType: true,
           serviceTypeOther: true,
           note: true,
+          pairKey: true,
           updatedBy: true,
           updatedAt: true,
-          device: { select: { id: true, name: true, portCount: true, site: { select: { name: true } } } },
+          device: { select: { id: true, name: true, portCount: true, siteId: true, site: { select: { name: true } } } },
         },
       },
       _count: { select: { lineItems: true } },
@@ -272,6 +276,7 @@ export async function getRoute(id: string, client: DB | TX = db): Promise<RouteD
     id: p.id,
     deviceId: p.device.id,
     deviceName: p.device.name,
+    siteId: p.device.siteId,
     siteName: p.device.site.name,
     portCount: p.device.portCount,
     portNo: p.portNo,
@@ -284,6 +289,7 @@ export async function getRoute(id: string, client: DB | TX = db): Promise<RouteD
     serviceType: p.serviceType,
     serviceTypeOther: p.serviceTypeOther,
     note: p.note,
+    pairKey: p.pairKey,
     updatedBy: p.updatedBy,
     updatedAt: p.updatedAt,
   }));

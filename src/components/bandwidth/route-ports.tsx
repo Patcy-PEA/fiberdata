@@ -586,16 +586,14 @@ function PortPanel({
   // บน port ว่าง "จอง" = ใบจองจริง และ "บริษัทใช้งาน" = บันทึกการใช้งาน (หน่วยงานภายนอกใช้อยู่แล้ว ผูกสัญญาทีหลัง) — ทั้งสองเป็นของระบบการจอง
   // เหมือนแผง core ของ Fiber และหน้าอุปกรณ์; ต้องมีอุปกรณ์จริง (อุปกรณ์เริ่มต้น new:… ยังไม่มีให้ผูกใบ) — ถ้าสัญญาของเส้นทางนี้ใช้ ให้กด "ระบุ port" ในกล่องรอระบุ port
   // port ที่ชำรุด/ใช้งานอยู่จองไม่ได้ จึงไม่แสดงตัวเลือก "จอง" ยกเว้นป้าย "จอง" แบบเดิม (status RESERVED) ที่ยังแก้/ปลดได้
-  const virtualDevice = device.id.startsWith(NEW_DEVICE_PREFIX);
   const choices = (
     <fieldset className="flex flex-col gap-2 border-t border-divider pt-5" aria-describedby={e.status ? "status-error" : undefined}>
       <legend className="float-left mb-2 w-full text-sm font-medium">กำหนดสถานะ</legend>
       <div className="grid grid-cols-2 gap-2">
         {SETTABLE_PORT_STATES.filter((s) => s !== "RESERVED" || !p || p.status === "RESERVED").map((s) => {
-          const noReserve = (s === "RESERVED" || s === "CUSTOMER") && !p && virtualDevice;
           return (
-            <label key={s} className={cn(choice, noReserve && "cursor-not-allowed opacity-50")} title={noReserve ? "ต้องมีอุปกรณ์จริงก่อน — กด “ระบุ port” ในกล่องรอระบุ port หรือ “เพิ่มอุปกรณ์”" : undefined}>
-              <input type="radio" name="radio" value={s} checked={radio === s} disabled={noReserve} onChange={() => setRadio(s)} className="accent-primary" />
+                        <label key={s} className={choice}>
+              <input type="radio" name="radio" value={s} checked={radio === s} onChange={() => setRadio(s)} className="accent-primary" />
               {s === "RESERVED" && p ? "จอง (ป้ายเดิม)" : PORT_STATE_LABEL[s]}
             </label>
           );
@@ -631,7 +629,7 @@ function PortPanel({
       >
         <input type="hidden" name="ports" value={String(portNo)} />
         {/* บันทึก "บริษัทใช้งาน" จากหน้าเส้นทาง = port ของเส้นทางนี้ (กรอบเหลือง + จับคู่ปลายทางได้) */}
-        {seen && <input type="hidden" name="routeId" value={routeId} />}
+        <input type="hidden" name="routeId" value={routeId} />
       </ReservationForm>
     );
   }

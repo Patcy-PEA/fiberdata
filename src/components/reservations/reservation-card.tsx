@@ -451,7 +451,7 @@ function KindSummary({ rows, companyCount = 0 }: { rows: ReservationRow[]; compa
 
 /** core/port ที่ กฟภ. ใช้งาน (ไม่มีใบจอง) — แถวอ่านอย่างเดียวท้ายรายการ: ชื่อผู้ใช้/ระบบงาน + core/port ที่ใช้ */
 /** แถวใช้งานจริงท้ายรายการ (อ่านอย่างเดียว): ค่าเริ่มต้น = กฟภ. ใช้งาน; kind "COMPANY" = บริษัทใช้งาน */
-export type PeaUse = { name: string | null; at: string; kind?: "COMPANY"; /** สัญญาที่ผูกแล้ว — แสดงใต้ป้ายสถานะ */ contract?: { id: string; no: string } | null };
+export type PeaUse = { name: string | null; at: string; kind?: "COMPANY"; /** สัญญาที่ผูกแล้ว — แสดงใต้ป้ายสถานะ */ contract?: { id: string; no: string } | null; /** ใบจอง/บันทึกใช้งานที่ port นี้อยู่ — ถ้าใบนั้นแสดงเป็นแถวอยู่แล้วจะไม่แสดงซ้ำ */ reservationId?: string | null };
 
 /**
  * ใบที่ยังถือ core/port (หน้าเส้นทาง/อุปกรณ์) เป็นรายการสรุปแถวละใบ มีป้ายประเภทท้ายแถว —
@@ -462,6 +462,8 @@ export function OpenReservationsSection({ rows, customers, canEdit, mayConfirm, 
   // เรียงตามงานที่ต้องทำก่อน: รอยืนยัน → รอผูกสัญญา → บริษัทใช้งาน
   const open = rows.filter(isActive).sort((a, b) => kindOf(a).order - kindOf(b).order);
   if (open.length === 0 && peaUsers.length === 0) return null;
+  // port ที่อยู่ในใบที่แสดงเป็นแถวด้านบนแล้ว ไม่แสดงซ้ำเป็นผู้ใช้งาน
+  peaUsers = peaUsers.filter((u) => !u.reservationId || !open.some((r) => r.id === u.reservationId));
   const companyCount = peaUsers.filter((u) => u.kind === "COMPANY").length;
   const picked = open.find((r) => r.id === openId) ?? null; // ยกเลิก/ผูกสัญญาแล้วแถวหาย → แผงปิดเอง
   return (

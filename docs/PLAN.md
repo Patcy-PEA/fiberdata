@@ -252,7 +252,7 @@ branch `feat/reservations` (worktree `D:\Fiberdata-reservations`) — **ยั�
 | หน้าดูใบเสนอ (`doc-preview.tsx`): พื้นกล่องบริการสีพาสเทลอ่อน, แถวค่าบำรุงรักษาตัวหนา, เส้นคั่นระหว่างระยะ | done | เฉพาะหน้าเว็บ ไม่แตะ Word/PDF |
 | หน้ารายการใบเสนอ: ช่องค้นหา (ชื่อบริษัท/เลขที่หนังสือ/เลขสัญญา) + dropdown สถานะ เก็บใน URL (`quotations/quotation-filters.tsx`, กรองใน `quotations/page.tsx`) | done | ตรวจเบราว์เซอร์แล้ว |
 
-## L3. Bandwidth: ปุ่ม "เลือกหลาย port" หน้าเส้นทาง (เหมือนเลือกหลาย core ของ Fiber) — branch `feat/bandwidth-port-multi-select`
+## L7. Bandwidth: ปุ่ม "เลือกหลาย port" หน้าเส้นทาง (เหมือนเลือกหลาย core ของ Fiber) — branch `feat/bandwidth-port-multi-select`
 
 | ขั้น | สถานะ | หมายเหตุ |
 |---|---|---|

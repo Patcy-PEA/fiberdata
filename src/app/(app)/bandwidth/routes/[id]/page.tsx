@@ -18,7 +18,9 @@ import { getCurrentUser } from "@/lib/auth";
 import { loadRouteHistory } from "@/lib/bandwidth/history";
 import { loadDeviceFormOptions, loadPortOptions } from "@/lib/bandwidth/load";
 import { getRoute, loadAssignDevices, loadRouteFormOptions, type RouteContract, type RouteDetail } from "@/lib/bandwidth/load-routes";
-import { loadOpenReservedPorts } from "@/lib/reservations/load";
+import { OpenReservationsSection } from "@/components/reservations/reservation-card";
+import { canConfirm } from "@/lib/reservations/compute";
+import { loadOpenReservedPorts, reservationsOfRoute } from "@/lib/reservations/load";
 import { formatBaht } from "@/lib/billing";
 import { formatDateTimeBE, formatDmyBE } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -148,7 +150,7 @@ async function RouteContent({ params }: { params: PageProps<"/bandwidth/routes/[
   if (!r) notFound();
   // สิทธิ์ (ผู้ใช้ยืนยัน): กบท. และ กบข./กดส. แก้ไขได้ ผู้บริหารดูอย่างเดียว; เส้นทางที่ซ่อนไว้ดูอย่างเดียวเสมอ
   const canEdit = (user.role === "KBT" || user.role === "TECH") && !r.hidden;
-  const [devices, deviceOptions, routeOptions, reserved, portOptions, history] = await Promise.all([
+  const [devices, deviceOptions, routeOptions, reserved, portOptions, history, reservations] = await Promise.all([
     loadAssignDevices(),
     canEdit ? loadDeviceFormOptions() : null,
     canEdit ? loadRouteFormOptions() : null,
@@ -158,6 +160,7 @@ async function RouteContent({ params }: { params: PageProps<"/bandwidth/routes/[
       r.id,
       r.ports.map((p) => p.id),
     ),
+    reservationsOfRoute(r.id),
   ]);
   const title = r.destination ? `${r.origin} → ${r.destination}` : `${r.origin} (จุดเดียว)`;
   const description = ["เส้นทาง Bandwidth", r.region ? `${r.region.code} ${r.region.office}` : null, r.province].filter(Boolean).join(" · ");
@@ -219,7 +222,19 @@ async function RouteContent({ params }: { params: PageProps<"/bandwidth/routes/[
           </div>
         </dl>
         <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-          <RoutePorts routeId={r.id} routeName={r.destination ? `${r.origin} → ${r.destination}` : r.origin} ends={r.ends} ports={r.ports} devices={devices} contracts={r.contracts} reserved={reserved} customers={portOptions?.customers ?? []} canEdit={canEdit} />
+          <div className="flex min-w-0 flex-col gap-5">
+            <RoutePorts routeId={r.id} routeName={r.destination ? `${r.origin} → ${r.destination}` : r.origin} ends={r.ends} ports={r.ports} devices={devices} contracts={r.contracts} reserved={reserved} customers={portOptions?.customers ?? []} canEdit={canEdit} />
+            <div className="flex flex-col gap-3 empty:hidden">
+              <OpenReservationsSection
+                rows={reservations}
+                customers={portOptions?.customers ?? []}
+                canEdit={canEdit}
+                mayConfirm={canConfirm(user.role)}
+                viewerId={user.id}
+                peaUsers={r.ports.filter((p) => p.status === "IN_USE" && p.ownerType === "PEA").map((p) => ({ name: p.ownerName, at: `${p.deviceName} · port ${p.portNo}` }))}
+              />
+            </div>
+          </div>
           <div className="flex min-w-0 flex-col gap-5">
             <Contracts rows={r.contracts} />
             <RouteInfo r={r} canEdit={canEdit} />

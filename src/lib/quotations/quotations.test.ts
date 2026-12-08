@@ -122,6 +122,16 @@ describe("buildQuotationDoc — ตรงกับไฟล์ตัวอย่
     expect(sec.notes).toEqual(["ค่าบริการยังไม่รวมภาษีมูลค่าเพิ่ม"]);
   });
 
+  it("หมายเหตุใต้ตารางที่ผู้ใช้พิมพ์: 1 บรรทัด = 1 ข้อ ต่อท้ายหมายเหตุอัตโนมัติ · ทิ้งประเภทที่ไม่มีในระยะ", () => {
+    const q = parsed({
+      ...sample1,
+      phases: [{ effectiveStart: "", effectiveEnd: "", lines: [df("X", "Y", "5.90")], sectionNotes: { DARK_FIBER: " ข้อ ก \r\n\r\nข้อ ข ", SITE: "ไม่มีหมวดนี้" } }],
+    });
+    expect(q.phases[0].sectionNotes).toEqual({ DARK_FIBER: "ข้อ ก \r\n\r\nข้อ ข" });
+    const sec = buildQuotationDoc(q, {}).phases[0].sections[0];
+    expect(sec.notes).toEqual(["ค่าบริการยังไม่รวมภาษีมูลค่าเพิ่ม", "ข้อ ก", "ข้อ ข"]);
+  });
+
   it("ช่วยจัดรูป", () => {
     expect(rangesText([1, 3, 4, 5])).toBe("1., 3. - 5.");
     expect(thaiLongDate("2026-07-01")).toBe("1 กรกฎาคม 2569");

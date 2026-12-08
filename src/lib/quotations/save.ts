@@ -31,6 +31,7 @@ async function writePhases(tx: TX, quotationId: string, q: ParsedQuotation) {
         effectiveStart: asDate(p.effectiveStart),
         effectiveEnd: asDate(p.effectiveEnd),
         monthlyTotal: p.monthlyTotal,
+        sectionNotes: p.sectionNotes,
       },
       select: { id: true },
     });

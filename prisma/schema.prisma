@@ -972,6 +972,8 @@ model QuotationPhase {
   effectiveStart DateTime? @db.Date
   effectiveEnd   DateTime? @db.Date
   monthlyTotal   Decimal   @db.Decimal(14, 2)
+  /// หมายเหตุใต้ตารางของแต่ละประเภทบริการ (serviceType → ข้อความ หลายบรรทัดได้)
+  sectionNotes   Json      @default("{}")
 
   lines QuotationLine[]
 

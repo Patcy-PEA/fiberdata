@@ -18,7 +18,7 @@ import { SERVICE_TYPES } from "@/lib/contracts/labels";
 import type { ContractFormOptions } from "@/lib/contracts/load-form";
 import { normNode } from "@/lib/contracts/routes";
 import { computePhase, emptyLine, formatDmyInput, orderLinesBySection, type PhaseDraft } from "@/lib/contracts/validate";
-import type { QuotationDraft } from "@/lib/quotations/validate";
+import type { QuotationDraft, QuotationPhaseDraft } from "@/lib/quotations/validate";
 import { cn } from "@/lib/utils";
 
 const card = "rounded-card border border-border bg-card shadow-card";
@@ -50,7 +50,7 @@ export function QuotationForm({
   const [quickName, setQuickName] = useState("");
   const [quickSite, setQuickSite] = useState<{ pi: number; li: number; end: "origin" | "destination"; name: string } | null>(null);
 
-  const setPhase = (i: number, next: PhaseDraft) => setQ((d) => ({ ...d, phases: d.phases.map((p, j) => (j === i ? next : p)) }));
+  const setPhase = (i: number, next: QuotationPhaseDraft) => setQ((d) => ({ ...d, phases: d.phases.map((p, j) => (j === i ? next : p)) }));
   const setLine = (pi: number, li: number, patch: Partial<PhaseDraft["lines"][number]>) =>
     setQ((d) => ({ ...d, phases: d.phases.map((p, i) => (i !== pi ? p : { ...p, lines: p.lines.map((l, j) => (j !== li ? l : { ...l, ...patch })) })) }));
 
@@ -103,7 +103,7 @@ export function QuotationForm({
               describedBy={errors.customerId ? "customerId-error" : undefined}
             />
           </Field>
-          <Field id="letterNo" label="เลขที่หนังสือ (มท.)" hint="ไม่บังคับ" error={errors.letterNo}>
+          <Field id="letterNo" label="เลขที่หนังสือ (มท.)" hint="ไม่บังคับ · ใส่เฉพาะเลข เช่น 5303.14/" error={errors.letterNo}>
             <input {...fp("letterNo", errors)} value={q.letterNo} onChange={(e) => setQ({ ...q, letterNo: e.target.value })} maxLength={60} className={field} />
           </Field>
           <Field id="letterDate" label="วันที่หนังสือ" hint="วว/ดด/ปปปป (พ.ศ.)" error={errors.letterDate}>
@@ -149,8 +149,8 @@ export function QuotationForm({
           <div className="flex flex-col gap-3 px-5 py-4 sm:px-6">
             {errors[`phases.${pi}.lines`] && <p className="text-sm text-danger">{errors[`phases.${pi}.lines`]}</p>}
             {sectionsOf(p.lines).map((s, si) => (
+              <div key={s.type} className="flex flex-col gap-2">
               <ServiceSection
-                key={s.type}
                 type={s.type}
                 no={si + 1}
                 lines={s.lines}
@@ -172,6 +172,22 @@ export function QuotationForm({
                 onChange={(next) => setPhase(pi, { ...p, lines: orderLinesBySection([...p.lines.slice(0, s.start), ...next, ...p.lines.slice(s.start + s.lines.length)]) })}
                 onRemove={() => setPhase(pi, { ...p, lines: p.lines.filter((l) => l.serviceType !== s.type) })}
               />
+              <Field
+                id={`phases.${pi}.sectionNotes.${s.type}`}
+                label={`หมายเหตุใต้ตาราง ${si + 1}.`}
+                hint="ไม่บังคับ — พิมพ์ 1 บรรทัดต่อ 1 ข้อ ต่อท้ายหมายเหตุอัตโนมัติ (ค่าบริการยังไม่รวม VAT ฯลฯ)"
+                error={errors[`phases.${pi}.sectionNotes`]}
+              >
+                <textarea
+                  id={`phases.${pi}.sectionNotes.${s.type}`}
+                  value={p.sectionNotes?.[s.type] ?? ""}
+                  onChange={(e) => setPhase(pi, { ...p, sectionNotes: { ...p.sectionNotes, [s.type]: e.target.value } })}
+                  rows={2}
+                  maxLength={1000}
+                  className={cn(inputCls, "min-h-16 py-2.5")}
+                />
+              </Field>
+              </div>
             ))}
             {p.lines.length === 0 && <p className="text-sm text-ink-muted">เลือกหมวดบริการด้านล่าง แล้วเลือกเส้นทางที่มีในระบบหรือพิมพ์ต้นทาง/ปลายทาง</p>}
             <div role="group" aria-label="เพิ่มหมวดบริการ" className="flex flex-wrap items-center gap-2">
@@ -203,7 +219,7 @@ export function QuotationForm({
           type="button"
           onClick={() => {
             const last = q.phases.at(-1);
-            setQ({ ...q, phases: [...q.phases, { effectiveStart: "", effectiveEnd: "", lines: last ? last.lines.map((l) => ({ ...l })) : [] }] });
+            setQ({ ...q, phases: [...q.phases, { effectiveStart: "", effectiveEnd: "", lines: last ? last.lines.map((l) => ({ ...l })) : [], sectionNotes: { ...last?.sectionNotes } }] });
           }}
           className={buttonVariants({ variant: "outline", size: "lg" })}
         >

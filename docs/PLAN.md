@@ -226,6 +226,7 @@ branch `feat/reservations` (worktree `D:\Fiberdata-reservations`) — **ยั�
 | เอกสาร `/api/quotations/[id]/export?format=docx|pdf`: โมเดลเดียว `lib/quotations/document.ts` → `docx.ts` (npm docx) / `pdf.ts` (pdfmake ฝัง TH Sarabun New จาก `lib/quotations/fonts`) จัดหน้าตามไฟล์ตัวอย่าง "รายละเอียดค่าบริการ.docx" (A4 ขอบ 1", 16/14pt) | done | เทียบภาพกับต้นฉบับแล้ว; ไม่ได้ทำป้ายต่อหน้า "/ ลำดับ ..." แบบต้นฉบับ (ใช้หัวตารางซ้ำทุกหน้าแทน) |
 | ปุ่ม "สร้างสัญญาจากใบเสนอ" → `/contracts/new?quotation=` เติมบริษัท+ระยะ/รายการ; บันทึกสัญญาแล้วผูก `Quotation.contractId` ใน transaction เดียวกัน | done | |
 | หน้าบริษัท `/customers/[id]` แสดงหัวข้อ "ใบเสนอค่าบริการ" + ปุ่มเพิ่ม | done | |
+| หน้า preview แยกสีอ่อนตามประเภทบริการ (โทเคน `svc-*`) + เส้นขอบตารางเข้มขึ้น; ช่อง "หมายเหตุใต้ตาราง" ต่อประเภทบริการ/ระยะ (`QuotationPhase.sectionNotes` Json, migration `20261208170000_quotation_section_notes`) 1 บรรทัด = 1 ข้อ ต่อท้ายหมายเหตุอัตโนมัติ ทั้งหน้าเว็บ Word PDF | done | Word/PDF ไม่ใส่สี (ให้ตรงไฟล์ตัวอย่าง) |
 | unit test (`lib/quotations/quotations.test.ts`, 10 tests) + typecheck/lint/test ผ่าน; ตรวจในเบราว์เซอร์ (:3047) บันทึก→export→สร้างสัญญา แล้วลบข้อมูลทดสอบ | done | |
 
 ## ข้อควรรู้

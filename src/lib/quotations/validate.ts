@@ -4,6 +4,9 @@
  */
 import { computePhase, parseDmyBE, parseLine, parseNum, type FieldErrors, type ParsedLine, type PhaseDraft } from "@/lib/contracts/validate";
 
+/** ระยะของฟอร์มใบเสนอ = ระยะของสัญญา + หมายเหตุใต้ตารางต่อประเภทบริการ (serviceType → ข้อความ) */
+export type QuotationPhaseDraft = PhaseDraft & { sectionNotes?: Record<string, string> };
+
 export type QuotationDraft = {
   customerId: string;
   letterNo: string;
@@ -11,7 +14,7 @@ export type QuotationDraft = {
   letterDate: string;
   enclosureNo: string;
   note: string;
-  phases: PhaseDraft[];
+  phases: QuotationPhaseDraft[];
 };
 
 export type ParsedQuotationLine = ParsedLine & { manualAmount: string | null };
@@ -22,7 +25,7 @@ export type ParsedQuotation = {
   letterDate: string | null;
   enclosureNo: number;
   note: string | null;
-  phases: { phaseNo: number; effectiveStart: string | null; effectiveEnd: string | null; monthlyTotal: string; lines: ParsedQuotationLine[] }[];
+  phases: { phaseNo: number; effectiveStart: string | null; effectiveEnd: string | null; monthlyTotal: string; sectionNotes: Record<string, string>; lines: ParsedQuotationLine[] }[];
 };
 
 export const emptyQuotation = (customerId = ""): QuotationDraft => ({
@@ -31,7 +34,7 @@ export const emptyQuotation = (customerId = ""): QuotationDraft => ({
   letterDate: "",
   enclosureNo: "1",
   note: "",
-  phases: [{ effectiveStart: "", effectiveEnd: "", lines: [] }],
+  phases: [{ effectiveStart: "", effectiveEnd: "", lines: [], sectionNotes: {} }],
 });
 
 const txt = (s: string) => s.trim() || null;
@@ -65,8 +68,15 @@ export function parseQuotation(d: QuotationDraft): { ok: true; data: ParsedQuota
       const parsed = parseLine(l, li, `${path}.lines.${li}`, errors);
       return parsed && { ...parsed, manualAmount: parseNum(l.monthlyAmount) ? parsed.monthlyAmount : null };
     });
+    // หมายเหตุใต้ตาราง: เก็บเฉพาะประเภทบริการที่ยังอยู่ในระยะนี้ และข้อความไม่ว่าง
+    const sectionNotes: Record<string, string> = {};
+    for (const l of p.lines) {
+      const t = p.sectionNotes?.[l.serviceType]?.trim();
+      if (t) sectionNotes[l.serviceType] = t;
+    }
+    if (Object.values(sectionNotes).some((t) => t.length > 1000)) errors[`${path}.sectionNotes`] = "หมายเหตุยาวเกิน 1,000 ตัวอักษร";
     if (lines.every(Boolean))
-      phases.push({ phaseNo: pi + 1, effectiveStart: start, effectiveEnd: end, monthlyTotal: computePhase(p.lines).total.toFixed(2), lines: lines as ParsedQuotationLine[] });
+      phases.push({ phaseNo: pi + 1, effectiveStart: start, effectiveEnd: end, monthlyTotal: computePhase(p.lines).total.toFixed(2), sectionNotes, lines: lines as ParsedQuotationLine[] });
   });
 
   if (Object.keys(errors).length) return { ok: false, errors };

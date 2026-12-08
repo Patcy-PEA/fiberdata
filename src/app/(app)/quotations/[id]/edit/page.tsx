@@ -30,7 +30,7 @@ async function EditQuotation({ params }: PageProps<"/quotations/[id]/edit">) {
         letterDate: toDmyBE(q.letterDate),
         enclosureNo: String(q.enclosureNo),
         note: q.note ?? "",
-        phases: draftToContractPhases(q.phases),
+        phases: draftToContractPhases(q.phases).map((p, i) => ({ ...p, sectionNotes: q.phases[i].sectionNotes })),
       }}
       action={saveQuotation.bind(null, id)}
       cancelHref={`/quotations/${id}`}

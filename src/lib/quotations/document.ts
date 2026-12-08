@@ -23,12 +23,14 @@ export type DocLineInput = {
 export type DocInput = {
   enclosureNo: number;
   note: string | null;
-  phases: { effectiveStart: string | null; effectiveEnd: string | null; monthlyTotal: MoneyInput; lines: DocLineInput[] }[];
+  phases: { effectiveStart: string | null; effectiveEnd: string | null; monthlyTotal: MoneyInput; sectionNotes?: Record<string, string>; lines: DocLineInput[] }[];
 };
 
 export type Align = "left" | "center" | "right";
 export type DocRow = { cells: string[] };
 export type DocSection = {
+  /** ประเภทบริการ (ใช้แยกสีในหน้าเว็บ; Word/PDF ไม่ใช้) */
+  serviceType: ServiceType;
   /** "1. ค่าบริการเส้นใยแก้วนำแสง (Dark Fiber)" */
   title: string;
   rateText: string;
@@ -94,7 +96,14 @@ export function rangesText(nos: number[]): string {
   return parts.join(", ");
 }
 
-function section(no: number, type: ServiceType, lines: DocLineInput[], minAmount: MoneyInput, showShare: boolean, names: Record<string, string>): DocSection {
+/** หมายเหตุที่ผู้ใช้พิมพ์: 1 บรรทัด = 1 ข้อ (ตัดบรรทัดว่างออก) */
+export const noteLines = (text: string | undefined) =>
+  (text ?? "")
+    .split(/\r?\n/)
+    .map((x) => x.trim())
+    .filter(Boolean);
+
+function section(no: number, type: ServiceType, lines: DocLineInput[], minAmount: MoneyInput, showShare: boolean, names: Record<string, string>, extraNotes: string[]): DocSection {
   const spec = SPEC[type];
   const rate = lines.find((l) => l.rate != null)?.rate ?? DEFAULT_RATES[type];
   const shareCell = (l: DocLineInput) => (showShare ? [String(1 + l.sharedWith.length)] : []);
@@ -136,6 +145,7 @@ function section(no: number, type: ServiceType, lines: DocLineInput[], minAmount
   });
 
   return {
+    serviceType: type,
     title: `${no}. ${spec.title}`,
     rateText: `อัตราค่าบริการ ${formatBaht(rate)} ${spec.unitText}`,
     headers,
@@ -145,7 +155,7 @@ function section(no: number, type: ServiceType, lines: DocLineInput[], minAmount
     minRow,
     totalLabel: `รวม${spec.title}`,
     total: formatBaht(sum([...lines.map((l) => l.monthlyAmount), min])),
-    notes: [...shareNotes, VAT_NOTE],
+    notes: [...shareNotes, VAT_NOTE, ...extraNotes],
   };
 }
 
@@ -174,6 +184,8 @@ export function buildQuotationDoc(q: DocInput, partnerNames: Record<string, stri
             t === "DARK_FIBER" ? minAmount : 0,
             showShare,
             partnerNames,
+            // หมายเหตุที่ผู้ใช้พิมพ์ — 1 บรรทัด = 1 ข้อ ต่อท้ายหมายเหตุอัตโนมัติ
+            noteLines(p.sectionNotes?.[t]),
           ),
         ),
       };

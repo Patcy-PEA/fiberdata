@@ -90,6 +90,7 @@ export async function loadQuotation(id: string): Promise<QuotationDetail | null>
       effectiveStart: iso(p.effectiveStart),
       effectiveEnd: iso(p.effectiveEnd),
       monthlyTotal: p.monthlyTotal.toString(),
+      sectionNotes: (p.sectionNotes ?? {}) as Record<string, string>,
       lines: p.lines.map((l) => ({
         serviceType: l.serviceType,
         cableType: l.cableType,

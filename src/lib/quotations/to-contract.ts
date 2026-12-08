@@ -10,6 +10,8 @@ import { toDmyBE, type LineDraft, type PhaseDraft } from "@/lib/contracts/valida
 export type QuotationPhaseLike = {
   effectiveStart: string | null;
   effectiveEnd: string | null;
+  /** หมายเหตุใต้ตาราง (เฉพาะใบเสนอ — ไม่ส่งต่อไปสัญญา) */
+  sectionNotes?: Record<string, string>;
   lines: {
     serviceType: ServiceType;
     cableType: CableType | null;

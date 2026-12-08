@@ -1,7 +1,18 @@
+import type { ServiceType } from "@/generated/prisma/enums";
 import type { QuotationDoc } from "@/lib/quotations/document";
 import { cn } from "@/lib/utils";
 
 const ALIGN = { left: "text-left", center: "text-center", right: "text-right tabular-nums" } as const;
+/** สีพื้นอ่อนและขอบซ้ายตามประเภทบริการ (โทเคน svc เดียวกับหน้าสัญญา) */
+const TINT: Record<ServiceType, string> = {
+  DARK_FIBER: "border-svc-df bg-svc-df/10",
+  OPGW: "border-svc-opgw bg-svc-opgw/10",
+  SUBMARINE: "border-svc-sub bg-svc-sub/10",
+  WAVELENGTH: "border-svc-wl bg-svc-wl/10",
+  BANDWIDTH: "border-svc-bw bg-svc-bw/10",
+  SITE: "border-svc-site bg-svc-site/10",
+  CONDUIT: "border-svc-duct bg-svc-duct/15",
+};
 
 /** สรุปการใช้บริการบนหน้าเว็บ — โครงเดียวกับเอกสาร Word/PDF (ใช้โมเดลเอกสารเดียวกัน) */
 export function DocPreview({ doc }: { doc: QuotationDoc }) {
@@ -18,7 +29,7 @@ export function DocPreview({ doc }: { doc: QuotationDoc }) {
           {p.totalText && <p className="mb-4 text-ink-muted">{p.totalText}</p>}
           <div className="flex flex-col gap-6">
             {p.sections.map((s) => (
-              <div key={s.title}>
+              <div key={s.title} className={cn("rounded-control border-l-4 p-4", TINT[s.serviceType])}>
                 <h3 className="font-semibold">{s.title}</h3>
                 <p className="mb-2 text-sm text-ink-muted">{s.rateText}</p>
                 <div className="overflow-x-auto">
@@ -26,7 +37,7 @@ export function DocPreview({ doc }: { doc: QuotationDoc }) {
                     <thead>
                       <tr className="bg-brand-purple-soft">
                         {s.headers.map((h) => (
-                          <th key={h} scope="col" className="border border-divider px-2.5 py-2 text-center font-medium whitespace-pre-line">
+                          <th key={h} scope="col" className="border border-ink-subtle px-2.5 py-2 text-center font-medium whitespace-pre-line">
                             {h}
                           </th>
                         ))}
@@ -36,7 +47,7 @@ export function DocPreview({ doc }: { doc: QuotationDoc }) {
                       {s.rows.map((r, ri) => (
                         <tr key={ri}>
                           {r.cells.map((c, ci) => (
-                            <td key={ci} className={cn("border border-divider px-2.5 py-2 align-top", ALIGN[s.aligns[ci]])}>
+                            <td key={ci} className={cn("border border-ink-subtle px-2.5 py-2 align-top", ALIGN[s.aligns[ci]])}>
                               {c}
                             </td>
                           ))}
@@ -44,18 +55,18 @@ export function DocPreview({ doc }: { doc: QuotationDoc }) {
                       ))}
                       {s.minRow && (
                         <tr>
-                          <td className="border border-divider px-2.5 py-2 text-center">{s.minRow.no}</td>
-                          <td colSpan={s.headers.length - 2} className="border border-divider px-2.5 py-2">
+                          <td className="border border-ink-subtle px-2.5 py-2 text-center">{s.minRow.no}</td>
+                          <td colSpan={s.headers.length - 2} className="border border-ink-subtle px-2.5 py-2">
                             {s.minRow.text}
                           </td>
-                          <td className="border border-divider px-2.5 py-2 text-right tabular-nums">{s.minRow.amount}</td>
+                          <td className="border border-ink-subtle px-2.5 py-2 text-right tabular-nums">{s.minRow.amount}</td>
                         </tr>
                       )}
                       <tr className="font-semibold">
-                        <td colSpan={s.headers.length - 1} className="border border-divider px-2.5 py-2 text-center">
+                        <td colSpan={s.headers.length - 1} className="border border-ink-subtle px-2.5 py-2 text-center">
                           {s.totalLabel}
                         </td>
-                        <td className="border border-divider px-2.5 py-2 text-right tabular-nums">{s.total}</td>
+                        <td className="border border-ink-subtle px-2.5 py-2 text-right tabular-nums">{s.total}</td>
                       </tr>
                     </tbody>
                   </table>

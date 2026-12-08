@@ -32,3 +32,16 @@ export type SettablePortState = (typeof SETTABLE_PORT_STATES)[number];
 
 /** เหตุผลบังคับเมื่อตั้งชำรุด/จอง */
 export const PORT_REASON_HINT = { FAULTY: "เช่น port เสีย/สายขาด รอซ่อม", RESERVED: "เช่น จองให้ลูกค้า … รอลงนามสัญญา" } as const;
+
+type PickLike = HeldLike & { status: BandwidthPortStatus; routeId: string | null };
+
+/**
+ * port ที่เลือกกำหนดสถานะพร้อมกันหลาย port ได้ (ปุ่ม "เลือกหลาย port" หน้าเส้นทาง — เหมือนหลาย core ของ Fiber):
+ * ว่าง, ชำรุด/ป้ายจองเดิม, หรือ port ของเส้นทางนี้ที่ไม่ผูกสัญญา — ไม่รวม port ที่การจองถือไว้, ที่ผูกสัญญา (แก้ทีละ port ในแผงเดียว), ที่เป็นของเส้นทางอื่น
+ */
+export const bulkPickable = (p: PickLike | null | undefined, routeId: string, canEdit: boolean, heldByReservationRow = false): boolean => {
+  if (!canEdit || heldByReservationRow) return false;
+  if (!p) return true;
+  if (p.reservation || p.contractId) return false;
+  return p.status !== "IN_USE" || p.routeId === routeId;
+};

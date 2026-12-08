@@ -241,6 +241,15 @@ branch `feat/reservations` (worktree `D:\Fiberdata-reservations`) — **ยั�
 | หน้าดูใบเสนอ (`doc-preview.tsx`): พื้นกล่องบริการสีพาสเทลอ่อน, แถวค่าบำรุงรักษาตัวหนา, เส้นคั่นระหว่างระยะ | done | เฉพาะหน้าเว็บ ไม่แตะ Word/PDF |
 | หน้ารายการใบเสนอ: ช่องค้นหา (ชื่อบริษัท/เลขที่หนังสือ/เลขสัญญา) + dropdown สถานะ เก็บใน URL (`quotations/quotation-filters.tsx`, กรองใน `quotations/page.tsx`) | done | ตรวจเบราว์เซอร์แล้ว |
 
+## L7. Bandwidth: ปุ่ม "เลือกหลาย port" หน้าเส้นทาง (เหมือนเลือกหลาย core ของ Fiber) — branch `feat/bandwidth-port-multi-select`
+
+| ขั้น | สถานะ | หมายเหตุ |
+|---|---|---|
+| โหมดเลือกหลาย port ใน `bandwidth/route-ports.tsx` + แผง `BulkPortPanel` (ว่าง / กฟภ. ใช้งาน / ชำรุด / จอง / บริษัทใช้งาน) | done | จอง/บริษัทใช้งาน ใช้ใบจองใบเดียวครอบหลาย port (`createPortReservation`/`createObservedPortUsage` รับหลาย port อยู่แล้ว) เฉพาะเมื่อทุก port ที่เลือกว่าง; ว่าง/กฟภ./ชำรุด ใช้ action ใหม่ `saveRoutePorts` |
+| `saveRoutePortsTx` (`lib/bandwidth/save.ts`): ทั้งชุดหรือไม่เลย (throw SaveRollback), ข้าม port ที่ว่างอยู่แล้วตอนล้าง, ปฏิเสธ port ที่อยู่ในใบจอง/ผูกสัญญา/เป็นของเส้นทางอื่น | done | test: `bulk-ports.int.test.ts` (4 เคส, rollback) + `bulkPickable` ใน `port-state.test.ts` |
+| ตรวจในเบราว์เซอร์ | todo | ตรวจแล้ว: เปิดโหมด/เลือก port/เปิดแผง/ฟอร์มแต่ละสถานะ/validation ว่าง; ยังไม่ได้บันทึกจริงจากหน้าจอ (กันไม่ให้สร้างอุปกรณ์เริ่มต้นในฐานข้อมูลตัวอย่าง) และยังไม่ได้ตรวจกรณี port ปนหลายสถานะ + ฝั่ง กบข. |
+| ยังไม่ทำ | todo | ผูกสัญญาให้หลาย port จากแผงนี้ (ใช้ "ระบุ port" ของสัญญาแทน), เลือกหลาย port ในหน้าอุปกรณ์ `/bandwidth/devices/[id]` (`port-grid.tsx`) |
+
 ## ข้อควรรู้
 - ฟอร์มแผงข้าง (`panelBody` ใน `components/fiber/side-panel.tsx`) ใช้ `*:shrink-0` — ช่องข้างในห้ามหดในกล่องเลื่อน ไม่งั้นข้อความยาวล้นทับช่องถัดไป (แก้ 2026-11-23, branch `fix/form-panel-shrink`)
 - dev server :3000 ต้อง restart หลัง migrate/generate; ตรวจในเบราว์เซอร์ด้วย prod build `fiberdata-prod` (:3005)

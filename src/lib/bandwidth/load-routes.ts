@@ -338,6 +338,8 @@ export async function loadAssignDevices() {
         select: {
           portNo: true,
           routeId: true,
+          route: { select: { origin: true, destination: true } },
+          pairKey: true,
           status: true,
           reservation: { select: { confirmedAt: true } },
           ownerType: true,
@@ -365,6 +367,10 @@ export async function loadAssignDevices() {
       ports: d.ports.map((p) => ({
         portNo: p.portNo,
         routeId: p.routeId,
+        /** ชื่อเส้นทางของ port (ต้นทาง → ปลายทาง) — แผง port ที่เป็นของเส้นทางอื่นแสดงชื่อ */
+        routeName: p.route ? (p.route.destination ? `${p.route.origin} → ${p.route.destination}` : p.route.origin) : null,
+        /** คู่ของวงจร: สอง port ที่ pairKey เท่ากัน */
+        pairKey: p.pairKey,
         status: p.status,
         /** การจองที่ port นี้อยู่ (รอ กบข. ยืนยันจอง + ไม่มีสัญญา = สถานะ "จอง" — ดู portState) */
         reservation: p.reservation,

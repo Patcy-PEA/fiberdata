@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { routePairs, type PairPort } from "./pairs";
 
-const pp = (id: string, siteId: string, portNo: number, pairKey: string | null = null): PairPort => ({ id, portNo, deviceId: `d-${siteId}`, deviceName: "OT Switch", siteId, siteName: siteId, pairKey, contractNo: null });
+const pp = (id: string, siteId: string, portNo: number, pairKey: string | null = null): PairPort => ({ id, portNo, deviceId: `d-${siteId}`, deviceName: "OT Switch", siteId, siteName: siteId, pairKey, contractId: null, contractNo: null });
 
 describe("routePairs", () => {
   it("คู่ที่ครบ: ต้นทางเป็น a เสมอ; port ที่ไม่มีคู่แยกตามปลาย", () => {

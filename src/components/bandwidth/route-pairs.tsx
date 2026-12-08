@@ -6,17 +6,44 @@ import { pairRoutePorts, unpairRoutePort, type FormState } from "@/app/(app)/ban
 import { Field, fieldProps, FormMessage, inputCls } from "@/components/customers/form-bits";
 import { buttonVariants } from "@/components/ui/button";
 import { FormSelect } from "@/components/ui/form-select";
-import { pairPortText, type RoutePairs } from "@/lib/bandwidth/pairs";
+import { pairPortText, type PairPort, type RoutePairs } from "@/lib/bandwidth/pairs";
+import type { PickDevice } from "@/lib/bandwidth/route-devices";
 import { cn } from "@/lib/utils";
+import { PairPortSheet } from "./pair-port-sheet";
 
 const card = "rounded-card border border-border bg-card shadow-card";
 
 /**
  * วงจรของเส้นทาง = คู่ port ต้นทาง ↔ ปลายทาง; port ที่ยังไม่มีคู่แสดงเตือน "ยังไม่ครบคู่"
- * จับคู่จาก port ที่กำหนดให้เส้นทางนี้แล้ว (กำหนด port แต่ละปลายในตาราง port ก่อน)
+ * port ที่ยังไม่มีคู่มีปุ่ม "เลือก port …ให้คู่กัน" (แผงเลือก port อีกปลาย บันทึก + จับคู่ทันที); ฟอร์มด้านล่างจับคู่ port ที่กำหนดไว้แล้วทั้งสองปลาย
  */
-export function RoutePairsCard({ routeId, data, circuits, canEdit }: { routeId: string; data: RoutePairs; /** จำนวนวงจรตามสัญญา */ circuits: number; canEdit: boolean }) {
+export function RoutePairsCard({
+  routeId,
+  data,
+  circuits,
+  canEdit,
+  devicesA,
+  devicesZ,
+  endA,
+  endZ,
+  sites,
+}: {
+  routeId: string;
+  data: RoutePairs;
+  /** จำนวนวงจรตามสัญญา */
+  circuits: number;
+  canEdit: boolean;
+  /** อุปกรณ์ที่ต้นทาง/ปลายทาง — ใช้เลือก port คู่ของอีกปลาย */
+  devicesA: PickDevice[];
+  devicesZ: PickDevice[];
+  /** ชื่อปลาย + สถานที่ที่ผูก (null = ยังไม่ผูก → แผงให้เลือกสถานที่) */
+  endA: { name: string; siteId: string | null };
+  endZ: { name: string; siteId: string | null };
+  sites: { id: string; name: string }[];
+}) {
   const { pairs, openA, openZ } = data;
+  // port ที่กำลังเลือกคู่ให้ (กด "เลือก port …ให้คู่กัน") → แผงเลือก port ที่อุปกรณ์ของอีกปลาย บันทึกแล้วจับคู่ทันที
+  const [pairFor, setPairFor] = useState<{ port: PairPort; side: "ต้นทาง" | "ปลายทาง" } | null>(null);
   const [state, formAction, pending] = useActionState<FormState, FormData>(pairRoutePorts.bind(null, routeId), {});
   const [a, setA] = useState("");
   const [z, setZ] = useState("");
@@ -70,10 +97,26 @@ export function RoutePairsCard({ routeId, data, circuits, canEdit }: { routeId: 
       <FormMessage message={unpairMsg} />
 
       {(openA.length > 0 || openZ.length > 0) && (
-        <p className="mb-4 rounded-control border border-brand-gold/50 bg-brand-gold/10 px-4 py-3 text-sm leading-relaxed">
-          <span className="font-semibold">ยังไม่ครบคู่:</span> {[...openA.map((p) => `ต้นทาง ${pairPortText(p)}`), ...openZ.map((p) => `ปลายทาง ${pairPortText(p)}`)].join(" · ")}
-          {(!openA.length || !openZ.length) && <span className="block text-ink-muted">กำหนด port ที่{openA.length ? "ปลายทาง" : "ต้นทาง"}ในตาราง port ก่อน แล้วจึงจับคู่</span>}
-        </p>
+        <div className="mb-4 rounded-control border border-brand-gold/50 bg-brand-gold/10 px-4 py-3 text-sm">
+          <p className="font-semibold">ยังไม่ครบคู่</p>
+          <ul className="divide-y divide-brand-gold/25">
+            {[...openA.map((port) => ({ port, side: "ต้นทาง" as const })), ...openZ.map((port) => ({ port, side: "ปลายทาง" as const }))].map(({ port, side }) => {
+              const other = side === "ต้นทาง" ? "ปลายทาง" : "ต้นทาง";
+              return (
+                <li key={port.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2">
+                  <span className="min-w-0 flex-1 basis-56 break-words">
+                    <span className="text-ink-muted">{side}</span> {pairPortText(port)}
+                  </span>
+                  {canEdit && (
+                    <button type="button" onClick={() => setPairFor({ port, side })} className={buttonVariants({ variant: "outline", size: "sm" })}>
+                      เลือก port {other}ให้คู่กัน
+                    </button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       )}
 
       {canPair && (
@@ -106,6 +149,18 @@ export function RoutePairsCard({ routeId, data, circuits, canEdit }: { routeId: 
             </button>
           </div>
         </form>
+      )}
+      {pairFor && (
+        <PairPortSheet
+          key={pairFor.port.id}
+          routeId={routeId}
+          port={pairFor.port}
+          side={pairFor.side}
+          devices={pairFor.side === "ต้นทาง" ? devicesZ : devicesA}
+          otherEnd={pairFor.side === "ต้นทาง" ? endZ : endA}
+          sites={sites}
+          onClose={() => setPairFor(null)}
+        />
       )}
     </section>
   );

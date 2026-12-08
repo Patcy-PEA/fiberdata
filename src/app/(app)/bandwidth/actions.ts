@@ -5,7 +5,8 @@ import { redirect } from "next/navigation";
 import { auditedTransaction } from "@/lib/audit";
 import { getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { clearPortTx, createDeviceTx, createRouteTx, deleteDeviceTx, deleteRouteTx, movePortTx, pairPortsTx, saveRoutePortTx, setPortTx, unpairPortTx, updateDeviceTx, updateRouteTx, type Saved } from "@/lib/bandwidth/save";
+import { clearPortTx, createDeviceTx, createRouteTx, deleteDeviceTx, deleteRouteTx, movePortTx, pairPortsTx, addPairPortTx, linkRouteEndNewSiteTx, linkRouteEndTx, saveRoutePortTx, SaveRollback, setPortTx, unpairPortTx, updateDeviceTx, updateRouteTx, type Saved } from "@/lib/bandwidth/save";
+import { NEW_DEVICE_PREFIX } from "@/lib/bandwidth/standard";
 import { parseDevice, parsePort, parseRoute, type FieldErrors } from "@/lib/bandwidth/validate";
 
 /** ผลของ action ที่ใช้กับ useActionState */
@@ -154,6 +155,39 @@ export async function pairRoutePorts(routeId: string, _prev: FormState, fd: Form
   const result = await auditedTransaction({ ...actor, reason: "จับคู่ port ต้นทาง–ปลายทางของวงจร" }, (tx) => pairPortsTx(tx, routeId, a, z, actor.actor)).catch(logged("pairRoutePorts"));
   if (result && "ok" in result) refresh();
   return stateOf(result);
+}
+
+/** เลือก port อีกปลายให้ port ที่ยังไม่มีคู่ (fd: deviceId — อุปกรณ์จริงหรือ new:<siteId>, portNo) → บันทึก + จับคู่ใน transaction เดียว */
+export async function savePairPort(routeId: string, pairWith: string, _prev: FormState, fd: FormData): Promise<FormState> {
+  const actor = await editor();
+  if (!actor) return READ_ONLY;
+  const deviceId = String(fd.get("deviceId") ?? "");
+  const portNo = Number(fd.get("portNo"));
+  if (!deviceId || deviceId === NEW_DEVICE_PREFIX) return { errors: { siteId: "เลือกสถานที่" } };
+  if (!Number.isInteger(portNo) || portNo < 1) return { errors: { portNo: "เลือก port" } };
+  const result = await auditedTransaction({ ...actor, reason: `เพิ่ม port ${portNo} คู่กับ port อีกปลายของวงจร` }, (tx) => addPairPortTx(tx, routeId, pairWith, deviceId, portNo, actor.actor)).catch((e) => (e instanceof SaveRollback ? e.result : logged("savePairPort")(e)));
+  if (result && "ok" in result) refresh();
+  return stateOf(result);
+}
+
+/** ผูกสถานที่ให้ปลายเส้นทางที่ยังไม่ผูก (จากตาราง port: เลือก "ปลายทาง: … (ยังไม่ผูกสถานที่)") */
+export async function linkRouteEnd(routeId: string, role: "ต้นทาง" | "ปลายทาง", siteId: string): Promise<FormState & { siteId?: string }> {
+  const actor = await editor();
+  if (!actor) return READ_ONLY;
+  const side = role === "ต้นทาง" ? "originSiteId" : "destinationSiteId";
+  const result = await auditedTransaction({ ...actor, reason: `ผูกสถานที่${role}ของเส้นทาง Bandwidth` }, (tx) => linkRouteEndTx(tx, routeId, side, siteId)).catch(logged("linkRouteEnd"));
+  if (result && "ok" in result) refresh();
+  return { ...stateOf(result), siteId };
+}
+
+/** ปลายที่ยังไม่มีในทะเบียนสถานที่: เพิ่มสถานที่ใหม่ชื่อ name แล้วผูกให้ปลายนั้น */
+export async function linkRouteEndNewSite(routeId: string, role: "ต้นทาง" | "ปลายทาง", name: string): Promise<FormState & { siteId?: string }> {
+  const actor = await editor();
+  if (!actor) return READ_ONLY;
+  const side = role === "ต้นทาง" ? "originSiteId" : "destinationSiteId";
+  const result = await auditedTransaction({ ...actor, reason: `เพิ่มสถานที่ “${name}” และผูกเป็น${role}ของเส้นทาง Bandwidth` }, (tx) => linkRouteEndNewSiteTx(tx, routeId, side, name)).catch((e) => (e instanceof SaveRollback ? e.result : logged("linkRouteEndNewSite")(e)));
+  if (result && "ok" in result) refresh();
+  return { ...stateOf(result), siteId: result && "siteId" in result ? result.siteId : undefined };
 }
 
 export async function unpairRoutePort(routeId: string, portId: string): Promise<FormState> {

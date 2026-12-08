@@ -3,7 +3,7 @@
  * เส้นทางจุดเดียวใช้ port เดียวต่อวงจร ไม่มีการจับคู่
  */
 
-export type PairPort = { id: string; portNo: number; deviceId: string; deviceName: string; siteId: string; siteName: string; pairKey: string | null; contractNo: string | null };
+export type PairPort = { id: string; portNo: number; deviceId: string; deviceName: string; siteId: string; siteName: string; pairKey: string | null; contractId: string | null; contractNo: string | null };
 export type PortPair = { key: string; a: PairPort; z: PairPort };
 export type RoutePairs = {
   pairs: PortPair[];

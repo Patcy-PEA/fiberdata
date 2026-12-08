@@ -107,6 +107,7 @@ export function PickPortSheet({
               </>
             ) : (
               <p className="text-sm font-medium break-words">
+                {device.role ? <span className="text-ink-muted">{device.role}: </span> : null}
                 {device.siteName} · {device.name}
               </p>
             )}

@@ -178,10 +178,14 @@ async function RouteContent({ params }: { params: PageProps<"/bandwidth/routes/[
   // วงจรของเส้นทางสองปลาย = คู่ port ต้นทาง ↔ ปลายทาง (จุดเดียวใช้ port เดียว ไม่จับคู่)
   const pairData = r.destination ? routePairs(r.ports, r.originSite?.id ?? null, r.destinationSite?.id ?? null) : null;
   const circuits = r.contracts.reduce((n, k) => n + (k.circuitCount ?? 1), 0);
+  // port คู่ของทุกเส้นทางบนอุปกรณ์ทั้งหมด (แผง port ของเส้นทางอื่นก็บอกว่าคู่กับ port ไหน)
   const partners: Record<string, string> = {};
-  for (const p of pairData?.pairs ?? []) {
-    partners[`${p.a.deviceId}:${p.a.portNo}`] = pairPortText(p.z);
-    partners[`${p.z.deviceId}:${p.z.portNo}`] = pairPortText(p.a);
+  const byKey = new Map<string, { id: string; text: string; no: number }[]>();
+  for (const d of devices) for (const p of d.ports) if (p.pairKey) byKey.set(p.pairKey, [...(byKey.get(p.pairKey) ?? []), { id: d.id, no: p.portNo, text: pairPortText({ siteName: d.siteName, deviceName: d.name, portNo: p.portNo }) }]);
+  for (const g of byKey.values()) {
+    if (g.length !== 2) continue;
+    partners[`${g[0].id}:${g[0].no}`] = g[1].text;
+    partners[`${g[1].id}:${g[1].no}`] = g[0].text;
   }
   const title = r.destination ? `${r.origin} → ${r.destination}` : `${r.origin} (จุดเดียว)`;
   const description = ["เส้นทาง Bandwidth", r.region ? `${r.region.code} ${r.region.office}` : null, r.province].filter(Boolean).join(" · ");
@@ -244,8 +248,20 @@ async function RouteContent({ params }: { params: PageProps<"/bandwidth/routes/[
         </dl>
         <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
           <div className="flex min-w-0 flex-col gap-5">
-            <RoutePorts routeId={r.id} routeName={r.destination ? `${r.origin} → ${r.destination}` : r.origin} ends={r.ends} ports={r.ports} devices={devices} contracts={r.contracts} reserved={reserved} customers={portOptions?.customers ?? []} canEdit={canEdit} partners={partners} />
-            {pairData && <RoutePairsCard routeId={r.id} data={pairData} circuits={circuits} canEdit={canEdit} />}
+            <RoutePorts routeId={r.id} routeName={r.destination ? `${r.origin} → ${r.destination}` : r.origin} ends={r.ends} ports={r.ports} devices={devices} contracts={r.contracts} reserved={reserved} customers={portOptions?.customers ?? []} canEdit={canEdit} partners={partners} sites={routeOptions?.sites ?? []} />
+            {pairData && (
+              <RoutePairsCard
+                routeId={r.id}
+                data={pairData}
+                circuits={circuits}
+                canEdit={canEdit}
+                devicesA={shown.filter((d) => d.siteId === r.originSite?.id)}
+                devicesZ={shown.filter((d) => d.siteId === r.destinationSite?.id)}
+                endA={{ name: r.origin, siteId: r.originSite?.id ?? null }}
+                endZ={{ name: r.destination ?? "", siteId: r.destinationSite?.id ?? null }}
+                sites={routeOptions?.sites ?? []}
+              />
+            )}
             <div className="flex flex-col gap-3 empty:hidden">
               <OpenReservationsSection
                 rows={reservations}

@@ -45,6 +45,15 @@ export const KPI_CHIPS = [
   "bg-pastel-purple text-pastel-purple-ink",
 ];
 
+/** แท่งในแผงรายละเอียดที่ไม่ได้ระบุสี — วนพาสเทลตามลำดับแถว */
+export const PASTEL_BARS = [
+  "bg-pastel-purple-bar",
+  "bg-pastel-blue-bar",
+  "bg-pastel-green-bar",
+  "bg-pastel-yellow-bar",
+  "bg-pastel-pink-bar",
+];
+
 /** สีประจำ 12 เขต (index 1–12 = Region.sortOrder) — เขียนเต็มเพื่อให้ Tailwind สแกนเจอ */
 const REGION_BG = [
   "bg-region-1", "bg-region-2", "bg-region-3", "bg-region-4", "bg-region-5", "bg-region-6",

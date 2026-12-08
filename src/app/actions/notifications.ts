@@ -26,8 +26,8 @@ export async function markAllNotificationsRead(category?: NotifCategory) {
 }
 
 /** อ่านรายการเดียว — refreshAfter = false เมื่อกดลิงก์ไปหน้าอื่น (หน้าปลายทางโหลดใหม่เองอยู่แล้ว) */
-export async function markNotificationRead(id: string, refreshAfter = true) {
+export async function markNotificationRead(id: string | string[], refreshAfter = true) {
   const user = await getCurrentUser();
-  await db.notification.updateMany({ where: { id, recipientUnit: user.unit, readAt: null }, data: { readAt: new Date() } });
+  await db.notification.updateMany({ where: { id: { in: Array.isArray(id) ? id : [id] }, recipientUnit: user.unit, readAt: null }, data: { readAt: new Date() } });
   if (refreshAfter) refresh();
 }

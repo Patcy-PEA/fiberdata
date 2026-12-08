@@ -18,7 +18,7 @@ export function NotificationRow({ n, variant = "bell", onNavigate }: { n: NotifV
   const { icon: Icon, tone } = CATEGORY_STYLE[n.category];
   const page = variant === "page";
   const open = () => {
-    if (n.unread) void markNotificationRead(n.id, false);
+    if (n.unread) void markNotificationRead(n.ids, false);
     onNavigate?.();
   };
 
@@ -62,7 +62,7 @@ export function NotificationRow({ n, variant = "bell", onNavigate }: { n: NotifV
           <button
             type="button"
             disabled={pending}
-            onClick={() => start(async () => void (await markNotificationRead(n.id)))}
+            onClick={() => start(async () => void (await markNotificationRead(n.ids)))}
             aria-label="ทำเครื่องหมายว่าอ่านแล้ว"
             title="ทำเครื่องหมายว่าอ่านแล้ว"
             className="relative z-10 -mr-1 flex size-9 shrink-0 items-center justify-center rounded-control text-ink-muted outline-none hover:bg-brand-purple-tint hover:text-primary focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"

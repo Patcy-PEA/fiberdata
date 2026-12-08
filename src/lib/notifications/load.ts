@@ -11,6 +11,10 @@ export type NotifRow = { id: string; type: string; category: NotifCategory; unre
 
 export type NotifView = {
   id: string;
+  /** id ของแจ้งเตือนทุกแถวที่รวมอยู่ในรายการนี้ (อย่างน้อย 1) — ใช้ทำเครื่องหมายว่าอ่านพร้อมกัน */
+  ids: string[];
+  /** กุญแจรวมรายการที่คล้ายกัน (ภายใน) */
+  mergeKey?: string;
   category: NotifCategory;
   /** ประโยคสั้น ๆ บรรทัดแรก */
   text: string;
@@ -65,6 +69,32 @@ export async function loadNotificationRows(unit: OrgUnit, now: Date): Promise<No
 
 /** ประกอบข้อความสั้น + ชื่อบริษัท/เส้นทาง + สถานะปุ่มจัดการ ให้เฉพาะรายการที่จะแสดง */
 export async function toViews(rows: NotifRow[], now: Date): Promise<NotifView[]> {
+  return mergeViews(await buildViews(rows, now));
+}
+
+/** รวมแจ้งเตือนที่เกิดจากเหตุเดียวกัน (เรียงใหม่→เก่าอยู่แล้ว) → แถวเดียว "<ข้อความล่าสุด> และอีก n รายการ" */
+export function mergeViews(views: NotifView[]): NotifView[] {
+  const out: NotifView[] = [];
+  const at = new Map<string, number>();
+  for (const v of views) {
+    const i = v.mergeKey ? at.get(v.mergeKey) : undefined;
+    if (i === undefined) {
+      if (v.mergeKey) at.set(v.mergeKey, out.length);
+      out.push({ ...v });
+      continue;
+    }
+    const m = out[i];
+    m.ids.push(...v.ids);
+    m.unread = m.unread || v.unread;
+  }
+  return out.map((v) => {
+    if (v.ids.length < 2) return v;
+    const sameText = views.filter((x) => x.mergeKey === v.mergeKey).every((x) => x.text === v.text);
+    return { ...v, text: sameText ? `${v.text} × ${v.ids.length}` : `${v.text} และอีก ${v.ids.length - 1} รายการ` };
+  });
+}
+
+async function buildViews(rows: NotifRow[], now: Date): Promise<NotifView[]> {
   const ids = (key: string) => [...new Set(rows.map((r) => str(r.payload[key])).filter((x): x is string => !!x))];
   const [segments, devices, customers, contracts, lines, reservations] = await Promise.all([
     ids("segmentId").length ? db.fiberSegment.findMany({ where: { id: { in: ids("segmentId") } }, select: { id: true, nodeA: true, nodeB: true } }) : [],
@@ -107,8 +137,12 @@ export async function toViews(rows: NotifRow[], now: Date): Promise<NotifView[]>
       // ทำเสร็จแล้ว = ใบจองไม่อยู่ในสถานะที่รอการจัดการนี้ (ยืนยันแล้ว/ผูกสัญญาแล้ว/ยกเลิก/ถูกลบ)
       actionDone = r.category === "TO_CONFIRM" ? res?.status !== "OPEN" : !(res?.status === "CONFIRMED" && !res.noContract);
     }
+    // รวมได้: หมวด+ผู้ทำ+วัน+บริษัท/เส้นทาง/อุปกรณ์+ประเภทข่าว เดียวกัน · รายการที่มีปุ่มจัดการ (ผูกสัญญา/ยืนยันจอง) รวมเฉพาะข้อความเหมือนกันเป๊ะ เพราะต้องกดทีละใบ
+    const mergeKey = [r.category, r.type, str(p.actor), formatNotifDateTh(r.createdAt, now), company, route, device?.id, href, label ? `${legacy?.text ?? raw}|${str(p.reservationId)}` : ""].join("§");
     return {
       id: r.id,
+      ids: [r.id],
+      mergeKey,
       category: r.category,
       text: legacy?.text ?? raw,
       subject,

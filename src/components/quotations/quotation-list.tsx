@@ -40,9 +40,12 @@ export function QuotationList({ items, empty = "ยังไม่มีใบ�
                 {q.letterNo ?? "ยังไม่ระบุเลขที่"}
               </p>
               <p className="text-sm tabular-nums text-ink-muted">{formatDmyBE(q.letterDate)}</p>
-              <p className="text-sm tabular-nums lg:text-right">
-                {formatBaht(q.monthlyTotal)} <span className="text-ink-muted">บาท{q.phaseCount > 1 ? ` (ระยะที่ ${q.phaseCount})` : ""}</span>
-              </p>
+              <div className="text-sm tabular-nums lg:text-right">
+                <p className="whitespace-nowrap">
+                  {formatBaht(q.monthlyTotal)} <span className="text-ink-muted">บาท</span>
+                </p>
+                {q.phaseCount > 1 && <p className="text-xs text-ink-muted">{q.phaseCount} ระยะ</p>}
+              </div>
               <p className="text-sm lg:text-center">
                 {q.contractNo ? (
                   <span className="whitespace-nowrap rounded-full bg-success/10 px-2.5 py-0.5 text-success">ทำสัญญาแล้ว</span>

@@ -1,6 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
-import { formatBaht, fromDbDate, Money, monthsBetween, sum, type YearMonth } from "@/lib/billing";
+import { formatBaht, fromDbDate, Money, monthsBetween, sum, type ServiceType, type YearMonth } from "@/lib/billing";
 import { formatDmyBE, formatFullDateTh } from "@/lib/format";
 import {
   aggregateRevenue,
@@ -32,7 +32,9 @@ import {
 import { loadHistory } from "@/lib/history/load";
 import type { DashboardView, DetailPanel, DetailRow, Tone, TrendPoint } from "./types";
 
-const GROUP_TONE: Record<ServiceGroup, Tone> = { fiber: "navy", bw: "gold", site: "site", duct: "wl" };
+/** สีประจำประเภทบริการ (ชุดเดียวกับหน้าสัญญา — SERVICE_DOT) */
+const TYPE_TONE: Record<ServiceType, Tone> = { DARK_FIBER: "yellow", SUBMARINE: "blue", OPGW: "orange", WAVELENGTH: "teal", BANDWIDTH: "pink", SITE: "purple", CONDUIT: "green" };
+const GROUP_TONE: Record<ServiceGroup, Tone> = { fiber: "yellow", bw: "pink", site: "purple", duct: "green" };
 
 /** ประวัติที่ดึงมาทั้งหมด (แสดงเต็มในแผง "ประวัติทั้งหมด"; การ์ดหน้าแรกแสดงแค่บางส่วน) */
 const HISTORY_LIMIT = 50;
@@ -433,6 +435,25 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
       emptyRowsText: "ไม่มีรายได้จากบริการนี้ในขอบเขตที่เลือก",
       note: dataNote,
     };
+    // กลุ่มที่มีหลายประเภท (Fiber optic): แจกแจงรายได้แยกตามประเภท (Dark Fiber / Submarine / OPGW / Wavelength) แสดงก่อนรายชื่อสัญญา
+    if (g.types.length > 1) {
+      const byType = g.types.map((t) => ({
+        t,
+        v: sum(cardScoped.flatMap((c) => periodMonths.map((m) => perContract.get(c.id)?.get(m)?.[t] ?? new Money(0)))),
+        n: cardScoped.filter((c) => periodMonths.some((m) => !(perContract.get(c.id)?.get(m)?.[t] ?? new Money(0)).isZero())).length,
+      }));
+      const groupSum = sum(byType.map((x) => x.v));
+      const panel = panels[`svc:${g.key}`];
+      panel.sections = [{ title: panel.rowsTitle!, rows: panel.rows! }];
+      panel.rowsTitle = "แยกตามประเภทบริการ";
+      panel.rows = byType.map((x) => ({
+        label: SERVICE_LABEL[x.t],
+        value: fmtBahtTh(x.v),
+        sub: x.v.isZero() ? "ไม่มีรายได้ในช่วงนี้" : `${pct(x.v.toNumber(), groupSum.toNumber())}% ของ ${g.label} · ${fmtInt(x.n)} สัญญา`,
+        barPct: pct(x.v.toNumber(), groupSum.toNumber()),
+        tone: TYPE_TONE[x.t],
+      }));
+    }
   }
 
   panels.core = {

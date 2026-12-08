@@ -1,6 +1,6 @@
 /** ข้อมูลที่ส่งจาก server → client ของหน้า Dashboard (serializable ทั้งหมด) */
 
-export type Tone = "navy" | "gold" | "site" | "duct" | "muted" | "wl" | "opgw";
+export type Tone = "navy" | "gold" | "site" | "duct" | "muted" | "wl" | "opgw" | "pink" | "orange" | "teal" | "yellow" | "blue" | "green" | "purple";
 
 /** แถวประวัติการแก้ไข: ใคร (ซ้าย) · ทำอะไร กับอะไร · ในหน้าไหน · เมื่อไหร่ · ค่าเดิม→ค่าใหม่ */
 export type HistoryItem = {

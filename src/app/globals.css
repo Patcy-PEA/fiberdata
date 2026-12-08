@@ -38,6 +38,29 @@
   --fd-svc-site: #6e8ba8;
   --fd-svc-duct: #dbc27e;
 
+  /* ---- Pastel chips (พื้นไอคอนการ์ด KPI) — พื้นอ่อน + สีไอคอนเข้มพอเห็นชัด (ตกแต่ง ไม่ใช่ข้อความ) ---- */
+  --fd-pastel-pink: #fde4ec;
+  --fd-pastel-pink-bar: #f4a6c3;
+  --fd-pastel-pink-ink: #c2417a;
+  --fd-pastel-yellow: #fdf1c9;
+  --fd-pastel-yellow-bar: #f5d77a;
+  --fd-pastel-yellow-ink: #a8780a;
+  --fd-pastel-blue: #dcecfb;
+  --fd-pastel-blue-bar: #8ec1ef;
+  --fd-pastel-blue-ink: #2f6fb0;
+  --fd-pastel-green: #dcf3e6;
+  --fd-pastel-green-bar: #8fd3ae;
+  --fd-pastel-green-ink: #2f8a5f;
+  --fd-pastel-purple: #ebe3fb;
+  --fd-pastel-purple-bar: #b9a2ee;
+  --fd-pastel-orange: #fde3cf;
+  --fd-pastel-orange-bar: #f7b98a;
+  --fd-pastel-orange-ink: #c2641a;
+  --fd-pastel-teal: #d9f1ef;
+  --fd-pastel-teal-bar: #84d1cb;
+  --fd-pastel-teal-ink: #1f7a74;
+  --fd-pastel-purple-ink: #6b4bc4;
+
   /* ---- Region colors (12 เขต) — ไล่โทนตามภาค: กลาง=น้ำเงิน, อีสาน=ม่วง-ชมพู, ใต้=แดง-ส้ม, เหนือ=เขียว
      ทุกสีตัดกับตัวอักษรขาว ≥ 5.5:1 ---- */
   --fd-region-1: #1d5c96; /* กฟก.1 */
@@ -116,6 +139,27 @@
   --color-svc-bw: var(--fd-svc-bw);
   --color-svc-site: var(--fd-svc-site);
   --color-svc-duct: var(--fd-svc-duct);
+  --color-pastel-pink: var(--fd-pastel-pink);
+  --color-pastel-pink-bar: var(--fd-pastel-pink-bar);
+  --color-pastel-pink-ink: var(--fd-pastel-pink-ink);
+  --color-pastel-yellow: var(--fd-pastel-yellow);
+  --color-pastel-yellow-bar: var(--fd-pastel-yellow-bar);
+  --color-pastel-yellow-ink: var(--fd-pastel-yellow-ink);
+  --color-pastel-blue: var(--fd-pastel-blue);
+  --color-pastel-blue-bar: var(--fd-pastel-blue-bar);
+  --color-pastel-blue-ink: var(--fd-pastel-blue-ink);
+  --color-pastel-green: var(--fd-pastel-green);
+  --color-pastel-green-bar: var(--fd-pastel-green-bar);
+  --color-pastel-green-ink: var(--fd-pastel-green-ink);
+  --color-pastel-purple: var(--fd-pastel-purple);
+  --color-pastel-purple-bar: var(--fd-pastel-purple-bar);
+  --color-pastel-orange: var(--fd-pastel-orange);
+  --color-pastel-orange-bar: var(--fd-pastel-orange-bar);
+  --color-pastel-orange-ink: var(--fd-pastel-orange-ink);
+  --color-pastel-teal: var(--fd-pastel-teal);
+  --color-pastel-teal-bar: var(--fd-pastel-teal-bar);
+  --color-pastel-teal-ink: var(--fd-pastel-teal-ink);
+  --color-pastel-purple-ink: var(--fd-pastel-purple-ink);
   --color-region-1: var(--fd-region-1);
   --color-region-2: var(--fd-region-2);
   --color-region-3: var(--fd-region-3);

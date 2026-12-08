@@ -20,15 +20,15 @@ export function DisplayStatusBadge({ status }: { status: DisplayStatus }) {
   );
 }
 
-/** จุดสีตามกลุ่มบริการ (DESIGN.md service colors): Fiber = primary, Bandwidth = ทอง, สถานที่, ท่อ */
+/** สีประจำประเภทบริการ (พาสเทล) — ใช้ชุดเดียวกันทั้งรายการ/ตัวกรอง/หน้าสัญญา/ใบเสนอ; Fiber = เหลือง ตรงกับกราฟ Dashboard */
 export const SERVICE_DOT: Record<ServiceType, string> = {
-  DARK_FIBER: "bg-svc-df",
-  SUBMARINE: "bg-svc-sub",
-  OPGW: "bg-svc-opgw",
-  WAVELENGTH: "bg-svc-wl",
-  BANDWIDTH: "bg-svc-bw",
-  SITE: "bg-svc-site",
-  CONDUIT: "bg-svc-duct",
+  DARK_FIBER: "bg-pastel-yellow-bar",
+  SUBMARINE: "bg-pastel-blue-bar",
+  OPGW: "bg-pastel-orange-bar",
+  WAVELENGTH: "bg-pastel-teal-bar",
+  BANDWIDTH: "bg-pastel-pink-bar",
+  SITE: "bg-pastel-purple-bar",
+  CONDUIT: "bg-pastel-green-bar",
 };
 
 export function ServiceChip({ type }: { type: ServiceType }) {
@@ -40,13 +40,13 @@ export function ServiceChip({ type }: { type: ServiceType }) {
   );
 }
 
-/** สีอ่อนประจำประเภทบริการ (พื้น + ขอบ) สำหรับปุ่มเลือกหมวด */
+/** สีอ่อนประจำประเภทบริการ (พื้น + ขอบ) สำหรับปุ่มเลือกหมวดและกล่องในหน้าดูใบเสนอ */
 export const SERVICE_TINT: Record<ServiceType, string> = {
-  DARK_FIBER: "border-svc-df/25 bg-svc-df/10 hover:bg-svc-df/20",
-  SUBMARINE: "border-svc-sub/25 bg-svc-sub/10 hover:bg-svc-sub/20",
-  OPGW: "border-svc-opgw/25 bg-svc-opgw/10 hover:bg-svc-opgw/20",
-  WAVELENGTH: "border-svc-wl/25 bg-svc-wl/10 hover:bg-svc-wl/20",
-  BANDWIDTH: "border-svc-bw/40 bg-svc-bw/15 hover:bg-svc-bw/25",
-  SITE: "border-svc-site/30 bg-svc-site/15 hover:bg-svc-site/25",
-  CONDUIT: "border-svc-duct/60 bg-svc-duct/25 hover:bg-svc-duct/40",
+  DARK_FIBER: "border-pastel-yellow-bar/60 bg-pastel-yellow hover:bg-pastel-yellow-bar/40",
+  SUBMARINE: "border-pastel-blue-bar/60 bg-pastel-blue hover:bg-pastel-blue-bar/40",
+  OPGW: "border-pastel-orange-bar/60 bg-pastel-orange hover:bg-pastel-orange-bar/40",
+  WAVELENGTH: "border-pastel-teal-bar/60 bg-pastel-teal hover:bg-pastel-teal-bar/40",
+  BANDWIDTH: "border-pastel-pink-bar/60 bg-pastel-pink hover:bg-pastel-pink-bar/40",
+  SITE: "border-pastel-purple-bar/60 bg-pastel-purple hover:bg-pastel-purple-bar/40",
+  CONDUIT: "border-pastel-green-bar/60 bg-pastel-green hover:bg-pastel-green-bar/40",
 };

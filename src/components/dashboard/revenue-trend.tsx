@@ -21,6 +21,8 @@ export function RevenueTrend({ trend }: { trend: Trend }) {
   const [year, setYear] = useState(years.at(-1)!);
   const [sel, setSel] = useState<string | null>(null);
   const [compare, setCompare] = useState(true);
+  // ชี้/โฟกัสกลุ่มบริการ (จากคำอธิบายสีหรือส่วนของแท่ง) → กลุ่มนั้นเด่น ที่เหลือจาง
+  const [hi, setHi] = useState<string | null>(null);
 
   const points: (TrendPoint | null)[] = mode === "year" ? trend.years : trend.months[year];
   const filled = points.filter((p): p is TrendPoint => !!p);
@@ -106,12 +108,19 @@ export function RevenueTrend({ trend }: { trend: Trend }) {
                 <span
                   className={cn(
                     "absolute inset-x-0 mx-auto flex w-full max-w-[52px] flex-col-reverse overflow-hidden rounded-t-md transition-opacity duration-150",
-                    p.key === cur.key ? "opacity-100" : "opacity-50 group-hover:opacity-90",
+                    p.key === cur.key ? "opacity-100" : "opacity-70 group-hover:opacity-100",
                   )}
                   style={{ bottom: 0, height: h(p.total), minHeight: p.total > 0 ? 3 : 0 }}
                 >
                   {trend.groups.map((g, gi) => (
-                    <span key={g.key} className={cn("block border-t border-surface first:border-t-0", TONE_BG[g.tone])} style={{ height: `${p.total ? (p.parts[gi] / p.total) * 100 : 0}%` }} />
+                    <span
+                      key={g.key}
+                      onMouseEnter={() => setHi(g.key)}
+                      onMouseLeave={() => setHi(null)}
+                      title={`${g.label} ${p.partTexts[gi]}`}
+                      className={cn("block border-t border-surface transition-[filter,opacity] duration-150 first:border-t-0", TONE_BG[g.tone], hi && hi !== g.key && "opacity-45", hi === g.key && "saturate-150")}
+                      style={{ height: `${p.total ? (p.parts[gi] / p.total) * 100 : 0}%` }}
+                    />
                   ))}
                 </span>
                 {showGhost && p.prev !== null && (
@@ -143,9 +152,19 @@ export function RevenueTrend({ trend }: { trend: Trend }) {
       {/* คำอธิบายสี */}
       <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-sm text-ink-muted">
         {trend.groups.map((g) => (
-          <li key={g.key} className="flex items-center gap-1.5">
-            <span aria-hidden="true" className={cn("size-2.5 rounded-[3px]", TONE_BG[g.tone])} />
-            {g.label}
+          <li key={g.key}>
+            <button
+              type="button"
+              aria-pressed={hi === g.key}
+              onMouseEnter={() => setHi(g.key)}
+              onMouseLeave={() => setHi(null)}
+              onFocus={() => setHi(g.key)}
+              onBlur={() => setHi(null)}
+              className={cn("flex min-h-8 items-center gap-1.5 rounded-full px-2.5 outline-none transition-colors hover:bg-brand-purple-soft focus-visible:ring-2 focus-visible:ring-ring", hi === g.key && "bg-brand-purple-tint font-semibold text-ink")}
+            >
+              <span aria-hidden="true" className={cn("size-3 rounded-full", TONE_BG[g.tone])} />
+              {g.label}
+            </button>
           </li>
         ))}
       </ul>
@@ -168,9 +187,9 @@ export function RevenueTrend({ trend }: { trend: Trend }) {
         </p>
         <dl className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
           {trend.groups.map((g, gi) => (
-            <div key={g.key} className="min-w-0 rounded-control border border-border px-3 py-2">
+            <div key={g.key} onMouseEnter={() => setHi(g.key)} onMouseLeave={() => setHi(null)} className={cn("min-w-0 rounded-control border border-border px-3 py-2 transition-[border-color,box-shadow] duration-150 hover:border-brand-purple/30 hover:shadow-card-hover", hi === g.key && "border-brand-purple/40")}>
               <dt className="mb-0.5 flex items-center gap-1.5 text-xs text-ink-muted">
-                <span aria-hidden="true" className={cn("size-2 rounded-[2px]", TONE_BG[g.tone])} />
+                <span aria-hidden="true" className={cn("size-2.5 rounded-full", TONE_BG[g.tone])} />
                 {g.label}
               </dt>
               <dd className="text-sm font-semibold break-words tabular-nums">{cur.partTexts[gi]}</dd>

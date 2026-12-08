@@ -194,7 +194,7 @@ export function RoutePorts({
           <ul className="grid grid-cols-[repeat(auto-fill,minmax(56px,1fr))] gap-2" aria-label={`port ทั้ง ${device.portCount} port`}>
             {cells.map((n) => {
               const p = byNo.get(n);
-              const label = held.has(n) ? `port ${n} — จอง: ${held.get(n)!.orgName}` : p ? `port ${n} — ${ownerLabel(p)}${p.contractNo ? ` (${p.contractNo})` : ""}${mine(n) ? " · เส้นทางนี้" : ""}${partners[`${device.id}:${n}`] ? ` · คู่กับ ${partners[`${device.id}:${n}`]}` : ""}` : `port ${n} — ว่าง`;
+              const label = held.has(n) ? `port ${n} — ${heldByReservation(p ?? {}) ? "จอง" : "บริษัทใช้งาน"}: ${held.get(n)!.orgName}` : p ? `port ${n} — ${ownerLabel(p)}${p.contractNo ? ` (${p.contractNo})` : ""}${mine(n) ? " · เส้นทางนี้" : ""}${partners[`${device.id}:${n}`] ? ` · คู่กับ ${partners[`${device.id}:${n}`]}` : ""}` : `port ${n} — ว่าง`;
               return (
                 <li key={n}>
                   <button

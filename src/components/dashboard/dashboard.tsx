@@ -127,23 +127,23 @@ export function Dashboard({ view }: { view: DashboardView }) {
             >
               {view.core.usedPct > 0 && (
                 <div
-                  className="bg-primary"
+                  className="bg-pastel-green-bar"
                   style={{ width: `${view.core.usedPct}%` }}
                 />
               )}
               {view.core.pendingPct > 0 && (
                 <div
-                  className="bg-brand-gold"
+                  className="bg-pastel-yellow-bar"
                   style={{ width: `${view.core.pendingPct}%` }}
                 />
               )}
-              <div className="flex-1 bg-border" />
+              <div className="flex-1 bg-pastel-blue-bar/50" />
             </div>
             <div className="grid grid-cols-3 items-end gap-3 sm:grid-cols-[repeat(3,minmax(0,1fr))_auto]">
               {[
-                { l: "ใช้งาน", v: view.core.inUse, c: "bg-primary" },
-                { l: "รอระบุ", v: view.core.pending, c: "bg-brand-gold" },
-                { l: "ว่าง", v: view.core.free, c: "bg-input" },
+                { l: "ใช้งาน", v: view.core.inUse, c: "bg-pastel-green-bar" },
+                { l: "รอระบุ", v: view.core.pending, c: "bg-pastel-yellow-bar" },
+                { l: "ว่าง", v: view.core.free, c: "bg-pastel-blue-bar" },
               ].map((x) => (
                 <div key={x.l}>
                   <p className="mb-0.5 flex items-center gap-1.5 text-sm text-ink-muted">

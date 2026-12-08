@@ -10,13 +10,13 @@ const ALIGN = {
 } as const;
 /** สีพื้นอ่อนและขอบซ้ายตามประเภทบริการ (โทเคน svc เดียวกับหน้าสัญญา) */
 const TINT: Record<ServiceType, string> = {
-  DARK_FIBER: "border-pastel-yellow-bar bg-pastel-yellow/60",
-  OPGW: "border-pastel-orange-bar bg-pastel-orange/60",
-  SUBMARINE: "border-pastel-blue-bar bg-pastel-blue/60",
-  WAVELENGTH: "border-pastel-teal-bar bg-pastel-teal/60",
-  BANDWIDTH: "border-pastel-pink-bar bg-pastel-pink/60",
-  SITE: "border-pastel-purple-bar bg-pastel-purple/60",
-  CONDUIT: "border-pastel-green-bar bg-pastel-green/60",
+  DARK_FIBER: "border-pastel-yellow-bar bg-pastel-yellow/30",
+  OPGW: "border-pastel-orange-bar bg-pastel-orange/30",
+  SUBMARINE: "border-pastel-blue-bar bg-pastel-blue/30",
+  WAVELENGTH: "border-pastel-teal-bar bg-pastel-teal/30",
+  BANDWIDTH: "border-pastel-pink-bar bg-pastel-pink/30",
+  SITE: "border-pastel-purple-bar bg-pastel-purple/30",
+  CONDUIT: "border-pastel-green-bar bg-pastel-green/30",
 };
 
 /** หน่วยท้ายค่าในแต่ละช่อง (เฉพาะหน้าเว็บ — Word/PDF คงรูปตามไฟล์ตัวอย่าง): "(Core)" → Core, "(km)" → km, ค่าบริการ → บาท */
@@ -81,7 +81,7 @@ export function DocPreview({ doc }: { doc: QuotationDoc }) {
                     <div className="overflow-x-auto">
                       <table className="w-full min-w-[640px] border-collapse text-sm">
                         <thead>
-                          <tr className="bg-brand-purple-soft">
+                          <tr className="bg-[color-mix(in_oklch,var(--color-ink),white_96%)]">
                             {s.headers.map((h) => (
                               <th
                                 key={h}

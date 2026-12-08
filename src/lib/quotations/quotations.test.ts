@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { emptyLine, type LineDraft } from "@/lib/contracts/validate";
 import { buildQuotationDoc, rangesText, thaiLongDate } from "./document";
 import { draftToContractPhases } from "./to-contract";
-import { parseQuotation, type QuotationDraft } from "./validate";
+import { nextDayDmy, parseQuotation, type QuotationDraft } from "./validate";
 
 const line = (p: Partial<LineDraft> & Pick<LineDraft, "serviceType">): LineDraft => ({ ...emptyLine(p.serviceType), ...p });
 const df = (origin: string, destination: string, km: string, sharedWith: string[] = []) => line({ serviceType: "DARK_FIBER", cableType: "ADSS", origin, destination, quantity: "2", distanceKm: km, sharedWith });
@@ -145,5 +145,22 @@ describe("draftToContractPhases — นำใบเสนอเข้าฟอ�
     expect(phases[0]).toMatchObject({ effectiveStart: "25/06/2569", effectiveEnd: "30/06/2569" });
     expect(phases[1].effectiveEnd).toBe("");
     expect(phases[1].lines[0]).toMatchObject({ serviceType: "DARK_FIBER", origin: "B", quantity: "2", distanceKm: "11.399", sharedWith: [LUM], monthlyAmount: "" });
+  });
+});
+
+describe("nextDayDmy (วันเริ่มระยะถัดไป = วันถัดจากวันสิ้นสุดระยะก่อน)", () => {
+  it("บวก 1 วัน รวมข้ามเดือน/ปี/ปีอธิกสุรทิน (พ.ศ.)", () => {
+    expect(nextDayDmy("12/12/2569")).toBe("13/12/2569");
+    expect(nextDayDmy("31/12/2569")).toBe("01/01/2570");
+    expect(nextDayDmy("30/04/2569")).toBe("01/05/2569");
+    expect(nextDayDmy("28/02/2567")).toBe("29/02/2567"); // 2567 = ค.ศ. 2024 ปีอธิกสุรทิน
+    expect(nextDayDmy("28/02/2569")).toBe("01/03/2569");
+  });
+
+  it("ว่างหรือวันที่ไม่ถูกต้อง/พิมพ์ไม่ครบ = ว่าง", () => {
+    expect(nextDayDmy("")).toBe("");
+    expect(nextDayDmy("  ")).toBe("");
+    expect(nextDayDmy("12/12/256")).toBe("");
+    expect(nextDayDmy("31/02/2569")).toBe("");
   });
 });

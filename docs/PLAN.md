@@ -207,7 +207,7 @@ branch `feat/reservations` (worktree `D:\Fiberdata-reservations`) — **ยั�
 
 | ขั้น | สถานะ | หมายเหตุ |
 |---|---|---|
-| หน้า `/bandwidth/routes/[id]` ไม่มีหัวข้อนี้ (L3 ทำแค่ Fiber + Bandwidth อุปกรณ์) → ใส่ `OpenReservationsSection` ใต้การ์ด "port บนอุปกรณ์": ใบจองที่ยังถือ port บนเส้นทางนี้ (`reservationsOfRoute` ใน `lib/reservations/load.ts`) + แถว กฟภ. ใช้งาน (port IN_USE ownerType PEA, แสดง "ชื่ออุปกรณ์ · port n") | done | tsc/eslint ผ่าน |
+| หน้า `/bandwidth/routes/[id]` ไม่มีหัวข้อนี้ (L3 ทำแค่ Fiber + Bandwidth อุปกรณ์) → ใส่ `OpenReservationsSection` ใต้การ์ด "port บนอุปกรณ์": ใบจองที่ยังถือ port บนเส้นทางนี้ (`reservationsOfRoute` ใน `lib/reservations/load.ts`) + แถว กฟภ. ใช้งาน (port IN_USE ownerType PEA, แสดง "ชื่ออุปกรณ์ · port n"); ลบรายการ "port ที่เส้นทางนี้ใช้ (n)" ใต้ตาราง port ออกจาก `route-ports.tsx` เพราะซ้ำกับหัวข้อนี้ (ผู้ใช้สั่ง) | done | tsc/eslint ผ่าน |
 | ตรวจในเบราว์เซอร์ | done | เส้นทางสถานีไฟฟ้าคลองหนึ่ง (:3034) แสดงแถว กฟภ. ใช้งาน 5 แถว (port 3,4,6,7,8) |
 
 ## ข้อควรรู้

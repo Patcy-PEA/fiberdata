@@ -17,8 +17,12 @@ import { buttonVariants } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth";
 import { loadRouteHistory } from "@/lib/bandwidth/history";
 import { loadDeviceFormOptions, loadPortOptions } from "@/lib/bandwidth/load";
+import { portState } from "@/lib/bandwidth/port-state";
+import { pickableDevices } from "@/lib/bandwidth/route-devices";
 import { getRoute, loadAssignDevices, loadRouteFormOptions, type RouteContract, type RouteDetail } from "@/lib/bandwidth/load-routes";
-import { loadOpenReservedPorts } from "@/lib/reservations/load";
+import { OpenReservationsSection } from "@/components/reservations/reservation-card";
+import { canConfirm } from "@/lib/reservations/compute";
+import { loadOpenReservedPorts, reservationsOfRoute } from "@/lib/reservations/load";
 import { formatBaht } from "@/lib/billing";
 import { formatDateTimeBE, formatDmyBE } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -159,6 +163,16 @@ async function RouteContent({ params }: { params: PageProps<"/bandwidth/routes/[
       r.ports.map((p) => p.id),
     ),
   ]);
+  // อุปกรณ์ที่แสดงในตาราง port (ปลายเส้นทาง) — ใบจอง/กฟภ. ใช้งาน ของ port เหล่านั้นแสดงในหัวข้อ "การจองและการใช้งาน" เหมือนหน้าอุปกรณ์
+  const shown = r.sitesLinked ? pickableDevices({ ends: r.ends, routePortDeviceIds: r.ports.map((p) => p.deviceId), all: devices, hasContracts: r.contracts.length > 0, canEdit }) : [];
+  const reservations = await reservationsOfRoute(r.id, shown.map((d) => d.id));
+  // ไม่ผูกสถานที่ (shown ว่าง) = เฉพาะ port ของเส้นทางนี้
+  const used = (shown.length ? shown.flatMap((d) => d.ports.map((p) => ({ p, at: `${d.name} · port ${p.portNo}` }))) : r.ports.map((p) => ({ p, at: `${p.deviceName} · port ${p.portNo}` }))).map(({ p, at }) => ({ s: portState(p), name: p.owner, at, contract: p.contractId && p.contractNo ? { id: p.contractId, no: p.contractNo } : null }));
+  // บริษัทใช้งานก่อน แล้วท้ายสุด กฟภ. ใช้งาน (ผู้ใช้สั่ง)
+  const peaUsers = [
+    ...used.filter((u) => u.s === "CUSTOMER" || u.s === "OTHER").map((u) => ({ name: u.name, at: u.at, kind: "COMPANY" as const, contract: u.contract })),
+    ...used.filter((u) => u.s === "PEA").map((u) => ({ name: u.name, at: u.at })),
+  ];
   const title = r.destination ? `${r.origin} → ${r.destination}` : `${r.origin} (จุดเดียว)`;
   const description = ["เส้นทาง Bandwidth", r.region ? `${r.region.code} ${r.region.office}` : null, r.province].filter(Boolean).join(" · ");
   const stats = [
@@ -219,7 +233,19 @@ async function RouteContent({ params }: { params: PageProps<"/bandwidth/routes/[
           </div>
         </dl>
         <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-          <RoutePorts routeId={r.id} routeName={r.destination ? `${r.origin} → ${r.destination}` : r.origin} ends={r.ends} ports={r.ports} devices={devices} contracts={r.contracts} reserved={reserved} customers={portOptions?.customers ?? []} canEdit={canEdit} />
+          <div className="flex min-w-0 flex-col gap-5">
+            <RoutePorts routeId={r.id} routeName={r.destination ? `${r.origin} → ${r.destination}` : r.origin} ends={r.ends} ports={r.ports} devices={devices} contracts={r.contracts} reserved={reserved} customers={portOptions?.customers ?? []} canEdit={canEdit} />
+            <div className="flex flex-col gap-3 empty:hidden">
+              <OpenReservationsSection
+                rows={reservations}
+                customers={portOptions?.customers ?? []}
+                canEdit={canEdit}
+                mayConfirm={canConfirm(user.role)}
+                viewerId={user.id}
+                peaUsers={peaUsers}
+              />
+            </div>
+          </div>
           <div className="flex min-w-0 flex-col gap-5">
             <Contracts rows={r.contracts} />
             <RouteInfo r={r} canEdit={canEdit} />

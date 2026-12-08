@@ -212,32 +212,6 @@ export function RoutePorts({
         </div>
       )}
 
-      {ports.length > 0 && (
-        <div className="mt-5 border-t border-divider pt-4">
-          <p className="mb-2 text-sm font-medium">port ที่เส้นทางนี้ใช้ ({ports.length})</p>
-          <ul className="flex flex-col gap-1 text-sm">
-            {ports.map((p) => {
-              const extra = [p.status === "IN_USE" ? p.owner : PORT_STATE_LABEL[portState(p)], serviceText(p), p.note].filter(Boolean).join(" · ");
-              return (
-                <li key={`${p.deviceId}-${p.portNo}`}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setDeviceId(p.deviceId);
-                      setOpenNo(p.portNo);
-                    }}
-                    className="text-left break-words text-primary underline-offset-4 hover:underline"
-                  >
-                    {p.siteName} · {p.deviceName} port {p.portNo}
-                  </button>
-                  {extra && <span className="text-ink-muted"> — {extra}</span>}
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      )}
-
       {picking && device && (
         <PickPortSheet
           key={picking.id}

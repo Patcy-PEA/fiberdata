@@ -146,6 +146,9 @@ export const reservationsOfSegment = (segmentId: string, client: Client = db) =>
 /** การจองที่ยังถือ port ในอุปกรณ์นี้ (รอยืนยัน / ยืนยันแล้วรอผูกสัญญา) */
 export const reservationsOfDevice = (deviceId: string, client: Client = db) => find(client, { status: { in: ["OPEN", "CONFIRMED"] }, ports: { some: { deviceId } } });
 
+/** การจองที่ยังถือ port บนเส้นทาง Bandwidth นี้ หรือบนอุปกรณ์ที่แสดงในหน้าเส้นทาง (รอยืนยัน / ยืนยันแล้วรอผูกสัญญา) */
+export const reservationsOfRoute = (routeId: string, deviceIds: string[], client: Client = db) => find(client, { status: { in: ["OPEN", "CONFIRMED"] }, ports: { some: { OR: [{ routeId }, { deviceId: { in: deviceIds } }] } } });
+
 const byThai = (a: string, b: string) => a.localeCompare(b, "th", { numeric: true });
 
 /** ตัวเลือกในฟอร์มจอง */

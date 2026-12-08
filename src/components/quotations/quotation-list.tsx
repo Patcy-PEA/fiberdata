@@ -5,7 +5,7 @@ import { formatBaht } from "@/lib/billing";
 import { formatDmyBE } from "@/lib/format";
 import type { QuotationListItem } from "@/lib/quotations/load";
 
-const COLS = "lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_110px_170px_130px_minmax(0,1.3fr)_20px] lg:items-center lg:gap-4";
+const COLS = "lg:grid lg:grid-cols-[minmax(0,1fr)_130px_95px_140px_105px_190px_20px] lg:items-center lg:gap-3";
 
 export function QuotationList({ items, empty = "ยังไม่มีใบเสนอค่าบริการ" }: { items: QuotationListItem[]; empty?: string }) {
   if (!items.length)

@@ -70,6 +70,14 @@ describe("filterSegments", () => {
     const t = totalsOf(items);
     expect(t).toMatchObject({ segments: 3, distanceKm: 31.041 });
     expect(t.cores).toMatchObject({ total: 72, inUse: 1, pending: 1, free: 71 });
+    expect(t.topRegion?.count).toBeGreaterThan(0);
+  });
+  it("totalsOf หาเขตที่เส้นทางเยอะสุด (เสมอ → เลขน้อย) และ null เมื่อไม่มีเขต", () => {
+    const rg = (code: string, index: number) => ({ code, office: "x", index });
+    const mk = (region: ReturnType<typeof rg> | null) => ({ ...items[0], region });
+    expect(totalsOf([mk(rg("กฟฉ.3", 6)), mk(rg("กฟก.1", 1)), mk(rg("กฟฉ.3", 6))]).topRegion).toMatchObject({ count: 2, region: { code: "กฟฉ.3" } });
+    expect(totalsOf([mk(rg("กฟฉ.3", 6)), mk(rg("กฟก.1", 1))]).topRegion?.region.code).toBe("กฟก.1");
+    expect(totalsOf([mk(null)]).topRegion).toBeNull();
   });
   it("formatKm ตัดศูนย์ท้าย", () => {
     expect(formatKm("10.900")).toBe("10.9");

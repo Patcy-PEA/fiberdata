@@ -451,7 +451,7 @@ function KindSummary({ rows, companyCount = 0 }: { rows: ReservationRow[]; compa
 
 /** core/port ที่ กฟภ. ใช้งาน (ไม่มีใบจอง) — แถวอ่านอย่างเดียวท้ายรายการ: ชื่อผู้ใช้/ระบบงาน + core/port ที่ใช้ */
 /** แถวใช้งานจริงท้ายรายการ (อ่านอย่างเดียว): ค่าเริ่มต้น = กฟภ. ใช้งาน; kind "COMPANY" = บริษัทใช้งาน */
-export type PeaUse = { name: string | null; at: string; kind?: "COMPANY" };
+export type PeaUse = { name: string | null; at: string; kind?: "COMPANY"; /** สัญญาที่ผูกแล้ว — แสดงใต้ป้ายสถานะ */ contract?: { id: string; no: string } | null };
 
 /**
  * ใบที่ยังถือ core/port (หน้าเส้นทาง/อุปกรณ์) เป็นรายการสรุปแถวละใบ มีป้ายประเภทท้ายแถว —
@@ -492,7 +492,14 @@ export function OpenReservationsSection({ rows, customers, canEdit, mayConfirm, 
               <span className={cn("block truncate font-medium", !u.name && "text-ink-muted")}>{u.name ?? "ไม่ระบุผู้ใช้"}</span>
               <span className="block truncate text-sm text-ink-muted tabular-nums">{u.at}</span>
             </span>
-            <span className={cn("inline-flex h-6 shrink-0 items-center rounded-full border px-2.5 text-xs font-medium whitespace-nowrap", u.kind === "COMPANY" ? CORE_CELL.IN_USE : CORE_CELL.PEA_INTERNAL)}>{u.kind === "COMPANY" ? "บริษัทใช้งาน" : "กฟภ. ใช้งาน"}</span>
+            <span className="flex shrink-0 flex-col items-end gap-0.5">
+              <span className={cn("inline-flex h-6 items-center rounded-full border px-2.5 text-xs font-medium whitespace-nowrap", u.kind === "COMPANY" ? CORE_CELL.IN_USE : CORE_CELL.PEA_INTERNAL)}>{u.kind === "COMPANY" ? "บริษัทใช้งาน" : "กฟภ. ใช้งาน"}</span>
+              {u.contract && (
+                <Link href={`/contracts/${u.contract.id}`} className="rounded-control text-sm text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+                  สัญญา {u.contract.no}
+                </Link>
+              )}
+            </span>
           </li>
         ))}
       </ul>

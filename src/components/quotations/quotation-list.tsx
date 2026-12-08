@@ -5,7 +5,7 @@ import { formatBaht } from "@/lib/billing";
 import { formatDmyBE } from "@/lib/format";
 import type { QuotationListItem } from "@/lib/quotations/load";
 
-const COLS = "lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_180px_130px_minmax(0,1.3fr)_20px] lg:items-center lg:gap-4";
+const COLS = "lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_110px_170px_130px_minmax(0,1.3fr)_20px] lg:items-center lg:gap-4";
 
 export function QuotationList({ items, empty = "ยังไม่มีใบเสนอค่าบริการ" }: { items: QuotationListItem[]; empty?: string }) {
   if (!items.length)
@@ -20,6 +20,7 @@ export function QuotationList({ items, empty = "ยังไม่มีใบ�
       <div className={`hidden border-b border-divider bg-brand-purple-soft px-5 py-3 text-sm font-medium text-ink-muted ${COLS}`}>
         <span>บริษัท</span>
         <span>หนังสือ (มท.)</span>
+        <span>วันที่ทำ</span>
         <span className="text-right">ค่าบริการ/เดือน</span>
         <span className="text-center">สถานะ</span>
         <span>สัญญา</span>
@@ -37,8 +38,8 @@ export function QuotationList({ items, empty = "ยังไม่มีใบ�
               </p>
               <p className="text-sm text-ink-muted">
                 {q.letterNo ?? "ยังไม่ระบุเลขที่"}
-                {q.letterDate && ` · ${formatDmyBE(q.letterDate)}`}
               </p>
+              <p className="text-sm tabular-nums text-ink-muted">{formatDmyBE(q.letterDate)}</p>
               <p className="text-sm tabular-nums lg:text-right">
                 {formatBaht(q.monthlyTotal)} <span className="text-ink-muted">บาท{q.phaseCount > 1 ? ` (ระยะที่ ${q.phaseCount})` : ""}</span>
               </p>

@@ -8,6 +8,8 @@ import { getCurrentUser } from "@/lib/auth";
 import { db, type TX } from "@/lib/db";
 import type { Saved } from "@/lib/fiber/save";
 import { parseCoreNumbers, parseDocTitle } from "@/lib/fiber/validate";
+import { SaveRollback } from "@/lib/bandwidth/save";
+import { withRealDevice } from "@/lib/reservations/real-device";
 import { canConfirm, canReserve } from "@/lib/reservations/compute";
 import {
   ReservationConflict,
@@ -77,7 +79,7 @@ const text = (fd: FormData, name: string) => String(fd.get(name) ?? "");
 /** รัน tx ในฐานะผู้จอง — สำเร็จแล้ว refresh หน้า */
 async function run(actor: Actor, what: string, reason: string, fn: (tx: TX, actor: string) => Promise<Saved>): Promise<FormState> {
   const result = await auditedTransaction({ ...actor, reason }, (tx) => fn(tx, actor.actor)).catch((e: unknown) =>
-    e instanceof ReservationConflict ? { message: e.message } : logged(what)(e),
+    e instanceof ReservationConflict ? { message: e.message } : e instanceof SaveRollback ? e.result : logged(what)(e),
   );
   if (result && "ok" in result) refresh();
   return stateOf(result);
@@ -138,7 +140,7 @@ export async function createPortReservation(deviceId: string, _prev: FormState, 
   if (!numbers) return BAD_PORTS;
   const parsed = parseReservation(fd);
   if (!parsed.ok) return { errors: parsed.errors };
-  return createWithFiles(actor, "createPortReservation", `จอง port ${numbers.join(", ")}`, fd, (tx, by) => createPortReservationTx(tx, deviceId, numbers, parsed.data, by));
+  return createWithFiles(actor, "createPortReservation", `จอง port ${numbers.join(", ")}`, fd, (tx, by) => withRealDevice(tx, deviceId, text(fd, "routeId"), by, (id) => createPortReservationTx(tx, id, numbers, parsed.data, by)));
 }
 
 /** บันทึกว่าหน่วยงานภายนอกใช้ core อยู่แล้ว (ยังไม่มีสัญญา) — หลาย core ได้ (ใบเดียว); ใบยืนยันแล้วทันที กบท. ผูกสัญญาทีหลัง */
@@ -165,7 +167,7 @@ export async function createObservedPortUsage(deviceId: string, _prev: FormState
   const since = parseUsedSince(fd);
   if (!parsed.ok || !since.ok) return { errors: { ...(parsed.ok ? {} : parsed.errors), ...(since.ok ? {} : since.errors) } };
   return createWithFiles(actor, "createObservedPortUsage", `บันทึกหน่วยงานภายนอกใช้ port ${numbers.join(", ")} อยู่ ตั้งแต่ ${since.date.toISOString().slice(0, 10)}`, fd, (tx, by) =>
-    createPortReservationTx(tx, deviceId, numbers, parsed.data, by, { observed: true, usedSince: since.date, routeId: text(fd, "routeId") || undefined }),
+    withRealDevice(tx, deviceId, text(fd, "routeId"), by, (id) => createPortReservationTx(tx, id, numbers, parsed.data, by, { observed: true, usedSince: since.date, routeId: text(fd, "routeId") || undefined })),
   );
 }
 

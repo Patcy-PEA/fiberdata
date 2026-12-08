@@ -57,7 +57,8 @@ type Props = {
   submitLabel: string;
   action: (prev: ContractFormState, fd: FormData) => Promise<ContractFormState>;
 } & (
-  | { mode: "create"; initialHeader?: Partial<ContractHeaderDraft> }
+  /** initialPhases/quotationId: สร้างจากใบเสนอ (/contracts/new?quotation=) — บันทึกแล้วผูกใบเสนอกับสัญญา */
+  | { mode: "create"; initialHeader?: Partial<ContractHeaderDraft>; initialPhases?: PhaseDraft[]; quotationId?: string }
   | {
       mode: "revise";
       nextRevisionNo: number;
@@ -87,7 +88,7 @@ const EMPTY_HEADER: ContractHeaderDraft = {
 };
 
 /** แบ่งรายการของระยะ (เรียงเป็นหมวดแล้ว) เป็นหมวด พร้อม index เริ่มต้นของหมวดในรายการทั้งระยะ */
-function sectionsOf(lines: LineDraft[]) {
+export function sectionsOf(lines: LineDraft[]) {
   const out: { type: ServiceType; start: number; lines: LineDraft[] }[] = [];
   lines.forEach((l, i) => {
     if (!l.serviceType) return;
@@ -131,7 +132,7 @@ export function ContractForm(props: Props) {
           guarantees: [{ ...emptyGuarantee(), type: "E_LG" }],
           // รายการเรียงเป็นหมวดตามประเภทบริการเสมอ — ลำดับที่แสดง = ลำดับที่บันทึก = index ของ error จาก server
           // ระยะใหม่เริ่มไม่มีรายการ (ผู้ใช้เลือกหมวดเอง) — รายการที่ยังไม่มีประเภทไม่มีที่แสดงในหน้านี้จึงไม่ตั้งต้นไว้
-          phases: (props.mode === "revise" && props.initialPhases.length ? props.initialPhases : [emptyPhase()]).map((p) => ({
+          phases: ("initialPhases" in props && props.initialPhases?.length ? props.initialPhases : [emptyPhase()]).map((p) => ({
             ...p,
             lines: orderLinesBySection(p.lines.filter((l) => l.serviceType)),
           })),
@@ -393,6 +394,7 @@ export function ContractForm(props: Props) {
                 },
                 revision: rev,
                 attachments,
+                quotationId: props.quotationId,
               }
             : props.mode === "edit"
               ? {

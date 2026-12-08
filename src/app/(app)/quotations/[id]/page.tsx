@@ -1,0 +1,91 @@
+import { FileDown, FilePlus2, Pencil, Trash2 } from "lucide-react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { connection } from "next/server";
+import { Suspense } from "react";
+import { ConfirmDelete } from "@/components/customers/confirm-delete";
+import { DocPreview } from "@/components/quotations/doc-preview";
+import { PageHeader } from "@/components/shell/page-header";
+import { buttonVariants } from "@/components/ui/button";
+import { getCurrentUser } from "@/lib/auth";
+import { formatBaht } from "@/lib/billing";
+import { formatDmyBE } from "@/lib/format";
+import { buildQuotationDoc } from "@/lib/quotations/document";
+import { loadQuotation } from "@/lib/quotations/load";
+import { deleteQuotation } from "../actions";
+
+export const metadata: Metadata = { title: "ใบเสนอค่าบริการ · Fiber Data" };
+
+async function Detail({ params }: PageProps<"/quotations/[id]">) {
+  await connection();
+  const { id } = await params;
+  const [q, user] = await Promise.all([loadQuotation(id), getCurrentUser()]);
+  if (!q) notFound();
+  const kbt = user.role === "KBT";
+  const doc = buildQuotationDoc(q, q.partnerNames);
+  const exportHref = (f: "docx" | "pdf") => `/api/quotations/${q.id}/export?format=${f}`;
+
+  return (
+    <>
+      <PageHeader
+        title={q.companyName}
+        description={`ใบเสนอรายละเอียดค่าบริการ${q.letterNo ? ` · หนังสือ ${q.letterNo}` : ""}${q.letterDate ? ` ลงวันที่ ${formatDmyBE(q.letterDate)}` : ""}`}
+      />
+      <div className="mb-6 flex flex-wrap items-center gap-2">
+        <a href={exportHref("docx")} className={buttonVariants({ size: "lg" })}>
+          <FileDown aria-hidden="true" /> ดาวน์โหลด Word
+        </a>
+        <a href={exportHref("pdf")} className={buttonVariants({ variant: "outline", size: "lg" })}>
+          <FileDown aria-hidden="true" /> ดาวน์โหลด PDF
+        </a>
+        {kbt && (
+          <Link href={`/quotations/${q.id}/edit`} className={buttonVariants({ variant: "outline", size: "lg" })}>
+            <Pencil aria-hidden="true" /> แก้ไข
+          </Link>
+        )}
+        <span className="mx-1 hidden h-8 w-px bg-divider sm:block" aria-hidden="true" />
+        {q.contractId ? (
+          <Link href={`/contracts/${q.contractId}`} className={buttonVariants({ variant: "outline", size: "lg" })}>
+            ทำสัญญาแล้ว: {q.contractNo}
+          </Link>
+        ) : (
+          kbt && (
+            <Link href={`/contracts/new?quotation=${q.id}`} className={buttonVariants({ variant: "outline", size: "lg" })}>
+              <FilePlus2 aria-hidden="true" /> สร้างสัญญาจากใบเสนอ
+            </Link>
+          )
+        )}
+        {kbt && (
+          <div className="ml-auto">
+            <ConfirmDelete
+              action={deleteQuotation.bind(null, q.id)}
+              title="ลบใบเสนอนี้?"
+              description={q.contractId ? "สัญญาที่สร้างจากใบเสนอนี้ยังอยู่ครบ — ลบเฉพาะใบเสนอ" : "ลบใบเสนอและรายการทั้งหมด ระบบเก็บค่าเดิมไว้ในประวัติ"}
+              trigger={
+                <>
+                  <Trash2 aria-hidden="true" /> ลบ
+                </>
+              }
+              triggerClassName={buttonVariants({ variant: "outline", size: "lg" })}
+            />
+          </div>
+        )}
+      </div>
+      {q.phases.length > 1 || (
+        <p className="mb-4 text-ink-muted">
+          ค่าบริการ <span className="font-semibold text-primary tabular-nums">{formatBaht(q.phases[0].monthlyTotal)}</span> บาทต่อเดือน (ไม่รวมภาษีมูลค่าเพิ่ม)
+        </p>
+      )}
+      <DocPreview doc={doc} />
+    </>
+  );
+}
+
+export default function QuotationPage(props: PageProps<"/quotations/[id]">) {
+  return (
+    <Suspense>
+      <Detail {...props} />
+    </Suspense>
+  );
+}

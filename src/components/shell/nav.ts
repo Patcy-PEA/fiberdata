@@ -31,6 +31,12 @@ export const NAV: NavGroup[] = [
         description: "ข้อมูลบริษัท ผู้ประสานงาน และสัญญาที่เกี่ยวข้อง",
       },
       {
+        href: "/quotations",
+        label: "ใบเสนอค่าบริการ",
+        icon: "M7 3h10v18l-2.5-1.8L12 21l-2.5-1.8L7 21zM10 8h4M10 11.5h4M10 15h2",
+        description: "รายละเอียดค่าบริการที่เสนอบริษัทก่อนทำสัญญา — ออกเอกสาร Word / PDF และแปลงเป็นสัญญา",
+      },
+      {
         href: "/contracts",
         label: "สัญญา",
         icon: "M7 3h7l4 4v14H7zM14 3v4h4M10 13h5M10 16.5h5",

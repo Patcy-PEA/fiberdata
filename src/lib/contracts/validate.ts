@@ -330,7 +330,7 @@ const txt = (s: string) => s.trim() || null;
 
 const cleanPartners = (ids: string[]) => [...new Set(ids.map((x) => x.trim()).filter(Boolean))];
 
-function parseLine(l: LineDraft, i: number, path: string, errors: FieldErrors): ParsedLine | null {
+export function parseLine(l: LineDraft, i: number, path: string, errors: FieldErrors): ParsedLine | null {
   const err = (f: string, m: string) => (errors[`${path}.${f}`] = m);
   if (!l.serviceType) {
     err("serviceType", "เลือกประเภทบริการ");

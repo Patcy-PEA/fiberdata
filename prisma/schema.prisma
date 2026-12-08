@@ -235,6 +235,7 @@ model Customer {
   siteAssets        SiteAsset[]
   bandwidthPorts    BandwidthPort[]
   reservations      Reservation[]
+  quotations        Quotation[]
 }
 
 model CustomerContact {
@@ -288,6 +289,7 @@ model Contract {
   documents      Document[]
   bandwidthPorts BandwidthPort[]
   reservations   Reservation[]
+  quotations     Quotation[]
 
   @@index([customerId])
   @@index([status, endDate])
@@ -933,4 +935,72 @@ model Document {
   guaranteeId String?
   guarantee   ContractGuarantee? @relation(fields: [guaranteeId], references: [id], onDelete: SetNull)
   @@index([guaranteeId])
+}
+
+// ───────────────────────── ใบเสนอรายละเอียดค่าบริการ (ก่อนทำสัญญา) ─────────────────────────
+
+/// ใบเสนอค่าบริการที่ กบท. ส่งให้บริษัทพร้อมหนังสือ (มท.) — ยังไม่ใช่สัญญา ไม่จอง core/ท่อ/port
+/// ระยะ/รายการมีรูปเดียวกับ RevisionPhase/ServiceLineItem เพื่อนำเข้าฟอร์มสัญญาได้ตรง ๆ (src/lib/quotations/to-contract.ts)
+model Quotation {
+  id          String    @id @default(cuid())
+  customerId  String
+  customer    Customer  @relation(fields: [customerId], references: [id])
+  /// เลขที่หนังสือ มท. ที่ส่งใบเสนอ
+  letterNo    String?
+  letterDate  DateTime? @db.Date
+  /// "สิ่งที่ส่งมาด้วย N." บนหัวเอกสาร
+  enclosureNo Int       @default(1)
+  note        String?
+  /// สัญญาที่สร้างจากใบเสนอนี้ (null = ยังไม่ได้ทำสัญญา)
+  contractId  String?
+  contract    Contract? @relation(fields: [contractId], references: [id], onDelete: SetNull)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  phases QuotationPhase[]
+
+  @@index([customerId])
+  @@index([contractId])
+}
+
+/// ระยะของใบเสนอ — วันที่ไม่บังคับ (ระยะเดียวไม่ต้องมีวันที่; วันสิ้นสุดว่าง = "เป็นต้นไป")
+model QuotationPhase {
+  id             String    @id @default(cuid())
+  quotationId    String
+  quotation      Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+  phaseNo        Int
+  effectiveStart DateTime? @db.Date
+  effectiveEnd   DateTime? @db.Date
+  monthlyTotal   Decimal   @db.Decimal(14, 2)
+
+  lines QuotationLine[]
+
+  @@unique([quotationId, phaseNo])
+}
+
+model QuotationLine {
+  id               String         @id @default(cuid())
+  phaseId          String
+  phase            QuotationPhase @relation(fields: [phaseId], references: [id], onDelete: Cascade)
+  lineNo           Int
+  serviceType      ServiceType
+  cableType        CableType?
+  origin           String
+  destination      String?
+  quantity         Decimal        @db.Decimal(10, 2)
+  quantityUnit     QuantityUnit
+  circuitCount     Int?
+  distanceKm       Decimal?       @db.Decimal(10, 3)
+  rate             Decimal?       @db.Decimal(12, 2)
+  monthlyAmount    Decimal        @db.Decimal(14, 2)
+  /// ยอดที่ผู้ใช้กรอกเองแทนสูตร (null = ใช้สูตร)
+  manualAmount     Decimal?       @db.Decimal(14, 2)
+  /// id บริษัทที่ใช้ร่วมของแถว — shortcut: ไม่มี FK (บริษัทที่ถูกลบจะไม่แสดงชื่อ) ทำ join table เมื่อต้อง query ย้อนจากบริษัท
+  sharedWith       String[]
+  fiberSegmentId   String?
+  conduitRouteId   String?
+  bandwidthRouteId String?
+  note             String?
+
+  @@unique([phaseId, lineNo])
 }

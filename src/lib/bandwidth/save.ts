@@ -108,6 +108,39 @@ export async function saveRoutePortTx(tx: TX, routeId: string, isNew: boolean, d
   return { ok: true };
 }
 
+/**
+ * กำหนดสถานะหลาย port ของอุปกรณ์เดียวพร้อมกัน (ปุ่ม "เลือกหลาย port" หน้าเส้นทาง) — d = ข้อมูลที่ตั้งให้ทุก port, "FREE" = ล้างการใช้งาน
+ * ผิดพลาดที่ port ใดก็ตาม = ยกเลิกทั้งหมด (throw SaveRollback) ไม่ให้เหลือบางส่วนที่เปลี่ยนแล้ว; port ที่การจองถือไว้เปลี่ยนที่นี่ไม่ได้
+ */
+export async function saveRoutePortsTx(tx: TX, routeId: string, deviceId: string, portNos: number[], d: PortInput | "FREE", actor: string): Promise<Saved> {
+  const fail = (message: string): never => {
+    throw new SaveRollback({ message: `${message} — ยังไม่ได้เปลี่ยนสถานะ port ใดเลย` });
+  };
+  if (!portNos.length) return { message: "เลือก port อย่างน้อย 1 port" };
+  if (deviceId.startsWith(NEW_DEVICE_PREFIX)) {
+    const dev = await ensureRouteDeviceTx(tx, routeId, deviceId.slice(NEW_DEVICE_PREFIX.length), actor);
+    if (!("ok" in dev)) return fail("message" in dev ? dev.message : Object.values(dev.errors)[0] ?? "ไม่สำเร็จ");
+    deviceId = dev.id;
+  }
+  const rows = await tx.bandwidthPort.findMany({ where: { deviceId, portNo: { in: portNos } }, select: { portNo: true, status: true, routeId: true, reservationId: true, contractId: true } });
+  const byNo = new Map(rows.map((r) => [r.portNo, r]));
+  for (const n of portNos) {
+    const hit = byNo.get(n);
+    if (hit?.reservationId) fail(`port ${n} อยู่ในใบจอง — จัดการที่หน้าการจอง`);
+    if (hit?.contractId) fail(`port ${n} ผูกกับสัญญาแล้ว — แก้ไขทีละ port`);
+    if (hit?.status === "IN_USE" && hit.routeId !== routeId) fail(`port ${n} เป็นของเส้นทางอื่น — แก้ไขที่หน้าเส้นทางนั้น`);
+    if (d === "FREE") {
+      if (!hit) continue; // ว่างอยู่แล้ว
+      const cleared = await clearPortTx(tx, deviceId, n);
+      if (!("ok" in cleared)) fail(`port ${n}: ${"message" in cleared ? cleared.message : Object.values(cleared.errors)[0]}`);
+      continue;
+    }
+    const saved = await saveRoutePortOnlyTx(tx, routeId, !hit, deviceId, n, d, actor);
+    if (!("ok" in saved)) fail(`port ${n}: ${"message" in saved ? saved.message : Object.values(saved.errors)[0]}`);
+  }
+  return { ok: true };
+}
+
 /** บันทึก port ของเส้นทาง — คืน id อุปกรณ์จริง (อุปกรณ์เริ่มต้น new:… ถูกสร้างตอนนี้) */
 async function saveRoutePortOnlyTx(tx: TX, routeId: string, isNew: boolean, deviceId: string, portNo: number, d: PortInput, actor: string): Promise<Saved<{ deviceId: string }>> {
   if (deviceId.startsWith(NEW_DEVICE_PREFIX)) {

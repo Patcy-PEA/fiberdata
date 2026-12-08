@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { auditedTransaction } from "@/lib/audit";
 import { getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { clearPortTx, createDeviceTx, createRouteTx, deleteDeviceTx, deleteRouteTx, movePortTx, repairPortsTx, addPairPortTx, linkRouteEndNewSiteTx, linkRouteEndTx, saveRoutePortTx, SaveRollback, setPortTx, unpairPortTx, updateDeviceTx, updateRouteTx, type Saved } from "@/lib/bandwidth/save";
+import { clearPortTx, createDeviceTx, createRouteTx, deleteDeviceTx, deleteRouteTx, movePortTx, repairPortsTx, addPairPortTx, linkRouteEndNewSiteTx, linkRouteEndTx, saveRoutePortTx, saveRoutePortsTx, SaveRollback, setPortTx, unpairPortTx, updateDeviceTx, updateRouteTx, type Saved } from "@/lib/bandwidth/save";
 import { NEW_DEVICE_PREFIX } from "@/lib/bandwidth/standard";
 import { parseDevice, parsePort, parseRoute, type FieldErrors } from "@/lib/bandwidth/validate";
 
@@ -114,6 +114,37 @@ export async function saveRoutePort(routeId: string, isNew: boolean, _prev: Form
   const parsed = parsePort(fd);
   if (!parsed.ok) return { errors: parsed.errors };
   const result = await auditedTransaction({ ...actor, reason: `${isNew ? "เพิ่ม" : "แก้ไข"} port ${portNo} ของเส้นทาง` }, (tx) => saveRoutePortTx(tx, routeId, isNew, deviceId, portNo, parsed.data, actor.actor)).catch(logged("saveRoutePort"));
+  if (result && "ok" in result) refresh();
+  return stateOf(result);
+}
+
+/**
+ * กำหนดสถานะหลาย port ของอุปกรณ์เดียวพร้อมกัน (ปุ่ม "เลือกหลาย port" หน้าเส้นทาง) — fd: status = FREE (ล้าง) | IN_USE (+ ownerType=PEA …) | FAULTY (+ note)
+ * "จอง"/"บริษัทใช้งาน" ไม่ผ่านที่นี่ — ใช้ใบจอง (createPortReservation/createObservedPortUsage ที่รับหลาย port อยู่แล้ว); ผิดที่ port ใด = ไม่เปลี่ยนเลย
+ */
+export async function saveRoutePorts(routeId: string, deviceId: string, portNos: number[], _prev: FormState, fd: FormData): Promise<FormState> {
+  const actor = await editor();
+  if (!actor) return READ_ONLY;
+  const numbers = [...new Set(portNos)].sort((a, b) => a - b);
+  if (!deviceId) return { errors: { deviceId: "เลือกอุปกรณ์" } };
+  if (!numbers.length || numbers.some((n) => !Number.isInteger(n) || n < 1)) return { message: "เลือก port อย่างน้อย 1 port" };
+  const free = String(fd.get("status") ?? "") === "FREE";
+  let data: Parameters<typeof saveRoutePortsTx>[4] = "FREE";
+  if (!free) {
+    fd.set("routeId", routeId);
+    fd.delete("ownerCustomerId");
+    fd.delete("contractId"); // หลาย port ไม่ผูกสัญญา — ผูกสัญญาผ่าน "ระบุ port" ของสัญญา
+    const status = String(fd.get("status") ?? "");
+    if (status !== "IN_USE" && status !== "FAULTY") return { errors: { status: "เลือกสถานะที่จะกำหนด" } };
+    if (status === "FAULTY") fd.set("routeId", ""); // ชำรุดไม่ผูกเส้นทาง (parsePort ล้างให้อยู่แล้ว)
+    const parsed = parsePort(fd);
+    if (!parsed.ok) return { errors: parsed.errors };
+    data = parsed.data;
+  }
+  const list = numbers.join(", ");
+  const result = await auditedTransaction({ ...actor, reason: `${free ? "ล้างการใช้งาน" : "กำหนดสถานะ"} port ${list} ของเส้นทาง` }, (tx) => saveRoutePortsTx(tx, routeId, deviceId, numbers, data, actor.actor)).catch((e) =>
+    e instanceof SaveRollback ? e.result : logged("saveRoutePorts")(e),
+  );
   if (result && "ok" in result) refresh();
   return stateOf(result);
 }

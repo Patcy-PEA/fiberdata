@@ -9,6 +9,14 @@ export const TONE_BG: Record<Tone, string> = {
   muted: "bg-ink-subtle",
   wl: "bg-svc-wl",
   opgw: "bg-svc-opgw",
+  // พาสเทลประจำกลุ่มบริการ (กราฟรายได้/การ์ดเขต)
+  pink: "bg-pastel-pink-bar",
+  yellow: "bg-pastel-yellow-bar",
+  orange: "bg-pastel-orange-bar",
+  teal: "bg-pastel-teal-bar",
+  blue: "bg-pastel-blue-bar",
+  green: "bg-pastel-green-bar",
+  purple: "bg-pastel-purple-bar",
 };
 
 export const TONE_CHIP: Record<Tone, string> = {
@@ -19,7 +27,23 @@ export const TONE_CHIP: Record<Tone, string> = {
   muted: "bg-divider text-ink-muted",
   wl: "bg-svc-wl/15 text-svc-wl",
   opgw: "bg-svc-opgw/15 text-svc-opgw",
+  pink: "bg-pastel-pink text-pastel-pink-ink",
+  yellow: "bg-pastel-yellow text-pastel-yellow-ink",
+  orange: "bg-pastel-orange text-pastel-orange-ink",
+  teal: "bg-pastel-teal text-pastel-teal-ink",
+  blue: "bg-pastel-blue text-pastel-blue-ink",
+  green: "bg-pastel-green text-pastel-green-ink",
+  purple: "bg-pastel-purple text-pastel-purple-ink",
 };
+
+/** พื้นไอคอนการ์ด KPI แบบพาสเทลหลายสี — ใช้วนตามลำดับการ์ด (ชมพู เหลือง ฟ้า เขียว ม่วง) */
+export const KPI_CHIPS = [
+  "bg-pastel-pink text-pastel-pink-ink",
+  "bg-pastel-yellow text-pastel-yellow-ink",
+  "bg-pastel-blue text-pastel-blue-ink",
+  "bg-pastel-green text-pastel-green-ink",
+  "bg-pastel-purple text-pastel-purple-ink",
+];
 
 /** สีประจำ 12 เขต (index 1–12 = Region.sortOrder) — เขียนเต็มเพื่อให้ Tailwind สแกนเจอ */
 const REGION_BG = [

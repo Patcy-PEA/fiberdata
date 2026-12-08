@@ -10,7 +10,7 @@ import { DetailPanel } from "./detail-panel";
 import { selectTrigger } from "./filters";
 import { RegionCard } from "./region-card";
 import { RevenueTrend } from "./revenue-trend";
-import { ICONS, TONE_CHIP } from "./tone";
+import { ICONS, KPI_CHIPS } from "./tone";
 
 const card = "rounded-card border border-border bg-card shadow-card";
 const clickCard =
@@ -39,7 +39,7 @@ export function Dashboard({ view }: { view: DashboardView }) {
         aria-label="ตัวเลขสรุป"
         className="mb-5 grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-4"
       >
-        {view.kpis.map((k) => (
+        {view.kpis.map((k, ki) => (
           <button
             key={k.id}
             type="button"
@@ -52,7 +52,7 @@ export function Dashboard({ view }: { view: DashboardView }) {
               <span
                 className={cn(
                   "flex size-9 shrink-0 items-center justify-center rounded-control",
-                  TONE_CHIP[k.tone],
+                  KPI_CHIPS[ki % KPI_CHIPS.length],
                 )}
               >
                 <NavIcon d={ICONS[k.icon]} />

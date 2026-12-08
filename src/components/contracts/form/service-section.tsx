@@ -72,7 +72,6 @@ const ADD_LABEL: Record<ServiceType, string> = {
 /** ช่องของแถวที่แสดงข้อความ error ใต้แถว (rate แสดงที่หัวหมวด) — ข้อความของ quantity รวมข้อความ core เกินเส้นทางด้วย */
 const ROW_ERROR_FIELDS = ["serviceType", "origin", "destination", "quantity", "distanceKm", "circuitCount", "fiberSegmentId", "conduitRouteId", "bandwidthRouteId", "cableType", "coreNumbers", "sharedWith", "shareRatio", "monthlyAmount", "note"] as const;
 
-const LIGHT_CIRCLE: ServiceType[] = ["BANDWIDTH", "CONDUIT"];
 
 const th = "px-2 py-2 text-xs font-medium whitespace-nowrap text-ink-muted";
 const td = "px-2 py-2 align-top";
@@ -277,7 +276,7 @@ export function ServiceSection({
   return (
     <section aria-labelledby={headId} className="overflow-hidden rounded-card border border-border bg-card">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-divider px-3 py-2.5 sm:px-4">
-        <span aria-hidden="true" className={cn("flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-bold tabular-nums", SERVICE_DOT[type], LIGHT_CIRCLE.includes(type) ? "text-primary" : "text-white")}>
+        <span aria-hidden="true" className={cn("flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-bold tabular-nums", SERVICE_DOT[type], "text-primary")}>
           {no}
         </span>
         <h3 id={headId} className="text-base font-semibold text-primary">

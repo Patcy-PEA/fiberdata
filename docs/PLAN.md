@@ -229,6 +229,17 @@ branch `feat/reservations` (worktree `D:\Fiberdata-reservations`) — **ยั�
 | หน้า preview แยกสีอ่อนตามประเภทบริการ (โทเคน `svc-*`) + เส้นขอบตารางเข้มขึ้น; ช่อง "หมายเหตุใต้ตาราง" ต่อประเภทบริการ/ระยะ (`QuotationPhase.sectionNotes` Json, migration `20261208170000_quotation_section_notes`) 1 บรรทัด = 1 ข้อ ต่อท้ายหมายเหตุอัตโนมัติ ทั้งหน้าเว็บ Word PDF | done | Word/PDF ไม่ใส่สี (ให้ตรงไฟล์ตัวอย่าง) |
 | unit test (`lib/quotations/quotations.test.ts`, 10 tests) + typecheck/lint/test ผ่าน; ตรวจในเบราว์เซอร์ (:3047) บันทึก→export→สร้างสัญญา แล้วลบข้อมูลทดสอบ | done | |
 
+## L6. สีพาสเทลประจำบริการ + ไอคอน KPI + แผงแยกประเภท Fiber — branch `feat/dashboard-kpi-pastel-icons`
+
+| ขั้น | สถานะ | หมายเหตุ |
+|---|---|---|
+| โทเคนพาสเทล `--fd-pastel-{pink,yellow,blue,green,purple,orange,teal}` (+`-bar`, `-ink`) ใน `globals.css` | done | ผู้ใช้สั่งโทนพาสเทล (นอกเหนือ token เดิมของ DESIGN.md) — ต้องเพิ่มเป็นโทเคน ไม่ใส่สีตรงในคอมโพเนนต์ |
+| ไอคอนการ์ด KPI Dashboard พาสเทลวนตามลำดับ (`KPI_CHIPS` ใน `dashboard/tone.ts`) | done | ชมพู เหลือง ฟ้า เขียว ม่วง |
+| สีกลุ่มบริการใน Dashboard (กราฟรายได้/การ์ดเขต/แผง): Fiber=เหลือง, Bandwidth=ชมพู, สถานที่=ม่วง, ท่อ=เขียว (`GROUP_TONE` ใน `lib/dashboard/load.ts`) + กราฟแนวโน้มชี้คำอธิบายสี/ส่วนแท่งแล้วเน้นกลุ่ม | done | Tone เพิ่ม pink/yellow/blue/green/purple/orange/teal |
+| สีประจำประเภทบริการหน้าสัญญา/ฟอร์ม/ตัวกรอง/หน้าดูใบเสนอ (`SERVICE_DOT`/`SERVICE_TINT` ใน `contracts/badges.tsx`): DF เหลือง, Submarine ฟ้า, OPGW ส้มพีช, Wavelength เขียวมิ้นต์ฟ้า, BW ชมพู, สถานที่ ม่วง, ท่อ เขียว; วงกลมเลขหัวตารางตัวอักษร primary | done | `doc-preview.tsx` TINT ในงานนี้จะชนกับ branch `feat/quotations-dates-first-notice` ตอน merge |
+| แผงรายได้ Fiber optic (กดแถวในการ์ด "ข้อมูลการใช้บริการ") แสดง "แยกตามประเภทบริการ" (DF/Submarine/OPGW/Wavelength: ยอด/สัดส่วน/จำนวนสัญญา) ก่อนรายชื่อสัญญา | done | ตรวจข้อความในเบราว์เซอร์แล้ว ยังไม่ได้ดูภาพ; ช่องยอดใต้กราฟแนวโน้มยังกดไม่ได้ (แผงใช้ตัวกรองของการ์ดเขต) |
+| รายการใบเสนอ: ใต้ค่าบริการขึ้นบรรทัด "n ระยะ" เมื่อมีหลายระยะ | done | ไฟล์เดียวกับงานขยายคอลัมน์บน branch ใบเสนอ — merge แล้วดู `COLS` |
+
 ## ข้อควรรู้
 - ฟอร์มแผงข้าง (`panelBody` ใน `components/fiber/side-panel.tsx`) ใช้ `*:shrink-0` — ช่องข้างในห้ามหดในกล่องเลื่อน ไม่งั้นข้อความยาวล้นทับช่องถัดไป (แก้ 2026-11-23, branch `fix/form-panel-shrink`)
 - dev server :3000 ต้อง restart หลัง migrate/generate; ตรวจในเบราว์เซอร์ด้วย prod build `fiberdata-prod` (:3005)

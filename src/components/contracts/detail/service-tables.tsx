@@ -8,22 +8,17 @@ import type { LineItemRow } from "@/lib/contracts/load-detail";
 import type { ServiceType } from "@/generated/prisma/enums";
 import type { ServiceGroup, ServiceGroupKind } from "@/lib/contracts/view";
 import { cn } from "@/lib/utils";
+import { SERVICE_DOT } from "../badges";
 import { card, pill } from "./bits";
 import { CoreNumbers } from "./core-assign";
 import { PendingPorts } from "./port-assign";
 
 type PortContract = { id: string; contractNo: string; companyName: string };
 
-/** วงกลมเลขข้อ — สีตามประเภทบริการ (ตรงกับจุดสีในรายการ/ตัวกรอง); สีอ่อน (ทอง, ทราย) ใช้ตัวอักษร primary */
-const CIRCLE: Record<ServiceType, string> = {
-  DARK_FIBER: "bg-svc-df text-white",
-  SUBMARINE: "bg-svc-sub text-white",
-  OPGW: "bg-svc-opgw text-white",
-  WAVELENGTH: "bg-svc-wl text-white",
-  BANDWIDTH: "bg-svc-bw text-primary",
-  SITE: "bg-svc-site text-white",
-  CONDUIT: "bg-svc-duct text-primary",
-};
+/** วงกลมเลขข้อ — สีพาสเทลตามประเภทบริการ (ชุดเดียวกับ SERVICE_DOT) ตัวเลขสี primary */
+const CIRCLE: Record<ServiceType, string> = Object.fromEntries(
+  Object.entries(SERVICE_DOT).map(([k, v]) => [k, `${v} text-primary`]),
+) as Record<ServiceType, string>;
 
 /** ตัวเลขที่ไม่ใช่เงิน (core, km, Mbps) — แสดงเท่านั้น ไม่นำไปคำนวณ */
 const num = (v: string | number | null, max = 3) => (v == null || v === "" ? "—" : Number(v).toLocaleString("en-US", { maximumFractionDigits: max }));

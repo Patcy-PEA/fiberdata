@@ -391,7 +391,7 @@ function CorePanel({
                 <div>
                   <dt className="mb-1.5 text-sm text-ink-muted">สถานะปัจจุบัน</dt>
                   <dd>
-                    <CoreStatusBadge status={cell.status} tone="border-success bg-success text-white" />
+                    <CoreStatusBadge status={cell.status} />
                   </dd>
                 </div>
                 <div>

@@ -11,7 +11,7 @@ import { portState, type PortState } from "@/lib/bandwidth/port-state";
 import type { PickDevice } from "@/lib/bandwidth/route-devices";
 import { DEVICE_KIND_LABEL } from "@/lib/bandwidth/standard";
 import { cn } from "@/lib/utils";
-import { PORT_CELL } from "./port-tone";
+import { PORT_CELL, ROUTE_FRAME } from "./port-tone";
 
 /**
  * แผง "ระบุ port" ของสัญญาบนเส้นทาง Bandwidth — เลือก port ว่างจากตารางของอุปกรณ์ (หลาย port ตามจำนวนวงจรที่ยังขาด) แล้วบันทึก
@@ -49,14 +49,9 @@ export function PickPortSheet({
     setErr("");
     onClose();
   };
-  /** สถานะที่แสดงในตาราง: ของเส้นทางนี้ = เข้ม, เส้นทางอื่น = น้ำเงินจาง, ชำรุด/จอง/กฟภ. ตามสถานะ */
-  const stateOf = (n: number): PortState => {
-    const p = byNo.get(n);
-    if (!p) return "FREE";
-    const s = portState(p);
-    if (s === "FAULTY" || s === "RESERVED" || s === "PEA") return s;
-    return p.routeId === routeId ? "CUSTOMER" : "OTHER";
-  };
+  /** สีพื้น = สถานะตามมาตรฐาน; port ของเส้นทางนี้แยกด้วยกรอบ (เหมือนตารางในหน้าเส้นทาง) */
+  const stateOf = (n: number): PortState => portState(byNo.get(n));
+  const mine = (n: number) => byNo.get(n)?.routeId === routeId;
   // บันทึกทีละ port (แต่ละ port เป็น transaction + audit log ของตัวเอง); พลาดตัวไหนหยุดและแสดงข้อผิดพลาด ตัวที่บันทึกแล้วคงอยู่
   const save = () =>
     startSaving(async () => {
@@ -138,7 +133,7 @@ export function PickPortSheet({
                       aria-label={taken ? `port ${n} — ไม่ว่าง` : `port ${n} — ${on ? "เลือกอยู่" : "ว่าง"}`}
                       className={cn(
                         "flex h-12 w-full items-center justify-center rounded-control border text-base font-semibold tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                        on ? "border-primary bg-primary text-white ring-2 ring-primary/30" : cn(PORT_CELL[stateOf(n)], stateOf(n) === "OTHER" && "opacity-50"),
+                        on ? "border-primary bg-primary text-white ring-2 ring-primary/30" : cn(PORT_CELL[stateOf(n)], mine(n) && ROUTE_FRAME),
                         (taken || full) && "opacity-50",
                       )}
                     >

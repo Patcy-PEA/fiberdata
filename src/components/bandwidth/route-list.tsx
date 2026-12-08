@@ -7,7 +7,7 @@ import type { RouteRow } from "@/lib/bandwidth/load-routes";
 import { cn } from "@/lib/utils";
 
 const card = "rounded-card border border-border bg-card shadow-card";
-const COLS = "xl:grid xl:grid-cols-[minmax(0,2.4fr)_72px_minmax(0,1.6fr)_96px_88px_20px] xl:items-center xl:gap-4";
+const COLS = "xl:grid xl:grid-cols-[minmax(0,2.4fr)_72px_96px_88px_minmax(0,1.6fr)_20px] xl:items-center xl:gap-4";
 
 /** ยอดรวมหน้า Bandwidth: เส้นทาง / ยังไม่มี port / อุปกรณ์ / port ที่ใช้งาน */
 export function RouteTotals({ rows, devices }: { rows: RouteRow[]; devices: { devices: number; ports: number; used: number } }) {
@@ -61,9 +61,9 @@ export function RouteList({ rows, filtered, title }: { rows: RouteRow[]; filtere
       <div className={`hidden border-b border-divider bg-brand-purple-soft px-5 py-3 text-sm font-medium text-ink-muted ${COLS}`}>
         <span>เส้นทาง (ต้นทาง → ปลายทาง)</span>
         <span className="text-center">เขต</span>
-        <span>สัญญา</span>
         <span className="text-right">port ที่ใช้</span>
         <span className="text-right">อุปกรณ์</span>
+        <span>สัญญา</span>
         <span />
       </div>
       <ul className="divide-y divide-divider">
@@ -87,19 +87,6 @@ export function RouteList({ rows, filtered, title }: { rows: RouteRow[]; filtere
               <div className={r.region ? "flex xl:justify-center" : "hidden xl:flex xl:justify-center"}>
                 {r.region ? <RegionBadge region={r.region} /> : <span className="text-sm text-ink-subtle">—</span>}
               </div>
-              <p className="min-w-0 text-sm">
-                <span className="text-ink-muted xl:hidden">สัญญา </span>
-                {r.contracts.length ? (
-                  <>
-                    <span className="font-medium">
-                      {r.contracts.length} ฉบับ · {r.contracts[0].contractNo}
-                    </span>
-                    <span className="block truncate text-ink-muted">{r.contracts[0].companyName}</span>
-                  </>
-                ) : (
-                  <span className="text-ink-muted">ยังไม่มีสัญญา</span>
-                )}
-              </p>
               <p className="text-sm tabular-nums xl:text-right">
                 <span className="text-ink-muted xl:hidden">port ที่ใช้ </span>
                 {r.portsUsed ? (
@@ -114,6 +101,19 @@ export function RouteList({ rows, filtered, title }: { rows: RouteRow[]; filtere
               <p className="text-sm tabular-nums xl:text-right">
                 <span className="text-ink-muted xl:hidden">อุปกรณ์ </span>
                 {r.sitesLinked ? <span className="font-semibold">{r.devices.toLocaleString("en-US")}</span> : <span className="text-ink-subtle" title="ยังไม่ผูกสถานที่">—</span>}
+              </p>
+              <p className="min-w-0 text-sm">
+                <span className="text-ink-muted xl:hidden">สัญญา </span>
+                {r.contracts.length ? (
+                  <>
+                    <span className="font-medium">
+                      {r.contracts.length} ฉบับ · {r.contracts[0].contractNo}
+                    </span>
+                    <span className="block truncate text-ink-muted">{r.contracts[0].companyName}</span>
+                  </>
+                ) : (
+                  <span className="text-ink-muted">ยังไม่มีสัญญา</span>
+                )}
               </p>
               <ChevronRight className="absolute top-4 right-4 size-5 text-ink-subtle transition-transform group-hover:translate-x-0.5 xl:static" aria-hidden="true" />
             </Link>

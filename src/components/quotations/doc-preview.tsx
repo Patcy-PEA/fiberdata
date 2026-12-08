@@ -132,14 +132,14 @@ export function DocPreview({ doc }: { doc: QuotationDoc }) {
                       </tbody>
                     </table>
                   </div>
-                  <div className="mt-1.5 text-sm text-ink-muted">
+                  <div className={cn("mt-1.5 text-sm text-ink-muted", !s.notes.length && "hidden")}>
                     <span className="underline">หมายเหตุ</span>:{" "}
                     {s.notes.length === 1 ? (
                       s.notes[0]
                     ) : (
                       <ol className="ml-6 list-decimal">
-                        {s.notes.map((n) => (
-                          <li key={n}>{n}</li>
+                        {s.notes.map((n, ni) => (
+                          <li key={ni}>{n}</li>
                         ))}
                       </ol>
                     )}

@@ -18,7 +18,7 @@ import { SERVICE_TYPES } from "@/lib/contracts/labels";
 import type { ContractFormOptions } from "@/lib/contracts/load-form";
 import { normNode } from "@/lib/contracts/routes";
 import { computePhase, emptyLine, formatDmyInput, orderLinesBySection, type PhaseDraft } from "@/lib/contracts/validate";
-import type { QuotationDraft, QuotationPhaseDraft } from "@/lib/quotations/validate";
+import { VAT_NOTE, type QuotationDraft, type QuotationPhaseDraft } from "@/lib/quotations/validate";
 import { cn } from "@/lib/utils";
 
 const card = "rounded-card border border-border bg-card shadow-card";
@@ -175,12 +175,12 @@ export function QuotationForm({
               <Field
                 id={`phases.${pi}.sectionNotes.${s.type}`}
                 label={`หมายเหตุใต้ตาราง ${si + 1}.`}
-                hint="ไม่บังคับ — พิมพ์ 1 บรรทัดต่อ 1 ข้อ ต่อท้ายหมายเหตุอัตโนมัติ (ค่าบริการยังไม่รวม VAT ฯลฯ)"
+                hint="ใส่ข้อความตั้งต้นให้แล้ว แก้ไข/ลบ/เพิ่มข้อได้ — พิมพ์ 1 บรรทัดต่อ 1 ข้อ (ข้อใช้ร่วมกับบริษัทอื่นระบบเติมให้เอง)"
                 error={errors[`phases.${pi}.sectionNotes`]}
               >
                 <textarea
                   id={`phases.${pi}.sectionNotes.${s.type}`}
-                  value={p.sectionNotes?.[s.type] ?? ""}
+                  value={p.sectionNotes?.[s.type] ?? VAT_NOTE}
                   onChange={(e) => setPhase(pi, { ...p, sectionNotes: { ...p.sectionNotes, [s.type]: e.target.value } })}
                   rows={2}
                   maxLength={1000}

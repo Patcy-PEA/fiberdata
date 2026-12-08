@@ -37,6 +37,7 @@ function table(s: DocSection): Content {
 }
 
 function notes(list: string[]): Content[] {
+  if (!list.length) return [];
   if (list.length === 1) return [{ text: [{ text: "หมายเหตุ", decoration: "underline" }, `: ${wrap(list[0])}`], fontSize: 14 }];
   return [
     { text: [{ text: "หมายเหตุ", decoration: "underline" }, ": "], fontSize: 14 },

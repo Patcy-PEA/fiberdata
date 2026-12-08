@@ -7,7 +7,7 @@ import type { RouteRow } from "@/lib/bandwidth/load-routes";
 import { cn } from "@/lib/utils";
 
 const card = "rounded-card border border-border bg-card shadow-card";
-const COLS = "xl:grid xl:grid-cols-[minmax(0,2.4fr)_72px_96px_88px_minmax(0,1.6fr)_20px] xl:items-center xl:gap-4";
+const COLS = "xl:grid xl:grid-cols-[minmax(0,2.4fr)_72px_96px_88px_minmax(0,1.6fr)_20px] xl:items-center xl:gap-6";
 
 /** ยอดรวมหน้า Bandwidth: เส้นทาง / ยังไม่มี port / อุปกรณ์ / port ที่ใช้งาน */
 export function RouteTotals({ rows, devices }: { rows: RouteRow[]; devices: { devices: number; ports: number; used: number } }) {

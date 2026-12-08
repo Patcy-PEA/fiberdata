@@ -17,6 +17,9 @@ export type QuotationListItem = {
   phaseCount: number;
   contractId: string | null;
   contractNo: string | null;
+  signedDate: string | null;
+  startDate: string | null;
+  endDate: string | null;
   updatedAt: Date;
 };
 
@@ -32,7 +35,7 @@ export async function loadQuotations(where: { customerId?: string } = {}): Promi
       contractId: true,
       updatedAt: true,
       customer: { select: { companyName: true } },
-      contract: { select: { contractNo: true } },
+      contract: { select: { contractNo: true, signedDate: true, startDate: true, endDate: true } },
       phases: { orderBy: { phaseNo: "asc" }, select: { monthlyTotal: true } },
     },
   });
@@ -46,6 +49,9 @@ export async function loadQuotations(where: { customerId?: string } = {}): Promi
     phaseCount: r.phases.length,
     contractId: r.contractId,
     contractNo: r.contract?.contractNo ?? null,
+    signedDate: iso(r.contract?.signedDate ?? null),
+    startDate: iso(r.contract?.startDate ?? null),
+    endDate: iso(r.contract?.endDate ?? null),
     updatedAt: r.updatedAt,
   }));
 }

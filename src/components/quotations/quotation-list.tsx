@@ -5,7 +5,7 @@ import { formatBaht } from "@/lib/billing";
 import { formatDmyBE } from "@/lib/format";
 import type { QuotationListItem } from "@/lib/quotations/load";
 
-const COLS = "lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_180px_150px_20px] lg:items-center lg:gap-4";
+const COLS = "lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_180px_130px_minmax(0,1.3fr)_20px] lg:items-center lg:gap-4";
 
 export function QuotationList({ items, empty = "ยังไม่มีใบเสนอค่าบริการ" }: { items: QuotationListItem[]; empty?: string }) {
   if (!items.length)
@@ -22,6 +22,7 @@ export function QuotationList({ items, empty = "ยังไม่มีใบ�
         <span>หนังสือ (มท.)</span>
         <span className="text-right">ค่าบริการ/เดือน</span>
         <span className="text-center">สถานะ</span>
+        <span>สัญญา</span>
         <span />
       </div>
       <ul className="divide-y divide-divider">
@@ -43,11 +44,23 @@ export function QuotationList({ items, empty = "ยังไม่มีใบ�
               </p>
               <p className="text-sm lg:text-center">
                 {q.contractNo ? (
-                  <span className="rounded-full bg-success/10 px-2.5 py-0.5 text-success">ทำสัญญาแล้ว {q.contractNo}</span>
+                  <span className="rounded-full bg-success/10 px-2.5 py-0.5 text-success">ทำสัญญาแล้ว</span>
                 ) : (
                   <span className="rounded-full bg-brand-gold/15 px-2.5 py-0.5 text-ink">รอทำสัญญา</span>
                 )}
               </p>
+              <div className="min-w-0 text-sm">
+                {q.contractNo ? (
+                  <>
+                    <p className="font-semibold">{q.contractNo}</p>
+                    <p className="text-ink-muted">
+                      {q.startDate ? `${formatDmyBE(q.startDate)} – ${formatDmyBE(q.endDate)}` : q.signedDate ? `ลงนาม ${formatDmyBE(q.signedDate)}` : "ยังไม่ระบุวันที่"}
+                    </p>
+                  </>
+                ) : (
+                  <span className="text-ink-subtle">—</span>
+                )}
+              </div>
               <ChevronRight className="absolute top-4 right-5 size-5 text-ink-subtle lg:static" aria-hidden="true" />
             </Link>
           </li>

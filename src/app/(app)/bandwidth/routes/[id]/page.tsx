@@ -17,6 +17,8 @@ import { buttonVariants } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth";
 import { loadRouteHistory } from "@/lib/bandwidth/history";
 import { loadDeviceFormOptions, loadPortOptions } from "@/lib/bandwidth/load";
+import { portState } from "@/lib/bandwidth/port-state";
+import { pickableDevices } from "@/lib/bandwidth/route-devices";
 import { getRoute, loadAssignDevices, loadRouteFormOptions, type RouteContract, type RouteDetail } from "@/lib/bandwidth/load-routes";
 import { OpenReservationsSection } from "@/components/reservations/reservation-card";
 import { canConfirm } from "@/lib/reservations/compute";
@@ -150,7 +152,7 @@ async function RouteContent({ params }: { params: PageProps<"/bandwidth/routes/[
   if (!r) notFound();
   // สิทธิ์ (ผู้ใช้ยืนยัน): กบท. และ กบข./กดส. แก้ไขได้ ผู้บริหารดูอย่างเดียว; เส้นทางที่ซ่อนไว้ดูอย่างเดียวเสมอ
   const canEdit = (user.role === "KBT" || user.role === "TECH") && !r.hidden;
-  const [devices, deviceOptions, routeOptions, reserved, portOptions, history, reservations] = await Promise.all([
+  const [devices, deviceOptions, routeOptions, reserved, portOptions, history] = await Promise.all([
     loadAssignDevices(),
     canEdit ? loadDeviceFormOptions() : null,
     canEdit ? loadRouteFormOptions() : null,
@@ -160,8 +162,13 @@ async function RouteContent({ params }: { params: PageProps<"/bandwidth/routes/[
       r.id,
       r.ports.map((p) => p.id),
     ),
-    reservationsOfRoute(r.id),
   ]);
+  // อุปกรณ์ที่แสดงในตาราง port (ปลายเส้นทาง) — ใบจอง/กฟภ. ใช้งาน ของ port เหล่านั้นแสดงในหัวข้อ "การจองและการใช้งาน" เหมือนหน้าอุปกรณ์
+  const shown = r.sitesLinked ? pickableDevices({ ends: r.ends, routePortDeviceIds: r.ports.map((p) => p.deviceId), all: devices, hasContracts: r.contracts.length > 0, canEdit }) : [];
+  const reservations = await reservationsOfRoute(r.id, shown.map((d) => d.id));
+  const peaUsers = shown.length
+    ? shown.flatMap((d) => d.ports.filter((p) => portState(p) === "PEA").map((p) => ({ name: p.owner, at: `${d.name} · port ${p.portNo}` })))
+    : r.ports.filter((p) => p.status === "IN_USE" && p.ownerType === "PEA").map((p) => ({ name: p.ownerName, at: `${p.deviceName} · port ${p.portNo}` }));
   const title = r.destination ? `${r.origin} → ${r.destination}` : `${r.origin} (จุดเดียว)`;
   const description = ["เส้นทาง Bandwidth", r.region ? `${r.region.code} ${r.region.office}` : null, r.province].filter(Boolean).join(" · ");
   const stats = [
@@ -231,7 +238,7 @@ async function RouteContent({ params }: { params: PageProps<"/bandwidth/routes/[
                 canEdit={canEdit}
                 mayConfirm={canConfirm(user.role)}
                 viewerId={user.id}
-                peaUsers={r.ports.filter((p) => p.status === "IN_USE" && p.ownerType === "PEA").map((p) => ({ name: p.ownerName, at: `${p.deviceName} · port ${p.portNo}` }))}
+                peaUsers={peaUsers}
               />
             </div>
           </div>

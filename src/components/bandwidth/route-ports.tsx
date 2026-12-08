@@ -20,6 +20,7 @@ import { formatDateTimeBE } from "@/lib/format";
 import type { PairPort } from "@/lib/bandwidth/pairs";
 import type { ReservedPort } from "@/lib/reservations/load";
 import { cn } from "@/lib/utils";
+import { PairEditSheet } from "./pair-edit-sheet";
 import { PairPortSheet } from "./pair-port-sheet";
 import { PickPortSheet } from "./pick-port-sheet";
 import { PORT_CELL, PORT_DOT, ROUTE_FRAME } from "./port-tone";
@@ -84,6 +85,8 @@ export function RoutePorts({
   const [pickFor, setPickFor] = useState<string | null>(null);
   // port ที่กำลังเลือกคู่ให้ (กดจากแผง port) → แผงเลือก port อีกปลาย
   const [pairFor, setPairFor] = useState<{ port: PairPort; side: "ต้นทาง" | "ปลายทาง" } | null>(null);
+  // แก้ไขคู่ของ port ที่จับคู่แล้ว (ต้องระบุเหตุผล)
+  const [editPair, setEditPair] = useState<{ port: PairPort; side: "ต้นทาง" | "ปลายทาง"; partner: string } | null>(null);
   // อุปกรณ์ที่เลือกหายไปหลังบันทึก (อุปกรณ์เริ่มต้นกลายเป็นของจริง) → กลับไปตัวแรก
   const device = devices.find((d) => d.id === deviceId) ?? first;
   // ปลายที่ยังไม่ผูกสถานที่ (อีกปลายผูกแล้ว) — แสดงในช่องอุปกรณ์ด้วย เลือกแล้วผูกสถานที่ได้ทันที (ไม่ต้องไป "แก้ไขเส้นทาง")
@@ -262,6 +265,18 @@ export function RoutePorts({
         />
       )}
 
+      {editPair && (
+        <PairEditSheet
+          key={editPair.port.id}
+          routeId={routeId}
+          port={editPair.port}
+          side={editPair.side}
+          partner={editPair.partner}
+          candidates={ports.filter((x) => x.status === "IN_USE" && x.siteId !== editPair.port.siteId && x.pairKey !== editPair.port.pairKey)}
+          onClose={() => setEditPair(null)}
+        />
+      )}
+
       {pairFor && (
         <PairPortSheet
           key={pairFor.port.id}
@@ -296,6 +311,16 @@ export function RoutePorts({
                     const row = ports.find((x) => x.deviceId === device.id && x.portNo === openNo);
                     if (!row) return;
                     setPairFor({ port: row, side: device.role as "ต้นทาง" | "ปลายทาง" });
+                    setOpenNo(null);
+                  }
+                : undefined
+            }
+            onEditPair={
+              ends.length > 1 && device.role && open
+                ? () => {
+                    const row = ports.find((x) => x.deviceId === device.id && x.portNo === openNo);
+                    if (!row) return;
+                    setEditPair({ port: row, side: device.role as "ต้นทาง" | "ปลายทาง", partner: partners[`${device.id}:${openNo}`] ?? "" });
                     setOpenNo(null);
                   }
                 : undefined
@@ -370,6 +395,7 @@ function PortPanel({
   held,
   partner,
   onPair,
+  onEditPair,
   endRole,
   bindable,
   onDone,
@@ -387,6 +413,7 @@ function PortPanel({
   partner?: string;
   /** กดแล้วเปิดแผงเลือก port อีกปลายให้ port นี้ (เฉพาะ port ของเส้นทางนี้ที่ยังไม่มีคู่ในเส้นทางสองปลาย) */
   onPair?: () => void;
+  onEditPair?: () => void;
   /** ปลายของอุปกรณ์ที่เลือก (ต้นทาง/ปลายทาง) */
   endRole?: "ต้นทาง" | "ปลายทาง";
   /** port ที่จองไว้ซึ่งผูกกับเส้นทางนี้ได้ (อุปกรณ์ที่ปลายเส้นทาง) */
@@ -460,7 +487,14 @@ function PortPanel({
       {p?.routeId && partner && (
         <div>
           <dt className="mb-1 text-sm text-ink-muted">คู่กับ (อีกปลายของวงจร)</dt>
-          <dd className="font-medium break-words">{partner}</dd>
+          <dd className="flex flex-col items-start gap-2">
+            <span className="font-medium break-words">{partner}</span>
+            {canEdit && onEditPair && (
+              <button type="button" onClick={onEditPair} className={buttonVariants({ variant: "outline" })}>
+                แก้ไขคู่
+              </button>
+            )}
+          </dd>
         </div>
       )}
       {p && serviceText(p) && (

@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { auditedTransaction } from "@/lib/audit";
 import { getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { clearPortTx, createDeviceTx, createRouteTx, deleteDeviceTx, deleteRouteTx, movePortTx, pairPortsTx, addPairPortTx, linkRouteEndNewSiteTx, linkRouteEndTx, saveRoutePortTx, SaveRollback, setPortTx, unpairPortTx, updateDeviceTx, updateRouteTx, type Saved } from "@/lib/bandwidth/save";
+import { clearPortTx, createDeviceTx, createRouteTx, deleteDeviceTx, deleteRouteTx, movePortTx, repairPortsTx, addPairPortTx, linkRouteEndNewSiteTx, linkRouteEndTx, saveRoutePortTx, SaveRollback, setPortTx, unpairPortTx, updateDeviceTx, updateRouteTx, type Saved } from "@/lib/bandwidth/save";
 import { NEW_DEVICE_PREFIX } from "@/lib/bandwidth/standard";
 import { parseDevice, parsePort, parseRoute, type FieldErrors } from "@/lib/bandwidth/validate";
 
@@ -146,17 +146,6 @@ export async function deleteRoute(id: string): Promise<FormState> {
   redirect("/bandwidth");
 }
 
-/** จับคู่ port ต้นทาง ↔ ปลายทาง ของเส้นทางเป็นวงจรเดียว (ฟอร์มส่ง a, z = id ของ port) */
-export async function pairRoutePorts(routeId: string, _prev: FormState, fd: FormData): Promise<FormState> {
-  const actor = await editor();
-  if (!actor) return READ_ONLY;
-  const a = String(fd.get("a") ?? "");
-  const z = String(fd.get("z") ?? "");
-  const result = await auditedTransaction({ ...actor, reason: "จับคู่ port ต้นทาง–ปลายทางของวงจร" }, (tx) => pairPortsTx(tx, routeId, a, z, actor.actor)).catch(logged("pairRoutePorts"));
-  if (result && "ok" in result) refresh();
-  return stateOf(result);
-}
-
 /** เลือก port อีกปลายให้ port ที่ยังไม่มีคู่ (fd: deviceId — อุปกรณ์จริงหรือ new:<siteId>, portNo) → บันทึก + จับคู่ใน transaction เดียว */
 export async function savePairPort(routeId: string, pairWith: string, _prev: FormState, fd: FormData): Promise<FormState> {
   const actor = await editor();
@@ -190,10 +179,13 @@ export async function linkRouteEndNewSite(routeId: string, role: "ต้นท�
   return { ...stateOf(result), siteId: result && "siteId" in result ? result.siteId : undefined };
 }
 
-export async function unpairRoutePort(routeId: string, portId: string): Promise<FormState> {
+/** แก้ไขคู่ port: newPartnerId = port อีกปลายที่จะคู่ด้วย, ว่าง = แยกคู่ — ต้องมีเหตุผล (บันทึกใน audit log พร้อมผู้แก้/เวลา/ค่าเดิม→ใหม่) */
+export async function changePairPort(routeId: string, portId: string, newPartnerId: string, reason: string): Promise<FormState> {
   const actor = await editor();
   if (!actor) return READ_ONLY;
-  const result = await auditedTransaction({ ...actor, reason: "แยกคู่ port ของวงจร" }, (tx) => unpairPortTx(tx, routeId, portId, actor.actor)).catch(logged("unpairRoutePort"));
+  const why = reason.trim();
+  if (!why) return { errors: { reason: "ระบุเหตุผลที่แก้ไขคู่" } };
+  const result = await auditedTransaction({ ...actor, reason: `${newPartnerId ? "เปลี่ยนคู่ port ของวงจร" : "แยกคู่ port ของวงจร"}: ${why}` }, (tx) => (newPartnerId ? repairPortsTx(tx, routeId, portId, newPartnerId, actor.actor) : unpairPortTx(tx, routeId, portId, actor.actor))).catch(logged("changePairPort"));
   if (result && "ok" in result) refresh();
   return stateOf(result);
 }

@@ -298,6 +298,14 @@ export async function addPairPortTx(tx: TX, routeId: string, pairWith: string, d
   return saved;
 }
 
+/** เปลี่ยนคู่ของ port เป็น port อีกปลายตัวอื่น (ลำดับต้นทาง/ปลายทางดูจากสถานที่ของ port) — คู่เดิมถูกแยกออกตาม pairPortsTx */
+export async function repairPortsTx(tx: TX, routeId: string, portId: string, otherId: string, actor: string): Promise<Saved> {
+  const r = await tx.bandwidthRoute.findUnique({ where: { id: routeId }, select: { originSiteId: true } });
+  const p = await tx.bandwidthPort.findUnique({ where: { id: portId }, select: { device: { select: { siteId: true } } } });
+  if (!r || !p) return { message: "ไม่พบ port หรือเส้นทางนี้แล้ว — โหลดหน้าใหม่" };
+  return p.device.siteId === r.originSiteId ? pairPortsTx(tx, routeId, portId, otherId, actor) : pairPortsTx(tx, routeId, otherId, portId, actor);
+}
+
 /** แยกคู่ — port ทั้งสองยังเป็นของเส้นทางเดิม แค่ไม่ผูกกันเป็นวงจร */
 export async function unpairPortTx(tx: TX, routeId: string, portId: string, actor: string): Promise<Saved> {
   const p = await tx.bandwidthPort.findUnique({ where: { id: portId }, select: { routeId: true, pairKey: true } });

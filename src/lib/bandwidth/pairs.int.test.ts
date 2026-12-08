@@ -5,7 +5,7 @@ import "dotenv/config";
 import { afterAll, describe, expect, it } from "vitest";
 import { auditedTransaction } from "@/lib/audit";
 import { db, type TX } from "@/lib/db";
-import { addPairPortTx, createDeviceTx, createRouteTx, linkRouteEndNewSiteTx, linkRouteEndTx, pairPortsTx, saveRoutePortTx, SaveRollback, setPortTx, unpairPortTx } from "./save";
+import { addPairPortTx, createDeviceTx, createRouteTx, linkRouteEndNewSiteTx, linkRouteEndTx, pairPortsTx, repairPortsTx, saveRoutePortTx, SaveRollback, setPortTx, unpairPortTx } from "./save";
 import { NEW_DEVICE_PREFIX } from "./standard";
 import { createPortReservationTx } from "@/lib/reservations/save";
 import type { PortInput } from "./validate";
@@ -67,6 +67,20 @@ describe.skipIf(!reachable)("คู่ port ของวงจร (integration)"
       expect(await keyOf(tx, z4)).toBe(await keyOf(tx, a1));
       expect(await unpairPortTx(tx, f.route.id, z4, "test")).toEqual({ ok: true });
       expect([await keyOf(tx, a1), await keyOf(tx, z4)]).toEqual([null, null]);
+    });
+  });
+
+  it("repairPortsTx: เปลี่ยนคู่จากฝั่งใดก็ได้ (ลำดับต้นทาง/ปลายทางหาเอง) — คู่เดิมถูกแยก", async () => {
+    await rolledBack(async (tx) => {
+      const f = await fixture(tx);
+      const a1 = await f.at(f.da, 1);
+      const z3 = await f.at(f.db, 3);
+      const z4 = await f.at(f.db, 4);
+      await pairPortsTx(tx, f.route.id, a1, z3, "test");
+      expect(await repairPortsTx(tx, f.route.id, a1, z4, "test")).toEqual({ ok: true }); // จากฝั่งต้นทาง
+      expect(await keyOf(tx, z3)).toBeNull();
+      expect(await keyOf(tx, z4)).toBe(await keyOf(tx, a1));
+      expect(await repairPortsTx(tx, f.route.id, z4, a1, "test")).toEqual({ ok: true }); // จากฝั่งปลายทาง
     });
   });
 

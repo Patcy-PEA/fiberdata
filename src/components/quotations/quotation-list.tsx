@@ -5,7 +5,7 @@ import { formatBaht } from "@/lib/billing";
 import { formatDmyBE } from "@/lib/format";
 import type { QuotationListItem } from "@/lib/quotations/load";
 
-const COLS = "lg:grid lg:grid-cols-[minmax(0,1fr)_130px_95px_140px_105px_190px_20px] lg:items-center lg:gap-3";
+const COLS = "lg:grid lg:grid-cols-[minmax(0,1fr)_100px_90px_130px_110px_115px_16px] lg:items-center lg:gap-2";
 
 export function QuotationList({ items, empty = "ยังไม่มีใบเสนอค่าบริการ" }: { items: QuotationListItem[]; empty?: string }) {
   if (!items.length)
@@ -45,9 +45,9 @@ export function QuotationList({ items, empty = "ยังไม่มีใบ�
               </p>
               <p className="text-sm lg:text-center">
                 {q.contractNo ? (
-                  <span className="rounded-full bg-success/10 px-2.5 py-0.5 text-success">ทำสัญญาแล้ว</span>
+                  <span className="whitespace-nowrap rounded-full bg-success/10 px-2.5 py-0.5 text-success">ทำสัญญาแล้ว</span>
                 ) : (
-                  <span className="rounded-full bg-brand-gold/15 px-2.5 py-0.5 text-ink">รอทำสัญญา</span>
+                  <span className="whitespace-nowrap rounded-full bg-brand-gold/15 px-2.5 py-0.5 text-ink">รอทำสัญญา</span>
                 )}
               </p>
               <div className="min-w-0 text-sm">

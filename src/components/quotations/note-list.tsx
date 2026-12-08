@@ -17,10 +17,13 @@ export function NoteList({
   id,
   value,
   onChange,
+  suggested = [],
 }: {
   id: string;
   value: string;
   onChange: (v: string) => void;
+  /** ข้อที่ระบบแนะนำ (เช่น ข้อใช้ร่วมกับบริษัทอื่น) — ถ้าไม่อยู่ในรายการ (ลบไปแล้ว) แสดงปุ่มเติมกลับ */
+  suggested?: string[];
 }) {
   const [items, setItems] = useState(() => split(value));
   const focusNext = useRef<number | null>(null);
@@ -107,6 +110,18 @@ export function NoteList({
           ไม่มีหมายเหตุใต้ตารางนี้
         </p>
       )}
+      {suggested
+        .filter((t) => !items.includes(t))
+        .map((t) => (
+          <button
+            key={t}
+            type="button"
+            onClick={() => set([t, ...items])}
+            className="inline-flex w-fit items-start gap-1 rounded-control px-2 py-1.5 text-left text-sm font-medium text-primary outline-none hover:bg-brand-purple-soft focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <Plus className="mt-0.5 size-4 shrink-0" aria-hidden="true" /> เติมข้อ: {t}
+          </button>
+        ))}
       <button
         type="button"
         onClick={() => add()}

@@ -104,6 +104,24 @@ export const noteLines = (text: string | undefined) =>
     .map((x) => x.trim())
     .filter(Boolean);
 
+/** หมายเหตุ "ลำดับที่ … ใช้บริการร่วมกับ …" จัดกลุ่มตามชุดบริษัทที่ใช้ร่วม (ระบบสร้างให้ในเอกสาร) */
+export function shareNoteLines(lines: { sharedWith: string[] }[], names: Record<string, string>): string[] {
+  const groups = new Map<string, number[]>();
+  lines.forEach((l, i) => {
+    if (!l.sharedWith.length) return;
+    const key = [...l.sharedWith].sort().join("|");
+    groups.set(key, [...(groups.get(key) ?? []), i + 1]);
+  });
+  return [...groups].map(([key, nos]) => {
+    const who = key
+      .split("|")
+      .map((id) => names[id])
+      .filter(Boolean)
+      .join(" และ ");
+    return `ลำดับที่ ${rangesText(nos)} บริษัทฯ ใช้บริการและรับผิดชอบค่าใช้จ่ายร่วมกับ${who}`;
+  });
+}
+
 function section(no: number, type: ServiceType, lines: DocLineInput[], minAmount: MoneyInput, showShare: boolean, names: Record<string, string>, extraNotes: string[] | undefined): DocSection {
   const spec = SPEC[type];
   const rate = lines.find((l) => l.rate != null)?.rate ?? DEFAULT_RATES[type];
@@ -129,21 +147,7 @@ function section(no: number, type: ServiceType, lines: DocLineInput[], minAmount
   const min = D(minAmount);
   const minRow = min.gt(0) ? { no: `${lines.length + 1}.`, text: "ค่าบำรุงรักษาเส้นใยแก้วนำแสง ในกรณีที่ใช้ต่ำกว่า 30 Core.Km", amount: formatBaht(min) } : null;
 
-  // ลำดับที่ใช้ร่วม จัดกลุ่มตามชุดบริษัท
-  const groups = new Map<string, number[]>();
-  lines.forEach((l, i) => {
-    if (!l.sharedWith.length) return;
-    const key = [...l.sharedWith].sort().join("|");
-    groups.set(key, [...(groups.get(key) ?? []), i + 1]);
-  });
-  const shareNotes = [...groups].map(([key, nos]) => {
-    const who = key
-      .split("|")
-      .map((id) => names[id])
-      .filter(Boolean)
-      .join(" และ ");
-    return `ลำดับที่ ${rangesText(nos)} บริษัทฯ ใช้บริการและรับผิดชอบค่าใช้จ่ายร่วมกับ${who}`;
-  });
+  const shareNotes = shareNoteLines(lines, names);
 
   return {
     serviceType: type,
@@ -156,7 +160,8 @@ function section(no: number, type: ServiceType, lines: DocLineInput[], minAmount
     minRow,
     totalLabel: `รวม${spec.title}`,
     total: formatBaht(sum([...lines.map((l) => l.monthlyAmount), min])),
-    notes: [...shareNotes, ...(extraNotes ?? [VAT_NOTE])],
+    // ผู้ใช้แก้หมายเหตุแล้ว = ใช้รายการนั้นทั้งหมด (รวมข้อใช้ร่วมที่แก้/ลบได้); ไม่เคยแก้ = ข้อใช้ร่วม + VAT ตั้งต้น
+    notes: extraNotes ?? [...shareNotes, VAT_NOTE],
   };
 }
 

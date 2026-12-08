@@ -58,6 +58,7 @@ export async function listContracts(query: ContractQuery, now: Date = new Date()
       revisionNo: rev?.revisionNo ?? 0,
       serviceTypes: [...services].sort((a, b) => SERVICE_ORDER[a] - SERVICE_ORDER[b]),
       regions: [...regions.values()].sort((a, b) => a.index - b.index),
+      phaseCount: rev?.phases.length ?? 0,
       monthlyTotal: rev ? currentMonthly(rev.phases, today) : null,
     };
   });

@@ -21,6 +21,8 @@ export type ContractListItem = {
   serviceTypes: ServiceType[];
   regions: RegionRef[];
   /** ค่าบริการต่อเดือน ณ วันนี้ของ revision ล่าสุด (string ของ Decimal) */
+  /** จำนวนระยะของการแก้ไขครั้งล่าสุด */
+  phaseCount: number;
   monthlyTotal: string | null;
 };
 

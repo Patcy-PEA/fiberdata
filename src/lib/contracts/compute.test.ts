@@ -21,6 +21,7 @@ const item = (o: Partial<ContractListItem>): ContractListItem => ({
   revisionNo: 0,
   serviceTypes: [],
   regions: [],
+  phaseCount: 1,
   monthlyTotal: null,
   ...o,
 });

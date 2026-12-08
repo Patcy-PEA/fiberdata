@@ -66,7 +66,6 @@ export function SegmentList({ items, total, filtered }: { items: SegmentListItem
         </div>
         <ul className="divide-y divide-divider">
           {items.map((s) => {
-            const place = [s.district, s.province].filter(Boolean).join(" · ");
             return (
               <li key={s.id}>
                 <Link
@@ -77,7 +76,6 @@ export function SegmentList({ items, total, filtered }: { items: SegmentListItem
                     <p className="font-semibold break-words text-primary">
                       {s.nodeA} <span className="font-normal text-ink-subtle">→</span> {s.nodeB}
                     </p>
-                    {place && <p className="mt-0.5 truncate text-sm text-ink-muted">{place}</p>}
                   </div>
                   <div className={s.region ? "flex xl:justify-center" : "hidden xl:flex xl:justify-center"}>
                     {s.region ? <RegionBadge region={s.region} /> : <span className="text-sm text-ink-subtle">—</span>}

@@ -89,8 +89,15 @@ export function mergeViews(views: NotifView[]): NotifView[] {
   }
   return out.map((v) => {
     if (v.ids.length < 2) return v;
-    const sameText = views.filter((x) => x.mergeKey === v.mergeKey).every((x) => x.text === v.text);
-    return { ...v, text: sameText ? `${v.text} × ${v.ids.length}` : `${v.text} และอีก ${v.ids.length - 1} รายการ` };
+    const texts = views.filter((x) => x.mergeKey === v.mergeKey).map((x) => x.text);
+    if (texts.every((t) => t === v.text)) return { ...v, text: `${v.text} × ${v.ids.length}` };
+    // ข้อความต่างกันแค่เลขท้าย (port 1 / port 2 …) → "… port 1, 2, 3"
+    const parts = texts.map((t) => /^(.*?)(\d+)$/.exec(t));
+    if (parts.every((m) => m && m[1] === parts[0]![1])) {
+      const nums = [...new Set(parts.map((m) => Number(m![2])))].sort((x, y) => x - y);
+      return { ...v, text: `${parts[0]![1]}${nums.join(", ")}` };
+    }
+    return { ...v, text: `${v.text} และอีก ${v.ids.length - 1} รายการ` };
   });
 }
 

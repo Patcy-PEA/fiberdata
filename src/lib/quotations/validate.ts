@@ -2,7 +2,7 @@
  * ใบเสนอรายละเอียดค่าบริการ — ตรวจข้อมูลฟอร์ม (pure ใช้ได้ทั้ง client และ server)
  * รายการใช้กฎ/สูตรเดียวกับฟอร์มสัญญา (parseLine, computePhase) — ต่างกันที่วันที่ของระยะไม่บังคับ
  */
-import { computePhase, parseDmyBE, parseLine, parseNum, type FieldErrors, type ParsedLine, type PhaseDraft } from "@/lib/contracts/validate";
+import { computePhase, parseDmyBE, parseLine, parseNum, toDmyBE, type FieldErrors, type ParsedLine, type PhaseDraft } from "@/lib/contracts/validate";
 
 /** ระยะของฟอร์มใบเสนอ = ระยะของสัญญา + หมายเหตุใต้ตารางต่อประเภทบริการ (serviceType → ข้อความ) */
 /** หมายเหตุตั้งต้นใต้ตารางทุกหมวด — ช่องหมายเหตุในฟอร์มเติมให้ก่อน แก้/ลบได้ */
@@ -87,4 +87,12 @@ export function parseQuotation(d: QuotationDraft): { ok: true; data: ParsedQuota
     ok: true,
     data: { customerId: d.customerId.trim(), letterNo: txt(d.letterNo), letterDate, enclosureNo: enc, note: txt(d.note), phases },
   };
+}
+
+/** วันถัดไปของวันที่ "วว/ดด/ปปปป" (พ.ศ.) — ใช้ตั้งวันเริ่มของระยะถัดไปให้ต่อจากวันสิ้นสุดของระยะก่อน; ว่าง/ไม่ถูกต้อง = "" */
+export function nextDayDmy(s: string): string {
+  const iso = s.trim() ? parseDmyBE(s) : null;
+  if (!iso) return "";
+  const [y, m, d] = iso.split("-").map(Number);
+  return toDmyBE(new Date(Date.UTC(y, m - 1, d + 1)).toISOString());
 }

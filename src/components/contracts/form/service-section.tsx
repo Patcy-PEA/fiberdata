@@ -10,7 +10,7 @@ import type { SegmentOption } from "@/lib/contracts/load-form";
 import { cableAccepts, findSegment, normNode, pairedEnds, pairedRoutes, type SegmentLite } from "@/lib/contracts/routes";
 import { findBandwidthRoute, type RouteLite as BandwidthRouteLite } from "@/lib/bandwidth/route-key";
 import { findDuctRoute, subductCapacity, type RouteLite } from "@/lib/ducts/compute";
-import { computeLine, computePhase, emptyLine, FIBER_TYPES, parseNum, UNIT_OF, type LineDraft } from "@/lib/contracts/validate";
+import { computeLine, computePhase, emptyLine, FIBER_TYPES, NEEDS_KM, parseNum, ROUTE_TYPES, UNIT_OF, type LineDraft } from "@/lib/contracts/validate";
 import { isPlaceholderSite } from "@/lib/sites/validate";
 import { cn } from "@/lib/utils";
 import { SERVICE_DOT } from "../badges";
@@ -80,6 +80,13 @@ const linkBtn = "inline-flex min-h-10 items-center rounded-control px-2 text-sm 
 const trashBtn = "inline-flex size-10 shrink-0 items-center justify-center rounded-control text-danger outline-none hover:bg-danger/10 focus-visible:ring-2 focus-visible:ring-ring";
 
 const hasData = (l: LineDraft) => [l.origin, l.destination, l.quantity, l.distanceKm, l.circuitCount, l.monthlyAmount, l.coreNumbers, l.note].some((v) => v.trim()) || l.sharedWith.length > 0;
+
+/** แถวกรอกครบตามที่บันทึกต้องใช้ (ต้นทาง/ปลายทาง จำนวน และ km เฉพาะประเภทที่ต้องมี) — ใช้ปลดล็อกปุ่มเพิ่มแถว */
+const rowComplete = (l: LineDraft, t: ServiceType) =>
+  !!l.origin.trim() &&
+  (!ROUTE_TYPES.includes(t) || !!l.destination.trim()) &&
+  Number(l.quantity) > 0 &&
+  (!NEEDS_KM.includes(t) || Number(l.distanceKm) > 0);
 
 const kmText = (v: string) => Number(v).toLocaleString("en-US", { maximumFractionDigits: 3 });
 
@@ -251,7 +258,9 @@ export function ServiceSection({
   const setRow = (k: number, patch: Partial<LineDraft>) => onChange(lines.map((l, j) => (j === k ? applyRoute(l, { ...l, ...patch }) : l)));
   const setAll = (patch: Partial<LineDraft>) => onChange(lines.map((l) => applyRoute(l, { ...l, ...patch })));
 
+  const canAdd = lines.every((l) => rowComplete(l, type));
   const addRow = () => {
+    if (!canAdd) return;
     const base = emptyLine(type);
     onChange([...lines, { ...base, rate: rate || base.rate, cableType: type === "DARK_FIBER" ? ((first?.cableType || "ADSS") as LineDraft["cableType"]) : base.cableType }]);
     requestAnimationFrame(() => document.getElementById(`${pathPrefix}.${startIndex + lines.length}.origin`)?.focus());
@@ -656,10 +665,16 @@ export function ServiceSection({
           </tbody>
         </table>
       </div>
-      <div className="border-t border-dashed border-input px-2 py-1">
-        <button type="button" onClick={addRow} className={linkBtn}>
+      <div className="flex flex-wrap items-center gap-x-3 border-t border-dashed border-input px-2 py-1">
+        <button type="button" onClick={addRow} disabled={!canAdd} className={cn(linkBtn, "disabled:pointer-events-none disabled:opacity-40")}>
           {ADD_LABEL[type]}
         </button>
+        {!canAdd && (
+          <p role="status" className="flex items-center gap-1.5 text-sm text-ink-muted">
+            <TriangleAlert className="size-4 shrink-0 text-brand-gold" aria-hidden="true" />
+            กรอกรายการก่อนหน้าให้ครบก่อน จึงจะเพิ่มแถวใหม่ได้
+          </p>
+        )}
       </div>
     </section>
   );

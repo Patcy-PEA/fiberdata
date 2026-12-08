@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import type { ServiceType } from "@/generated/prisma/enums";
 import type { QuotationDoc } from "@/lib/quotations/document";
 import { cn } from "@/lib/utils";
@@ -37,118 +38,138 @@ export function DocPreview({ doc }: { doc: QuotationDoc }) {
   return (
     <div className="flex flex-col gap-6">
       {doc.phases.map((p, pi) => (
-        <section
-          key={pi}
-          aria-label={p.heading?.label ?? "รายการค่าบริการ"}
-          className="rounded-card border border-border bg-card px-5 py-5 shadow-card sm:px-6"
-        >
-          {p.heading && (
-            <h2 className="mb-1 text-lg font-semibold text-primary">
-              {p.heading.label}
-              <span className="font-normal text-ink">{p.heading.rest}</span>
-            </h2>
+        <Fragment key={pi}>
+          {pi > 0 && (
+            <div
+              role="separator"
+              aria-hidden="true"
+              className="flex items-center gap-3 px-2"
+            >
+              <span className="h-px flex-1 border-t border-dashed border-ink-subtle/60" />
+              <span className="size-1.5 rotate-45 bg-brand-gold" />
+              <span className="h-px flex-1 border-t border-dashed border-ink-subtle/60" />
+            </div>
           )}
-          {p.totalText && <p className="mb-4 text-ink-muted">{p.totalText}</p>}
-          <div className="flex flex-col gap-6">
-            {p.sections.map((s) => {
-              const units = s.headers.map((h, i) =>
-                unitOf(h, i === s.headers.length - 1),
-              );
-              return (
-                <div
-                  key={s.title}
-                  className={cn(
-                    "rounded-control border-l-4 p-4",
-                    TINT[s.serviceType],
-                  )}
-                >
-                  <h3 className="font-semibold">{s.title}</h3>
-                  <p className="mb-2 text-sm text-ink-muted">{s.rateText}</p>
-                  <div className="overflow-x-auto">
-                    <table className="w-full min-w-[640px] border-collapse text-sm">
-                      <thead>
-                        <tr className="bg-brand-purple-soft">
-                          {s.headers.map((h) => (
-                            <th
-                              key={h}
-                              scope="col"
-                              className="border border-ink-subtle px-2.5 py-2 text-center font-semibold whitespace-pre-line text-ink"
-                            >
-                              {h}
-                            </th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {s.rows.map((r, ri) => (
-                          <tr key={ri}>
-                            {r.cells.map((c, ci) => (
-                              <td
-                                key={ci}
-                                className={cn(
-                                  "border border-ink-subtle px-2.5 py-2 align-top",
-                                  ALIGN[s.aligns[ci]],
-                                  ci === 0 && "font-semibold",
-                                  isName(s, ci) && "font-semibold text-primary",
-                                )}
+          <section
+            aria-label={p.heading?.label ?? "รายการค่าบริการ"}
+            className="rounded-card border border-border bg-card px-5 py-5 shadow-card sm:px-6"
+          >
+            {p.heading && (
+              <h2 className="mb-1 text-lg font-semibold text-primary">
+                {p.heading.label}
+                <span className="font-normal text-ink">{p.heading.rest}</span>
+              </h2>
+            )}
+            {p.totalText && (
+              <p className="mb-4 text-ink-muted">{p.totalText}</p>
+            )}
+            <div className="flex flex-col gap-6">
+              {p.sections.map((s) => {
+                const units = s.headers.map((h, i) =>
+                  unitOf(h, i === s.headers.length - 1),
+                );
+                return (
+                  <div
+                    key={s.title}
+                    className={cn(
+                      "rounded-control border-l-4 p-4",
+                      TINT[s.serviceType],
+                    )}
+                  >
+                    <h3 className="font-semibold">{s.title}</h3>
+                    <p className="mb-2 text-sm text-ink-muted">{s.rateText}</p>
+                    <div className="overflow-x-auto">
+                      <table className="w-full min-w-[640px] border-collapse text-sm">
+                        <thead>
+                          <tr className="bg-brand-purple-soft">
+                            {s.headers.map((h) => (
+                              <th
+                                key={h}
+                                scope="col"
+                                className="border border-ink-subtle px-2.5 py-2 text-center font-semibold whitespace-pre-line text-ink"
                               >
-                                {c}
-                                {c && units[ci] && (
-                                  <span className="ml-1 text-xs font-normal text-ink-muted">
-                                    {units[ci]}
-                                  </span>
-                                )}
-                              </td>
+                                {h}
+                              </th>
                             ))}
                           </tr>
-                        ))}
-                        {s.minRow && (
-                          <tr>
-                            <td className="border border-ink-subtle px-2.5 py-2 text-center">
-                              {s.minRow.no}
-                            </td>
+                        </thead>
+                        <tbody>
+                          {s.rows.map((r, ri) => (
+                            <tr key={ri}>
+                              {r.cells.map((c, ci) => (
+                                <td
+                                  key={ci}
+                                  className={cn(
+                                    "border border-ink-subtle px-2.5 py-2 align-top",
+                                    ALIGN[s.aligns[ci]],
+                                    ci === 0 && "font-semibold",
+                                    isName(s, ci) &&
+                                      "font-semibold text-primary",
+                                  )}
+                                >
+                                  {c}
+                                  {c && units[ci] && (
+                                    <span className="ml-1 text-xs font-normal text-ink-muted">
+                                      {units[ci]}
+                                    </span>
+                                  )}
+                                </td>
+                              ))}
+                            </tr>
+                          ))}
+                          {s.minRow && (
+                            <tr>
+                              <td className="border border-ink-subtle px-2.5 py-2 text-center font-semibold">
+                                {s.minRow.no}
+                              </td>
+                              <td
+                                colSpan={s.headers.length - 2}
+                                className="border border-ink-subtle px-2.5 py-2 font-semibold text-primary"
+                              >
+                                {s.minRow.text}
+                              </td>
+                              <td className="border border-ink-subtle px-2.5 py-2 text-right tabular-nums">
+                                {s.minRow.amount}
+                              </td>
+                            </tr>
+                          )}
+                          <tr className="font-semibold">
                             <td
-                              colSpan={s.headers.length - 2}
-                              className="border border-ink-subtle px-2.5 py-2"
+                              colSpan={s.headers.length - 1}
+                              className="border border-ink-subtle px-2.5 py-2 text-center"
                             >
-                              {s.minRow.text}
+                              {s.totalLabel}
                             </td>
                             <td className="border border-ink-subtle px-2.5 py-2 text-right tabular-nums">
-                              {s.minRow.amount}
+                              {s.total}
                             </td>
                           </tr>
-                        )}
-                        <tr className="font-semibold">
-                          <td
-                            colSpan={s.headers.length - 1}
-                            className="border border-ink-subtle px-2.5 py-2 text-center"
-                          >
-                            {s.totalLabel}
-                          </td>
-                          <td className="border border-ink-subtle px-2.5 py-2 text-right tabular-nums">
-                            {s.total}
-                          </td>
-                        </tr>
-                      </tbody>
-                    </table>
+                        </tbody>
+                      </table>
+                    </div>
+                    <div
+                      className={cn(
+                        "mt-1.5 text-sm text-ink-muted",
+                        !s.notes.length && "hidden",
+                      )}
+                    >
+                      <span className="underline">หมายเหตุ</span>:{" "}
+                      {s.notes.length === 1 ? (
+                        s.notes[0]
+                      ) : (
+                        <ol className="ml-6 list-decimal">
+                          {s.notes.map((n, ni) => (
+                            <li key={ni}>{n}</li>
+                          ))}
+                        </ol>
+                      )}
+                    </div>
                   </div>
-                  <div className={cn("mt-1.5 text-sm text-ink-muted", !s.notes.length && "hidden")}>
-                    <span className="underline">หมายเหตุ</span>:{" "}
-                    {s.notes.length === 1 ? (
-                      s.notes[0]
-                    ) : (
-                      <ol className="ml-6 list-decimal">
-                        {s.notes.map((n, ni) => (
-                          <li key={ni}>{n}</li>
-                        ))}
-                      </ol>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </section>
+                );
+              })}
+            </div>
+          </section>
+        </Fragment>
       ))}
       {doc.note && (
         <p className="text-sm text-ink-muted">

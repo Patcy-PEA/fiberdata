@@ -1,5 +1,6 @@
 "use client";
 
+import { FormSelect } from "@/components/ui/form-select";
 import { useState, useTransition } from "react";
 import { quickCreateCustomer } from "@/app/(app)/contracts/customer-actions";
 import { Field, inputCls } from "@/components/customers/form-bits";
@@ -101,14 +102,14 @@ function SheetBody({ initialName, customers, locations, onClose, onCreated }: Om
           />
         </Field>
         <Field id="qc-customerGroup" label="กลุ่มบริษัท" error={errors.customerGroup}>
-          <select id="qc-customerGroup" value={customerGroup} onChange={(e) => setCustomerGroup(e.target.value)} className={cn(field, "pr-8")}>
+          <FormSelect id="qc-customerGroup" value={customerGroup} onChange={(e) => setCustomerGroup(e.target.value)} className={cn(field, "pr-8")}>
             <option value="">— ไม่ระบุ —</option>
             {CUSTOMER_GROUPS.map((g) => (
               <option key={g.value} value={g.value}>
                 {g.label}
               </option>
             ))}
-          </select>
+          </FormSelect>
         </Field>
         <Field id="qc-address" label="ที่อยู่" error={errors.address}>
           <textarea
@@ -124,7 +125,7 @@ function SheetBody({ initialName, customers, locations, onClose, onCreated }: Om
           />
         </Field>
         <Field id="qc-regionId" label="เขต" hint={REGION_HINT} error={errors.regionId}>
-          <select
+          <FormSelect
             id="qc-regionId"
             value={regionId}
             onChange={(e) => {
@@ -144,10 +145,10 @@ function SheetBody({ initialName, customers, locations, onClose, onCreated }: Om
                 {r.code} {r.office}
               </option>
             ))}
-          </select>
+          </FormSelect>
         </Field>
         <Field id="qc-provinceId" label="จังหวัด" error={errors.provinceId}>
-          <select
+          <FormSelect
             id="qc-provinceId"
             value={provinceId}
             onChange={(e) => {
@@ -167,7 +168,7 @@ function SheetBody({ initialName, customers, locations, onClose, onCreated }: Om
                 {p.name}
               </option>
             ))}
-          </select>
+          </FormSelect>
         </Field>
       </div>
       <div className="flex justify-end gap-2 border-t border-divider px-5 py-4">

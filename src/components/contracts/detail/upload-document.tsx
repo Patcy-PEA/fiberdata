@@ -1,5 +1,6 @@
 "use client";
 
+import { FormSelect } from "@/components/ui/form-select";
 import { Plus } from "lucide-react";
 import { useActionState, useState } from "react";
 import { attachDocument, type DocFormState } from "@/app/(app)/contracts/document-actions";
@@ -81,13 +82,13 @@ export function UploadDocument({
               <label htmlFor="doc-kind" className={label}>
                 ประเภท
               </label>
-              <select id="doc-kind" name="kind" value={kind} onChange={(e) => setKind(e.target.value as DocumentKind)} className={cn(field, "pr-8")}>
+              <FormSelect id="doc-kind" name="kind" value={kind} onChange={(e) => setKind(e.target.value as DocumentKind)} className={cn(field, "pr-8")}>
                 {KINDS.map(([v, l]) => (
                   <option key={v} value={v}>
                     {v === "OTHER" ? "อื่น ๆ (ระบุเอง)" : l}
                   </option>
                 ))}
-              </select>
+              </FormSelect>
             </div>
             {/* ชื่อประเภทที่ระบุเอง — เก็บใน title แสดงเป็นชื่อไฟล์ในหน้าสัญญา */}
             {kind === "OTHER" && (
@@ -103,13 +104,13 @@ export function UploadDocument({
                 <label htmlFor="doc-annex" className={label}>
                   เลขผนวก
                 </label>
-                <select id="doc-annex" name="annexNo" defaultValue="1" className={cn(field, "pr-8")}>
+                <FormSelect id="doc-annex" name="annexNo" defaultValue="1" className={cn(field, "pr-8")}>
                   {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
                     <option key={n} value={n}>
                       {n}
                     </option>
                   ))}
-                </select>
+                </FormSelect>
               </div>
             )}
           </div>
@@ -117,7 +118,7 @@ export function UploadDocument({
             <label htmlFor="doc-rev" className={label}>
               ผูกกับ
             </label>
-            <select id="doc-rev" name="revisionId" defaultValue={defaultRevisionId ?? ""} className={cn(field, "pr-8")}>
+            <FormSelect id="doc-rev" name="revisionId" defaultValue={defaultRevisionId ?? ""} className={cn(field, "pr-8")}>
               <option value="">ทั้งสัญญา</option>
               {[...revisions]
                 .sort((a, b) => b.revisionNo - a.revisionNo)
@@ -126,7 +127,7 @@ export function UploadDocument({
                     {r.revisionNo === 0 ? "ต้นฉบับ" : `ครั้งที่ ${r.revisionNo}`}
                   </option>
                 ))}
-            </select>
+            </FormSelect>
           </div>
           {state.message && !state.ok && (
             <p role="alert" className="text-sm text-danger">

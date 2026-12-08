@@ -182,6 +182,13 @@ branch `feat/reservations` (worktree `D:\Fiberdata-reservations`) — **ยั�
 | รายการสถานที่: ไม่ตัดข้อความ "เคยใช้ใน…" | done | `sites/site-list.tsx` |
 | ตรวจในเบราว์เซอร์ | todo | ยังไม่ได้ตรวจ เพราะฐานข้อมูลใช้ร่วมกัน |
 
+## L. dropdown ในฟอร์มเป็นเมนูสีขาวแบบเดียวกับตัวกรอง — branch `feat/ui-form-dropdown`
+
+| ขั้น | สถานะ | หมายเหตุ |
+|---|---|---|
+| คอมโพเนนต์ `src/components/ui/form-select.tsx` (`FormSelect`) แทน `<select>` ของเบราว์เซอร์ทั้ง 18 ไฟล์ (35 จุด); `<option>`, name, required, disabled, value/defaultValue, onChange ใช้เหมือนเดิม | done | tsc/eslint ผ่าน; ตรวจในเบราว์เซอร์แล้ว: ฟอร์มแก้ไขบริษัท (FormData ได้ค่าถูก) และป๊อปอัปเพิ่มผู้ใช้ |
+| Dashboard: บรรทัดวันที่ขึ้นต้น "ข้อมูล ณ …" (`dashboard.tsx`) | done | วันที่ = วันที่เปิดหน้า (ข้อมูลคำนวณสดจากฐานข้อมูล) ไม่ใช่วันที่แก้ไขข้อมูลล่าสุด |
+| ยังไม่ได้ตรวจในเบราว์เซอร์ | todo | จุดความกว้างอัตโนมัติ/อยู่ในแถว flex (`port-grid` "to", `route-ports` เลือกอุปกรณ์, `loss-history`), แผง port/Bandwidth, ฟอร์มสัญญา, `required` ของ `device-form` |
 ## L2. หน้าสถานที่: ซ่อนบรรทัดสัญญาใต้ชื่อ — branch `feat/sites-hide-former-contracts`
 
 | ขั้น | สถานะ | หมายเหตุ |

@@ -1,5 +1,6 @@
 "use client";
 
+import { FormSelect } from "@/components/ui/form-select";
 import Link from "next/link";
 import { useActionState, useEffect, useState } from "react";
 import { clearPort, movePort, setPort, type FormState } from "@/app/(app)/bandwidth/actions";
@@ -433,13 +434,13 @@ function MovePort({ deviceId, from, freePorts, onDone }: { deviceId: string; fro
       <label htmlFor="to" className="sr-only">
         ย้ายไป port
       </label>
-      <select id="to" name="to" defaultValue={freePorts[0]} className={cn(inputCls, "h-10 w-auto pr-8 text-sm")}>
+      <FormSelect id="to" name="to" defaultValue={freePorts[0]} className={cn(inputCls, "h-10 w-auto pr-8 text-sm")}>
         {freePorts.map((n) => (
           <option key={n} value={n}>
             port {n}
           </option>
         ))}
-      </select>
+      </FormSelect>
       <button type="submit" disabled={pending} className={buttonVariants({ variant: "outline" })}>
         {pending ? "กำลังย้าย…" : "ย้ายไป port นี้"}
       </button>
@@ -489,7 +490,7 @@ function PortForm({ device, cell, options, onDone }: { device: Device; cell: Cel
         {owner === "CUSTOMER" ? (
           <>
             <Field id="ownerCustomerId" label="บริษัท" required error={e.ownerCustomerId}>
-              <select
+              <FormSelect
                 {...fieldProps("ownerCustomerId", e.ownerCustomerId)}
                 value={customerId}
                 onChange={(x) => {
@@ -504,10 +505,10 @@ function PortForm({ device, cell, options, onDone }: { device: Device; cell: Cel
                     {c.companyName}
                   </option>
                 ))}
-              </select>
+              </FormSelect>
             </Field>
             <Field id="contractId" label="สัญญา" hint={customerId && !contracts.length ? "บริษัทนี้ยังไม่มีสัญญาที่มีรายการ Bandwidth" : "ไม่บังคับ — สัญญาที่ฉบับล่าสุดมีรายการ Bandwidth"} error={e.contractId}>
-              <select
+              <FormSelect
                 {...fieldProps("contractId", e.contractId)}
                 value={contractId}
                 onChange={(x) => setContractId(x.target.value)}
@@ -521,7 +522,7 @@ function PortForm({ device, cell, options, onDone }: { device: Device; cell: Cel
                   </option>
                 ))}
                 {p?.contract && p.contract.id === contractId && !contracts.some((k) => k.id === contractId) && <option value={p.contract.id}>{p.contract.contractNo}</option>}
-              </select>
+              </FormSelect>
             </Field>
           </>
         ) : (
@@ -536,7 +537,7 @@ function PortForm({ device, cell, options, onDone }: { device: Device; cell: Cel
           hint={hiddenRoute ? "เส้นทางนี้ถูกซ่อน — เลือก ‘ไม่ผูก’ หรือเส้นทางอื่นก่อนบันทึก" : "ไม่บังคับ — ถ้าเลือกสัญญา เส้นทางต้องเป็นเส้นทางที่สัญญานั้นใช้อยู่"}
           error={e.routeId}
         >
-          <select {...fieldProps("routeId", e.routeId)} value={routeId} onChange={(x) => setRouteId(x.target.value)} className={cn(inputCls, "h-11 pr-8")}>
+          <FormSelect {...fieldProps("routeId", e.routeId)} value={routeId} onChange={(x) => setRouteId(x.target.value)} className={cn(inputCls, "h-11 pr-8")}>
             <option value="">— ไม่ผูก —</option>
             {options.routes.map((r) => (
               <option key={r.id} value={r.id}>
@@ -548,18 +549,18 @@ function PortForm({ device, cell, options, onDone }: { device: Device; cell: Cel
                 {routeText(hiddenRoute.origin, hiddenRoute.destination)} (ถูกซ่อน)
               </option>
             )}
-          </select>
+          </FormSelect>
         </Field>
 
         <Field id="serviceType" label="Service type" error={e.serviceType}>
-          <select {...fieldProps("serviceType", e.serviceType)} value={serviceType} onChange={(x) => setServiceType(x.target.value as BandwidthServiceType | "")} className={cn(inputCls, "h-11 pr-8")}>
+          <FormSelect {...fieldProps("serviceType", e.serviceType)} value={serviceType} onChange={(x) => setServiceType(x.target.value as BandwidthServiceType | "")} className={cn(inputCls, "h-11 pr-8")}>
             <option value="">— ไม่ระบุ —</option>
             {SERVICE_TYPES.map((s) => (
               <option key={s} value={s}>
                 {SERVICE_TYPE_LABEL[s]}
               </option>
             ))}
-          </select>
+          </FormSelect>
         </Field>
         {serviceType === "OTHER" && (
           <Field id="serviceTypeOther" label="ระบุ service type" required error={e.serviceTypeOther}>

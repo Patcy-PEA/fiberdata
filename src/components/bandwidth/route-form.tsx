@@ -1,5 +1,6 @@
 "use client";
 
+import { FormSelect } from "@/components/ui/form-select";
 import { Pencil, Plus } from "lucide-react";
 import { useActionState, useEffect, useState } from "react";
 import { createRoute, type FormState, updateRoute } from "@/app/(app)/bandwidth/actions";
@@ -131,14 +132,14 @@ function RouteForm({ routeId, initial, options, onDone }: { routeId?: string; in
         )}
 
         <Field id="regionId" label="เขต (กฟภ.)" error={e.regionId}>
-          <select {...fieldProps("regionId", e.regionId)} value={regionId} onChange={(x) => setRegionId(x.target.value)} className={cn(inputCls, "h-11 pr-8")}>
+          <FormSelect {...fieldProps("regionId", e.regionId)} value={regionId} onChange={(x) => setRegionId(x.target.value)} className={cn(inputCls, "h-11 pr-8")}>
             <option value="">— ไม่ระบุ —</option>
             {options.regions.map((r) => (
               <option key={r.id} value={r.id}>
                 {r.code} {r.office}
               </option>
             ))}
-          </select>
+          </FormSelect>
         </Field>
         <Field id="province" label="จังหวัด" error={e.province}>
           <input {...fieldProps("province", e.province)} value={province} onChange={(x) => setProvince(x.target.value)} maxLength={100} className={cn(inputCls, "h-11")} />

@@ -1,5 +1,6 @@
 "use client";
 
+import { FormSelect } from "@/components/ui/form-select";
 import { useActionState, useEffect, useRef, useState } from "react";
 import type { FormState } from "@/app/(app)/fiber/actions";
 import { CancelButton, serializeForm } from "@/components/customers/cancel-button";
@@ -71,14 +72,14 @@ export function SegmentForm({
 
       <div className="grid gap-5 sm:grid-cols-2">
         <Field id="cableType" label="ชนิดสาย" error={e.cableType}>
-          <select {...fieldProps("cableType", e.cableType)} defaultValue={val("cableType", initial.cableType ?? "")} className={cn(inputCls, "h-11 pr-8")}>
+          <FormSelect {...fieldProps("cableType", e.cableType)} defaultValue={val("cableType", initial.cableType ?? "")} className={cn(inputCls, "h-11 pr-8")}>
             <option value="">— ไม่ระบุ —</option>
             {CABLE_TYPES.map((c) => (
               <option key={c.value} value={c.value}>
                 {c.label}
               </option>
             ))}
-          </select>
+          </FormSelect>
         </Field>
         <Field id="fiberStandard" label="มาตรฐานเส้นใย" error={e.fiberStandard}>
           <input {...fieldProps("fiberStandard", e.fiberStandard)} defaultValue={val("fiberStandard", initial.fiberStandard ?? "")} maxLength={50} placeholder="เช่น G.652D" className={cn(inputCls, "h-11")} />
@@ -165,7 +166,7 @@ export function LocationFields({
   return (
     <div className="grid gap-5 sm:grid-cols-3">
       <Field id="province" label="จังหวัด" error={errors.province}>
-        <select
+        <FormSelect
           {...fieldProps("province", errors.province)}
           value={province}
           onChange={(e) => {
@@ -184,7 +185,7 @@ export function LocationFields({
               {p.name}
             </option>
           ))}
-        </select>
+        </FormSelect>
       </Field>
       <Field id="district" label="อำเภอ" error={errors.district}>
         <input
@@ -200,7 +201,7 @@ export function LocationFields({
         />
       </Field>
       <Field id="regionId" label="เขต (กฟภ.)" hint={REGION_HINT} error={errors.regionId}>
-        <select
+        <FormSelect
           {...fieldProps("regionId", errors.regionId, REGION_HINT)}
           value={regionId}
           onChange={(e) => {
@@ -216,7 +217,7 @@ export function LocationFields({
               {r.code} {r.office}
             </option>
           ))}
-        </select>
+        </FormSelect>
       </Field>
     </div>
   );

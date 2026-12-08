@@ -1,5 +1,6 @@
 "use client";
 
+import { FormSelect } from "@/components/ui/form-select";
 import { Clock3 } from "lucide-react";
 import Link from "next/link";
 import { useActionState, useEffect, useState, useTransition } from "react";
@@ -126,14 +127,14 @@ export function RoutePorts({
             <label htmlFor="device" className="sr-only">
               อุปกรณ์
             </label>
-            <select id="device" value={device.id} onChange={(e) => setDeviceId(e.target.value)} className={cn(inputCls, "h-10 w-auto max-w-full pr-8 text-sm")}>
+            <FormSelect id="device" value={device.id} onChange={(e) => setDeviceId(e.target.value)} className={cn(inputCls, "h-10 w-auto max-w-full pr-8 text-sm")}>
               {devices.map((d) => (
                 <option key={d.id} value={d.id}>
                   {d.role ? `${d.role}: ` : ""}
                   {d.siteName} · {d.name} ({DEVICE_KIND_LABEL[d.kind]})
                 </option>
               ))}
-            </select>
+            </FormSelect>
             {isNewDevice ? (
               <span className="text-sm text-ink-muted">ยังไม่มีอุปกรณ์ — กำหนด port แรกแล้วระบบสร้าง Access Switch 48 port ที่ {device.siteName} ให้</span>
             ) : (
@@ -516,14 +517,14 @@ function PortPanel({
           <>
             {contracts.length > 0 && (
               <Field id="contractId" label="สัญญา" hint="ผู้ใช้งาน = บริษัทของสัญญาที่เลือก · ไม่เลือก = หน่วยงานอื่นที่ใช้อยู่ (กรอกชื่อ)" error={e.contractId}>
-                <select {...fieldProps("contractId", e.contractId)} value={contractId} onChange={(x) => setContractId(x.target.value)} className={cn(inputCls, "h-11 pr-8")}>
+                <FormSelect {...fieldProps("contractId", e.contractId)} value={contractId} onChange={(x) => setContractId(x.target.value)} className={cn(inputCls, "h-11 pr-8")}>
                   <option value="">— ไม่ผูกสัญญา (กรอกชื่อ) —</option>
                   {contracts.map((k) => (
                     <option key={k.id} value={k.id}>
                       {k.contractNo} · {k.companyName}
                     </option>
                   ))}
-                </select>
+                </FormSelect>
               </Field>
             )}
             {!contractId && (
@@ -536,14 +537,14 @@ function PortPanel({
         {inUse && (
           <>
             <Field id="serviceType" label="Service type" error={e.serviceType}>
-              <select {...fieldProps("serviceType", e.serviceType)} value={serviceType} onChange={(x) => setServiceType(x.target.value as BandwidthServiceType | "")} className={cn(inputCls, "h-11 pr-8")}>
+              <FormSelect {...fieldProps("serviceType", e.serviceType)} value={serviceType} onChange={(x) => setServiceType(x.target.value as BandwidthServiceType | "")} className={cn(inputCls, "h-11 pr-8")}>
                 <option value="">— ไม่ระบุ —</option>
                 {SERVICE_TYPES.map((s) => (
                   <option key={s} value={s}>
                     {SERVICE_TYPE_LABEL[s]}
                   </option>
                 ))}
-              </select>
+              </FormSelect>
             </Field>
             {serviceType === "OTHER" && (
               <Field id="serviceTypeOther" label="ระบุ service type" required error={e.serviceTypeOther}>
@@ -610,14 +611,14 @@ function ReservedPicker({ routeId, contracts, rows, onDone }: { routeId: string;
           <label htmlFor="reserved-contract" className="sr-only">
             สัญญาที่จะผูก
           </label>
-          <select id="reserved-contract" value={contractId} onChange={(x) => setContractId(x.target.value)} className={cn(inputCls, "h-11 pr-8")}>
+          <FormSelect id="reserved-contract" value={contractId} onChange={(x) => setContractId(x.target.value)} className={cn(inputCls, "h-11 pr-8")}>
             <option value="">— เลือกสัญญาที่จะผูก —</option>
             {contracts.map((k) => (
               <option key={k.id} value={k.id}>
                 {k.contractNo} · {k.companyName}
               </option>
             ))}
-          </select>
+          </FormSelect>
           {!sorted.length && <p className="text-sm text-ink-muted">ไม่มี port ที่ กบข. ยืนยันการจองแล้วในอุปกรณ์ปลายเส้นทางนี้ (port ที่รอยืนยันผูกไม่ได้)</p>}
           <ul className="flex flex-col gap-2 empty:hidden">
             {sorted.map((r) => {

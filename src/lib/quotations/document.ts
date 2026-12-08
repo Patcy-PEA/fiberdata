@@ -6,6 +6,7 @@
  */
 import type { ServiceType } from "@/generated/prisma/enums";
 import { D, DEFAULT_RATES, formatBaht, sum, type MoneyInput } from "@/lib/billing";
+import { VAT_NOTE } from "./validate";
 import { SERVICE_ORDER } from "@/lib/contracts/labels";
 
 export type DocLineInput = {
@@ -50,7 +51,7 @@ export type DocPhase = { heading: { label: string; rest: string } | null; totalT
 export type QuotationDoc = { enclosure: string; title: string; phases: DocPhase[]; note: string | null };
 
 export const TABLE_WIDTH = 9067;
-const VAT_NOTE = "ค่าบริการยังไม่รวมภาษีมูลค่าเพิ่ม";
+
 // หัวตาราง 2 บรรทัดตามตัวอย่าง (BR = ขึ้นบรรทัดใหม่ในเซลล์)
 export const BR = "\n";
 const SHARE_HEADER = `ใช้ร่วมกัน${BR}(บริษัท)`;
@@ -103,7 +104,7 @@ export const noteLines = (text: string | undefined) =>
     .map((x) => x.trim())
     .filter(Boolean);
 
-function section(no: number, type: ServiceType, lines: DocLineInput[], minAmount: MoneyInput, showShare: boolean, names: Record<string, string>, extraNotes: string[]): DocSection {
+function section(no: number, type: ServiceType, lines: DocLineInput[], minAmount: MoneyInput, showShare: boolean, names: Record<string, string>, extraNotes: string[] | undefined): DocSection {
   const spec = SPEC[type];
   const rate = lines.find((l) => l.rate != null)?.rate ?? DEFAULT_RATES[type];
   const shareCell = (l: DocLineInput) => (showShare ? [String(1 + l.sharedWith.length)] : []);
@@ -155,7 +156,7 @@ function section(no: number, type: ServiceType, lines: DocLineInput[], minAmount
     minRow,
     totalLabel: `รวม${spec.title}`,
     total: formatBaht(sum([...lines.map((l) => l.monthlyAmount), min])),
-    notes: [...shareNotes, VAT_NOTE, ...extraNotes],
+    notes: [...shareNotes, ...(extraNotes ?? [VAT_NOTE])],
   };
 }
 
@@ -184,8 +185,8 @@ export function buildQuotationDoc(q: DocInput, partnerNames: Record<string, stri
             t === "DARK_FIBER" ? minAmount : 0,
             showShare,
             partnerNames,
-            // หมายเหตุที่ผู้ใช้พิมพ์ — 1 บรรทัด = 1 ข้อ ต่อท้ายหมายเหตุอัตโนมัติ
-            noteLines(p.sectionNotes?.[t]),
+            // หมายเหตุที่ผู้ใช้พิมพ์ (1 บรรทัด = 1 ข้อ) แทนหมายเหตุ VAT ตั้งต้น; ไม่เคยแก้ = undefined → ใช้ตั้งต้น
+            p.sectionNotes?.[t] === undefined ? undefined : noteLines(p.sectionNotes[t]),
           ),
         ),
       };

@@ -66,6 +66,7 @@ function table(s: DocSection) {
 }
 
 function notes(list: string[]) {
+  if (!list.length) return [];
   const head = run("หมายเหตุ", { underline: true, size: NOTE });
   if (list.length === 1) return [para([head, run(`: ${thaiBreaks(list[0])}`, { size: NOTE })])];
   return [

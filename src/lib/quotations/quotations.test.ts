@@ -122,14 +122,14 @@ describe("buildQuotationDoc — ตรงกับไฟล์ตัวอย่
     expect(sec.notes).toEqual(["ค่าบริการยังไม่รวมภาษีมูลค่าเพิ่ม"]);
   });
 
-  it("หมายเหตุใต้ตารางที่ผู้ใช้พิมพ์: 1 บรรทัด = 1 ข้อ ต่อท้ายหมายเหตุอัตโนมัติ · ทิ้งประเภทที่ไม่มีในระยะ", () => {
-    const q = parsed({
-      ...sample1,
-      phases: [{ effectiveStart: "", effectiveEnd: "", lines: [df("X", "Y", "5.90")], sectionNotes: { DARK_FIBER: " ข้อ ก \r\n\r\nข้อ ข ", SITE: "ไม่มีหมวดนี้" } }],
-    });
+  it("หมายเหตุใต้ตาราง: ไม่เคยแก้ = ข้อความ VAT ตั้งต้น · ที่ผู้ใช้พิมพ์ (1 บรรทัด = 1 ข้อ) แทนที่ตั้งต้น · ลบหมด = ไม่มีหมายเหตุ · ทิ้งประเภทที่ไม่มีในระยะ", () => {
+    const base = { effectiveStart: "", effectiveEnd: "", lines: [df("X", "Y", "5.90")] };
+    const notesOf = (sectionNotes?: Record<string, string>) => buildQuotationDoc(parsed({ ...sample1, phases: [{ ...base, sectionNotes }] }), {}).phases[0].sections[0].notes;
+    expect(notesOf()).toEqual(["ค่าบริการยังไม่รวมภาษีมูลค่าเพิ่ม"]);
+    const q = parsed({ ...sample1, phases: [{ ...base, sectionNotes: { DARK_FIBER: " ข้อ ก \r\n\r\nข้อ ข ", SITE: "ไม่มีหมวดนี้" } }] });
     expect(q.phases[0].sectionNotes).toEqual({ DARK_FIBER: "ข้อ ก \r\n\r\nข้อ ข" });
-    const sec = buildQuotationDoc(q, {}).phases[0].sections[0];
-    expect(sec.notes).toEqual(["ค่าบริการยังไม่รวมภาษีมูลค่าเพิ่ม", "ข้อ ก", "ข้อ ข"]);
+    expect(notesOf({ DARK_FIBER: "ค่าบริการยังไม่รวมภาษีมูลค่าเพิ่ม\nข้อ ก" })).toEqual(["ค่าบริการยังไม่รวมภาษีมูลค่าเพิ่ม", "ข้อ ก"]);
+    expect(notesOf({ DARK_FIBER: "  " })).toEqual([]);
   });
 
   it("ช่วยจัดรูป", () => {

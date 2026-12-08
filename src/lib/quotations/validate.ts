@@ -5,6 +5,9 @@
 import { computePhase, parseDmyBE, parseLine, parseNum, type FieldErrors, type ParsedLine, type PhaseDraft } from "@/lib/contracts/validate";
 
 /** ระยะของฟอร์มใบเสนอ = ระยะของสัญญา + หมายเหตุใต้ตารางต่อประเภทบริการ (serviceType → ข้อความ) */
+/** หมายเหตุตั้งต้นใต้ตารางทุกหมวด — ช่องหมายเหตุในฟอร์มเติมให้ก่อน แก้/ลบได้ */
+export const VAT_NOTE = "ค่าบริการยังไม่รวมภาษีมูลค่าเพิ่ม";
+
 export type QuotationPhaseDraft = PhaseDraft & { sectionNotes?: Record<string, string> };
 
 export type QuotationDraft = {
@@ -68,11 +71,11 @@ export function parseQuotation(d: QuotationDraft): { ok: true; data: ParsedQuota
       const parsed = parseLine(l, li, `${path}.lines.${li}`, errors);
       return parsed && { ...parsed, manualAmount: parseNum(l.monthlyAmount) ? parsed.monthlyAmount : null };
     });
-    // หมายเหตุใต้ตาราง: เก็บเฉพาะประเภทบริการที่ยังอยู่ในระยะนี้ และข้อความไม่ว่าง
+    // หมายเหตุใต้ตาราง: เก็บเฉพาะประเภทบริการที่ยังอยู่ในระยะนี้ — ไม่มีคีย์ = ใช้หมายเหตุตั้งต้น (VAT), "" = ผู้ใช้ลบทั้งหมด
     const sectionNotes: Record<string, string> = {};
     for (const l of p.lines) {
       const t = p.sectionNotes?.[l.serviceType]?.trim();
-      if (t) sectionNotes[l.serviceType] = t;
+      if (t !== undefined) sectionNotes[l.serviceType] = t;
     }
     if (Object.values(sectionNotes).some((t) => t.length > 1000)) errors[`${path}.sectionNotes`] = "หมายเหตุยาวเกิน 1,000 ตัวอักษร";
     if (lines.every(Boolean))

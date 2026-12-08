@@ -262,6 +262,12 @@ branch `feat/reservations` (worktree `D:\Fiberdata-reservations`) — **ยั�
 | ตรวจในเบราว์เซอร์ | todo | ตรวจแล้ว: เปิดโหมด/เลือก port/เปิดแผง/ฟอร์มแต่ละสถานะ/validation ว่าง; ยังไม่ได้บันทึกจริงจากหน้าจอ (กันไม่ให้สร้างอุปกรณ์เริ่มต้นในฐานข้อมูลตัวอย่าง) และยังไม่ได้ตรวจกรณี port ปนหลายสถานะ + ฝั่ง กบข. |
 | ยังไม่ทำ | todo | ผูกสัญญาให้หลาย port จากแผงนี้ (ใช้ "ระบุ port" ของสัญญาแทน), เลือกหลาย port ในหน้าอุปกรณ์ `/bandwidth/devices/[id]` (`port-grid.tsx`) |
 
+## L8. หัวตารางรายการทุกหน้าเป็นเทาอ่อน ตัวใหญ่ขึ้น — branch `feat/list-header-gray`
+
+| ขั้น | สถานะ | หมายเหตุ |
+|---|---|---|
+| หัวตารางรายการ 7 หน้า (บริษัท/ใบเสนอ/สัญญา/Fiber/Bandwidth/สถานที่/ท่อ) | done | พื้น `color-mix(ink, white 95%)`, `text-[15px] font-medium` (Anuphan โหลดแค่ 400/500/600/700 จึงไม่มีน้ำหนักกลาง); ตรวจด้วย tsc + ดูหน้าใบเสนอในเบราว์เซอร์ |
+
 ## ข้อควรรู้
 - ฟอร์มแผงข้าง (`panelBody` ใน `components/fiber/side-panel.tsx`) ใช้ `*:shrink-0` — ช่องข้างในห้ามหดในกล่องเลื่อน ไม่งั้นข้อความยาวล้นทับช่องถัดไป (แก้ 2026-11-23, branch `fix/form-panel-shrink`)
 - dev server :3000 ต้อง restart หลัง migrate/generate; ตรวจในเบราว์เซอร์ด้วย prod build `fiberdata-prod` (:3005)

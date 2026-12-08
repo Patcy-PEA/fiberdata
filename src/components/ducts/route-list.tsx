@@ -55,7 +55,7 @@ export function RouteList({ items, total, filtered }: { items: RouteListItem[]; 
     <>
       <Totals items={items} />
       <section aria-label="รายการจุดท่อร้อยสาย" className={cn(card, "overflow-hidden")}>
-        <div className={`hidden border-b border-divider bg-brand-purple-soft px-5 py-3 text-sm font-medium text-ink-muted ${COLS}`}>
+        <div className={`hidden border-b border-divider bg-[color-mix(in_oklch,var(--color-ink),white_95%)] px-5 py-3 text-[15px] font-medium text-ink-muted ${COLS}`}>
           <span>จุด/เส้นทาง (ต้นทาง → ปลายทาง)</span>
           <span className="text-center">เขต</span>
           <span className="text-right">ระยะทาง</span>

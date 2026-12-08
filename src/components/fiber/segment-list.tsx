@@ -55,7 +55,7 @@ export function SegmentList({ items, total, filtered }: { items: SegmentListItem
     <>
       <Totals items={items} />
       <section aria-label="รายการเส้นทาง Fiber" className={cn(card, "overflow-hidden")}>
-        <div className={`hidden border-b border-divider bg-brand-purple-soft px-5 py-3 text-sm font-medium text-ink-muted ${COLS}`}>
+        <div className={`hidden border-b border-divider bg-[color-mix(in_oklch,var(--color-ink),white_95%)] px-5 py-3 text-[15px] font-medium text-ink-muted ${COLS}`}>
           <span>เส้นทาง (ต้นทาง → ปลายทาง)</span>
           <span className="text-center">เขต</span>
           <span className="text-center">ชนิดสาย</span>

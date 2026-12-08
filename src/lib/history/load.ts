@@ -4,12 +4,14 @@ import { db } from "@/lib/db";
 import { formatDateTimeBE, formatRelativeTh } from "@/lib/format";
 import { describeAudit, type CoreBatch, type PageKey, type Rec } from "@/lib/dashboard/audit-text";
 import { ROLE_UNIT } from "@/lib/dashboard/format";
+import { RESERVATION_KIND_LABEL } from "@/lib/reservations/labels";
 import type { HistoryItem, IconKey, Tone } from "@/lib/dashboard/types";
 
 /** ไอคอน + สีประจำหน้า สำหรับรายการประวัติ (สีมาจาก token ของระบบ) */
 export const PAGE_STYLE: Record<PageKey, { icon: IconKey; tone: Tone }> = {
   customers: { icon: "users", tone: "opgw" },
   contracts: { icon: "doc", tone: "navy" },
+  quotations: { icon: "doc", tone: "purple" },
   fiber: { icon: "core", tone: "wl" },
   sites: { icon: "org", tone: "site" },
   bandwidth: { icon: "wave", tone: "gold" },
@@ -51,7 +53,60 @@ export async function loadHistory(where: Prisma.AuditLogWhereInput, take: number
     db.contract.findMany({ where: { id: { in: idsOf("Contract") } }, select: { id: true, contractNo: true } }),
     db.bandwidthPort.findMany({ where: { id: { in: idsOf("BandwidthPort") } }, select: { id: true, portNo: true, device: { select: { name: true } } } }),
   ]);
+  // ใบเสนอ: ระยะ/รายการ → ใบเสนอ → ชื่อบริษัท (ใช้เรียกแถวประวัติว่าของบริษัทไหน)
+  const snapOf = (a: (typeof audits)[number]) => (typeof a.newValue === "object" && a.newValue !== null ? a.newValue : a.oldValue) as Rec | null;
+  const phaseIds = [
+    ...idsOf("QuotationPhase"),
+    ...audits.filter((a) => a.entity === "QuotationLine").map((a) => snapOf(a)?.phaseId),
+  ].filter((x): x is string => typeof x === "string");
+  const phaseRecs = phaseIds.length
+    ? await db.quotationPhase.findMany({ where: { id: { in: [...new Set(phaseIds)] } }, select: { id: true, quotationId: true } })
+    : [];
+  // ระยะที่ถูกลบไปแล้วหาจากฐานข้อมูลไม่เจอ → ใช้ค่าในบันทึกประวัติของระยะนั้นแทน
+  const phaseQuotation = new Map<string, string>([
+    ...audits.filter((a) => a.entity === "QuotationPhase").flatMap((a) => (typeof snapOf(a)?.quotationId === "string" ? [[a.entityId, snapOf(a)!.quotationId as string] as [string, string]] : [])),
+    ...phaseRecs.map((p) => [p.id, p.quotationId] as [string, string]),
+  ]);
+  const quotationOf = (a: (typeof audits)[number]): string | undefined => {
+    if (a.entity === "Quotation") return a.entityId;
+    if (a.entity === "QuotationPhase") return (snapOf(a)?.quotationId as string | undefined) ?? phaseQuotation.get(a.entityId);
+    if (a.entity === "QuotationLine") return phaseQuotation.get(String(snapOf(a)?.phaseId));
+    return undefined;
+  };
+  const quotationIds = [...new Set(audits.map(quotationOf).filter((x): x is string => !!x))];
+  const quotationRecs = quotationIds.length
+    ? await db.quotation.findMany({ where: { id: { in: quotationIds } }, select: { id: true, customer: { select: { companyName: true } } } })
+    : [];
+  const companyOf = new Map(quotationRecs.map((q) => [q.id, q.customer.companyName]));
+  const quotationRows = audits.flatMap((a) => {
+    const q = quotationOf(a);
+    const company = q ? companyOf.get(q) : undefined;
+    return company ? [[a.entityId, { quotationCompany: company }] as [string, Rec]] : [];
+  });
+  // การจอง: ชื่อหน่วยงานที่จอง + เส้นทาง (core → ต้นทาง – ปลายทาง · port → อุปกรณ์)
+  const resIds = idsOf("Reservation");
+  const resRecs = resIds.length
+    ? await db.reservation.findMany({
+        where: { id: { in: resIds } },
+        select: {
+          id: true,
+          orgName: true,
+          cores: { select: { coreNumber: true, segment: { select: { nodeA: true, nodeB: true } } } },
+          ports: { select: { portNo: true, device: { select: { name: true } } } },
+        },
+      })
+    : [];
+  const resRows = resRecs.map((r) => {
+    const seg = r.cores[0]?.segment;
+    const route = seg ? `${seg.nodeA} – ${seg.nodeB}` : r.ports[0]?.device.name;
+    const nums = (xs: (number | null)[]) => xs.filter((n): n is number => n !== null).sort((x, y) => x - y);
+    // จำนวน + เลข core/port ที่จองอยู่ (core ที่ยังไม่ระบุเลขนับในจำนวนแต่ไม่อยู่ในรายการเลข)
+    const items = r.cores.length ? { unit: "core", total: r.cores.length, numbers: nums(r.cores.map((c) => c.coreNumber)) } : { unit: "port", total: r.ports.length, numbers: nums(r.ports.map((x) => x.portNo)) };
+    return [r.id, { orgName: r.orgName, reservationRoute: route ?? "", reservedItems: items }] as [string, Rec];
+  });
   const records = new Map<string, Rec>([
+    ...resRows,
+    ...quotationRows,
     ...segRecs.map((r) => [r.id, r] as [string, Rec]),
     ...coreRecs.map((r) => [r.id, { coreNumber: r.coreNumber, segmentId: r.segmentId, nodeA: r.segment.nodeA, nodeB: r.segment.nodeB }] as [string, Rec]),
     ...custRecs.map((r) => [r.id, r] as [string, Rec]),
@@ -64,6 +119,18 @@ export async function loadHistory(where: Prisma.AuditLogWhereInput, take: number
   const batches: (typeof audits)[] = [];
   const open = new Map<string, (typeof audits)[number][]>();
   for (const a of audits) {
+    if (a.entity.startsWith("Quotation") && !a.field && quotationOf(a)) {
+      // เพิ่ม/ลบใบเสนอ = ใบเสนอ + ระยะ + บรรทัดบริการ ที่เกิดพร้อมกัน → สรุปเป็นรายการเดียวต่อใบเสนอ
+      const key = ["Q", a.actor, Math.floor(a.at.getTime() / 60000), String(quotationOf(a)) ].join("|");
+      const hit = open.get(key);
+      if (hit) hit.push(a);
+      else {
+        const batch = [a];
+        batches.push(batch);
+        open.set(key, batch);
+      }
+      continue;
+    }
     if (a.entity !== "CoreAssignment") {
       batches.push([a]);
       continue;
@@ -81,10 +148,25 @@ export async function loadHistory(where: Prisma.AuditLogWhereInput, take: number
     }
   }
 
-  return batches.map((batch): HistoryEntry => {
+  // การกดบันทึกครั้งเดียวที่แก้หลายช่องของรายการเดียวกัน (เช่น core 1 แกน: สถานะ+ผู้ใช้งาน+เหตุผล) → สรุปเป็นรายการเดียว ไม่แสดงค่าเดิม→ใหม่ทีละช่อง
+  const fieldGroups = new Set<(typeof audits)[number][]>();
+  const grouped: (typeof batches)[number][] = [];
+  for (const b of batches) {
+    const prev = grouped[grouped.length - 1];
+    const a = b[0];
+    const p = prev?.[0];
+    if (prev && p && b.length === 1 && a.field && a.field !== "deletedAt" && prev.every((x) => x.field && x.field !== "deletedAt") && p.entity === a.entity && p.entityId === a.entityId && p.actor === a.actor && Math.floor(p.at.getTime() / 60000) === Math.floor(a.at.getTime() / 60000) && prev.length === (fieldGroups.has(prev) ? prev.length : 1)) {
+      prev.push(a);
+      fieldGroups.add(prev);
+    } else grouped.push(b);
+  }
+
+  return grouped.map((batch): HistoryEntry => {
     const a = batch[0];
     const coreBatch: CoreBatch | undefined =
-      batch.length > 1
+      batch.length > 1 && !(a.entity === "CoreAssignment")
+        ? undefined
+        : batch.length > 1
         ? {
             count: batch.length,
             cores: batch
@@ -93,14 +175,58 @@ export async function loadHistory(where: Prisma.AuditLogWhereInput, take: number
               .sort((x, y) => x - y),
           }
         : undefined;
-    const t = describeAudit(a, names, records, coreBatch);
+    const t = describeAudit(a, names, records, fieldGroups.has(batch) ? undefined : coreBatch);
+    let diffs: HistoryItem["diffs"];
+    let facts: HistoryItem["facts"];
+    const reservedOf = (id: string) => {
+      const it = records.get(id)?.reservedItems as { unit: string; total: number; numbers: number[] } | undefined;
+      return it && it.total > 0
+        ? [{ label: it.unit, value: `${it.numbers.length ? `${it.numbers.join(", ")} ` : ""}(${it.total} ${it.unit}${it.numbers.length < it.total ? " · บางส่วนยังไม่ระบุเลข" : ""})` }]
+        : [];
+    };
+    // แก้ไขใบจอง (เช่น สถานะ) ก็บอก core/port ที่เกี่ยวข้อง + จำนวนด้วย
+    if (a.entity === "Reservation" && a.field) facts = reservedOf(a.entityId);
+    if (a.entity === "Reservation" && !a.field && t.action === "เพิ่ม") {
+      // เพิ่มการจอง: บอกว่าใครจองอะไร เส้นทางไหน เพราะอะไร แทนชื่อรวม ๆ
+      const r = asRec(a.newValue);
+      const route = records.get(a.entityId)?.reservationRoute;
+      const kind = r?.kind as keyof typeof RESERVATION_KIND_LABEL | undefined;
+      t.what = `การจอง${kind ? ` ${RESERVATION_KIND_LABEL[kind]}` : ""}${typeof r?.orgName === "string" ? ` ของ ${r.orgName}` : ""}`;
+      const val = (v: unknown, label: string) => (typeof v === "string" && v ? [{ label, value: v }] : []);
+      const reserved = reservedOf(a.entityId);
+      facts = [...val(route, "เส้นทาง"), ...reserved, ...val(r?.requesterName, "ผู้ขอ"), ...val(r?.reason, "เหตุผล")];
+    }
+    if (fieldGroups.has(batch)) {
+      // หลายช่องของรายการเดียว → หัวบอกว่า "ของอะไร" แล้วไล่ทีละช่อง เดิม → ใหม่ (ข้ามช่องที่ค่าไม่เปลี่ยน)
+      const ds = batch.map((x) => describeAudit(x, names, records));
+      t.what = ds[0].target ?? t.what;
+      diffs = ds.flatMap((d) => (d.change && d.fieldLabel && d.change.before !== d.change.after ? [{ label: d.fieldLabel, ...d.change }] : []));
+      t.change = undefined;
+    }
+    // แก้ช่องเดียว: ใช้หน้าตาเดียวกับแก้หลายช่อง — หัว = ของอะไร, ใต้หัว = "ช่อง: เดิม → ใหม่"
+    if (!diffs && t.change && t.fieldLabel && t.target) {
+      diffs = [{ label: t.fieldLabel, ...t.change }];
+      t.what = t.target;
+      t.change = undefined;
+    }
+    if (a.entity.startsWith("Quotation") && !a.field) {
+      // ลบ+เพิ่มในครั้งเดียว = แก้ไขใบเสนอ (ระบบบันทึกซ้ำทั้งใบ) → นับตามฉบับใหม่
+      const made = batch.filter((x) => x.oldValue === null);
+      const dropped = batch.filter((x) => x.newValue === null);
+      if (made.length && dropped.length) t.action = "แก้ไข";
+      const counted = made.length ? made : batch;
+      const n = (e: string) => counted.filter((x) => x.entity === e).length;
+      const parts = [n("QuotationPhase") && `${n("QuotationPhase")} ระยะ`, n("QuotationLine") && `${n("QuotationLine")} รายการค่าบริการ`].filter(Boolean);
+      const company = records.get(a.entityId)?.quotationCompany;
+      t.what = `ใบเสนอค่าบริการ${typeof company === "string" ? ` "${company}"` : ""}${parts.length ? ` (${parts.join(" · ")})` : ""}`;
+    }
     const { tone } = PAGE_STYLE[t.pageKey];
     const unit = ROLE_UNIT[a.role] ?? a.role;
     const relative = formatRelativeTh(a.at, now);
     const when = `${formatDateTimeBE(a.at)} น.`;
     const id = String(a.id);
     return {
-      item: { id, actor: a.actor, unit, action: t.action, what: t.what, page: t.page, tone, relative, when, diff: t.change },
+      item: { id, actor: a.actor, unit, action: t.action, what: t.what, page: t.page, tone, relative, when, diff: t.change, diffs, facts },
     };
   });
 }

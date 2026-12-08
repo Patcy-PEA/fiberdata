@@ -61,7 +61,7 @@ export function SiteList({ items, filtered }: { items: SiteListItem[]; filtered:
     <>
       <Totals items={items} />
       <section aria-label="รายการสถานที่" className={cn(card, "overflow-hidden")}>
-        <div className={`hidden border-b border-divider bg-brand-purple-soft px-5 py-3 text-sm font-medium text-ink-muted ${COLS}`}>
+        <div className={`hidden border-b border-divider bg-[color-mix(in_oklch,var(--color-ink),white_95%)] px-5 py-3 text-[15px] font-medium text-ink-muted ${COLS}`}>
           <span>สถานที่</span>
           <span className="text-center">เขต</span>
           <span>จังหวัด</span>

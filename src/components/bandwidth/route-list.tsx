@@ -58,7 +58,7 @@ export function RouteList({ rows, filtered, title }: { rows: RouteRow[]; filtere
           <h2 className="text-lg font-semibold">{title}</h2>
         </div>
       )}
-      <div className={`hidden border-b border-divider bg-brand-purple-soft px-5 py-3 text-sm font-medium text-ink-muted ${COLS}`}>
+      <div className={`hidden border-b border-divider bg-[color-mix(in_oklch,var(--color-ink),white_95%)] px-5 py-3 text-[15px] font-medium text-ink-muted ${COLS}`}>
         <span>เส้นทาง (ต้นทาง → ปลายทาง)</span>
         <span className="text-center">เขต</span>
         <span className="text-right">port ที่ใช้</span>

@@ -27,7 +27,7 @@ export function CustomerList({ items, total, filtered }: { items: CustomerListIt
 
   return (
     <section aria-label="รายการบริษัท" className="overflow-hidden rounded-card border border-border bg-card shadow-card">
-      <div className={`hidden border-b border-divider bg-brand-purple-soft px-5 py-3 text-sm font-medium text-ink-muted ${COLS}`}>
+      <div className={`hidden border-b border-divider bg-[color-mix(in_oklch,var(--color-ink),white_95%)] px-5 py-3 text-[15px] font-medium text-ink-muted ${COLS}`}>
         <span>บริษัท</span>
         {/* หัวคอลัมน์กึ่งกลาง ข้อมูลในแถวกึ่งกลางตาม — ยกเว้นบริษัทชิดซ้าย (ชื่อยาว + บรรทัดรอง) */}
         <span className="text-center">กลุ่มบริษัท</span>

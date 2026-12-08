@@ -17,7 +17,7 @@ export function QuotationList({ items, empty = "ยังไม่มีใบ�
     );
   return (
     <section aria-label="รายการใบเสนอค่าบริการ" className="overflow-hidden rounded-card border border-border bg-card shadow-card">
-      <div className={`hidden border-b border-divider bg-brand-purple-soft px-5 py-3 text-sm font-medium text-ink-muted ${COLS}`}>
+      <div className={`hidden border-b border-divider bg-[color-mix(in_oklch,var(--color-ink),white_95%)] px-5 py-3 text-[15px] font-medium text-ink-muted ${COLS}`}>
         <span>บริษัท</span>
         <span>หนังสือ (มท.)</span>
         <span>วันที่ทำ</span>

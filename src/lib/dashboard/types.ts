@@ -14,6 +14,10 @@ export type HistoryItem = {
   relative: string;
   when: string;
   diff?: { before: string; after: string };
+  /** แก้หลายช่องในครั้งเดียว: ช่องละบรรทัด "ช่อง: เดิม → ใหม่" */
+  /** รายละเอียดของรายการที่เพิ่ม: ช่องละบรรทัด "ช่อง: ค่า" */
+  facts?: { label: string; value: string }[];
+  diffs?: { label: string; before: string; after: string }[];
 };
 
 export type DetailRow = {

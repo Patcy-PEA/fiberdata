@@ -28,12 +28,12 @@ export function ContractList({ items, total, filtered }: { items: ContractListIt
 
   return (
     <section aria-label="รายการสัญญา" className="overflow-hidden rounded-card border border-border bg-card shadow-card">
-      <div className={`hidden border-b border-divider bg-brand-purple-soft px-5 py-3 text-sm font-medium text-ink-muted ${COLS}`}>
+      <div className={`hidden border-b border-divider bg-[color-mix(in_oklch,var(--color-ink),white_95%)] px-5 py-3 text-[15px] font-medium text-ink-muted ${COLS}`}>
         <span>เลขสัญญา</span>
         <span>ประเภทบริการ</span>
         <span className="text-center">เขต</span>
         <span className="text-center">ระยะสัญญา</span>
-        <span className="text-right">ค่าบริการ</span>
+        <span className="text-right">ค่าบริการ/เดือน</span>
         <span className="text-center">สถานะ</span>
         <span />
       </div>
@@ -63,17 +63,20 @@ export function ContractList({ items, total, filtered }: { items: ContractListIt
                 <span className="text-ink-muted xl:hidden">ระยะสัญญา </span>
                 {termLabel(c.startDate, c.endDate)}
               </p>
-              <p className="text-sm whitespace-nowrap tabular-nums xl:text-right">
-                <span className="text-ink-muted xl:hidden">ค่าบริการ </span>
-                {c.monthlyTotal ? (
-                  <>
-                    <span className="font-semibold text-primary">{formatBaht(c.monthlyTotal)}</span>
-                    <span className="text-ink-muted"> บาท/เดือน</span>
-                  </>
-                ) : (
-                  <span className="text-ink-subtle">—</span>
-                )}
-              </p>
+              <div className="text-sm tabular-nums xl:text-right">
+                <p className="whitespace-nowrap">
+                  <span className="text-ink-muted xl:hidden">ค่าบริการ/เดือน </span>
+                  {c.monthlyTotal ? (
+                    <>
+                      <span className="font-semibold text-primary">{formatBaht(c.monthlyTotal)}</span>
+                      <span className="text-ink-muted"> บาท</span>
+                    </>
+                  ) : (
+                    <span className="text-ink-subtle">—</span>
+                  )}
+                </p>
+                {c.phaseCount > 1 && <p className="text-xs text-ink-muted">{c.phaseCount} ระยะ</p>}
+              </div>
               <div className="flex items-center gap-2 xl:justify-center">
                 <DisplayStatusBadge status={c.displayStatus} />
               </div>

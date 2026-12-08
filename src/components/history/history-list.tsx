@@ -69,6 +69,28 @@ export function HistoryList({ items }: { items: HistoryItem[] }) {
                 </span>
                 <span className="whitespace-nowrap text-ink-muted"> · {h.relative}</span>
               </span>
+              {h.facts && h.facts.length > 0 && (
+                <ul className="mt-1.5 space-y-0.5 text-sm">
+                  {h.facts.map((f) => (
+                    <li key={f.label} className="break-words">
+                      <span className="text-ink-muted">{f.label}: </span>
+                      {f.value}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {h.diffs && h.diffs.length > 0 && (
+                <ul className="mt-1.5 space-y-0.5 text-sm">
+                  {h.diffs.map((d) => (
+                    <li key={d.label} className="break-words">
+                      <span className="text-ink-muted">{d.label}: </span>
+                      <span className="text-danger">{d.before}</span>
+                      <ArrowRight className="mx-1 inline size-3.5 align-text-bottom text-ink-muted" aria-label="เปลี่ยนเป็น" />
+                      <span className="font-semibold text-success">{d.after}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
               {h.diff && <Diff className="mt-2" before={h.diff.before} after={h.diff.after} />}
               <span className="mt-1 block text-xs text-ink-muted">{h.when}</span>
             </span>

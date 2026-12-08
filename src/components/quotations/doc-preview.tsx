@@ -78,15 +78,15 @@ export function DocPreview({ doc }: { doc: QuotationDoc }) {
                   >
                     <h3 className="font-semibold">{s.title}</h3>
                     <p className="mb-2 text-sm text-ink-muted">{s.rateText}</p>
-                    <div className="overflow-x-auto">
-                      <table className="w-full min-w-[640px] border-collapse text-sm">
+                    <div className="overflow-x-auto overflow-y-hidden rounded-lg border border-ink-subtle/35">
+                      <table className="-m-px w-[calc(100%+1px)] min-w-[640px] border-collapse text-sm">
                         <thead>
                           <tr className="bg-[color-mix(in_oklch,var(--color-ink),white_96%)]">
                             {s.headers.map((h) => (
                               <th
                                 key={h}
                                 scope="col"
-                                className="border border-ink-subtle px-2.5 py-2 text-center font-semibold whitespace-pre-line text-ink"
+                                className="border border-ink-subtle/35 px-2.5 py-2 text-center font-semibold whitespace-pre-line text-ink"
                               >
                                 {h}
                               </th>
@@ -100,7 +100,7 @@ export function DocPreview({ doc }: { doc: QuotationDoc }) {
                                 <td
                                   key={ci}
                                   className={cn(
-                                    "border border-ink-subtle px-2.5 py-2 align-top",
+                                    "border border-ink-subtle/35 px-2.5 py-2 align-top",
                                     ALIGN[s.aligns[ci]],
                                     ci === 0 && "font-semibold",
                                     isName(s, ci) &&
@@ -119,16 +119,16 @@ export function DocPreview({ doc }: { doc: QuotationDoc }) {
                           ))}
                           {s.minRow && (
                             <tr>
-                              <td className="border border-ink-subtle px-2.5 py-2 text-center font-semibold">
+                              <td className="border border-ink-subtle/35 px-2.5 py-2 text-center font-semibold">
                                 {s.minRow.no}
                               </td>
                               <td
                                 colSpan={s.headers.length - 2}
-                                className="border border-ink-subtle px-2.5 py-2 font-semibold text-primary"
+                                className="border border-ink-subtle/35 px-2.5 py-2 font-semibold text-primary"
                               >
                                 {s.minRow.text}
                               </td>
-                              <td className="border border-ink-subtle px-2.5 py-2 text-right tabular-nums">
+                              <td className="border border-ink-subtle/35 px-2.5 py-2 text-right tabular-nums">
                                 {s.minRow.amount}
                               </td>
                             </tr>
@@ -136,11 +136,11 @@ export function DocPreview({ doc }: { doc: QuotationDoc }) {
                           <tr className="font-semibold">
                             <td
                               colSpan={s.headers.length - 1}
-                              className="border border-ink-subtle px-2.5 py-2 text-center"
+                              className="border border-ink-subtle/35 px-2.5 py-2 text-center"
                             >
                               {s.totalLabel}
                             </td>
-                            <td className="border border-ink-subtle px-2.5 py-2 text-right tabular-nums">
+                            <td className="border border-ink-subtle/35 px-2.5 py-2 text-right tabular-nums">
                               {s.total}
                             </td>
                           </tr>

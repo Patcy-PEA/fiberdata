@@ -25,11 +25,12 @@ export type AuditIn = {
 };
 
 /** หน้าที่รายการประวัติเกี่ยวข้อง — ใช้เลือกไอคอน/สีของรายการ */
-export type PageKey = "customers" | "contracts" | "fiber" | "sites" | "bandwidth" | "ducts" | "reservations" | "documents" | "rates" | "system";
+export type PageKey = "customers" | "contracts" | "quotations" | "fiber" | "sites" | "bandwidth" | "ducts" | "reservations" | "documents" | "rates" | "system";
 
 const PAGE_KEY: Record<string, PageKey> = {
   "หน้าบริษัท": "customers",
   "หน้าสัญญา": "contracts",
+  "หน้าใบเสนอค่าบริการ": "quotations",
   "หน้า Fiber optic": "fiber",
   "หน้าสถานที่": "sites",
   "หน้า Bandwidth": "bandwidth",
@@ -52,6 +53,9 @@ export type AuditText = {
   who: string;
   page: string;
   section: string;
+  /** เฉพาะการแก้ไขทีละช่อง: ป้ายของช่อง + ของอะไร (ใช้รวมหลายช่องของรายการเดียว) */
+  fieldLabel?: string;
+  target?: string;
   /** เฉพาะการแก้ไขทีละช่อง */
   change?: { before: string; after: string };
   /** รายละเอียดของรายการที่เพิ่ม/ลบ (ป้ายไทย ไม่ใช่ชื่อฟิลด์) */
@@ -66,6 +70,9 @@ const WHERE: Record<string, [string, string]> = {
   Customer: ["หน้าบริษัท", "ข้อมูลบริษัท"],
   CustomerContact: ["หน้าบริษัท", "ผู้ประสานงาน"],
   Contract: ["หน้าสัญญา", "ข้อมูลสัญญา"],
+  Quotation: ["หน้าใบเสนอค่าบริการ", "ข้อมูลใบเสนอ"],
+  QuotationPhase: ["หน้าใบเสนอค่าบริการ", "ระยะของใบเสนอ"],
+  QuotationLine: ["หน้าใบเสนอค่าบริการ", "รายการค่าบริการ"],
   ContractRevision: ["หน้าสัญญา", "การแก้ไขสัญญา (Revision)"],
   RevisionSharePartner: ["หน้าสัญญา", "บริษัทที่ใช้ร่วม"],
   RevisionPhase: ["หน้าสัญญา", "ระยะของสัญญา"],
@@ -110,6 +117,7 @@ const STATUS_LABEL: Record<string, Record<string, string>> = {
   Contract: { ACTIVE: "ใช้งาน", CANCELLED: "ยกเลิก", EXPIRED: "หมดอายุ" },
   Customer: { ACTIVE: "ใช้งาน", INACTIVE: "ไม่ใช้งาน" },
   SubDuct: { FREE: "ว่าง", RESERVED: "จอง", IN_USE: "ใช้งาน" },
+  Reservation: { OPEN: "รอ กบข. ยืนยันจอง", CONFIRMED: "ยืนยันแล้ว", LINKED: "ผูกสัญญาแล้ว", CANCELLED: "ยกเลิก" },
   BandwidthPort: { IN_USE: "ใช้งาน", RESERVED: "จอง", FAULTY: "ชำรุด" },
 };
 
@@ -118,6 +126,11 @@ const short = (s: string, n = 40) => (s.length > n ? `${s.slice(0, n - 1)}…` :
 /** ชื่อที่คนอ่านเข้าใจของรายการ เช่น เลขสัญญา ชื่อบริษัท ชื่อไฟล์ เส้นทาง A – B, core 3 */
 export function recordName(entity: string, r: Rec | null): string | null {
   if (!r) return null;
+  // ใบเสนอและลูก ๆ (ระยะ/รายการ) เรียกด้วยชื่อบริษัทของใบเสนอ — load.ts ใส่ไว้ใน quotationCompany
+  if (entity.startsWith("Quotation") && typeof r.quotationCompany === "string") return r.quotationCompany;
+  // การจอง: ของใคร + เส้นทาง/อุปกรณ์ที่จอง (load.ts ใส่ reservationRoute ไว้)
+  if (entity === "Reservation" && typeof r.orgName === "string" && r.orgName)
+    return `${r.orgName}${typeof r.reservationRoute === "string" && r.reservationRoute ? ` เส้นทาง ${r.reservationRoute}` : ""}`;
   if (entity === "FiberSegment" && r.nodeA && r.nodeB) return `${r.nodeA} – ${r.nodeB}`;
   if (entity === "CoreAssignment" && r.coreNumber != null)
     return `core ${r.coreNumber}${r.nodeA && r.nodeB ? ` เส้นทาง ${r.nodeA} – ${r.nodeB}` : ""}`;
@@ -131,6 +144,7 @@ export function recordName(entity: string, r: Rec | null): string | null {
 
 /** ค่าของช่องหนึ่ง → ข้อความไทย (สถานะ วันที่ เงิน ฯลฯ) */
 export function fieldValue(entity: string, field: string | null, v: unknown, names?: Map<string, string>): string {
+  if (field === "reservationId") return v ? "ผูกกับการจอง" : "ไม่ผูกกับการจอง";
   if (field === "serviceLineItemId") return v ? "ผูกกับรายการบริการในสัญญา" : "ไม่ผูกกับสัญญา";
   if (v === null || v === undefined || v === "") return "ไม่ระบุ";
   // ช่องอ้างอิง (…Id) → ชื่อ เช่น เขต จังหวัด แทนรหัสภายใน
@@ -235,7 +249,9 @@ export function describeAudit(a: AuditIn, names?: Map<string, string>, records?:
     const after = created ? status : free;
     return {
       title: `แก้ไขสถานะ · ${target}`,
-      what: `สถานะ · ${target}`,
+      what: `สถานะของ ${target}`,
+      fieldLabel: "สถานะ",
+      target,
       pageKey: pageKeyOf(page),
       sentence: `${who} แก้ไข "สถานะ" ของ ${target} จาก "${before}" เป็น "${after}" ${where}`,
       action: "แก้ไข",
@@ -253,7 +269,7 @@ export function describeAudit(a: AuditIn, names?: Map<string, string>, records?:
     const target = coreLabel(rec, batch);
     return {
       title: `เพิ่มสถานะ "${status}"${target ? ` · ${target}` : ""}`,
-      what: `สถานะ "${status}"${target ? ` · ${target}` : ""}`,
+      what: `สถานะ "${status}"${target ? ` ของ ${target}` : ""}`,
       pageKey: pageKeyOf(page),
       sentence: `${who} เพิ่มสถานะ "${status}"${target ? ` ของ ${target}` : ""} ${where}`,
       action,
@@ -275,7 +291,9 @@ export function describeAudit(a: AuditIn, names?: Map<string, string>, records?:
     const of = !target ? entityLabel : a.entity === "CoreAssignment" ? ` ${target}` : `${entityLabel} "${target}"`;
     return {
       title: `แก้ไข${fieldLabel} · ${target || entityLabel}`,
-      what: `${fieldLabel} · ${target || entityLabel}`,
+      what: target ? `${fieldLabel}ของ ${target}` : `${fieldLabel} · ${entityLabel}`,
+      fieldLabel,
+      target: target || entityLabel,
       pageKey: pageKeyOf(page),
       // อ่านเป็นประโยคเดียว: ใคร แก้ "ช่อง" ของอะไร จากอะไร เป็นอะไร ที่หน้าไหน ส่วนไหน
       sentence: `${who} แก้ไข "${fieldLabel}" ของ${of} จาก "${short(before, 80)}" เป็น "${short(after, 80)}" ${where}`,
@@ -291,11 +309,13 @@ export function describeAudit(a: AuditIn, names?: Map<string, string>, records?:
   const name = recordName(a.entity, rec);
   // ชื่อเต็มทั้งในหัวเรื่องและประโยค (ต้นทาง–ปลายทางครบ) — การ์ดรายการให้ตัดบรรทัดเอง ไม่ตัดด้วย …
   const named = name ? ` "${name}"` : "";
+  // รายการที่บันทึกพร้อมกันหลายแถว (เช่น บรรทัดค่าบริการของใบเสนอ) รวมเป็นรายการเดียว "× n"
+  const times = a.entity === "QuotationLine" && (batch?.count ?? 1) > 1 ? ` × ${batch!.count}` : "";
   return {
-    title: `${action}${entityLabel}${named}`,
-    what: `${entityLabel}${named}`,
+    title: `${action}${entityLabel}${times}${named}`,
+    what: `${entityLabel}${times}${named}`,
     pageKey: pageKeyOf(page),
-    sentence: `${who} ${action}${entityLabel}${named} ${where}`,
+    sentence: `${who} ${action}${entityLabel}${times}${named} ${where}`,
     action,
     who,
     page,

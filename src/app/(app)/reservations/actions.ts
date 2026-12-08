@@ -165,7 +165,7 @@ export async function createObservedPortUsage(deviceId: string, _prev: FormState
   const since = parseUsedSince(fd);
   if (!parsed.ok || !since.ok) return { errors: { ...(parsed.ok ? {} : parsed.errors), ...(since.ok ? {} : since.errors) } };
   return createWithFiles(actor, "createObservedPortUsage", `บันทึกหน่วยงานภายนอกใช้ port ${numbers.join(", ")} อยู่ ตั้งแต่ ${since.date.toISOString().slice(0, 10)}`, fd, (tx, by) =>
-    createPortReservationTx(tx, deviceId, numbers, parsed.data, by, { observed: true, usedSince: since.date }),
+    createPortReservationTx(tx, deviceId, numbers, parsed.data, by, { observed: true, usedSince: since.date, routeId: text(fd, "routeId") || undefined }),
   );
 }
 

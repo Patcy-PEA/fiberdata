@@ -12,6 +12,9 @@ export const PORT_CELL: Record<PortState, string> = {
   FREE: "border-input bg-surface text-ink",
 };
 
+/** กรอบเหลือง "port ของเส้นทางนี้" (เหลืองปุ่มหลัก ไม่ใช่ทองของสถานะ "รอ") — สีพื้นยังเป็นสีสถานะตามมาตรฐาน กรอบบอกแค่ว่าเป็นของเส้นทางที่เปิดอยู่ */
+export const ROUTE_FRAME = "ring-[3px] ring-button-gold ring-offset-2 ring-offset-card";
+
 export const PORT_DOT: Record<PortState, string> = {
   CUSTOMER: "bg-primary",
   PEA: "bg-svc-wl",

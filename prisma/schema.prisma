@@ -727,6 +727,8 @@ model BandwidthPort {
   /// การจอง (Reservation) ที่ port นี้ถูกจองไว้ — ว่าง = ไม่ได้จองผ่านระบบจอง
   reservationId    String?
   reservation      Reservation?          @relation(fields: [reservationId], references: [id], onDelete: SetNull)
+  /// คู่ port ของวงจรเดียวกัน (ต้นทาง ↔ ปลายทาง) — สอง port ที่ pairKey เท่ากัน = หนึ่งวงจร; เส้นทางจุดเดียวไม่ใช้
+  pairKey          String?
   updatedBy        String
   createdAt        DateTime              @default(now())
   updatedAt        DateTime              @updatedAt
@@ -736,6 +738,7 @@ model BandwidthPort {
   @@index([ownerCustomerId])
   @@index([reservationId])
   @@index([routeId])
+  @@index([pairKey])
 }
 
 /// ทะเบียนเส้นทาง Bandwidth — destination ว่าง = จุดเดียว; originSite/destinationSite ผูกสถานที่ถ้าชื่อตรง

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { ContractListSkeleton } from "@/components/contracts/skeleton";
+import { QuotationFilters } from "@/components/quotations/quotation-filters";
 import { QuotationList } from "@/components/quotations/quotation-list";
 import { navItem } from "@/components/shell/nav";
 import { PageHeader } from "@/components/shell/page-header";
@@ -15,9 +16,25 @@ const item = navItem("/quotations");
 
 export const metadata: Metadata = { title: `${item.label} · Fiber Data` };
 
-async function Content() {
+const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) || undefined;
+
+async function Content({ searchParams }: { searchParams: PageProps<"/quotations">["searchParams"] }) {
   await connection();
-  return <QuotationList items={await loadQuotations()} />;
+  const sp = await searchParams;
+  const q = one(sp.q)?.trim().toLowerCase();
+  const s = one(sp.s);
+  const all = await loadQuotations();
+  const items = all.filter(
+    (x) =>
+      (!q || [x.companyName, x.letterNo, x.contractNo].some((v) => v?.toLowerCase().includes(q))) &&
+      (s === "done" ? !!x.contractNo : s === "waiting" ? !x.contractNo : true),
+  );
+  return (
+    <>
+      {all.length > 0 && <QuotationFilters />}
+      <QuotationList items={items} empty={all.length && !items.length ? "ไม่พบใบเสนอตามตัวกรอง" : undefined} />
+    </>
+  );
 }
 
 async function AddButton() {
@@ -30,12 +47,12 @@ async function AddButton() {
   );
 }
 
-export default function QuotationsPage() {
+export default function QuotationsPage({ searchParams }: PageProps<"/quotations">) {
   return (
     <>
       <PageHeader title={item.label} description={item.description} actions={<AddButton />} />
       <Suspense fallback={<ContractListSkeleton />}>
-        <Content />
+        <Content searchParams={searchParams} />
       </Suspense>
     </>
   );

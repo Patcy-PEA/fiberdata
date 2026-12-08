@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2, TriangleAlert } from "lucide-react";
 import { useActionState, useRef, useState } from "react";
 import type { QuotationFormState } from "@/app/(app)/quotations/actions";
 import { SERVICE_TINT } from "@/components/contracts/badges";
@@ -19,7 +19,8 @@ import { SERVICE_TYPES } from "@/lib/contracts/labels";
 import type { ContractFormOptions } from "@/lib/contracts/load-form";
 import { normNode } from "@/lib/contracts/routes";
 import { computePhase, emptyLine, formatDmyInput, orderLinesBySection, type PhaseDraft } from "@/lib/contracts/validate";
-import { VAT_NOTE, type QuotationDraft, type QuotationPhaseDraft } from "@/lib/quotations/validate";
+import { shareNoteLines } from "@/lib/quotations/document";
+import { nextDayDmy, VAT_NOTE, type QuotationDraft, type QuotationPhaseDraft } from "@/lib/quotations/validate";
 import { cn } from "@/lib/utils";
 
 const card = "rounded-card border border-border bg-card shadow-card";
@@ -51,6 +52,22 @@ export function QuotationForm({
   const [quickName, setQuickName] = useState("");
   const [quickSite, setQuickSite] = useState<{ pi: number; li: number; end: "origin" | "destination"; name: string } | null>(null);
 
+  // วันเริ่มของระยะถัดไปตั้งให้อัตโนมัติ = วันถัดจาก "ถึงวันที่" ของระยะก่อน — จำค่าที่ตั้งให้ไว้ (ระยะ → วันที่) เพื่อตามต่อได้เฉพาะช่องที่ผู้ใช้ยังไม่ได้แก้เอง
+  const autoStart = useRef(new Map<number, string>());
+  // ไม่เขียน ref ใน updater ของ setQ (React เรียก updater ซ้ำใน StrictMode แล้วค่าที่จำไว้จะเพี้ยน) — คำนวณจาก q ตรงนี้แล้วตั้งค่าครั้งเดียว
+  const setEnd = (pi: number, value: string) => {
+    const next = nextDayDmy(value);
+    setQ({
+      ...q,
+      phases: q.phases.map((p, j) => {
+        if (j === pi) return { ...p, effectiveEnd: value };
+        const follows = j === pi + 1 && !!next && (!p.effectiveStart.trim() || p.effectiveStart === autoStart.current.get(j));
+        if (!follows) return p;
+        autoStart.current.set(j, next);
+        return { ...p, effectiveStart: next };
+      }),
+    });
+  };
   const setPhase = (i: number, next: QuotationPhaseDraft) => setQ((d) => ({ ...d, phases: d.phases.map((p, j) => (j === i ? next : p)) }));
   const setLine = (pi: number, li: number, patch: Partial<PhaseDraft["lines"][number]>) =>
     setQ((d) => ({ ...d, phases: d.phases.map((p, i) => (i !== pi ? p : { ...p, lines: p.lines.map((l, j) => (j !== li ? l : { ...l, ...patch })) })) }));
@@ -130,7 +147,10 @@ export function QuotationForm({
               {multi && (
                 <button
                   type="button"
-                  onClick={() => setQ({ ...q, phases: q.phases.filter((_, j) => j !== pi) })}
+                  onClick={() => {
+                    autoStart.current.clear(); // เลขระยะเลื่อน — เริ่มตามต่ออัตโนมัติใหม่เฉพาะช่องที่ว่าง
+                    setQ({ ...q, phases: q.phases.filter((_, j) => j !== pi) });
+                  }}
                   aria-label={`ลบระยะที่ ${pi + 1}`}
                   className="flex size-10 items-center justify-center rounded-control text-ink-muted outline-none hover:bg-danger/5 hover:text-danger focus-visible:ring-2 focus-visible:ring-ring"
                 >
@@ -143,13 +163,24 @@ export function QuotationForm({
                 <input {...fp(`phases.${pi}.effectiveStart`, errors)} value={p.effectiveStart} onChange={(e) => setPhase(pi, { ...p, effectiveStart: formatDmyInput(e.target.value) })} placeholder="วว/ดด/ปปปป" className={cn(smallInput, "tabular-nums")} />
               </Field>
               <Field id={`phases.${pi}.effectiveEnd`} label="ถึงวันที่" hint="ว่าง = “เป็นต้นไป”" error={errors[`phases.${pi}.effectiveEnd`]}>
-                <input {...fp(`phases.${pi}.effectiveEnd`, errors)} value={p.effectiveEnd} onChange={(e) => setPhase(pi, { ...p, effectiveEnd: formatDmyInput(e.target.value) })} placeholder="วว/ดด/ปปปป" className={cn(smallInput, "tabular-nums")} />
+                <input {...fp(`phases.${pi}.effectiveEnd`, errors)} value={p.effectiveEnd} onChange={(e) => setEnd(pi, formatDmyInput(e.target.value))} placeholder="วว/ดด/ปปปป" className={cn(smallInput, "tabular-nums")} />
               </Field>
             </div>
           </div>
           <div className="flex flex-col gap-3 px-5 py-4 sm:px-6">
+            {/* เตือนไม่บล็อกการกรอก: วันที่ใช้บริการควรกรอกก่อนรายการค่าบริการด้านล่าง */}
+            {!p.effectiveStart.trim() && (
+              <p role="status" className="flex items-start gap-2.5 rounded-xl border border-brand-gold/50 bg-brand-gold/10 px-4 py-3 text-sm leading-relaxed">
+                <TriangleAlert className="mt-0.5 size-4 shrink-0 text-brand-gold" aria-hidden="true" />
+                <span>
+                  <span className="font-semibold">กรอกวันที่ก่อน</span> — ระบุ “ตั้งแต่วันที่” (และ “ถึงวันที่” ถ้ามี) ด้านบนให้เรียบร้อย แล้วค่อยกรอกรายละเอียดรายการค่าบริการ
+                </span>
+              </p>
+            )}
             {errors[`phases.${pi}.lines`] && <p className="text-sm text-danger">{errors[`phases.${pi}.lines`]}</p>}
-            {sectionsOf(p.lines).map((s, si) => (
+            {sectionsOf(p.lines).map((s, si) => {
+              const shared = shareNoteLines(s.lines, Object.fromEntries(customers.map((c) => [c.id, c.companyName])));
+              return (
               <div key={s.type} className="flex flex-col gap-2">
               <ServiceSection
                 type={s.type}
@@ -176,17 +207,18 @@ export function QuotationForm({
               <Field
                 id={`phases.${pi}.sectionNotes.${s.type}`}
                 label={`หมายเหตุใต้ตาราง ${si + 1}.`}
-                hint="ใส่ข้อความตั้งต้นให้แล้ว แก้ไข ลบ เพิ่มข้อ หรือเลื่อนลำดับได้ (ข้อใช้ร่วมกับบริษัทอื่นระบบเติมให้เอง)"
                 error={errors[`phases.${pi}.sectionNotes`]}
               >
                 <NoteList
                   id={`phases.${pi}.sectionNotes.${s.type}`}
-                  value={p.sectionNotes?.[s.type] ?? VAT_NOTE}
+                  value={p.sectionNotes?.[s.type] ?? [...shared, VAT_NOTE].join("\n")}
+                  suggested={shared}
                   onChange={(v) => setPhase(pi, { ...p, sectionNotes: { ...p.sectionNotes, [s.type]: v } })}
                 />
               </Field>
               </div>
-            ))}
+              );
+            })}
             {p.lines.length === 0 && <p className="text-sm text-ink-muted">เลือกหมวดบริการด้านล่าง แล้วเลือกเส้นทางที่มีในระบบหรือพิมพ์ต้นทาง/ปลายทาง</p>}
             <div role="group" aria-label="เพิ่มหมวดบริการ" className="flex flex-wrap items-center gap-2">
               {SERVICE_TYPES.filter((t) => t.value !== "WAVELENGTH" && !p.lines.some((l) => l.serviceType === t.value)).map((t) => (
@@ -217,7 +249,9 @@ export function QuotationForm({
           type="button"
           onClick={() => {
             const last = q.phases.at(-1);
-            setQ({ ...q, phases: [...q.phases, { effectiveStart: "", effectiveEnd: "", lines: last ? last.lines.map((l) => ({ ...l })) : [], sectionNotes: { ...last?.sectionNotes } }] });
+            const start = nextDayDmy(last?.effectiveEnd ?? "");
+            if (start) autoStart.current.set(q.phases.length, start);
+            setQ({ ...q, phases: [...q.phases, { effectiveStart: start, effectiveEnd: "", lines: last ? last.lines.map((l) => ({ ...l })) : [], sectionNotes: { ...last?.sectionNotes } }] });
           }}
           className={buttonVariants({ variant: "outline", size: "lg" })}
         >

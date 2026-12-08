@@ -82,7 +82,6 @@ export function RouteList({ items, total, filtered }: { items: RouteListItem[]; 
                       <span className="ml-2 inline-flex h-5 items-center rounded-full bg-brand-purple-tint px-2 align-middle text-xs font-medium text-primary">จุดเดียว</span>
                     )}
                   </p>
-                  {r.province && <p className="mt-0.5 truncate text-sm text-ink-muted">{r.province}</p>}
                 </div>
                 <div className={r.region ? "flex xl:justify-center" : "hidden xl:flex xl:justify-center"}>
                   {r.region ? <RegionBadge region={r.region} /> : <span className="text-sm text-ink-subtle">—</span>}

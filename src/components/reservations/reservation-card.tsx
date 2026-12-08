@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useActionState, useEffect, useState } from "react";
 import { attachReservationFile, confirmReservation, connectReservation, deleteReservationFile, markNoContract, rejectReservation, unmarkNoContract, updateReservation, updateReservationFile, type FormState } from "@/app/(app)/reservations/actions";
 import { Field, fieldProps, FormMessage, inputCls } from "@/components/customers/form-bits";
-import { CORE_CELL } from "@/components/fiber/core-tone";
+import { CORE_CELL, CORE_DOT } from "@/components/fiber/core-tone";
 import { SegmentFiles } from "@/components/fiber/segment-files";
 import { keepValues, panelBody, panelFooter, SidePanel } from "@/components/fiber/side-panel";
 import { buttonVariants } from "@/components/ui/button";
@@ -420,28 +420,53 @@ function ItemChecklist({ items }: { items: ReservationItem[] }) {
 /** ประเภทของใบที่ยังถือ core/port — แยกด้วยสีป้าย: รอยืนยัน (ม่วง) · จองยืนยันแล้วรอผูกสัญญา (ทอง) · บริษัทใช้งานอยู่แล้ว (น้ำเงินเข้ม) */
 const kindOf = (r: ReservationRow) =>
   r.noContract
-    ? { text: "ใช้งาน · ไม่ต้องทำสัญญา", tone: "border-border bg-muted text-ink", order: 3 }
+    ? { text: "ใช้งาน · ไม่ต้องทำสัญญา", tone: "border-border bg-muted text-ink", dot: "bg-ink-subtle", order: 3 }
     : r.observed
-      ? { text: "ใช้งานอยู่ · รอผูกสัญญา", tone: CORE_CELL.IN_USE, order: 2 }
+      ? { text: "ใช้งานอยู่ · รอผูกสัญญา", tone: CORE_CELL.IN_USE, dot: CORE_DOT.IN_USE, order: 2 }
       : r.status === "OPEN"
-      ? { text: "รอ กบข. ยืนยันจอง", tone: CORE_CELL.RESERVED, order: 0 }
-      : { text: "รอเชื่อมต่อใช้งาน", tone: "border-brand-gold/60 bg-brand-gold/15 text-ink", order: 1 };
+      ? { text: "รอ กบข. ยืนยันจอง", tone: CORE_CELL.RESERVED, dot: CORE_DOT.RESERVED, order: 0 }
+      : { text: "รอเชื่อมต่อใช้งาน", tone: "border-brand-gold/60 bg-brand-gold/15 text-ink", dot: CORE_DOT.PENDING, order: 1 };
+
+/** สรุปสถานะที่เกิดขึ้น (นับใบ) ตามลำดับงาน — แสดงเฉพาะสถานะที่มี ไม่มี "ว่าง" */
+function KindSummary({ rows }: { rows: ReservationRow[] }) {
+  const groups = new Map<string, { text: string; dot: string; order: number; count: number }>();
+  for (const r of rows) {
+    const k = kindOf(r);
+    groups.set(k.text, { text: k.text, dot: k.dot, order: k.order, count: (groups.get(k.text)?.count ?? 0) + 1 });
+  }
+  return (
+    <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-muted" aria-label="สรุปสถานะการจองและการใช้งาน">
+      {[...groups.values()]
+        .sort((a, b) => a.order - b.order)
+        .map((g) => (
+          <li key={g.text} className="flex items-center gap-1.5">
+            <span aria-hidden="true" className={cn("size-2.5 shrink-0 rounded-full", g.dot)} />
+            {g.text} <span className="font-semibold text-ink tabular-nums">{g.count}</span>
+          </li>
+        ))}
+    </ul>
+  );
+}
+
+/** core/port ที่ กฟภ. ใช้งาน (ไม่มีใบจอง) — แถวอ่านอย่างเดียวท้ายรายการ: ชื่อผู้ใช้/ระบบงาน + core/port ที่ใช้ */
+export type PeaUse = { name: string | null; at: string };
 
 /**
  * ใบที่ยังถือ core/port (หน้าเส้นทาง/อุปกรณ์) เป็นรายการสรุปแถวละใบ มีป้ายประเภทท้ายแถว —
  * กดแถวเพื่อดูรายละเอียดและจัดการ (ยืนยัน/แก้ไข/ยกเลิก/แนบไฟล์/ผูกสัญญา) ในแผงข้าง; ไม่มีแถว → ไม่แสดง
  */
-export function OpenReservationsSection({ rows, customers, canEdit, mayConfirm, viewerId }: { rows: ReservationRow[]; customers: Customers; canEdit: boolean; mayConfirm: boolean; viewerId: string }) {
+export function OpenReservationsSection({ rows, customers, canEdit, mayConfirm, viewerId, peaUsers = [] }: { rows: ReservationRow[]; customers: Customers; canEdit: boolean; mayConfirm: boolean; viewerId: string; peaUsers?: PeaUse[] }) {
   const [openId, setOpenId] = useState<string | null>(null);
   // เรียงตามงานที่ต้องทำก่อน: รอยืนยัน → รอผูกสัญญา → บริษัทใช้งาน
   const open = rows.filter(isActive).sort((a, b) => kindOf(a).order - kindOf(b).order);
-  if (open.length === 0) return null;
+  if (open.length === 0 && peaUsers.length === 0) return null;
   const picked = open.find((r) => r.id === openId) ?? null; // ยกเลิก/ผูกสัญญาแล้วแถวหาย → แผงปิดเอง
   return (
     <section aria-labelledby="open-reservations-title" className="flex flex-col gap-2">
       <h2 id="open-reservations-title" className="text-lg font-semibold">
-        การจองและการใช้งาน {open.length} รายการ
+        การจองและการใช้งาน
       </h2>
+      {open.length > 0 && <KindSummary rows={open} />}
       <ul className="divide-y divide-divider overflow-hidden rounded-card border border-border bg-card shadow-card">
         {open.map((r) => {
           const kind = kindOf(r);
@@ -458,6 +483,15 @@ export function OpenReservationsSection({ rows, customers, canEdit, mayConfirm, 
             </li>
           );
         })}
+        {peaUsers.map((u, i) => (
+          <li key={`pea-${i}`} className="flex min-h-14 items-center gap-3 px-4 py-2.5">
+            <span className="min-w-0 flex-1">
+              <span className={cn("block truncate font-medium", !u.name && "text-ink-muted")}>{u.name ?? "ไม่ระบุผู้ใช้"}</span>
+              <span className="block truncate text-sm text-ink-muted tabular-nums">{u.at}</span>
+            </span>
+            <span className={cn("inline-flex h-6 shrink-0 items-center rounded-full border px-2.5 text-xs font-medium whitespace-nowrap", CORE_CELL.PEA_INTERNAL)}>กฟภ. ใช้งาน</span>
+          </li>
+        ))}
       </ul>
       <SidePanel open={picked !== null} onClose={() => setOpenId(null)} eyebrow={picked ? kindOf(picked).text : undefined} title={picked?.orgName ?? "การจอง"}>
         {picked && (

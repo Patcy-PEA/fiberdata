@@ -7,6 +7,7 @@ import { clearPort, movePort, setPort, type FormState } from "@/app/(app)/bandwi
 import { createObservedPortUsage, createPortReservation } from "@/app/(app)/reservations/actions";
 import { ConfirmDelete } from "@/components/customers/confirm-delete";
 import { Field, fieldProps, FormMessage, inputCls } from "@/components/customers/form-bits";
+import { coreCellCls, coreGridCls } from "@/components/fiber/core-grid";
 import { keepValues, panelBody, panelFooter, SidePanel } from "@/components/fiber/side-panel";
 import { CancelReserveButton, CancelUseButton } from "@/components/reservations/cancel-use";
 import { ReservationForm } from "@/components/reservations/reservation-form";
@@ -111,16 +112,14 @@ export function PortGrid({
         </div>
       )}
 
-      <ul className="grid grid-cols-[repeat(auto-fill,minmax(176px,1fr))] gap-2" aria-label={picking ? "เลือก port ว่างที่จะจอง" : `port ทั้ง ${device.portCount} port`}>
+      <ul className={coreGridCls} aria-label={picking ? "เลือก port ว่างที่จะจอง" : `port ทั้ง ${device.portCount} port`}>
         {cells.map((c) => {
-          const held = !!heldOf(c.port);
           const waiting = !!pendingOf(c.port);
           const free = !c.port;
           const on = picking && picks.includes(c.no);
           // ใบที่รอ กบข. ยืนยันจอง = สี "จอง"; ใบที่ยืนยันแล้วแสดงตามผู้ใช้งาน; ชำรุด/จอง (ตั้งจากแผง port) ตาม status
           const state = waiting ? "RESERVED" : portState(c.port && { status: c.port.status, ownerType: c.port.ownerType });
           const tone = on ? cn(PORT_CELL.RESERVED, "ring-2 ring-brand-purple") : PORT_CELL[state];
-          const dark = state !== "FREE" && state !== "OTHER" && state !== "RESERVED";
           return (
             <li key={c.no}>
               <button
@@ -129,8 +128,10 @@ export function PortGrid({
                 aria-pressed={picking && free ? on : undefined}
                 disabled={picking && !free}
                 aria-label={picking ? (free ? portName(c) : `${cellLabel(c)} — จองไม่ได้`) : cellLabel(c)}
+                title={picking && free ? portName(c) : cellLabel(c)}
                 className={cn(
-                  "flex h-full min-h-[76px] w-full flex-col gap-0.5 rounded-control border px-3 py-2 text-left text-sm transition-shadow",
+                  coreCellCls,
+                  "transition-shadow",
                   focusRing,
                   tone,
                   !picking && "hover:shadow-card-hover",
@@ -138,21 +139,7 @@ export function PortGrid({
                   picking && !free && "cursor-not-allowed opacity-45",
                 )}
               >
-                <span className="flex items-center gap-1.5 font-semibold tabular-nums">
-                  P{c.no}
-                </span>
-                {c.port ? (
-                  <>
-                    <span className="line-clamp-2 font-medium break-words">{held ? c.port.reservation!.orgName : ownerText(c.port)}</span>
-                    {held ? (
-                      <span className={cn("truncate text-xs", dark ? "text-white/80" : "text-ink-muted")}>{waiting ? "จอง · รอ กบข. ยืนยันจอง" : "ยืนยันแล้ว · รอผูกสัญญา"}</span>
-                    ) : (c.port.contract || serviceText(c.port) || (!c.port.route && c.port.lineOrigin)) && (
-                      <span className={cn("truncate text-xs", dark ? "text-white/80" : "text-ink-muted")}>{[c.port.contract?.contractNo, serviceText(c.port), !c.port.route && c.port.lineOrigin ? "ยังไม่ผูกเส้นทาง" : null].filter(Boolean).join(" · ")}</span>
-                    )}
-                  </>
-                ) : (
-                  <span className="line-clamp-2 text-xs break-words text-ink-subtle">ว่าง</span>
-                )}
+                {c.no}
               </button>
             </li>
           );

@@ -253,7 +253,7 @@ async function SegmentContent({ params }: { params: PageProps<"/fiber/[id]">["pa
               </div>
               <CoreGrid segmentId={s.id} cells={s.cells} counts={s.counts} canSetStatus={isKbt} canReserve={isKbt || isTech} customers={customers} />
               <div className="mt-5 flex flex-col gap-3 empty:hidden">
-                <OpenReservationsSection rows={s.reservations} customers={customers} canEdit={isKbt || isTech} mayConfirm={isTech} viewerId={user.id} />
+                <OpenReservationsSection rows={s.reservations} customers={customers} canEdit={isKbt || isTech} mayConfirm={isTech} viewerId={user.id} peaUsers={s.cells.filter((c) => c.status === "PEA_INTERNAL").map((c) => ({ name: c.usedBy, at: `core ${c.number}` }))} />
                 {/* useSearchParams (?assign=) ต้องอยู่ใน Suspense */}
                 <Suspense fallback={null}>
                   <LineCoresPanel segmentId={s.id} lines={s.lines} cells={s.cells} canAssign={isTech || isKbt} />

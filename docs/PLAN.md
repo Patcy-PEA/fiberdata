@@ -217,6 +217,18 @@ branch `feat/reservations` (worktree `D:\Fiberdata-reservations`) — **ยั�
 | หน้า `/bandwidth/routes/[id]` ไม่มีหัวข้อนี้ (L3 ทำแค่ Fiber + Bandwidth อุปกรณ์) → ใส่ `OpenReservationsSection` ใต้การ์ด "port บนอุปกรณ์": ใบจองที่ยังถือ port บนเส้นทางนี้ (`reservationsOfRoute` ใน `lib/reservations/load.ts`) + แถว กฟภ. ใช้งาน (port IN_USE ownerType PEA, แสดง "ชื่ออุปกรณ์ · port n"); ใบจอง/แถว กฟภ. ใช้งาน ครอบคลุม port ของอุปกรณ์ที่ปลายเส้นทางทั้งหมด (ไม่ใช่เฉพาะ port ที่ผูก routeId นี้ — `reservationsOfRoute(routeId, deviceIds)` + `pickableDevices`) เหมือนหน้าอุปกรณ์/Fiber; เพิ่มแถว "บริษัทใช้งาน" (port IN_USE ของบริษัท/อื่น ๆ — `PeaUse.kind = "COMPANY"` ในคอมโพเนนต์เดิม ป้ายสีเข้มเหมือนช่องในตาราง) ก่อนแถว กฟภ. ใช้งาน; ป้าย "กฟภ. ใช้งาน" ในแผง core (Fiber) ใช้สีเดียวกับช่องในตาราง (เอา tone เขียว success ออกจาก `core-grid.tsx`); แถวสรุปสถานะนับ "บริษัทใช้งาน n" ด้วย (จุดสีเดียวกับ IN_USE) เหมือนแถวสรุปของหน้า Fiber; แถวบริษัทใช้งานที่ผูกสัญญาแล้วแสดง "สัญญา เลขที่" (ลิงก์ไปหน้าสัญญา) ใต้ป้ายสถานะ (`PeaUse.contract`); ลบรายการ "port ที่เส้นทางนี้ใช้ (n)" ใต้ตาราง port ออกจาก `route-ports.tsx` เพราะซ้ำกับหัวข้อนี้ (ผู้ใช้สั่ง) | done | tsc/eslint ผ่าน |
 | ตรวจในเบราว์เซอร์ | done | เส้นทางสถานีไฟฟ้าคลองหนึ่ง (:3034) แสดงแถว กฟภ. ใช้งาน 5 แถว (port 3,4,6,7,8) |
 
+## M. ใบเสนอรายละเอียดค่าบริการ (ก่อนทำสัญญา) — branch `feat/quotations-proposal`
+
+| ขั้น | สถานะ | หมายเหตุ |
+|---|---|---|
+| ตาราง `Quotation`/`QuotationPhase`/`QuotationLine` (migration `20261208150000_quotations`, ใช้กับ DB ร่วมแล้วด้วย `migrate deploy`) + บันทึก/แก้/ลบใน `auditedTransaction` (`lib/quotations/save.ts`; รายการใช้ `createManyAndReturn` เพื่อให้ audit จับได้) | done | `sharedWith` เก็บชื่อย่อบริษัท ไม่มี FK (เหมือนสัญญา) |
+| เมนู `/quotations` รายการ, `/quotations/new` (?customer=), `/quotations/[id]` (สรุป + ดาวน์โหลด Word/PDF), `/quotations/[id]/edit`; ฟอร์มใช้ `ServiceSection` ของฟอร์มสัญญา วันที่ไม่บังคับ แบ่งระยะได้ | done | สร้าง/แก้/ลบเฉพาะ KBT |
+| เอกสาร `/api/quotations/[id]/export?format=docx|pdf`: โมเดลเดียว `lib/quotations/document.ts` → `docx.ts` (npm docx) / `pdf.ts` (pdfmake ฝัง TH Sarabun New จาก `lib/quotations/fonts`) จัดหน้าตามไฟล์ตัวอย่าง "รายละเอียดค่าบริการ.docx" (A4 ขอบ 1", 16/14pt) | done | เทียบภาพกับต้นฉบับแล้ว; ไม่ได้ทำป้ายต่อหน้า "/ ลำดับ ..." แบบต้นฉบับ (ใช้หัวตารางซ้ำทุกหน้าแทน) |
+| ปุ่ม "สร้างสัญญาจากใบเสนอ" → `/contracts/new?quotation=` เติมบริษัท+ระยะ/รายการ; บันทึกสัญญาแล้วผูก `Quotation.contractId` ใน transaction เดียวกัน | done | |
+| หน้าบริษัท `/customers/[id]` แสดงหัวข้อ "ใบเสนอค่าบริการ" + ปุ่มเพิ่ม | done | |
+| หน้า preview แยกสีอ่อนตามประเภทบริการ (โทเคน `svc-*`) + เส้นขอบตารางเข้มขึ้น; ช่อง "หมายเหตุใต้ตาราง" ต่อประเภทบริการ/ระยะ (`QuotationPhase.sectionNotes` Json, migration `20261208170000_quotation_section_notes`) 1 บรรทัด = 1 ข้อ ต่อท้ายหมายเหตุอัตโนมัติ ทั้งหน้าเว็บ Word PDF | done | Word/PDF ไม่ใส่สี (ให้ตรงไฟล์ตัวอย่าง) |
+| unit test (`lib/quotations/quotations.test.ts`, 10 tests) + typecheck/lint/test ผ่าน; ตรวจในเบราว์เซอร์ (:3047) บันทึก→export→สร้างสัญญา แล้วลบข้อมูลทดสอบ | done | |
+
 ## ข้อควรรู้
 - ฟอร์มแผงข้าง (`panelBody` ใน `components/fiber/side-panel.tsx`) ใช้ `*:shrink-0` — ช่องข้างในห้ามหดในกล่องเลื่อน ไม่งั้นข้อความยาวล้นทับช่องถัดไป (แก้ 2026-11-23, branch `fix/form-panel-shrink`)
 - dev server :3000 ต้อง restart หลัง migrate/generate; ตรวจในเบราว์เซอร์ด้วย prod build `fiberdata-prod` (:3005)

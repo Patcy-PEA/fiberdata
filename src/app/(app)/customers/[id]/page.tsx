@@ -1,4 +1,4 @@
-import { ChevronLeft, Pencil } from "lucide-react";
+import { ChevronLeft, Pencil, Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -15,6 +15,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { getCustomer, type ContractRow, type CustomerDetail, type SegmentRow } from "@/lib/customers/load";
 import { GROUP_LABEL } from "@/lib/customers/labels";
 import { formatTaxId } from "@/lib/customers/validate";
+import { loadQuotations, type QuotationListItem } from "@/lib/quotations/load";
 import { formatDateTimeBE, formatDmyBE } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { deleteCustomer } from "../actions";
@@ -152,6 +153,47 @@ function Contracts({ rows, companyName }: { rows: ContractRow[]; companyName: st
   );
 }
 
+function Quotations({ rows, customerId, canEdit }: { rows: QuotationListItem[]; customerId: string; canEdit: boolean }) {
+  return (
+    <section aria-labelledby="quotations-title" className={card}>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-divider px-5 py-4">
+        <div>
+          <h2 id="quotations-title" className="text-lg font-semibold">
+            ใบเสนอค่าบริการ
+          </h2>
+          <p className="text-sm text-ink-muted">{rows.length ? `${rows.length} ฉบับ · ไม่รวม VAT` : "ยังไม่มีใบเสนอ"}</p>
+        </div>
+        {canEdit && (
+          <Link href={`/quotations/new?customer=${customerId}`} className={buttonVariants({ variant: "outline" })}>
+            <Plus aria-hidden="true" /> เพิ่มใบเสนอ
+          </Link>
+        )}
+      </div>
+      {rows.length > 0 && (
+        <ul className="divide-y divide-divider">
+          {rows.map((q) => (
+            <li key={q.id}>
+              <Link href={`/quotations/${q.id}`} className={rowLink}>
+                <div className="min-w-0 flex-1 basis-56">
+                  <p className="font-semibold text-primary">{q.letterNo ?? "ยังไม่ระบุเลขที่หนังสือ"}</p>
+                  <p className="mt-1 text-sm text-ink-muted tabular-nums">{q.letterDate ? formatDmyBE(q.letterDate) : "ยังไม่ระบุวันที่"}</p>
+                </div>
+                <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:flex-col sm:items-end sm:text-right">
+                  <span className="text-sm">{q.contractNo ? `ทำสัญญาแล้ว ${q.contractNo}` : "รอทำสัญญา"}</span>
+                  <p className="text-sm">
+                    <span className="font-semibold text-primary tabular-nums">{formatBaht(q.monthlyTotal)}</span>
+                    <span className="text-ink-muted"> บาท/เดือน</span>
+                  </p>
+                </div>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 function Routes({ rows }: { rows: SegmentRow[] }) {
   return (
     <section aria-labelledby="routes-title" className={card}>
@@ -203,7 +245,7 @@ function Routes({ rows }: { rows: SegmentRow[] }) {
 async function CustomerContent({ params }: { params: PageProps<"/customers/[id]">["params"] }) {
   await connection();
   const { id } = await params;
-  const [c, user] = await Promise.all([getCustomer(id), getCurrentUser()]);
+  const [c, user, quotations] = await Promise.all([getCustomer(id), getCurrentUser(), loadQuotations({ customerId: id })]);
   if (!c) notFound();
   const canEdit = user.role === "KBT";
 
@@ -223,6 +265,7 @@ async function CustomerContent({ params }: { params: PageProps<"/customers/[id]"
         <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
           <div className="flex min-w-0 flex-col gap-5">
             <Contracts rows={c.contracts} companyName={c.companyName} />
+            <Quotations rows={quotations} customerId={c.id} canEdit={canEdit} />
             <Routes rows={c.segments} />
           </div>
           <div className="flex min-w-0 flex-col gap-5">

@@ -83,14 +83,20 @@ function parseAttachments(list: unknown): { data: RevisionAttachment[]; errors: 
 export async function createContract(_prev: ContractFormState, fd: FormData): Promise<ContractFormState> {
   const actor = await kbtActor("สร้างสัญญาใหม่");
   if (!actor) return NO_PERMISSION;
-  const p = payload<{ header: ContractHeaderDraft; revision: RevisionDraft; attachments?: AttachmentDraft[] }>(fd);
+  const p = payload<{ header: ContractHeaderDraft; revision: RevisionDraft; attachments?: AttachmentDraft[]; quotationId?: string }>(fd);
   if (!p) return FAILED;
   const h = parseHeader(p.header);
   const r = parseRevision({ ...p.revision, revisionType: "ORIGINAL" });
   const a = parseAttachments([...(p.attachments ?? []), ...guaranteeFiles(p.revision.guarantees)]);
   if (!h.ok || !r.ok || Object.keys(a.errors).length) return { errors: { ...(h.ok ? {} : h.errors), ...(r.ok ? {} : r.errors), ...a.errors } };
 
-  const out = await auditedTransaction(actor, (tx) => createContractTx(tx, h.data, r.data, todayIso(), a.data)).catch((e: unknown) => {
+  const out = await auditedTransaction(actor, async (tx) => {
+    const res = await createContractTx(tx, h.data, r.data, todayIso(), a.data);
+    // สร้างจากใบเสนอ → ผูกใบเสนอกับสัญญา (ใบที่ผูกสัญญาแล้วไม่ถูกเปลี่ยน)
+    if ("id" in res && typeof p.quotationId === "string" && p.quotationId)
+      await tx.quotation.updateMany({ where: { id: p.quotationId, contractId: null }, data: { contractId: res.id } });
+    return res;
+  }).catch((e: unknown) => {
     console.error("createContract failed", e);
     return null;
   });

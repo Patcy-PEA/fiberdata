@@ -4,12 +4,14 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { ContractFilters } from "@/components/contracts/contract-filters";
+import { ContractTotals } from "@/components/contracts/contract-totals";
 import { ContractList } from "@/components/contracts/contract-list";
 import { ContractListSkeleton } from "@/components/contracts/skeleton";
 import { navItem } from "@/components/shell/nav";
 import { PageHeader } from "@/components/shell/page-header";
 import { buttonVariants } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth";
+import { summarizeContracts } from "@/lib/contracts/compute";
 import { listContracts } from "@/lib/contracts/load";
 import { loadRegions } from "@/lib/customers/load";
 
@@ -29,6 +31,7 @@ async function ContractsContent({ searchParams }: { searchParams: PageProps<"/co
   return (
     <div className="flex flex-col gap-4">
       <ContractFilters regions={regions} />
+      <ContractTotals s={summarizeContracts(items)} />
       <ContractList items={items} total={total} filtered={filtered} />
     </div>
   );

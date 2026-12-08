@@ -1,6 +1,7 @@
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { RegionBadge } from "@/components/customers/badges";
+import { StatCards } from "@/components/shell/stat-cards";
 import { NavIcon } from "@/components/shell/nav-icon";
 import { navItem } from "@/components/shell/nav";
 import { formatDateTimeBE } from "@/lib/format";
@@ -11,28 +12,29 @@ const card = "rounded-card border border-border bg-card shadow-card";
 const COLS = "xl:grid xl:grid-cols-[minmax(0,2.2fr)_88px_minmax(0,1fr)_64px_56px_96px_140px_20px] xl:items-center xl:gap-4";
 const fmt = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
 
+/** สถานที่เดียวมีเขตเดียว — เสมอกันเลือกเขตเลขน้อยกว่า */
+function topRegion(items: SiteListItem[]) {
+  const by = new Map<string, { region: NonNullable<SiteListItem["region"]>; count: number }>();
+  for (const s of items) {
+    if (!s.region) continue;
+    const e = by.get(s.region.code) ?? { region: s.region, count: 0 };
+    e.count += 1;
+    by.set(s.region.code, e);
+  }
+  return [...by.values()].sort((a, b) => b.count - a.count || a.region.index - b.region.index)[0];
+}
+
 function Totals({ items }: { items: SiteListItem[] }) {
+  const top = topRegion(items);
+  const assets = items.reduce((n, s) => n + s.assets, 0);
+  const pea = items.reduce((n, s) => n + s.peaAssets, 0);
   const stats = [
-    { label: "สถานที่", value: fmt(items.length), unit: "แห่ง", dot: null },
-    { label: "ตู้ที่เช่าตามสัญญา", value: fmt(items.reduce((n, s) => n + s.cabinets, 0)), unit: "ตู้", dot: "bg-svc-site" },
-    { label: "ทรัพย์สิน / อุปกรณ์", value: fmt(items.reduce((n, s) => n + s.assets, 0)), unit: "รายการ", dot: null },
-    { label: "ยังไม่มีข้อมูลทรัพย์สิน", value: fmt(items.filter((s) => s.assets === 0).length), unit: "แห่ง", dot: "bg-brand-gold" },
+    { label: "สถานที่ทั้งหมด", value: fmt(items.length), unit: "แห่ง" },
+    { label: "เขตที่สถานที่เยอะที่สุด", value: top?.region.code ?? "—", unit: top ? `${fmt(top.count)} แห่ง` : "" },
+    { label: "ทรัพย์สินบริษัททั้งหมด", value: fmt(assets - pea), unit: "รายการ" },
+    { label: "ทรัพย์สิน กฟภ. ทั้งหมด", value: fmt(pea), unit: "รายการ" },
   ];
-  return (
-    <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      {stats.map((s) => (
-        <div key={s.label} className={cn(card, "px-5 py-4")}>
-          <dt className="mb-1 flex items-center gap-2 text-sm text-ink-muted">
-            {s.dot && <span aria-hidden="true" className={cn("size-2.5 shrink-0 rounded-full", s.dot)} />}
-            {s.label}
-          </dt>
-          <dd className="text-2xl leading-tight font-semibold text-primary tabular-nums">
-            {s.value} <span className="text-sm font-normal text-ink-muted">{s.unit}</span>
-          </dd>
-        </div>
-      ))}
-    </dl>
-  );
+  return <StatCards stats={stats} />;
 }
 
 function NoAssets() {

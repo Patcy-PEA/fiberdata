@@ -121,6 +121,8 @@ export type SiteListItem = {
   /** ตู้ที่เช่าในสัญญาที่ใช้งานอยู่ */
   cabinets: number;
   assets: number;
+  /** ทรัพย์สินที่เป็นของ กฟภ. (ส่วนที่เหลือ = ของบริษัท/อื่น ๆ) */
+  peaAssets: number;
   /** แก้ไขล่าสุด: ข้อมูลสถานที่ / ทรัพย์สิน / ไฟล์ */
   updatedAt: Date;
   /** จำนวนสถานที่อื่นที่อาจเป็นที่เดียวกัน */
@@ -136,9 +138,8 @@ export async function listSites(query: SiteQuery): Promise<{ items: SiteListItem
     include: {
       region: true,
       lineItems: lineOfSite,
-      assets: { orderBy: { updatedAt: "desc" }, take: 1, select: { updatedAt: true } },
+      assets: { orderBy: { updatedAt: "desc" }, select: { updatedAt: true, ownerType: true } },
       documents: { orderBy: { uploadedAt: "desc" }, take: 1, select: { uploadedAt: true } },
-      _count: { select: { assets: true } },
     },
   });
   const all: SiteListItem[] = rows.map((s) => {
@@ -152,7 +153,8 @@ export async function listSites(query: SiteQuery): Promise<{ items: SiteListItem
       contractNos: contracts.map((c) => c.contractNo),
       currentContracts: contracts.filter((c) => c.current).length,
       cabinets: contracts.filter((c) => c.status === "ACTIVE").reduce((n, c) => n + c.cabinets, 0),
-      assets: s._count.assets,
+      assets: s.assets.length,
+      peaAssets: s.assets.filter((a) => a.ownerType === "PEA").length,
       updatedAt: new Date(Math.max(...times.map((d) => d.getTime()))),
       maybeDuplicates: similar.get(s.id)?.length ?? 0,
     };

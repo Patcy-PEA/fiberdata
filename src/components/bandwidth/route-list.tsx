@@ -2,6 +2,7 @@ import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { RegionBadge } from "@/components/customers/badges";
 import { navItem } from "@/components/shell/nav";
+import { StatCards } from "@/components/shell/stat-cards";
 import { NavIcon } from "@/components/shell/nav-icon";
 import type { RouteRow } from "@/lib/bandwidth/load-routes";
 import { cn } from "@/lib/utils";
@@ -9,29 +10,25 @@ import { cn } from "@/lib/utils";
 const card = "rounded-card border border-border bg-card shadow-card";
 const COLS = "xl:grid xl:grid-cols-[minmax(0,2.4fr)_72px_96px_88px_minmax(0,1.6fr)_20px] xl:items-center xl:gap-6";
 
-/** ยอดรวมหน้า Bandwidth: เส้นทาง / ยังไม่มี port / อุปกรณ์ / port ที่ใช้งาน */
+/** ยอดรวมหน้า Bandwidth: เส้นทางทั้งหมด / port ที่ใช้งาน / เขตที่เส้นทางเยอะที่สุด / อุปกรณ์ทั้งหมด */
 export function RouteTotals({ rows, devices }: { rows: RouteRow[]; devices: { devices: number; ports: number; used: number } }) {
+  const n = (v: number) => v.toLocaleString("en-US");
+  const byRegion = new Map<string, { region: NonNullable<RouteRow["region"]>; count: number }>();
+  for (const r of rows) {
+    if (!r.region) continue;
+    const e = byRegion.get(r.region.code) ?? { region: r.region, count: 0 };
+    e.count += 1;
+    byRegion.set(r.region.code, e);
+  }
+  // เสมอกัน → เขตเลขน้อยกว่า
+  const top = [...byRegion.values()].sort((a, b) => b.count - a.count || a.region.index - b.region.index)[0];
   const stats = [
-    { label: "เส้นทาง", value: rows.length.toLocaleString("en-US"), unit: "เส้นทาง", dot: "bg-svc-bw" },
-    { label: "เส้นทางที่ยังไม่มี port", value: rows.filter((r) => !r.portsUsed).length.toLocaleString("en-US"), unit: "เส้นทาง", dot: "bg-brand-gold" },
-    { label: "อุปกรณ์", value: devices.devices.toLocaleString("en-US"), unit: "ตัว", dot: null },
-    { label: "port ที่ใช้งาน", value: devices.used.toLocaleString("en-US"), unit: `จาก ${devices.ports.toLocaleString("en-US")} port`, dot: "bg-primary" },
+    { label: "เส้นทางทั้งหมด", value: n(rows.length), unit: "เส้นทาง" },
+    { label: "port ที่ใช้งาน", value: n(devices.used), unit: `จาก ${n(devices.ports)} port` },
+    { label: "เขตที่เส้นทางเยอะที่สุด", value: top?.region.code ?? "—", unit: top ? `${n(top.count)} เส้นทาง` : "" },
+    { label: "อุปกรณ์ทั้งหมด", value: n(devices.devices), unit: "ตัว" },
   ];
-  return (
-    <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      {stats.map((s) => (
-        <div key={s.label} className={cn(card, "px-5 py-4")}>
-          <dt className="mb-1 flex items-center gap-2 text-sm text-ink-muted">
-            {s.dot && <span aria-hidden="true" className={cn("size-2.5 shrink-0 rounded-full", s.dot)} />}
-            {s.label}
-          </dt>
-          <dd className="text-2xl leading-tight font-semibold text-primary tabular-nums">
-            {s.value} <span className="text-sm font-normal text-ink-muted">{s.unit}</span>
-          </dd>
-        </div>
-      ))}
-    </dl>
-  );
+  return <StatCards stats={stats} />;
 }
 
 /**

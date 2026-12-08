@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contractNoKey, displayStatus, filterContracts, sortContracts, type ContractListItem } from "./compute";
+import { contractNoKey, displayStatus, filterContracts, sortContracts, summarizeContracts, type ContractListItem } from "./compute";
 
 describe("displayStatus", () => {
   it("สัญญาต่ออายุอัตโนมัติ — มีแค่ใช้งานกับยกเลิก (EXPIRED เดิมในฐานข้อมูลนับเป็นใช้งาน)", () => {
@@ -56,5 +56,28 @@ describe("filterContracts", () => {
     expect(ids({ region: "กฟฉ.3" })).toEqual(["a"]);
     expect(ids({ service: "BANDWIDTH" })).toEqual(["a"]);
     expect(ids({ service: "SUBMARINE", status: "ACTIVE" })).toEqual(["b"]);
+  });
+});
+
+describe("summarizeContracts", () => {
+  const r1 = { code: "กฟฉ.1", office: "ก", index: 4 };
+  const r3 = { code: "กฟฉ.3", office: "ข", index: 6 };
+  it("นับรวม + หาเขตที่สัญญาเยอะ/ค่าบริการสูงสุด (คร่อมเขต → นับเขตแรก, ไม่ใช้ float)", () => {
+    const s = summarizeContracts([
+      item({ regions: [r3], monthlyTotal: "0.10" }),
+      item({ regions: [r3, r1], monthlyTotal: "0.20" }),
+      item({ regions: [r1], monthlyTotal: "1000.00" }),
+      item({ regions: [], monthlyTotal: "5.00" }),
+      item({ regions: [r1], monthlyTotal: null }),
+    ]);
+    expect(s.count).toBe(5);
+    expect(s.total).toBe("1005.3");
+    expect(s.topByCount).toEqual({ region: r1, count: 2 });
+    expect(s.topByValue).toEqual({ region: r1, total: "1000" });
+  });
+  it("เสมอกัน → เขตเลขน้อยกว่า; ไม่มีข้อมูล → null", () => {
+    expect(summarizeContracts([item({ regions: [r3] }), item({ regions: [r1] })]).topByCount?.region.code).toBe("กฟฉ.1");
+    const e = summarizeContracts([]);
+    expect(e).toEqual({ count: 0, topByCount: null, topByValue: null, total: "0" });
   });
 });

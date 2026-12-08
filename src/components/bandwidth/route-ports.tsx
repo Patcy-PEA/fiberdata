@@ -40,7 +40,7 @@ function StatusBadge({ state, className }: { state: PortState; className?: strin
 
 /**
  * ตาราง port ของอุปกรณ์ (แบบเดียวกับตาราง core ของ Fiber) ในหน้าเส้นทาง:
- * สีพื้นตามสถานะมาตรฐาน (น้ำเงินเข้ม = บริษัทใช้งาน, เขียวอมฟ้า = กฟภ. ใช้งาน, ม่วง = จอง, แดง = ชำรุด, ขาว = ว่าง) และ port ของเส้นทางนี้มีกรอบน้ำเงินรอบช่อง — กดช่องเพื่อดูรายละเอียด/กำหนดสถานะ
+ * สีพื้นตามสถานะมาตรฐาน (น้ำเงินเข้ม = บริษัทใช้งาน, เขียวอมฟ้า = กฟภ. ใช้งาน, ม่วง = จอง, แดง = ชำรุด, ขาว = ว่าง) และ port ของเส้นทางนี้มีกรอบเหลืองรอบช่อง — กดช่องเพื่อดูรายละเอียด/กำหนดสถานะ
  * อุปกรณ์ที่เลือกได้ = อุปกรณ์ที่ปลายเส้นทางที่ผูกสถานที่แล้ว; ถ้าไม่มีปลายผูกเลยแสดงอุปกรณ์ทั้งหมด (ไม่ให้ตัน)
  */
 export function RoutePorts({
@@ -141,7 +141,7 @@ export function RoutePorts({
             )}
             <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-muted">
               <li className="flex items-center gap-1.5">
-                <span aria-hidden="true" className="size-3 rounded-[4px] bg-surface ring-2 ring-primary ring-offset-1 ring-offset-card" />
+                <span aria-hidden="true" className="size-3 rounded-[4px] bg-surface ring-2 ring-button-gold ring-offset-1 ring-offset-card" />
                 เส้นทางนี้ (กรอบ) <span className="font-semibold text-ink tabular-nums">{cells.filter(mine).length}</span>
               </li>
               {legend

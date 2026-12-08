@@ -40,7 +40,7 @@ function StatusBadge({ state, className }: { state: PortState; className?: strin
 
 /**
  * ตาราง port ของอุปกรณ์ (แบบเดียวกับตาราง core ของ Fiber) ในหน้าเส้นทาง:
- * ช่องเข้ม = เส้นทางนี้ใช้, ช่องม่วงอ่อน = ผู้ใช้อื่น, ช่องแดง = ชำรุด, ช่องม่วงเส้นประ = จอง, ช่องว่าง = ยังว่าง — กดช่องเพื่อดูรายละเอียด/กำหนดสถานะ
+ * ช่องน้ำเงินเข้ม = เส้นทางนี้ใช้, น้ำเงินจาง = บริษัทใช้งานเส้นทางอื่น, เขียวอมฟ้า = กฟภ. ใช้งาน, ม่วง = จอง, แดง = ชำรุด, ขาว = ว่าง — กดช่องเพื่อดูรายละเอียด/กำหนดสถานะ
  * อุปกรณ์ที่เลือกได้ = อุปกรณ์ที่ปลายเส้นทางที่ผูกสถานที่แล้ว; ถ้าไม่มีปลายผูกเลยแสดงอุปกรณ์ทั้งหมด (ไม่ให้ตัน)
  */
 export function RoutePorts({
@@ -93,7 +93,7 @@ export function RoutePorts({
   const count = (s: PortState) => cells.filter((n) => stateOf(n) === s).length;
   const legend = [
     ["CUSTOMER", "เส้นทางนี้"],
-    ["OTHER", "ผู้ใช้อื่น"],
+    ["OTHER", "บริษัทใช้งาน (เส้นทางอื่น)"],
     ["RESERVED", "จอง"],
     ["PEA", "กฟภ. ใช้งาน"],
     ["FAULTY", "ชำรุด"],
@@ -147,7 +147,7 @@ export function RoutePorts({
                 .filter(([k]) => count(k) > 0 || k === "CUSTOMER" || k === "FREE")
                 .map(([k, label]) => (
                   <li key={k} className="flex items-center gap-1.5">
-                    <span aria-hidden="true" className={cn("size-3 rounded-[4px]", PORT_DOT[k])} />
+                    <span aria-hidden="true" className={cn("size-3 rounded-[4px]", PORT_DOT[k], k === "OTHER" && "opacity-50")} />
                     {label} <span className="font-semibold text-ink tabular-nums">{count(k)}</span>
                   </li>
                 ))}
@@ -165,7 +165,7 @@ export function RoutePorts({
                     aria-label={label}
                     title={label}
                     disabled={!canEdit && !p}
-                    className={cn("flex h-14 w-full items-center justify-center rounded-control border text-base font-semibold tabular-nums outline-none transition-shadow hover:shadow-card-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2", PORT_CELL[stateOf(n)])}
+                    className={cn("flex h-14 w-full items-center justify-center rounded-control border text-base font-semibold tabular-nums outline-none transition-shadow hover:shadow-card-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2", PORT_CELL[stateOf(n)], stateOf(n) === "OTHER" && "opacity-50")}
                   >
                     {n}
                   </button>

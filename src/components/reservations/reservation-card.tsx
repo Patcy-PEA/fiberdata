@@ -425,7 +425,7 @@ const kindOf = (r: ReservationRow) =>
       ? { text: "ใช้งานอยู่ · รอผูกสัญญา", tone: CORE_CELL.IN_USE, dot: CORE_DOT.IN_USE, order: 2 }
       : r.status === "OPEN"
       ? { text: "รอ กบข. ยืนยันจอง", tone: CORE_CELL.RESERVED, dot: CORE_DOT.RESERVED, order: 0 }
-      : { text: "รอเชื่อมต่อใช้งาน", tone: "border-brand-gold/60 bg-brand-gold/15 text-ink", dot: CORE_DOT.PENDING, order: 1 };
+      : { text: "รอเชื่อมต่อใช้งาน", tone: CORE_CELL.PENDING, dot: CORE_DOT.PENDING, order: 1 };
 
 /** สรุปสถานะที่เกิดขึ้น (นับใบ) ตามลำดับงาน — แสดงเฉพาะสถานะที่มี ไม่มี "ว่าง" */
 function KindSummary({ rows, companyCount = 0 }: { rows: ReservationRow[]; companyCount?: number }) {

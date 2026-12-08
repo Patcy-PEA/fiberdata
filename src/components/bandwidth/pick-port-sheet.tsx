@@ -49,7 +49,7 @@ export function PickPortSheet({
     setErr("");
     onClose();
   };
-  /** สถานะที่แสดงในตาราง: ของเส้นทางนี้ = เข้ม, ผู้ใช้อื่น = ม่วงอ่อน, ชำรุด/จอง/กฟภ. ตามสถานะ */
+  /** สถานะที่แสดงในตาราง: ของเส้นทางนี้ = เข้ม, เส้นทางอื่น = น้ำเงินจาง, ชำรุด/จอง/กฟภ. ตามสถานะ */
   const stateOf = (n: number): PortState => {
     const p = byNo.get(n);
     if (!p) return "FREE";
@@ -138,7 +138,7 @@ export function PickPortSheet({
                       aria-label={taken ? `port ${n} — ไม่ว่าง` : `port ${n} — ${on ? "เลือกอยู่" : "ว่าง"}`}
                       className={cn(
                         "flex h-12 w-full items-center justify-center rounded-control border text-base font-semibold tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                        on ? "border-primary bg-primary text-white ring-2 ring-primary/30" : PORT_CELL[stateOf(n)],
+                        on ? "border-primary bg-primary text-white ring-2 ring-primary/30" : cn(PORT_CELL[stateOf(n)], stateOf(n) === "OTHER" && "opacity-50"),
                         (taken || full) && "opacity-50",
                       )}
                     >

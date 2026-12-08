@@ -2,11 +2,11 @@ import type { PortCounts } from "@/lib/bandwidth/load";
 import type { PortState } from "@/lib/bandwidth/port-state";
 import { cn } from "@/lib/utils";
 
-/** สีช่อง port ตามสถานะ — ชุดเดียวกับช่อง core (ใช้งาน / กฟภ.ใช้เอง / จอง / ชำรุด / ว่าง) */
+/** สีช่อง port ตามสถานะ — ชุดเดียวกับช่อง core: น้ำเงินเข้ม = บริษัทใช้งาน (CUSTOMER/OTHER ป้ายเดียวกันจึงสีเดียวกัน), เขียวอมฟ้า = กฟภ., ม่วง = จอง เท่านั้น, แดง = ชำรุด, ขาว = ว่าง */
 export const PORT_CELL: Record<PortState, string> = {
   CUSTOMER: "border-primary bg-primary text-white",
   PEA: "border-svc-wl bg-svc-wl text-white",
-  OTHER: "border-brand-purple bg-brand-purple-tint text-primary",
+  OTHER: "border-primary bg-primary text-white",
   RESERVED: "border-brand-purple bg-brand-purple-tint text-primary",
   FAULTY: "border-danger bg-danger text-white",
   FREE: "border-input bg-surface text-ink",
@@ -15,7 +15,7 @@ export const PORT_CELL: Record<PortState, string> = {
 export const PORT_DOT: Record<PortState, string> = {
   CUSTOMER: "bg-primary",
   PEA: "bg-svc-wl",
-  OTHER: "bg-brand-purple",
+  OTHER: "bg-primary",
   RESERVED: "bg-brand-purple",
   FAULTY: "bg-danger",
   FREE: "border border-ink-subtle/50 bg-surface",

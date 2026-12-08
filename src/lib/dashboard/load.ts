@@ -470,6 +470,7 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
   // ───── KPI ─────
   const up = (n: number) => `${n >= 0 ? "+" : ""}${n}`;
   const kpis: DashboardView["kpis"] = [
+    { id: "ytd", label: `รายได้สะสมปี ${kYear}`, value: fmtShortTh(ytd), deltaTone: "none", note: `ม.ค. – ${MONTHS_TH[kMonth - 1]} ${kYear}`, icon: "bars", tone: "gold" },
     {
       id: "rev",
       label: `รายได้เดือน ${MONTHS_TH[kMonth - 1]} ${kYear}`,
@@ -480,7 +481,6 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
       icon: "coin",
       tone: "gold",
     },
-    { id: "ytd", label: `รายได้สะสมปี ${kYear}`, value: fmtShortTh(ytd), deltaTone: "none", note: `ม.ค. – ${MONTHS_TH[kMonth - 1]} ${kYear}`, icon: "bars", tone: "gold" },
     {
       id: "new",
       label: `สัญญาใหม่ปี ${kYear}`,

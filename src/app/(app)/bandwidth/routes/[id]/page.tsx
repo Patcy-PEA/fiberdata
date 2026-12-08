@@ -7,6 +7,7 @@ import { Suspense } from "react";
 import { deleteRoute } from "@/app/(app)/bandwidth/actions";
 import { DeviceFormButton } from "@/components/bandwidth/device-form";
 import { RouteFormButton } from "@/components/bandwidth/route-form";
+import { UnpairedPorts } from "@/components/bandwidth/route-pairs";
 import { RoutePorts } from "@/components/bandwidth/route-ports";
 import { ContractStatusBadge, RegionBadge } from "@/components/customers/badges";
 import { ConfirmDelete } from "@/components/customers/confirm-delete";
@@ -17,7 +18,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth";
 import { loadRouteHistory } from "@/lib/bandwidth/history";
 import { loadDeviceFormOptions, loadPortOptions } from "@/lib/bandwidth/load";
-import { pairPortText } from "@/lib/bandwidth/pairs";
+import { pairPortText, routePairs } from "@/lib/bandwidth/pairs";
 import { portState } from "@/lib/bandwidth/port-state";
 import { pickableDevices } from "@/lib/bandwidth/route-devices";
 import { getRoute, loadAssignDevices, loadRouteFormOptions, type RouteContract, type RouteDetail } from "@/lib/bandwidth/load-routes";
@@ -174,7 +175,9 @@ async function RouteContent({ params }: { params: PageProps<"/bandwidth/routes/[
     ...used.filter((u) => u.s === "CUSTOMER" || u.s === "OTHER").map((u) => ({ name: u.name, at: u.at, kind: "COMPANY" as const, contract: u.contract })),
     ...used.filter((u) => u.s === "PEA").map((u) => ({ name: u.name, at: u.at })),
   ];
-    // port คู่ของทุกเส้นทางบนอุปกรณ์ทั้งหมด (แผง port ของเส้นทางอื่นก็บอกว่าคู่กับ port ไหน)
+    // port ของเส้นทางสองปลายที่ยังไม่ครบคู่ (จุดเดียวใช้ port เดียว ไม่จับคู่)
+  const pairData = r.destination ? routePairs(r.ports, r.originSite?.id ?? null, r.destinationSite?.id ?? null) : null;
+  // port คู่ของทุกเส้นทางบนอุปกรณ์ทั้งหมด (แผง port ของเส้นทางอื่นก็บอกว่าคู่กับ port ไหน)
   const partners: Record<string, string> = {};
   const byKey = new Map<string, { id: string; text: string; no: number }[]>();
   for (const d of devices) for (const p of d.ports) if (p.pairKey) byKey.set(p.pairKey, [...(byKey.get(p.pairKey) ?? []), { id: d.id, no: p.portNo, text: pairPortText({ siteName: d.siteName, deviceName: d.name, portNo: p.portNo }) }]);
@@ -245,6 +248,18 @@ async function RouteContent({ params }: { params: PageProps<"/bandwidth/routes/[
         <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
           <div className="flex min-w-0 flex-col gap-5">
             <RoutePorts routeId={r.id} routeName={r.destination ? `${r.origin} → ${r.destination}` : r.origin} ends={r.ends} ports={r.ports} devices={devices} contracts={r.contracts} reserved={reserved} customers={portOptions?.customers ?? []} canEdit={canEdit} partners={partners} sites={routeOptions?.sites ?? []} />
+            {pairData && (
+              <UnpairedPorts
+                routeId={r.id}
+                data={pairData}
+                canEdit={canEdit}
+                devicesA={shown.filter((d) => d.siteId === r.originSite?.id)}
+                devicesZ={shown.filter((d) => d.siteId === r.destinationSite?.id)}
+                endA={{ name: r.origin, siteId: r.originSite?.id ?? null }}
+                endZ={{ name: r.destination ?? "", siteId: r.destinationSite?.id ?? null }}
+                sites={routeOptions?.sites ?? []}
+              />
+            )}
             <div className="flex flex-col gap-3 empty:hidden">
               <OpenReservationsSection
                 rows={reservations}

@@ -12,6 +12,7 @@ import { QuickSiteSheet } from "@/components/contracts/form/quick-site-sheet";
 import { ServiceSection } from "@/components/contracts/form/service-section";
 import { CancelButton } from "@/components/customers/cancel-button";
 import { Field, FormMessage, inputCls } from "@/components/customers/form-bits";
+import { NoteList } from "@/components/quotations/note-list";
 import { buttonVariants } from "@/components/ui/button";
 import { formatBaht } from "@/lib/billing";
 import { SERVICE_TYPES } from "@/lib/contracts/labels";
@@ -175,16 +176,13 @@ export function QuotationForm({
               <Field
                 id={`phases.${pi}.sectionNotes.${s.type}`}
                 label={`หมายเหตุใต้ตาราง ${si + 1}.`}
-                hint="ใส่ข้อความตั้งต้นให้แล้ว แก้ไข/ลบ/เพิ่มข้อได้ — พิมพ์ 1 บรรทัดต่อ 1 ข้อ (ข้อใช้ร่วมกับบริษัทอื่นระบบเติมให้เอง)"
+                hint="ใส่ข้อความตั้งต้นให้แล้ว แก้ไข ลบ เพิ่มข้อ หรือเลื่อนลำดับได้ (ข้อใช้ร่วมกับบริษัทอื่นระบบเติมให้เอง)"
                 error={errors[`phases.${pi}.sectionNotes`]}
               >
-                <textarea
+                <NoteList
                   id={`phases.${pi}.sectionNotes.${s.type}`}
                   value={p.sectionNotes?.[s.type] ?? VAT_NOTE}
-                  onChange={(e) => setPhase(pi, { ...p, sectionNotes: { ...p.sectionNotes, [s.type]: e.target.value } })}
-                  rows={2}
-                  maxLength={1000}
-                  className={cn(inputCls, "min-h-16 py-2.5")}
+                  onChange={(v) => setPhase(pi, { ...p, sectionNotes: { ...p.sectionNotes, [s.type]: v } })}
                 />
               </Field>
               </div>

@@ -166,9 +166,13 @@ async function RouteContent({ params }: { params: PageProps<"/bandwidth/routes/[
   // อุปกรณ์ที่แสดงในตาราง port (ปลายเส้นทาง) — ใบจอง/กฟภ. ใช้งาน ของ port เหล่านั้นแสดงในหัวข้อ "การจองและการใช้งาน" เหมือนหน้าอุปกรณ์
   const shown = r.sitesLinked ? pickableDevices({ ends: r.ends, routePortDeviceIds: r.ports.map((p) => p.deviceId), all: devices, hasContracts: r.contracts.length > 0, canEdit }) : [];
   const reservations = await reservationsOfRoute(r.id, shown.map((d) => d.id));
-  const peaUsers = shown.length
-    ? shown.flatMap((d) => d.ports.filter((p) => portState(p) === "PEA").map((p) => ({ name: p.owner, at: `${d.name} · port ${p.portNo}` })))
-    : r.ports.filter((p) => p.status === "IN_USE" && p.ownerType === "PEA").map((p) => ({ name: p.ownerName, at: `${p.deviceName} · port ${p.portNo}` }));
+  // ไม่ผูกสถานที่ (shown ว่าง) = เฉพาะ port ของเส้นทางนี้
+  const used = (shown.length ? shown.flatMap((d) => d.ports.map((p) => ({ p, at: `${d.name} · port ${p.portNo}` }))) : r.ports.map((p) => ({ p, at: `${p.deviceName} · port ${p.portNo}` }))).map(({ p, at }) => ({ s: portState(p), name: p.owner, at }));
+  // บริษัทใช้งานก่อน แล้วท้ายสุด กฟภ. ใช้งาน (ผู้ใช้สั่ง)
+  const peaUsers = [
+    ...used.filter((u) => u.s === "CUSTOMER" || u.s === "OTHER").map((u) => ({ name: u.name, at: u.at, kind: "COMPANY" as const })),
+    ...used.filter((u) => u.s === "PEA").map((u) => ({ name: u.name, at: u.at })),
+  ];
   const title = r.destination ? `${r.origin} → ${r.destination}` : `${r.origin} (จุดเดียว)`;
   const description = ["เส้นทาง Bandwidth", r.region ? `${r.region.code} ${r.region.office}` : null, r.province].filter(Boolean).join(" · ");
   const stats = [

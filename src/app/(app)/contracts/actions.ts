@@ -9,7 +9,7 @@ import { createContractTx, deleteRevisionTx, editRevisionTx, reviseContractTx, u
 import { cancelContractTx, reactivateContractTx } from "@/lib/contracts/cancel";
 import { deleteContractsTx } from "@/lib/contracts/delete";
 import { getStorage } from "@/lib/files/storage";
-import { parseDmyBE, parseHeader, parseRevision, type AttachmentDraft, type ContractHeaderDraft, type FieldErrors, type GuaranteeDraft, type RevisionDraft } from "@/lib/contracts/validate";
+import { parseDmyBE, parseGuaranteeRow, parseHeader, parseRevision, type AttachmentDraft, type ContractHeaderDraft, type FieldErrors, type GuaranteeDraft, type RevisionDraft } from "@/lib/contracts/validate";
 
 
 /** ผลของ action ที่ใช้กับ useActionState — ฟอร์มเก็บค่าใน state ของตัวเอง จึงไม่ต้องคืนค่าที่กรอก */
@@ -64,7 +64,12 @@ const MAX_ATTACHMENTS = 20;
 /** ไฟล์แนบหลายไฟล์ — error ราย path "attachments.i" (ฟอร์มแสดงที่ไฟล์นั้น) */
 /** ไฟล์ของหลักประกันทุกแถว → ไฟล์แนบของฉบับ (guaranteeIndex = ลำดับแถว) */
 function guaranteeFiles(list: GuaranteeDraft[] | undefined): AttachmentDraft[] {
-  return (list ?? []).flatMap((g, i) => (g.files ?? []).map((f) => ({ ...f, kind: "GUARANTEE" as const, annexNo: "", title: "", guaranteeIndex: i }) as AttachmentDraft));
+  // ลำดับนับเฉพาะแถวที่บันทึกจริง (แถวกรอกไม่ครบถูกข้าม) — ไฟล์ของแถวที่ถูกข้ามยังแนบกับฉบับ แต่ไม่ผูกกับหลักประกันใด
+  let kept = 0;
+  return (list ?? []).flatMap((g) => {
+    const index = parseGuaranteeRow(g) ? kept++ : null;
+    return (g.files ?? []).map((f) => ({ ...f, kind: "GUARANTEE" as const, annexNo: "", title: "", guaranteeIndex: index }) as AttachmentDraft);
+  });
 }
 
 function parseAttachments(list: unknown): { data: RevisionAttachment[]; errors: FieldErrors } {

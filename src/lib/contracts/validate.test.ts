@@ -254,11 +254,13 @@ describe("หลักประกันหลายรายการ", () => {
     expect(r.ok && [r.data.guaranteeAmount, r.data.guarantees.length]).toEqual(["1000.00", 0]);
   });
 
-  it("ไม่เลือกประเภท / ยอดว่าง / วันสิ้นสุดก่อนวันเริ่ม → error ราย path", () => {
+  it("หลักประกันไม่บังคับ: แถวไม่ครบ (ไม่เลือกประเภท / ยอดว่าง / ไม่มีวันเริ่ม) ข้ามไป · วันสิ้นสุดก่อนวันเริ่มยังเป็น error", () => {
     const r = parseRevision(draft({ guarantees: [g({ type: "", amount: "" }), g({ validFrom: "01/10/2569", validTo: "01/10/2568" }), g({ validFrom: "" })] }));
     expect(r.ok).toBe(false);
     if (r.ok) return;
-    expect(Object.keys(r.errors).filter((k) => k.startsWith("guarantees."))).toEqual(["guarantees.0.type", "guarantees.0.amount", "guarantees.1.validTo", "guarantees.2.validFrom"]);
+    expect(Object.keys(r.errors).filter((k) => k.startsWith("guarantees."))).toEqual(["guarantees.1.validTo"]);
+    const ok = parseRevision(draft({ guarantees: [g({ type: "", amount: "" }), g({ validFrom: "" })] }));
+    expect(ok.ok && ok.data.guarantees).toEqual([]);
   });
 });
 
@@ -315,8 +317,8 @@ describe("หลักประกันไม่มีวันหมดอา�
     expect(r.data.guarantees).toEqual([{ id: null, type: "CASH", amount: "50000.00", validFrom: "2025-10-01", validTo: null, note: null }]);
   });
 
-  it("ไม่เลือกไม่มีวันหมดอายุ และไม่กรอกวันถึง → error", () => {
+  it("ไม่เลือกไม่มีวันหมดอายุ และไม่กรอกวันถึง → ข้ามแถวนั้น", () => {
     const r = parseRevision(draft({ guarantees: [{ type: "CASH", amount: "50000", validFrom: "01/10/2568", validTo: "", noExpiry: false, note: "" }] }));
-    expect(!r.ok && Object.keys(r.errors)).toEqual(["guarantees.0.validTo"]);
+    expect(r.ok && r.data.guarantees).toEqual([]);
   });
 });

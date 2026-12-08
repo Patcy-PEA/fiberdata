@@ -20,7 +20,7 @@ import { formatDateTimeBE } from "@/lib/format";
 import type { ReservedPort } from "@/lib/reservations/load";
 import { cn } from "@/lib/utils";
 import { PickPortSheet } from "./pick-port-sheet";
-import { PORT_CELL, PORT_DOT } from "./port-tone";
+import { PORT_CELL, PORT_DOT, ROUTE_FRAME } from "./port-tone";
 
 const card = "rounded-card border border-border bg-card shadow-card";
 const choice =
@@ -40,7 +40,7 @@ function StatusBadge({ state, className }: { state: PortState; className?: strin
 
 /**
  * ตาราง port ของอุปกรณ์ (แบบเดียวกับตาราง core ของ Fiber) ในหน้าเส้นทาง:
- * ช่องน้ำเงินเข้ม = เส้นทางนี้ใช้, น้ำเงินจาง = บริษัทใช้งานเส้นทางอื่น, เขียวอมฟ้า = กฟภ. ใช้งาน, ม่วง = จอง, แดง = ชำรุด, ขาว = ว่าง — กดช่องเพื่อดูรายละเอียด/กำหนดสถานะ
+ * สีพื้นตามสถานะมาตรฐาน (น้ำเงินเข้ม = บริษัทใช้งาน, เขียวอมฟ้า = กฟภ. ใช้งาน, ม่วง = จอง, แดง = ชำรุด, ขาว = ว่าง) และ port ของเส้นทางนี้มีกรอบเหลืองรอบช่อง — กดช่องเพื่อดูรายละเอียด/กำหนดสถานะ
  * อุปกรณ์ที่เลือกได้ = อุปกรณ์ที่ปลายเส้นทางที่ผูกสถานที่แล้ว; ถ้าไม่มีปลายผูกเลยแสดงอุปกรณ์ทั้งหมด (ไม่ให้ตัน)
  */
 export function RoutePorts({
@@ -79,21 +79,18 @@ export function RoutePorts({
   const isNewDevice = !!device?.id.startsWith(NEW_DEVICE_PREFIX);
   const byNo = new Map((device?.ports ?? []).map((p) => [p.portNo, p]));
   const cells = device ? Array.from({ length: device.portCount }, (_, i) => i + 1) : [];
-  /** สถานะที่แสดงในตาราง: port ในใช้งานของเส้นทางนี้ = เข้ม, ของคนอื่น = ม่วงอ่อน, ชำรุด/จอง ตามสถานะ */
+  /** สีพื้น = สถานะตามมาตรฐาน (บริษัทใช้งานทุกเส้นทาง = น้ำเงินเข้ม); port ของเส้นทางนี้แยกด้วยกรอบ (mine) ไม่ใช่สี */
   const stateOf = (n: number): PortState => {
-    const p = byNo.get(n);
-    if (!p) return "FREE";
-    const s = portState(p); // ชำรุด / จอง (ตั้งจากแผง หรือการจอง reservationId ถือไว้ที่ยังไม่ผูกสัญญา)
-    if (s === "FAULTY" || s === "RESERVED" || s === "PEA") return s;
-    return p.routeId === routeId ? "CUSTOMER" : "OTHER";
+    const s = portState(byNo.get(n)); // ชำรุด / จอง (ตั้งจากแผง หรือการจอง reservationId ถือไว้ที่ยังไม่ผูกสัญญา)
+    return s === "OTHER" ? "CUSTOMER" : s;
   };
+  const mine = (n: number) => byNo.get(n)?.routeId === routeId;
   // port ที่การจองถือไว้ของอุปกรณ์ที่เลือก (ชื่อหน่วยงานที่จอง) + ที่ผูกได้ = อุปกรณ์ที่ปลายเส้นทาง (server ตรวจซ้ำ)
   const held = new Map(reserved.filter((r) => r.deviceId === device?.id).map((r) => [r.portNo, r]));
   const bindable = reserved.filter((r) => devices.some((d) => d.id === r.deviceId));
   const count = (s: PortState) => cells.filter((n) => stateOf(n) === s).length;
   const legend = [
-    ["CUSTOMER", "เส้นทางนี้"],
-    ["OTHER", "บริษัทใช้งาน (เส้นทางอื่น)"],
+    ["CUSTOMER", "บริษัทใช้งาน"],
     ["RESERVED", "จอง"],
     ["PEA", "กฟภ. ใช้งาน"],
     ["FAULTY", "ชำรุด"],
@@ -143,11 +140,15 @@ export function RoutePorts({
               </Link>
             )}
             <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-muted">
+              <li className="flex items-center gap-1.5">
+                <span aria-hidden="true" className="size-3 rounded-[4px] bg-surface ring-2 ring-button-gold ring-offset-1 ring-offset-card" />
+                เส้นทางนี้ (กรอบ) <span className="font-semibold text-ink tabular-nums">{cells.filter(mine).length}</span>
+              </li>
               {legend
                 .filter(([k]) => count(k) > 0 || k === "CUSTOMER" || k === "FREE")
                 .map(([k, label]) => (
                   <li key={k} className="flex items-center gap-1.5">
-                    <span aria-hidden="true" className={cn("size-3 rounded-[4px]", PORT_DOT[k], k === "OTHER" && "opacity-50")} />
+                    <span aria-hidden="true" className={cn("size-3 rounded-[4px]", PORT_DOT[k])} />
                     {label} <span className="font-semibold text-ink tabular-nums">{count(k)}</span>
                   </li>
                 ))}
@@ -156,7 +157,7 @@ export function RoutePorts({
           <ul className="grid grid-cols-[repeat(auto-fill,minmax(56px,1fr))] gap-2" aria-label={`port ทั้ง ${device.portCount} port`}>
             {cells.map((n) => {
               const p = byNo.get(n);
-              const label = held.has(n) ? `port ${n} — จอง: ${held.get(n)!.orgName}` : p ? `port ${n} — ${ownerLabel(p)}${p.contractNo ? ` (${p.contractNo})` : ""}` : `port ${n} — ว่าง`;
+              const label = held.has(n) ? `port ${n} — จอง: ${held.get(n)!.orgName}` : p ? `port ${n} — ${ownerLabel(p)}${p.contractNo ? ` (${p.contractNo})` : ""}${mine(n) ? " · เส้นทางนี้" : ""}` : `port ${n} — ว่าง`;
               return (
                 <li key={n}>
                   <button
@@ -165,7 +166,7 @@ export function RoutePorts({
                     aria-label={label}
                     title={label}
                     disabled={!canEdit && !p}
-                    className={cn("flex h-14 w-full items-center justify-center rounded-control border text-base font-semibold tabular-nums outline-none transition-shadow hover:shadow-card-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2", PORT_CELL[stateOf(n)], stateOf(n) === "OTHER" && "opacity-50")}
+                    className={cn("flex h-14 w-full items-center justify-center rounded-control border text-base font-semibold tabular-nums outline-none transition-shadow hover:shadow-card-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2", PORT_CELL[stateOf(n)], mine(n) && ROUTE_FRAME)}
                   >
                     {n}
                   </button>

@@ -6,7 +6,7 @@ export type PickDevice = AssignDevice & { role: string };
 
 /**
  * อุปกรณ์ของเส้นทาง: ปลายที่ผูกสถานที่แล้ว (+ อุปกรณ์ที่มี port ของเส้นทางนี้อยู่); ไม่มีปลายผูกเลย = อุปกรณ์ทั้งหมด (ไม่ให้ตัน)
- * ยังไม่มีอุปกรณ์แต่มีสัญญาใช้ (ลูกค้าต่อที่ OT Switch) → Access Switch เริ่มต้น ระบบสร้างอุปกรณ์จริงตอนบันทึก port แรก
+ * วงจรมี port ทั้งสองปลาย: ปลายที่ผูกสถานที่แต่ยังไม่มีอุปกรณ์ (และมีสัญญาใช้) → Access Switch เริ่มต้นของปลายนั้น ระบบสร้างอุปกรณ์จริงตอนบันทึก port แรก (ensureRouteDeviceTx)
  */
 export function pickableDevices({ ends, routePortDeviceIds, all, hasContracts, canEdit }: { ends: RouteEnd[]; routePortDeviceIds: string[]; all: AssignDevice[]; hasContracts: boolean; canEdit: boolean }): PickDevice[] {
   const linked = ends.some((e) => e.siteId);
@@ -19,7 +19,10 @@ export function pickableDevices({ ends, routePortDeviceIds, all, hasContracts, c
         ]
       : all.map((d) => ({ ...d, role: "" }))
   ).filter((d, i, a) => a.findIndex((x) => x.id === d.id) === i);
-  const defaultEnd = canEdit && hasContracts && real.length === 0 ? ends.find((e) => e.siteId) : undefined;
-  if (!defaultEnd) return real;
-  return [{ id: `${NEW_DEVICE_PREFIX}${defaultEnd.siteId}`, name: "OT Switch", kind: "ACCESS_SWITCH" as const, siteId: defaultEnd.siteId!, siteName: defaultEnd.name, portCount: DEFAULT_PORTS.ACCESS_SWITCH, ports: [] as AssignDevice["ports"], role: defaultEnd.role as string }];
+  if (!linked || !canEdit || !hasContracts) return real;
+  const bare = ends.filter((e, i) => e.siteId && ends.findIndex((x) => x.siteId === e.siteId) === i && !all.some((d) => d.siteId === e.siteId));
+  const virtual = bare.map((e) => ({ id: `${NEW_DEVICE_PREFIX}${e.siteId}`, name: "OT Switch", kind: "ACCESS_SWITCH" as const, siteId: e.siteId!, siteName: e.name, portCount: DEFAULT_PORTS.ACCESS_SWITCH, ports: [] as AssignDevice["ports"], role: e.role as string }));
+  // เรียงตามปลาย (ต้นทาง → ปลายทาง) แล้วต่อด้วยอุปกรณ์ที่ไม่ได้อยู่ปลาย
+  const rank = (d: PickDevice) => (d.role ? ends.findIndex((e) => e.role === d.role) : ends.length);
+  return [...real, ...virtual].sort((a, b) => rank(a) - rank(b));
 }

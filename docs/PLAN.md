@@ -285,6 +285,16 @@ branch `feat/reservations` (worktree `D:\Fiberdata-reservations`) — **ยั�
 | หน้าสถานที่ | done | สถานที่ทั้งหมด / เขตที่สถานที่เยอะที่สุด / ทรัพย์สินบริษัท / ทรัพย์สิน กฟภ. — `SiteListItem.peaAssets`; "บริษัท" = ที่ไม่ใช่ กฟภ. (CUSTOMER+OTHER); ยังไม่ได้ทดสอบกับข้อมูลทรัพย์สินจริง (ตอนนี้เป็น 0 ทั้งหมด) |
 | ยังไม่ทำ | todo | หน้าท่อร้อยสาย (`ducts/route-list.tsx`) ยังเป็นการ์ดแบบเดิม |
 
+## L10. หลายเขต/หลายจังหวัด: สัญญา → regions, บริษัท → regions/provinces (many-to-many) — branch `feat/schema-multi-region-province`
+
+| ขั้น | สถานะ | หมายเหตุ |
+|---|---|---|
+| schema + migration `20261209110000` | done | `Contract.regions`, `Customer.regions`, `Customer.provinces` แทนคอลัมน์เดี่ยว; migration คัดลอกค่าเดิมเข้าตารางเชื่อมก่อนลบคอลัมน์ (ตรวจแล้ว 8/4/4 แถวตรงของเดิม) |
+| ฟอร์มบริษัท / แก้หัวสัญญา / เพิ่มบริษัทด่วนในฟอร์มสัญญา | done | คอมโพเนนต์ `customers/multi-pick.tsx` (ชิป + ช่องเพิ่ม, ส่งเป็น hidden input ซ้ำ → `FormData.getAll`) |
+| รายการ/รายละเอียดสัญญา-บริษัท, Dashboard | done | อ่านเขตจากรายการหลายค่า (รวมกับเขตจากช่วงสายเหมือนเดิม) |
+| เขตตั้งต้นของช่วงสาย/เส้นทาง/สถานที่ที่สร้างใหม่ตอนบันทึกสัญญา | done | ใช้เมื่อสัญญามีเขตเดียวเท่านั้น; หลายเขต = ไม่ใส่ (ไม่เดา) |
+| นำเข้า Excel `ข้อมูลสัญญา กบท.xlsx` | todo | ขั้นถัดไป: สคริปต์ dry-run ก่อน แล้วค่อยเขียนลงฐานข้อมูล |
+
 ## ข้อควรรู้
 - ฟอร์มแผงข้าง (`panelBody` ใน `components/fiber/side-panel.tsx`) ใช้ `*:shrink-0` — ช่องข้างในห้ามหดในกล่องเลื่อน ไม่งั้นข้อความยาวล้นทับช่องถัดไป (แก้ 2026-11-23, branch `fix/form-panel-shrink`)
 - dev server :3000 ต้อง restart หลัง migrate/generate; ตรวจในเบราว์เซอร์ด้วย prod build `fiberdata-prod` (:3005)

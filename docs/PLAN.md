@@ -317,6 +317,7 @@ branch `feat/reservations` (worktree `D:\Fiberdata-reservations`) — **ยั�
 | ขั้น | สถานะ | หมายเหตุ |
 |---|---|---|
 | กล่อง "สัญญาในเขต (N)" ใน `dashboard/region-card.tsx` → "สัญญาทุกเขต (N)" / "สัญญาเขต กฟฉ.3 (N)" ตามตัวกรองเขต | done | ตรวจในเบราว์เซอร์ทั้งสองกรณีแล้ว |
+| พื้นหลัง/กรอบการ์ดตามสีเขตที่เลือก (`regionTint` ใน `dashboard/tone.ts`; ทุกเขต = ม่วงเดิม) | done | ตรวจ กฟฉ.3 แล้ว |
 
 ## ข้อควรรู้
 - ฟอร์มแผงข้าง (`panelBody` ใน `components/fiber/side-panel.tsx`) ใช้ `*:shrink-0` — ช่องข้างในห้ามหดในกล่องเลื่อน ไม่งั้นข้อความยาวล้นทับช่องถัดไป (แก้ 2026-11-23, branch `fix/form-panel-shrink`)

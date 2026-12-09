@@ -1,10 +1,14 @@
 /**
  * บันทึกใบเสนอ — เรียกภายใน auditedTransaction (audit log ทุกแถว)
- * ใบเสนอไม่ใช่สัญญา: แก้ทับได้ (ลบระยะ/รายการเดิมทีละแถวให้ audit เห็น แล้วเขียนใหม่) ไม่จอง core/ท่อ/port และไม่สร้างเส้นทาง
+ * ใบเสนอไม่ใช่สัญญา: แก้ทับได้ (ลบระยะ/รายการเดิมทีละแถวให้ audit เห็น แล้วเขียนใหม่) ไม่จอง core/ท่อ/port; ต้นทาง/ปลายทางที่ยังไม่มีในทะเบียนสร้างเป็นเส้นทาง/จุดใหม่ให้ (เหมือนตอนบันทึกสัญญา — core ว่างหมด ไม่ถูกจอง)
  */
 import type { TX } from "@/lib/db";
 import type { FieldErrors } from "@/lib/contracts/validate";
 import type { ParsedQuotation } from "./validate";
+import type { ParsedRevision } from "@/lib/contracts/validate";
+import { resolveSegmentsTx } from "@/lib/contracts/save";
+import { bandwidthRouteErrors, resolveBandwidthRoutesTx } from "@/lib/bandwidth/contract";
+import { ductRouteErrors, resolveDuctRoutesTx } from "@/lib/ducts/contract";
 
 const asDate = (iso: string | null) => (iso ? new Date(`${iso}T00:00:00Z`) : null);
 
@@ -61,6 +65,25 @@ async function writePhases(tx: TX, quotationId: string, q: ParsedQuotation) {
   }
 }
 
+/**
+ * รายการที่ยังไม่ผูกเส้นทาง → จับคู่ของเดิมหรือสร้างใหม่ในทะเบียน Fiber/Bandwidth/ท่อ (ตัวเดียวกับตอนบันทึกสัญญา)
+ * ใบเสนอไม่มีเขตของตัวเอง → เขตว่างไว้ให้ฝ่ายเทคนิคกำหนด; เรียกหลังตรวจผ่านแล้วเท่านั้น
+ * ParsedQuotation มีรูปร่างเดียวกับ ParsedRevision ในส่วนที่ resolver ใช้ (phases[].lines) และ spread คืนฟิลด์อื่นครบ
+ */
+async function resolveRoutesTx(tx: TX, q: ParsedQuotation): Promise<ParsedQuotation> {
+  const ctx = { regionId: null, contractNo: `ใบเสนอเลขที่ ${q.letterNo ?? "-"}`.trim(), source: "" };
+  let rev = q as unknown as ParsedRevision;
+  rev = await resolveSegmentsTx(tx, rev, ctx);
+  rev = await resolveDuctRoutesTx(tx, rev, ctx);
+  rev = await resolveBandwidthRoutesTx(tx, rev, ctx);
+  return rev as unknown as ParsedQuotation;
+}
+
+const routeErrors = async (tx: TX, q: ParsedQuotation): Promise<FieldErrors> => ({
+  ...(await ductRouteErrors(tx, q as unknown as ParsedRevision)),
+  ...(await bandwidthRouteErrors(tx, q as unknown as ParsedRevision)),
+});
+
 type Out = { id: string } | { errors: FieldErrors };
 
 const header = (q: ParsedQuotation) => ({
@@ -72,8 +95,9 @@ const header = (q: ParsedQuotation) => ({
 });
 
 export async function createQuotationTx(tx: TX, q: ParsedQuotation): Promise<Out> {
-  const errors = await partnerErrors(tx, q);
+  const errors = { ...(await partnerErrors(tx, q)), ...(await routeErrors(tx, q)) };
   if (Object.keys(errors).length) return { errors };
+  q = await resolveRoutesTx(tx, q);
   const { id } = await tx.quotation.create({ data: header(q), select: { id: true } });
   await writePhases(tx, id, q);
   return { id };
@@ -81,8 +105,9 @@ export async function createQuotationTx(tx: TX, q: ParsedQuotation): Promise<Out
 
 export async function updateQuotationTx(tx: TX, id: string, q: ParsedQuotation): Promise<Out> {
   if (!(await tx.quotation.findUnique({ where: { id }, select: { id: true } }))) return { errors: { form: "ไม่พบใบเสนอ" } };
-  const errors = await partnerErrors(tx, q);
+  const errors = { ...(await partnerErrors(tx, q)), ...(await routeErrors(tx, q)) };
   if (Object.keys(errors).length) return { errors };
+  q = await resolveRoutesTx(tx, q);
   await tx.quotation.update({ where: { id }, data: header(q) });
   await deletePhasesTx(tx, id);
   await writePhases(tx, id, q);

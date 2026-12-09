@@ -319,6 +319,13 @@ branch `feat/reservations` (worktree `D:\Fiberdata-reservations`) — **ยั�
 | กล่อง "สัญญาในเขต (N)" ใน `dashboard/region-card.tsx` → "สัญญาทุกเขต (N)" / "สัญญาเขต กฟฉ.3 (N)" ตามตัวกรองเขต | done | ตรวจในเบราว์เซอร์ทั้งสองกรณีแล้ว |
 | พื้นหลัง/กรอบการ์ดตามสีเขตที่เลือก (`regionTint` ใน `dashboard/tone.ts`; ทุกเขต = ม่วงเดิม) | done | ตรวจ กฟฉ.3 แล้ว |
 
+## L12. ใบเสนอ: สร้างเส้นทางใหม่ตอนบันทึก — branch `feat/quotation-create-routes`
+
+| ขั้น | สถานะ | หมายเหตุ |
+|---|---|---|
+| `quotations/save.ts` เรียก resolver เดียวกับสัญญา (Fiber/Bandwidth/ท่อ): ต้นทาง/ปลายทางที่ไม่มีในทะเบียน → สร้างใหม่ (เขตว่าง, note "สร้างจาก ใบเสนอเลขที่ …") แล้วผูก id ลงรายการ | done | `save.int.test.ts` (rollback) ผ่าน |
+| ข้อความกล่อง "เส้นทางใหม่" ในฟอร์มเปลี่ยนเป็น "เมื่อบันทึก" (ใช้ร่วมกับฟอร์มสัญญา) | done | |
+
 ## ข้อควรรู้
 - ฟอร์มแผงข้าง (`panelBody` ใน `components/fiber/side-panel.tsx`) ใช้ `*:shrink-0` — ช่องข้างในห้ามหดในกล่องเลื่อน ไม่งั้นข้อความยาวล้นทับช่องถัดไป (แก้ 2026-11-23, branch `fix/form-panel-shrink`)
 - dev server :3000 ต้อง restart หลัง migrate/generate; ตรวจในเบราว์เซอร์ด้วย prod build `fiberdata-prod` (:3005)

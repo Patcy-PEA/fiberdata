@@ -1,0 +1,68 @@
+/**
+ * Integration test กับฐานข้อมูลจริง — rollback ทุกครั้ง ไม่ทิ้งข้อมูลไว้
+ * ใบเสนอที่พิมพ์ต้นทาง/ปลายทางใหม่ ต้องสร้างเส้นทางในทะเบียน Fiber/Bandwidth/ท่อ และผูกกลับรายการ
+ */
+import "dotenv/config";
+import { afterAll, describe, expect, it } from "vitest";
+import { auditedTransaction } from "@/lib/audit";
+import { db } from "@/lib/db";
+import { emptyLine, type LineDraft } from "@/lib/contracts/validate";
+import { createQuotationTx } from "./save";
+import { emptyQuotation, parseQuotation } from "./validate";
+
+class Rollback extends Error {}
+const kbt = { actor: "test-kbt", role: "KBT" as const, reason: "integration test" };
+const reachable = await db.$queryRaw`SELECT 1`.then(() => true).catch(() => false);
+const line = (o: Partial<LineDraft> & Pick<LineDraft, "serviceType">): LineDraft => ({ ...emptyLine(o.serviceType), ...o });
+
+describe.skipIf(!reachable)("ใบเสนอสร้างเส้นทางใหม่ (DB)", () => {
+  afterAll(() => db.$disconnect());
+
+  it("พิมพ์เส้นทางใหม่ → สร้าง Fiber/Bandwidth/ท่อ และผูก id; พิมพ์ซ้ำใช้เส้นเดียว; rollback", async () => {
+    const customer = await db.customer.findFirstOrThrow({ select: { id: true } });
+    const before = { seg: await db.fiberSegment.count(), bw: await db.bandwidthRoute.count(), duct: await db.conduitRoute.count() };
+    const draft = {
+      ...emptyQuotation(customer.id),
+      phases: [
+        {
+          effectiveStart: "",
+          effectiveEnd: "",
+          sectionNotes: {},
+          lines: [
+            line({ serviceType: "DARK_FIBER", cableType: "ADSS", origin: "สฟฟ.ทดสอบ-ก", destination: "สฟฟ.ทดสอบ-ข", quantity: "2", distanceKm: "10" }),
+            line({ serviceType: "DARK_FIBER", cableType: "ADSS", origin: "สฟฟ.ทดสอบ-ข", destination: "สฟฟ.ทดสอบ-ก", quantity: "2", distanceKm: "10" }),
+            line({ serviceType: "BANDWIDTH", origin: "สฟฟ.ทดสอบ-ค", destination: "สฟฟ.ทดสอบ-ง", quantity: "100", circuitCount: "1" }),
+            line({ serviceType: "CONDUIT", origin: "จุดทดสอบ-จ", destination: "จุดทดสอบ-ฉ", quantity: "1", distanceKm: "3" }),
+          ],
+        },
+      ],
+    };
+    const r = parseQuotation(draft);
+    if (!r.ok) throw new Error(JSON.stringify(r.errors));
+
+    let seen: Record<string, unknown> = {};
+    await expect(
+      auditedTransaction(kbt, async (tx) => {
+        const out = await createQuotationTx(tx, r.data);
+        if (!("id" in out)) throw new Error(JSON.stringify(out));
+        const lines = await tx.quotationLine.findMany({ where: { phase: { quotationId: out.id } }, orderBy: { lineNo: "asc" } });
+        seen = {
+          lines,
+          seg: (await tx.fiberSegment.count()) - before.seg,
+          bw: (await tx.bandwidthRoute.count()) - before.bw,
+          duct: (await tx.conduitRoute.count()) - before.duct,
+        };
+        throw new Rollback();
+      }),
+    ).rejects.toBeInstanceOf(Rollback);
+
+    const lines = seen.lines as { fiberSegmentId: string | null; bandwidthRouteId: string | null; conduitRouteId: string | null }[];
+    expect(lines[0].fiberSegmentId).toBeTruthy();
+    expect(lines[1].fiberSegmentId).toBe(lines[0].fiberSegmentId); // ทิศกลับกัน = เส้นเดียวกัน
+    expect(lines[2].bandwidthRouteId).toBeTruthy();
+    expect(lines[3].conduitRouteId).toBeTruthy();
+    expect(seen).toMatchObject({ seg: 1, bw: 1, duct: 1 });
+    // rollback แล้วไม่เหลืออะไร
+    expect({ seg: await db.fiberSegment.count(), bw: await db.bandwidthRoute.count(), duct: await db.conduitRoute.count() }).toEqual(before);
+  });
+});

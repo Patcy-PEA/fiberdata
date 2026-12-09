@@ -27,7 +27,7 @@ export async function bandwidthRouteErrors(tx: TX, rev: ParsedRevision): Promise
  * รายการ BANDWIDTH ที่ยังไม่ผูกเส้นทาง → จับคู่เส้นเดิม (ไม่สนทิศทาง/ช่องว่าง/ตัวพิมพ์; เส้นที่ซ่อนถูกนำกลับมาใช้); ไม่พบ → สร้างเส้นใหม่
  * ต้องเรียกหลังตรวจข้อมูลผ่านแล้วเท่านั้น (ไม่สร้างเส้นถ้าจะ return error)
  */
-export async function resolveBandwidthRoutesTx(tx: TX, rev: ParsedRevision, ctx: { regionId: string | null; contractNo: string }): Promise<ParsedRevision> {
+export async function resolveBandwidthRoutesTx(tx: TX, rev: ParsedRevision, ctx: { regionId: string | null; contractNo: string; source?: string }): Promise<ParsedRevision> {
   const todo = rev.phases.flatMap((p) => p.lines).filter((l) => l.serviceType === "BANDWIDTH" && !l.bandwidthRouteId);
   if (!todo.length) return rev;
   const routes = await tx.bandwidthRoute.findMany({ select: { id: true, origin: true, destination: true, deletedAt: true } });
@@ -48,7 +48,7 @@ export async function resolveBandwidthRoutesTx(tx: TX, rev: ParsedRevision, ctx:
           originSiteId: sites.get(siteKey(l.origin)) ?? null,
           destinationSiteId: l.destination ? (sites.get(siteKey(l.destination)) ?? null) : null,
           regionId: ctx.regionId,
-          note: `สร้างจากสัญญา ${ctx.contractNo}`,
+          note: `สร้างจาก${ctx.source ?? "สัญญา"} ${ctx.contractNo}`,
         },
         select: { id: true },
       });

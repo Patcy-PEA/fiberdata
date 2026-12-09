@@ -8,11 +8,10 @@ import type { QuotationListItem } from "@/lib/quotations/load";
 
 const COLS = "lg:grid lg:grid-cols-[minmax(0,1fr)_135px_95px_130px_110px_190px_16px] lg:items-center lg:gap-3";
 
-/** ป้ายสถานะรูปแบบเดียวกับป้ายสถานะสัญญา/บริษัท (h-6, text-xs, จุดสี) */
-function StatusPill({ chip, dot, label }: { chip: string; dot: string; label: string }) {
+/** ป้ายสถานะรูปแบบเดียวกับป้ายสถานะสัญญา/บริษัท (h-6, text-xs) */
+function StatusPill({ chip, label }: { chip: string; label: string }) {
   return (
-    <span className={cn("inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium whitespace-nowrap", chip)}>
-      <span aria-hidden="true" className={cn("size-1.5 rounded-full", dot)} />
+    <span className={cn("inline-flex h-6 shrink-0 items-center rounded-full px-2.5 text-xs font-medium whitespace-nowrap", chip)}>
       {label}
     </span>
   );
@@ -59,9 +58,9 @@ export function QuotationList({ items, empty = "ยังไม่มีใบ�
               </div>
               <div className="lg:text-center">
                 {q.contractNo ? (
-                  <StatusPill chip="bg-success/10 text-success" dot="bg-success" label="ทำสัญญาแล้ว" />
+                  <StatusPill chip="bg-success/10 text-success" label="ทำสัญญาแล้ว" />
                 ) : (
-                  <StatusPill chip="bg-brand-gold/15 text-ink" dot="bg-brand-gold" label="รอทำสัญญา" />
+                  <StatusPill chip="bg-brand-gold/15 text-ink" label="รอทำสัญญา" />
                 )}
               </div>
               <div className="min-w-0 text-sm">

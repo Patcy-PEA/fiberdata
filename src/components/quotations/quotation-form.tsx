@@ -318,7 +318,7 @@ export function QuotationForm({
         <div className="flex flex-wrap justify-end gap-2">
           <CancelButton href={cancelHref} isDirty={() => JSON.stringify(q) !== initialJson.current} />
           <button type="submit" disabled={pending} className={buttonVariants({ size: "lg" })}>
-            {pending ? "กำลังบันทึก…" : "บันทึกใบเสนอ"}
+            {pending ? "กำลังบันทึก…" : "บันทึก"}
           </button>
         </div>
       </div>

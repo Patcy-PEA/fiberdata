@@ -20,7 +20,7 @@ async function NewQuotation({ searchParams }: PageProps<"/quotations/new">) {
   const [options, sp] = await Promise.all([loadContractFormOptions(), searchParams]);
   // เปิดจากหน้าบริษัท (?customer=) → เลือกบริษัทไว้ให้
   const customerId = options.customers.find((c) => c.id === one(sp.customer))?.id ?? "";
-  return <QuotationForm options={options} initial={emptyQuotation(customerId)} action={saveQuotation.bind(null, null)} cancelHref="/quotations" />;
+  return <QuotationForm options={options} initial={emptyQuotation(customerId)} action={saveQuotation.bind(null, null)} cancelHref="/quotations" attachFiles />;
 }
 
 export default function NewQuotationPage(props: PageProps<"/quotations/new">) {

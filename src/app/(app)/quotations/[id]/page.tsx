@@ -5,15 +5,17 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { ConfirmDelete } from "@/components/customers/confirm-delete";
+import { SegmentFiles } from "@/components/fiber/segment-files";
 import { DocPreview } from "@/components/quotations/doc-preview";
 import { PageHeader } from "@/components/shell/page-header";
 import { buttonVariants } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth";
 import { formatBaht } from "@/lib/billing";
 import { formatDmyBE } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import { buildQuotationDoc } from "@/lib/quotations/document";
 import { loadQuotation } from "@/lib/quotations/load";
-import { deleteQuotation } from "../actions";
+import { attachQuotationFiles, deleteQuotation, deleteQuotationFile, updateQuotationFile } from "../actions";
 
 export const metadata: Metadata = { title: "ใบเสนอค่าบริการ · Fiber Data" };
 
@@ -67,7 +69,7 @@ async function Detail({ params }: PageProps<"/quotations/[id]">) {
                   <Trash2 aria-hidden="true" /> ลบ
                 </>
               }
-              triggerClassName={buttonVariants({ variant: "outline", size: "lg" })}
+              triggerClassName={cn(buttonVariants({ variant: "outline", size: "lg" }), "border-danger/40 bg-danger/5 text-danger hover:bg-danger/10 hover:text-danger")}
             />
           </div>
         )}
@@ -78,6 +80,16 @@ async function Detail({ params }: PageProps<"/quotations/[id]">) {
         </p>
       )}
       <DocPreview doc={doc} />
+      <div className="mt-6">
+        <SegmentFiles
+          route={q.companyName}
+          files={q.files}
+          canEdit={kbt}
+          multiple
+          subject="ใบเสนอ"
+          actions={{ attach: attachQuotationFiles.bind(null, q.id), update: updateQuotationFile.bind(null, q.id), remove: deleteQuotationFile.bind(null, q.id) }}
+        />
+      </div>
     </>
   );
 }

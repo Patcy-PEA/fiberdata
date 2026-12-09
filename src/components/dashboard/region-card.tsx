@@ -142,7 +142,7 @@ export function RegionCard({
         {/* สัญญาในเขต (3 รายการแรก) — กล่องแยก, "ดูทั้งหมด" มุมขวาล่าง */}
         <div className={subBox}>
           <h3 className="mb-1 text-base font-semibold">
-            สัญญาในเขต ({r.contractCount})
+            {r.code ? `สัญญาเขต ${r.code}` : "สัญญาทุกเขต"} ({r.contractCount})
           </h3>
           <p className="mb-1 text-sm text-ink-muted">
             3 อันดับแรกตามค่าบริการต่อเดือน

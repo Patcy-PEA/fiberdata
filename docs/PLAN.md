@@ -312,6 +312,12 @@ branch `feat/reservations` (worktree `D:\Fiberdata-reservations`) — **ยั�
 | หัวตาราง + แถว "รวม" ของแต่ละบริการใช้สีอ่อนตามประเภทบริการ (`HEAD_TINT`) | done | `contracts/form/service-section.tsx` ใช้ร่วมกับฟอร์มสัญญาและใบเสนอ; ยังไม่ได้เห็นบนหน้าจอเพราะต้องเพิ่มรายการก่อน |
 | ปุ่ม "เพิ่มข้อ" ใต้หมายเหตุใบเสนอ → "เพิ่มหมายเหตุ" | done | `quotations/note-list.tsx`; ฟอร์มสัญญาไม่มีรายการหมายเหตุแบบนี้ |
 
+## L11. Dashboard: ชื่อกล่องสัญญาตามเขตที่เลือก — branch `feat/dashboard-contracts-region-title2`
+
+| ขั้น | สถานะ | หมายเหตุ |
+|---|---|---|
+| กล่อง "สัญญาในเขต (N)" ใน `dashboard/region-card.tsx` → "สัญญาทุกเขต (N)" / "สัญญาเขต กฟฉ.3 (N)" ตามตัวกรองเขต | done | ตรวจในเบราว์เซอร์ทั้งสองกรณีแล้ว |
+
 ## ข้อควรรู้
 - ฟอร์มแผงข้าง (`panelBody` ใน `components/fiber/side-panel.tsx`) ใช้ `*:shrink-0` — ช่องข้างในห้ามหดในกล่องเลื่อน ไม่งั้นข้อความยาวล้นทับช่องถัดไป (แก้ 2026-11-23, branch `fix/form-panel-shrink`)
 - dev server :3000 ต้อง restart หลัง migrate/generate; ตรวจในเบราว์เซอร์ด้วย prod build `fiberdata-prod` (:3005)

@@ -113,7 +113,7 @@ export function QuotationForm({
           ข้อมูลใบเสนอ
         </h2>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field id="customerId" label="บริษัท" required error={errors.customerId} className="sm:col-span-2">
+          <Field id="customerId" label="บริษัท" required hint="พิมพ์บางส่วนของชื่อ เช่น “อมตะ” หรือ “Gulf” แล้วเลือกจากรายการ — ถ้าไม่พบกดเพิ่มบริษัทใหม่ได้" error={errors.customerId} className="sm:col-span-2">
             <CustomerCombobox
               id="customerId"
               customers={customers}
@@ -131,7 +131,7 @@ export function QuotationForm({
             />
           </Field>
           <Field id="letterNo" label="เลขที่หนังสือ (มท.)" hint="ไม่บังคับ · ใส่เฉพาะเลข เช่น 5303.14/" error={errors.letterNo}>
-            <input {...fp("letterNo", errors)} value={q.letterNo} onChange={(e) => setQ({ ...q, letterNo: e.target.value })} maxLength={60} className={field} />
+            <input {...fp("letterNo", errors)} placeholder="เช่น 5303.14/1234" value={q.letterNo} onChange={(e) => setQ({ ...q, letterNo: e.target.value })} maxLength={60} className={field} />
           </Field>
           <Field id="letterDate" label="วันที่หนังสือ" hint="วว/ดด/ปปปป (พ.ศ.)" error={errors.letterDate}>
             <input {...fp("letterDate", errors)} value={q.letterDate} onChange={(e) => setQ({ ...q, letterDate: formatDmyInput(e.target.value) })} placeholder="08/12/2569" className={cn(field, "tabular-nums")} />

@@ -26,6 +26,7 @@ export function CustomerTotals({ items }: { items: CustomerListItem[] }) {
 
   return (
     <StatCards
+      compact
       stats={[
         { label: "บริษัททั้งหมด", value: n(items.length), unit: "บริษัท" },
         { label: "เขตที่มีบริษัทมากที่สุด", value: region?.[0] ?? "—", unit: region ? `${n(region[1])} บริษัท` : "" },

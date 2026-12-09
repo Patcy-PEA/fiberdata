@@ -28,8 +28,8 @@ async function CustomersContent({ searchParams }: { searchParams: PageProps<"/cu
 
   return (
     <div className="flex flex-col gap-4">
-      <CustomerTotals items={items} />
       <CustomerFilters regions={regions} />
+      <CustomerTotals items={items} />
       <CustomerList items={items} total={total} filtered={filtered} />
     </div>
   );

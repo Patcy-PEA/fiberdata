@@ -4,6 +4,8 @@
 
 ## เริ่มใช้งาน (dev)
 
+> ตั้งเครื่องใหม่ (Mac/Linux/Windows + Docker) และแผนส่งมอบ/นำขึ้นระบบจริง: ดู [docs/ROLLOUT.md](docs/ROLLOUT.md) — ขั้นตอนด้านล่างเป็นแบบ Windows + PostgreSQL ติดตั้งเอง
+
 ```bash
 powershell -File scripts/db-start.ps1   # เปิด PostgreSQL ในเครื่อง (localhost:5432)
 npm install                              # รัน prisma generate ให้อัตโนมัติ

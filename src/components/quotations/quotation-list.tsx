@@ -3,9 +3,19 @@ import Link from "next/link";
 import { TruncatedName } from "@/components/customers/truncated-name";
 import { formatBaht } from "@/lib/billing";
 import { formatDmyBE } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import type { QuotationListItem } from "@/lib/quotations/load";
 
 const COLS = "lg:grid lg:grid-cols-[minmax(0,1fr)_135px_95px_130px_110px_190px_16px] lg:items-center lg:gap-3";
+
+/** ป้ายสถานะรูปแบบเดียวกับป้ายสถานะสัญญา/บริษัท (h-6, text-xs) */
+function StatusPill({ chip, label }: { chip: string; label: string }) {
+  return (
+    <span className={cn("inline-flex h-6 shrink-0 items-center rounded-full px-2.5 text-xs font-medium whitespace-nowrap", chip)}>
+      {label}
+    </span>
+  );
+}
 
 export function QuotationList({ items, empty = "ยังไม่มีใบเสนอค่าบริการ" }: { items: QuotationListItem[]; empty?: string }) {
   if (!items.length)
@@ -46,13 +56,13 @@ export function QuotationList({ items, empty = "ยังไม่มีใบ�
                 </p>
                 {q.phaseCount > 1 && <p className="text-xs text-ink-muted">{q.phaseCount} ระยะ</p>}
               </div>
-              <p className="text-sm lg:text-center">
+              <div className="lg:text-center">
                 {q.contractNo ? (
-                  <span className="whitespace-nowrap rounded-full bg-success/10 px-2.5 py-0.5 text-success">ทำสัญญาแล้ว</span>
+                  <StatusPill chip="bg-success/10 text-success" label="ทำสัญญาแล้ว" />
                 ) : (
-                  <span className="whitespace-nowrap rounded-full bg-brand-gold/15 px-2.5 py-0.5 text-ink">รอทำสัญญา</span>
+                  <StatusPill chip="bg-brand-gold/15 text-ink" label="รอทำสัญญา" />
                 )}
-              </p>
+              </div>
               <div className="min-w-0 text-sm">
                 {q.contractNo ? (
                   <>

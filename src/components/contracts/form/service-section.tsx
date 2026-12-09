@@ -553,7 +553,7 @@ export function ServiceSection({
                           <p className="flex items-center gap-2 rounded-control bg-svc-wl/2 px-3 py-2 text-sm break-words text-primary ring-1 ring-svc-wl/50 ring-inset">
                             <Route aria-hidden="true" className="size-4 shrink-0" />
                             <span>
-                              <span className="font-semibold">{isDuct && !l.destination.trim() ? "จุดใหม่" : "เส้นทางใหม่"}</span> — ระบบจะบันทึกใน {registry} เมื่อบันทึกสัญญา
+                              <span className="font-semibold">{isDuct && !l.destination.trim() ? "จุดใหม่" : "เส้นทางใหม่"}</span> — ระบบจะบันทึกใน {registry} เมื่อบันทึก
                               {isDuct && " (1 ท่อใหญ่ · 3 ท่อย่อย)"}
                             </span>
                           </p>

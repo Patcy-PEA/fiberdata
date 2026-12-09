@@ -18,6 +18,8 @@ import { buttonVariants } from "@/components/ui/button";
 import { formatBaht } from "@/lib/billing";
 import { SERVICE_TYPES } from "@/lib/contracts/labels";
 import type { ContractFormOptions } from "@/lib/contracts/load-form";
+import { NewRouteDialog } from "@/components/contracts/form/new-route-dialog";
+import { pendingNewRoutes } from "@/lib/contracts/new-routes";
 import { normNode } from "@/lib/contracts/routes";
 import { computePhase, emptyLine, formatDmyInput, orderLinesBySection, type PhaseDraft } from "@/lib/contracts/validate";
 import { shareNoteLines } from "@/lib/quotations/document";
@@ -29,7 +31,7 @@ const field = cn(inputCls, "h-11");
 
 /**
  * ฟอร์มใบเสนอค่าบริการ — หน้าตาและรายการบริการแบบเดียวกับฟอร์มสัญญา (ServiceSection) แต่ไม่มีเลขสัญญา/หลักประกัน
- * ต่างจากสัญญา: วันที่ของระยะไม่บังคับ, ต้นทาง/ปลายทางพิมพ์ชื่อใหม่ได้ (ยังไม่สร้างเส้นทาง — สร้างตอนทำสัญญา)
+ * ต่างจากสัญญา: วันที่ของระยะไม่บังคับ, ต้นทาง/ปลายทางพิมพ์ชื่อใหม่ได้ (เส้นทางใหม่สร้างในทะเบียนตอนบันทึกใบเสนอ)
  */
 export function QuotationForm({
   options,
@@ -53,12 +55,14 @@ export function QuotationForm({
   }, {});
   const errors = state.errors ?? {};
   const [q, setQ] = useState<QuotationDraft>(() => ({ ...initial, phases: initial.phases.map((p) => ({ ...p, lines: orderLinesBySection(p.lines) })) }));
-  const initialJson = useRef(JSON.stringify(q));
+  const newRoutes = pendingNewRoutes(q.phases.flatMap((p) => p.lines), options);  const initialJson = useRef(JSON.stringify(q));
   const [customers, setCustomers] = useState(options.customers);
   const [points, setPoints] = useState(options.points);
   const [siteNames, setSiteNames] = useState(options.siteNames);
   const [quick, setQuick] = useState<{ target: "customer" } | { target: "partner"; pi: number; li: number } | null>(null);
   const [quickName, setQuickName] = useState("");
+  const [confirmNew, setConfirmNew] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
   const [quickSite, setQuickSite] = useState<{ pi: number; li: number; end: "origin" | "destination"; name: string } | null>(null);
 
   // วันเริ่มของระยะถัดไปตั้งให้อัตโนมัติ = วันถัดจาก "ถึงวันที่" ของระยะก่อน — จำค่าที่ตั้งให้ไว้ (ระยะ → วันที่) เพื่อตามต่อได้เฉพาะช่องที่ผู้ใช้ยังไม่ได้แก้เอง
@@ -104,7 +108,7 @@ export function QuotationForm({
   const errorCount = Object.keys(errors).length;
 
   return (
-    <form action={formAction} noValidate className="flex flex-col gap-5">
+    <form ref={formRef} action={formAction} noValidate className="flex flex-col gap-5">
       <input type="hidden" name="payload" value={JSON.stringify(q)} />
       <FormMessage message={state.message ?? (errorCount ? `ข้อมูลยังไม่ครบหรือไม่ถูกต้อง ${errorCount} จุด — ตรวจช่องที่มีข้อความสีแดง` : undefined)} />
 
@@ -317,12 +321,33 @@ export function QuotationForm({
         </button>
         <div className="flex flex-wrap justify-end gap-2">
           <CancelButton href={cancelHref} isDirty={() => JSON.stringify(q) !== initialJson.current} />
-          <button type="submit" disabled={pending} className={buttonVariants({ size: "lg" })}>
+          <button
+            type="submit"
+            disabled={pending}
+            onClick={(e) => {
+              // เส้นทางใหม่จะถูกสร้างในทะเบียนตอนบันทึก → สรุปให้ยืนยันก่อน (เหมือนฟอร์มสัญญา)
+              if (newRoutes.length) {
+                e.preventDefault();
+                setConfirmNew(true);
+              }
+            }}
+            className={buttonVariants({ size: "lg" })}
+          >
             {pending ? "กำลังบันทึก…" : "บันทึก"}
           </button>
         </div>
       </div>
 
+      <NewRouteDialog
+        owner="ใบเสนอนี้"
+        routes={newRoutes}
+        open={confirmNew && newRoutes.length > 0}
+        onClose={() => setConfirmNew(false)}
+        onConfirm={() => {
+          setConfirmNew(false);
+          formRef.current?.requestSubmit();
+        }}
+      />
       <QuickSiteSheet open={!!quickSite} initialName={quickSite?.name ?? ""} siteOptions={options.siteOptions} onClose={() => setQuickSite(null)} onCreated={onSiteCreated} />
       <QuickCustomerSheet open={!!quick} initialName={quickName} customers={customers} locations={options.locations} onClose={() => setQuick(null)} onCreated={onQuickCreated} />
     </form>

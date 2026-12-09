@@ -139,7 +139,7 @@ async function partnerErrors(tx: TX, ownCustomerId: string, rev: ParsedRevision)
  * ถ้าไม่มี → สร้างเส้นทางใหม่ 1 ช่วง (24 core ว่าง) ต่อเส้นทาง+ชนิดสาย แล้วใช้ร่วมกันทุกแถวที่พิมพ์เหมือนกัน
  * ต้องเรียกหลังตรวจข้อมูลผ่านแล้วเท่านั้น (ไม่สร้างช่วงสายถ้าจะ return error)
  */
-export async function resolveSegmentsTx(tx: TX, rev: ParsedRevision, ctx: { regionId: string | null; contractNo: string }): Promise<ParsedRevision> {
+export async function resolveSegmentsTx(tx: TX, rev: ParsedRevision, ctx: { regionId: string | null; contractNo: string; source?: string }): Promise<ParsedRevision> {
   if (!rev.phases.some((p) => p.lines.some(isRouteLine))) return rev;
   const segments: SegmentLite[] = await loadSegmentLites(tx);
   // แถวที่มีชนิดสาย (DF/OPGW/Submarine) จับคู่/สร้างเส้นทางก่อน แถวที่ไม่ระบุชนิดสาย (Wavelength) ทำทีหลัง — ไม่อย่างนั้นเส้นทางใหม่
@@ -159,7 +159,7 @@ export async function resolveSegmentsTx(tx: TX, rev: ParsedRevision, ctx: { regi
             totalCores: NEW_SEGMENT_CORES,
             distanceKm: l.distanceKm ?? "0",
             regionId: ctx.regionId,
-            note: `สร้างจากสัญญา ${ctx.contractNo} — รอข้อมูลจริงจากฝ่ายเทคนิค`,
+            note: `สร้างจาก${ctx.source ?? "สัญญา"} ${ctx.contractNo} — รอข้อมูลจริงจากฝ่ายเทคนิค`,
           },
           select: { id: true },
         });

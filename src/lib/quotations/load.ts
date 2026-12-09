@@ -1,6 +1,7 @@
 import "server-only";
 import { db } from "@/lib/db";
 import { D } from "@/lib/billing";
+import type { SegmentFile } from "@/lib/fiber/load";
 import type { DocInput } from "./document";
 import type { QuotationPhaseLike } from "./to-contract";
 
@@ -67,6 +68,7 @@ export type QuotationDetail = DocInput & {
   phases: (DocInput["phases"][number] & QuotationPhaseLike)[];
   /** id → ชื่อบริษัทที่ใช้ร่วม */
   partnerNames: Record<string, string>;
+  files: SegmentFile[];
 };
 
 export async function loadQuotation(id: string): Promise<QuotationDetail | null> {
@@ -75,6 +77,7 @@ export async function loadQuotation(id: string): Promise<QuotationDetail | null>
     include: {
       customer: { select: { companyName: true } },
       contract: { select: { contractNo: true } },
+      documents: { orderBy: { uploadedAt: "asc" }, select: { id: true, title: true, fileName: true, mimeType: true, sizeBytes: true, uploadedAt: true } },
       phases: { orderBy: { phaseNo: "asc" }, include: { lines: { orderBy: { lineNo: "asc" } } } },
     },
   });
@@ -91,6 +94,7 @@ export async function loadQuotation(id: string): Promise<QuotationDetail | null>
     note: q.note,
     contractId: q.contractId,
     contractNo: q.contract?.contractNo ?? null,
+    files: q.documents,
     partnerNames: Object.fromEntries(partners.map((p) => [p.id, p.companyName])),
     phases: q.phases.map((p) => ({
       effectiveStart: iso(p.effectiveStart),

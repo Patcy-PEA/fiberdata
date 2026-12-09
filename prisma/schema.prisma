@@ -935,6 +935,10 @@ model Document {
   guaranteeId String?
   guarantee   ContractGuarantee? @relation(fields: [guaranteeId], references: [id], onDelete: SetNull)
   @@index([guaranteeId])
+  /// ไฟล์เอกสารแนบของใบเสนอค่าบริการ (แนบได้หลายไฟล์)
+  quotationId String?
+  quotation   Quotation? @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+  @@index([quotationId])
 }
 
 // ───────────────────────── ใบเสนอรายละเอียดค่าบริการ (ก่อนทำสัญญา) ─────────────────────────
@@ -958,6 +962,7 @@ model Quotation {
   updatedAt   DateTime  @updatedAt
 
   phases QuotationPhase[]
+  documents Document[]
 
   @@index([customerId])
   @@index([contractId])

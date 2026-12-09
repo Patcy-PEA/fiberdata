@@ -122,6 +122,32 @@ export function reservationDetail(r: {
   return parts.length ? parts.join(" · ") : undefined;
 }
 
+/** ใบจองที่ core/port ถูกปล่อยแล้ว: หาจาก audit log (ฟิลด์ reservationId ของ CoreAssignment/BandwidthPort ที่เคยตั้งเป็นใบนี้) แล้วอ่านเลขจากรายการนั้นตามปัจจุบัน */
+async function releasedDetails(reservationIds: string[]): Promise<Map<string, string>> {
+  const logs = await db.auditLog.findMany({
+    where: { entity: { in: ["CoreAssignment", "BandwidthPort"] }, field: "reservationId", OR: reservationIds.map((id) => ({ newValue: { equals: id } })) },
+    select: { entity: true, entityId: true, newValue: true },
+  });
+  const coreIds = [...new Set(logs.filter((l) => l.entity === "CoreAssignment").map((l) => l.entityId))];
+  const portIds = [...new Set(logs.filter((l) => l.entity === "BandwidthPort").map((l) => l.entityId))];
+  const [cores, ports] = await Promise.all([
+    coreIds.length ? db.coreAssignment.findMany({ where: { id: { in: coreIds } }, select: { id: true, coreNumber: true, segment: { select: { nodeA: true, nodeB: true } } } }) : [],
+    portIds.length ? db.bandwidthPort.findMany({ where: { id: { in: portIds } }, select: { id: true, portNo: true, device: { select: { name: true, site: { select: { name: true } } } } } }) : [],
+  ]);
+  const coreOf = new Map(cores.map((c) => [c.id, c]));
+  const portOf = new Map(ports.map((c) => [c.id, c]));
+  const out = new Map<string, string>();
+  for (const rid of reservationIds) {
+    const mine = logs.filter((l) => l.newValue === rid);
+    const d = reservationDetail({
+      cores: [...new Set(mine.filter((l) => l.entity === "CoreAssignment").map((l) => l.entityId))].flatMap((id) => coreOf.get(id) ?? []),
+      ports: [...new Set(mine.filter((l) => l.entity === "BandwidthPort").map((l) => l.entityId))].flatMap((id) => portOf.get(id) ?? []),
+    });
+    if (d) out.set(rid, d);
+  }
+  return out;
+}
+
 async function buildViews(rows: NotifRow[], now: Date): Promise<NotifView[]> {
   const ids = (key: string) => [...new Set(rows.map((r) => str(r.payload[key])).filter((x): x is string => !!x))];
   const [segments, devices, customers, contracts, lines, reservations] = await Promise.all([
@@ -152,7 +178,10 @@ async function buildViews(rows: NotifRow[], now: Date): Promise<NotifView[]> {
   const conMap = new Map(contracts.map((c) => [c.id, c.customer.companyName]));
   const lineMap = new Map(lines.map((l) => [l.id, l.phase.revision.contract.customer.companyName]));
   const resMap = new Map(reservations.map((r) => [r.id, r]));
+  // ใบจองที่ยกเลิก/ปล่อยแล้วไม่มี core/port ผูกอยู่ → ย้อนดูจากประวัติ (audit) ว่าเคยจองรายการไหน
   const detailMap = new Map(reservations.map((r) => [r.id, reservationDetail(r)]));
+  const gone = reservations.filter((r) => !detailMap.get(r.id));
+  if (gone.length) for (const [id, d] of await releasedDetails(gone.map((r) => r.id))) detailMap.set(id, d);
 
   return rows.map((r) => {
     const p = r.payload;

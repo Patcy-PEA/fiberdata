@@ -5,7 +5,7 @@ import { formatBaht } from "@/lib/billing";
 import { formatDmyBE } from "@/lib/format";
 import type { QuotationListItem } from "@/lib/quotations/load";
 
-const COLS = "lg:grid lg:grid-cols-[minmax(0,1fr)_100px_90px_130px_110px_115px_16px] lg:items-center lg:gap-2";
+const COLS = "lg:grid lg:grid-cols-[minmax(0,1fr)_100px_90px_130px_110px_190px_16px] lg:items-center lg:gap-2";
 
 export function QuotationList({ items, empty = "ยังไม่มีใบเสนอค่าบริการ" }: { items: QuotationListItem[]; empty?: string }) {
   if (!items.length)
@@ -57,7 +57,7 @@ export function QuotationList({ items, empty = "ยังไม่มีใบ�
                 {q.contractNo ? (
                   <>
                     <p className="font-semibold">{q.contractNo}</p>
-                    <p className="text-ink-muted">
+                    <p className="whitespace-nowrap text-ink-muted">
                       {q.startDate ? `${formatDmyBE(q.startDate)} – ${formatDmyBE(q.endDate)}` : q.signedDate ? `ลงนาม ${formatDmyBE(q.signedDate)}` : "ยังไม่ระบุวันที่"}
                     </p>
                   </>

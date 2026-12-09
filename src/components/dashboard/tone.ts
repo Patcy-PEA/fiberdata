@@ -59,6 +59,15 @@ const REGION_BG = [
   "bg-region-1", "bg-region-2", "bg-region-3", "bg-region-4", "bg-region-5", "bg-region-6",
   "bg-region-7", "bg-region-8", "bg-region-9", "bg-region-10", "bg-region-11", "bg-region-12",
 ];
+/** พื้นการ์ดข้อมูลเขต: ไล่เฉดอ่อนมากจากสีประจำเขต + ขอบสีเดียวกัน (เขียนเต็มเพื่อให้ Tailwind สแกนเจอ) */
+const REGION_TINT = [
+  "border-region-1/25 from-region-1/10", "border-region-2/25 from-region-2/10", "border-region-3/25 from-region-3/10",
+  "border-region-4/25 from-region-4/10", "border-region-5/25 from-region-5/10", "border-region-6/25 from-region-6/10",
+  "border-region-7/25 from-region-7/10", "border-region-8/25 from-region-8/10", "border-region-9/25 from-region-9/10",
+  "border-region-10/25 from-region-10/10", "border-region-11/25 from-region-11/10", "border-region-12/25 from-region-12/10",
+];
+export const regionTint = (index: number) => REGION_TINT[(index - 1) % 12] ?? "border-brand-purple/25 from-brand-purple-soft";
+
 export const regionBg = (index: number) => REGION_BG[(index - 1) % 12] ?? "bg-primary";
 
 export const ICONS: Record<IconKey, string> = {

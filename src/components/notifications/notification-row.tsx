@@ -51,7 +51,7 @@ export function NotificationRow({ n, variant = "bell", onNavigate }: { n: NotifV
           </div>
           {(n.subject || n.actionLabel) && (
             <div className="mt-0.5 flex min-h-6 items-center gap-2">
-              <p className="min-w-0 flex-1 truncate text-xs text-ink-muted" title={n.subject}>
+              <p className="min-w-0 flex-1 line-clamp-2 text-xs text-ink-muted" title={n.subject}>
                 {n.subject}
               </p>
               {n.actionLabel && <ActionChip n={n} page={page} onOpen={open} />}

@@ -325,6 +325,7 @@ branch `feat/reservations` (worktree `D:\Fiberdata-reservations`) — **ยั�
 |---|---|---|
 | `quotations/save.ts` เรียก resolver เดียวกับสัญญา (Fiber/Bandwidth/ท่อ): ต้นทาง/ปลายทางที่ไม่มีในทะเบียน → สร้างใหม่ (เขตว่าง, note "สร้างจาก ใบเสนอเลขที่ … หรือ ใบเสนอค่าบริการ") แล้วผูก id ลงรายการ | done | `save.int.test.ts` (rollback) ผ่าน |
 | ข้อความกล่อง "เส้นทางใหม่" ในฟอร์มเปลี่ยนเป็น "เมื่อบันทึก" (ใช้ร่วมกับฟอร์มสัญญา) | done | |
+| modal "ระบบจะเพิ่มเส้นทางใหม่ N เส้นทาง" ก่อนบันทึกใบเสนอ (ใช้ `NewRouteDialog` ร่วมกับสัญญา; logic หาเส้นทางใหม่แยกเป็น `lib/contracts/new-routes.ts`) | done | ตรวจในเว็บแล้ว: ยืนยัน → บันทึก |
 
 ## ข้อควรรู้
 - ฟอร์มแผงข้าง (`panelBody` ใน `components/fiber/side-panel.tsx`) ใช้ `*:shrink-0` — ช่องข้างในห้ามหดในกล่องเลื่อน ไม่งั้นข้อความยาวล้นทับช่องถัดไป (แก้ 2026-11-23, branch `fix/form-panel-shrink`)

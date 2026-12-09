@@ -9,8 +9,8 @@ import { cn } from "@/lib/utils";
 const CABLE: Record<string, string> = { ADSS: "ADSS", FIG8: "Fig-8", OPGW: "OPGW", SUBMARINE: "Submarine" };
 const REGISTRY_LABEL = { FIBER: "Fiber optic", BANDWIDTH: "Bandwidth", CONDUIT: "ท่อร้อยสาย" } as const;
 
-/** สรุปเส้นทางใหม่ก่อนบันทึกสัญญา — กด "ยืนยัน" จึงบันทึกจริง (สัญญาและเส้นทางใหม่ถูกบันทึกพร้อมกัน) */
-export function NewRouteDialog({ routes, open, onClose, onConfirm }: { routes: NewRoute[]; open: boolean; onClose: () => void; onConfirm: () => void }) {
+/** สรุปเส้นทางใหม่ก่อนบันทึกสัญญา/ใบเสนอ — กด "ยืนยัน" จึงบันทึกจริง (สัญญาและเส้นทางใหม่ถูกบันทึกพร้อมกัน) */
+export function NewRouteDialog({ routes, open, onClose, onConfirm, owner = "สัญญานี้" }: { routes: NewRoute[]; open: boolean; onClose: () => void; onConfirm: () => void; owner?: string }) {
   const registries = (["FIBER", "BANDWIDTH", "CONDUIT"] as const).filter((k) => routes.some((r) => (r.registry ?? "FIBER") === k));
   const hasFiber = registries.includes("FIBER");
   return (
@@ -25,7 +25,7 @@ export function NewRouteDialog({ routes, open, onClose, onConfirm }: { routes: N
             <div className="min-w-0">
               <Dialog.Title className="text-lg font-semibold text-primary">ระบบจะเพิ่มเส้นทางใหม่ {routes.length} เส้นทาง</Dialog.Title>
               <Dialog.Description className="mt-0.5 text-ink-muted">
-                บันทึกใน {registries.map((k) => REGISTRY_LABEL[k]).join(" / ")} พร้อมกับสัญญานี้
+                บันทึกใน {registries.map((k) => REGISTRY_LABEL[k]).join(" / ")} พร้อมกับ{owner}
                 {hasFiber && ` — core ของเส้นทาง Fiber optic ตั้งต้น ${NEW_SEGMENT_CORES} core ว่าง รอฝ่ายเทคนิคแก้ข้อมูลจริง`}
               </Dialog.Description>
             </div>

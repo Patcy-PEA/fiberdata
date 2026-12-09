@@ -10,10 +10,8 @@ import type { RevisionType, ServiceType } from "@/generated/prisma/enums";
 import { formatBaht, type RevisionInput } from "@/lib/billing";
 import { REVISION_TYPE_LABEL, SERVICE_TYPES } from "@/lib/contracts/labels";
 import type { ContractFormOptions } from "@/lib/contracts/load-form";
-import { bandwidthRouteKey, findBandwidthRoute } from "@/lib/bandwidth/route-key";
-import { findDuctRoute } from "@/lib/ducts/compute";
 import { diffRevision } from "@/lib/contracts/edit-diff";
-import { findSegment, newRoutesOf, normNode, routeCoreOverflow, type NewRoute, type SegmentLite } from "@/lib/contracts/routes";
+import { normNode, routeCoreOverflow, type SegmentLite } from "@/lib/contracts/routes";
 import {
   computePhase,
   contractValueWith,
@@ -22,7 +20,6 @@ import {
   emptyPhase,
   formatContractNoInput,
   formatDmyInput,
-  FIBER_TYPES,
   NEEDS_KM,
   orderLinesBySection,
   parseDmyBE,
@@ -40,6 +37,7 @@ import { cn } from "@/lib/utils";
 import { SERVICE_TINT } from "../badges";
 import { CustomerCombobox } from "./customer-combobox";
 import { ChangeSummaryDialog, type SummaryFact } from "./change-summary-dialog";
+import { isNewRouteLine, pendingNewRoutes } from "@/lib/contracts/new-routes";
 import { NewRouteDialog } from "./new-route-dialog";
 import { QuickCustomerSheet } from "./quick-customer-sheet";
 import { QuickSiteSheet } from "./quick-site-sheet";
@@ -264,7 +262,6 @@ export function ContractForm(props: Props) {
   const known = new Set(points.map(normNode));
   const knownSite = new Set(siteNames.map(normNode));
   const allLines = rev.phases.flatMap((p) => p.lines).filter((l) => l.serviceType);
-  const fiberLines = allLines.filter((l) => FIBER_TYPES.includes(l.serviceType as ServiceType));
   // หมวดสถานที่ต้องเป็นสถานที่ในทะเบียนสถานที่; หมวดอื่นต้อง/ปลายต้องเป็นจุดที่มีในระบบ
   const hasUnknownSite = allLines.some((l) => {
     const isSite = l.serviceType === "SITE";
@@ -275,34 +272,10 @@ export function ContractForm(props: Props) {
   const headerCheck = props.mode === "create" ? parseHeader(header) : null;
   const requiredMissing = !!headerCheck && !headerCheck.ok ? true : !revCheck.ok || (props.mode === "edit" && !reason.trim());
   // แถวที่จะสร้างเส้นทาง/จุดใหม่ในฐานข้อมูลของหน้านั้นตอนบันทึก (Fiber optic / ท่อร้อยสาย / Bandwidth)
-  const isNewLine = (l: LineDraft) => {
-    const t = l.serviceType as ServiceType;
-    const dest = l.destination.trim() || null;
-    if (!l.origin.trim()) return false;
-    if (FIBER_TYPES.includes(t)) return !l.fiberSegmentId && !!dest && !findSegment(options.segments as SegmentLite[], t, l.cableType || null, l.origin, dest);
-    if (t === "CONDUIT") return !l.conduitRouteId && !findDuctRoute(options.ductRoutes, l.origin, dest);
-    if (t === "BANDWIDTH") return !l.bandwidthRouteId && !findBandwidthRoute(options.bandwidthRoutes, l.origin, dest);
-    return false;
-  };
+  const isNewLine = (l: LineDraft) => isNewRouteLine(l, options);
   // เส้นทางใหม่ต้องกรอกจำนวน (และ km ถ้าหมวดนั้นต้องมี) ให้ครบก่อนถึงจะบันทึกได้
   const incompleteNew = allLines.some((l) => isNewLine(l) && (!l.quantity.trim() || (NEEDS_KM.includes(l.serviceType as ServiceType) && !l.distanceKm.trim())));
-  const newFiber: NewRoute[] = newRoutesOf(
-    fiberLines.map((l) => ({
-      serviceType: l.serviceType as ServiceType,
-      cableType: l.cableType || null,
-      origin: l.origin,
-      destination: l.destination,
-      fiberSegmentId: l.fiberSegmentId || null,
-      distanceKm: l.distanceKm,
-    })),
-    options.segments as SegmentLite[],
-  ).map((r) => ({ ...r, registry: "FIBER" as const }));
-  const newOther = new Map<string, NewRoute>();
-  for (const l of allLines) {
-    const registry = l.serviceType === "CONDUIT" ? "CONDUIT" : l.serviceType === "BANDWIDTH" ? "BANDWIDTH" : null;
-    if (registry && isNewLine(l)) newOther.set(`${registry}|${bandwidthRouteKey(l.origin, l.destination.trim() || null)}`, { origin: l.origin.trim(), destination: l.destination.trim(), cableType: null, registry, distanceKm: l.distanceKm.trim() || null });
-  }
-  const newRoutes = [...newFiber, ...newOther.values()];
+  const newRoutes = pendingNewRoutes(allLines, options);
   const phaseErrors = (pi: number): Record<string, string> => {
     const o = overflows[pi];
     if (!o.size) return errors;

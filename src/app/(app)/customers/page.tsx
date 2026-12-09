@@ -4,6 +4,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { CustomerFilters } from "@/components/customers/customer-filters";
+import { CustomerTotals } from "@/components/customers/customer-totals";
 import { CustomerList } from "@/components/customers/customer-list";
 import { ListSkeleton } from "@/components/customers/skeleton";
 import { navItem } from "@/components/shell/nav";
@@ -28,6 +29,7 @@ async function CustomersContent({ searchParams }: { searchParams: PageProps<"/cu
   return (
     <div className="flex flex-col gap-4">
       <CustomerFilters regions={regions} />
+      <CustomerTotals items={items} />
       <CustomerList items={items} total={total} filtered={filtered} />
     </div>
   );

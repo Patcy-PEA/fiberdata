@@ -17,7 +17,7 @@ export function StatCards({ stats }: { stats: Stat[] }) {
       {stats.map((s, i) => (
         <div key={s.label} className={cn("rounded-card border px-5 py-3.5 shadow-card", TONES[i % TONES.length])}>
           <dt className="mb-1 text-sm font-medium">{s.label}</dt>
-          <dd className="text-2xl leading-tight font-semibold text-primary tabular-nums">
+          <dd className="text-xl leading-tight font-semibold text-primary tabular-nums">
             {s.value}
             <span className="block text-sm font-normal text-ink-muted">{s.unit}</span>
           </dd>

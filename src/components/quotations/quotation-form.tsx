@@ -113,7 +113,7 @@ export function QuotationForm({
           ข้อมูลใบเสนอ
         </h2>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field id="customerId" label="บริษัท" required hint="เช่น บริษัท ลูมินัส เอ็นเนอร์ยี จำกัด — พิมพ์บางส่วนของชื่อแล้วเลือกจากรายการ ถ้าไม่พบกดเพิ่มบริษัทใหม่ได้" error={errors.customerId} className="sm:col-span-2">
+          <Field id="customerId" label="บริษัท" required hint="เช่น บริษัท ลูมินัส เอ็นเนอร์ยี จำกัด" error={errors.customerId} className="sm:col-span-2">
             <CustomerCombobox
               id="customerId"
               customers={customers}

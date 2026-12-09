@@ -33,7 +33,31 @@ function draftOf(fd: FormData): QuotationDraft | null {
   }
 }
 
-/** id ว่าง = สร้างใหม่ */
+const removeFile = (key: string) => getStorage().delete(key).catch((e: unknown) => console.error("ลบไฟล์ไม่สำเร็จ", key, e));
+
+/** ตรวจไฟล์ครบทุกไฟล์ก่อนเก็บ (ไม่ผ่านสักไฟล์ = ไม่แนบเลย) แล้วเก็บลง storage — ผู้เรียกต้องลบไฟล์เองถ้า transaction ล้ม */
+async function prepareFiles(fd: FormData): Promise<{ uploads: PendingUpload[] } | { error: string }> {
+  const files = fd.getAll("file").filter((f): f is File => f instanceof File && f.size > 0);
+  const checks = files.map((f) => ({ f, c: validateUpload({ name: f.name, type: f.type, size: f.size }) }));
+  const bad = checks.find((x) => !x.c.ok);
+  if (bad && !bad.c.ok) return { error: `${bad.f.name}: ${bad.c.message}` };
+  const uploads: PendingUpload[] = [];
+  try {
+    for (const { f, c } of checks) {
+      if (!c.ok) continue;
+      const key = newFileKey(c.ext);
+      await getStorage().put(key, new Uint8Array(await f.arrayBuffer()), f.type);
+      uploads.push({ key, fileName: f.name, mimeType: f.type, sizeBytes: f.size });
+    }
+  } catch (e) {
+    console.error("prepareFiles failed", e);
+    await Promise.all(uploads.map((u) => removeFile(u.key)));
+    return { error: "อัปโหลดไฟล์ไม่สำเร็จ — ลองใหม่อีกครั้ง" };
+  }
+  return { uploads };
+}
+
+/** id ว่าง = สร้างใหม่ (แนบไฟล์ได้ตั้งแต่ตอนสร้าง — บันทึกใน transaction เดียวกัน) */
 export async function saveQuotation(id: string | null, _prev: QuotationFormState, fd: FormData): Promise<QuotationFormState> {
   const actor = await kbtActor(id ? "แก้ไขใบเสนอค่าบริการ" : "สร้างใบเสนอค่าบริการ");
   if (!actor) return NO_PERMISSION;
@@ -41,12 +65,21 @@ export async function saveQuotation(id: string | null, _prev: QuotationFormState
   if (!d) return FAILED;
   const r = parseQuotation(d);
   if (!r.ok) return { errors: r.errors };
-  const out = await auditedTransaction(actor, (tx) => (id ? updateQuotationTx(tx, id, r.data) : createQuotationTx(tx, r.data))).catch((e: unknown) => {
+  const prepared = await prepareFiles(fd);
+  if ("error" in prepared) return { errors: { file: prepared.error } };
+  const { uploads } = prepared;
+  const out = await auditedTransaction(actor, async (tx) => {
+    const saved = await (id ? updateQuotationTx(tx, id, r.data) : createQuotationTx(tx, r.data));
+    if ("id" in saved && uploads.length) await attachQuotationFilesTx(tx, saved.id, uploads, null, actor.actor);
+    return saved;
+  }).catch((e: unknown) => {
     console.error("saveQuotation failed", id, e);
     return null;
   });
-  if (!out) return FAILED;
-  if ("errors" in out) return { errors: out.errors, message: out.errors.form };
+  if (!out || "errors" in out) {
+    await Promise.all(uploads.map((u) => removeFile(u.key)));
+    return out ? { errors: out.errors, message: out.errors.form } : FAILED;
+  }
   redirect(`/quotations/${out.id}`);
 }
 
@@ -68,34 +101,23 @@ export async function deleteQuotation(id: string): Promise<{ message?: string }>
 
 export type FileFormState = { ok?: boolean; errors?: Partial<Record<string, string>>; message?: string };
 
-const removeFile = (key: string) => getStorage().delete(key).catch((e: unknown) => console.error("ลบไฟล์ไม่สำเร็จ", key, e));
-
 export async function attachQuotationFiles(quotationId: string, _prev: FileFormState, fd: FormData): Promise<FileFormState> {
   const actor = await kbtActor("แนบไฟล์ใบเสนอค่าบริการ");
   if (!actor) return NO_PERMISSION;
   const parsed = parseDocTitle(fd);
   if (!parsed.ok) return { errors: parsed.errors };
-  const files = fd.getAll("file").filter((f): f is File => f instanceof File && f.size > 0);
-  if (!files.length) return { errors: { file: "กรุณาเลือกไฟล์" } };
-  // ตรวจครบทุกไฟล์ก่อนเก็บ — ไม่ผ่านสักไฟล์ = ไม่แนบเลย
-  const checks = files.map((f) => ({ f, c: validateUpload({ name: f.name, type: f.type, size: f.size }) }));
-  const bad = checks.find((x) => !x.c.ok);
-  if (bad && !bad.c.ok) return { errors: { file: `${bad.f.name}: ${bad.c.message}` } };
-  const stored: PendingUpload[] = [];
-  try {
-    for (const { f, c } of checks) {
-      if (!c.ok) continue;
-      const key = newFileKey(c.ext);
-      await getStorage().put(key, new Uint8Array(await f.arrayBuffer()), f.type);
-      stored.push({ key, fileName: f.name, mimeType: f.type, sizeBytes: f.size });
-    }
-    const title = files.length === 1 ? parsed.data.title : null;
-    const r = await auditedTransaction(actor, (tx) => attachQuotationFilesTx(tx, quotationId, stored, title, actor.actor));
-    if (!("ok" in r)) throw new Error(r.message);
-  } catch (e) {
+  const prepared = await prepareFiles(fd);
+  if ("error" in prepared) return { errors: { file: prepared.error } };
+  if (!prepared.uploads.length) return { errors: { file: "กรุณาเลือกไฟล์" } };
+  const { uploads } = prepared;
+  const title = uploads.length === 1 ? parsed.data.title : null;
+  const r = await auditedTransaction(actor, (tx) => attachQuotationFilesTx(tx, quotationId, uploads, title, actor.actor)).catch((e: unknown) => {
     console.error("attachQuotationFiles failed", quotationId, e);
-    await Promise.all(stored.map((s) => removeFile(s.key)));
-    return FAILED;
+    return null;
+  });
+  if (!r || !("ok" in r)) {
+    await Promise.all(uploads.map((u) => removeFile(u.key)));
+    return r ? { message: r.message } : FAILED;
   }
   refresh();
   return { ok: true };

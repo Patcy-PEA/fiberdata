@@ -10,7 +10,6 @@ const pill = "inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full px-2.5 
 export function CustomerStatusBadge({ status }: { status: DerivedStatus }) {
   return (
     <span className={cn(pill, status === "ACTIVE" ? "bg-success/10 text-success" : "bg-divider text-ink-muted")}>
-      <span aria-hidden="true" className={cn("size-1.5 rounded-full", status === "ACTIVE" ? "bg-success" : "bg-ink-subtle")} />
       {STATUS_LABEL[status]}
     </span>
   );

@@ -101,6 +101,27 @@ export function mergeViews(views: NotifView[]): NotifView[] {
   });
 }
 
+/** เส้นทางกับเลข core / อุปกรณ์กับเลข port ที่ใบจองถือไว้ เช่น "A → B core 1, 2" (ยังไม่ระบุเลข = "core รอระบุเลข") */
+export function reservationDetail(r: {
+  cores: { coreNumber: number | null; segment: { nodeA: string; nodeB: string } }[];
+  ports: { portNo: number; device: { name: string; site: { name: string } } }[];
+}): string | undefined {
+  const group = <T,>(items: T[], key: (t: T) => string, num: (t: T) => number | null, unit: string) => {
+    const m = new Map<string, (number | null)[]>();
+    for (const i of items) m.set(key(i), [...(m.get(key(i)) ?? []), num(i)]);
+    return [...m].map(([k, ns]) => {
+      const nums = ns.filter((n): n is number => n !== null).sort((a, b) => a - b);
+      const pending = ns.length - nums.length;
+      return `${k} ${unit} ${[nums.join(", "), pending ? `รอระบุเลข ${pending}` : ""].filter(Boolean).join(" + ")}`;
+    });
+  };
+  const parts = [
+    ...group(r.cores, (c) => `${c.segment.nodeA} → ${c.segment.nodeB}`, (c) => c.coreNumber, "core"),
+    ...group(r.ports, (p) => `${p.device.name} · ${p.device.site.name}`, (p) => p.portNo, "port"),
+  ];
+  return parts.length ? parts.join(" · ") : undefined;
+}
+
 async function buildViews(rows: NotifRow[], now: Date): Promise<NotifView[]> {
   const ids = (key: string) => [...new Set(rows.map((r) => str(r.payload[key])).filter((x): x is string => !!x))];
   const [segments, devices, customers, contracts, lines, reservations] = await Promise.all([
@@ -114,7 +135,16 @@ async function buildViews(rows: NotifRow[], now: Date): Promise<NotifView[]> {
           select: { id: true, phase: { select: { revision: { select: { contract: { select: { customer: { select: { companyName: true } } } } } } } } },
         })
       : [],
-    ids("reservationId").length ? db.reservation.findMany({ where: { id: { in: ids("reservationId") } }, select: { id: true, status: true, noContract: true } }) : [],
+    ids("reservationId").length ? db.reservation.findMany({
+          where: { id: { in: ids("reservationId") } },
+          select: {
+            id: true,
+            status: true,
+            noContract: true,
+            cores: { select: { coreNumber: true, segment: { select: { nodeA: true, nodeB: true } } } },
+            ports: { select: { portNo: true, device: { select: { name: true, site: { select: { name: true } } } } } },
+          },
+        }) : [],
   ]);
   const segMap = new Map(segments.map((s) => [s.id, `${s.nodeA} → ${s.nodeB}`]));
   const devMap = new Map(devices.map((d) => [d.id, d]));
@@ -122,6 +152,7 @@ async function buildViews(rows: NotifRow[], now: Date): Promise<NotifView[]> {
   const conMap = new Map(contracts.map((c) => [c.id, c.customer.companyName]));
   const lineMap = new Map(lines.map((l) => [l.id, l.phase.revision.contract.customer.companyName]));
   const resMap = new Map(reservations.map((r) => [r.id, r]));
+  const detailMap = new Map(reservations.map((r) => [r.id, reservationDetail(r)]));
 
   return rows.map((r) => {
     const p = r.payload;
@@ -133,7 +164,7 @@ async function buildViews(rows: NotifRow[], now: Date): Promise<NotifView[]> {
     const legacy = p.subject === undefined ? splitLegacyText(raw) : null;
     const href = safeHref(p.href) ?? (device ? `/bandwidth/${device.siteId}` : undefined);
     // บรรทัดที่สอง: เปลี่ยนเป็นอะไร · ที่หน้าไหน · เมื่อไหร่ แล้วตามด้วยบริษัท/เส้นทาง/อุปกรณ์
-    const subject = [str(p.actor) && `ทำโดย ${str(p.actor)}`, str(p.change), pageLabelOf(href), `${formatDateTimeBE(r.createdAt)} น.`, company, route, device ? `${device.name} · ${device.site.name}` : undefined, legacy?.subject ?? str(p.subject)]
+    const subject = [str(p.change), pageLabelOf(href), `${formatDateTimeBE(r.createdAt)} น.`, company, route, device ? `${device.name} · ${device.site.name}` : undefined, legacy?.subject ?? str(p.subject), str(p.reservationId) && detailMap.get(String(p.reservationId))]
       .filter(Boolean)
       .join(" · ");
 

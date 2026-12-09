@@ -49,7 +49,7 @@ export function CustomerList({ items, total, filtered }: { items: CustomerListIt
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-1.5 xl:block xl:text-center">
-                {c.customerGroup ? <GroupChip label={GROUP_LABEL[c.customerGroup]} /> : <span className="text-sm text-ink-subtle">ไม่ระบุกลุ่ม</span>}
+                {c.customerGroup ? <GroupChip group={c.customerGroup} label={GROUP_LABEL[c.customerGroup]} /> : <span className="text-sm text-ink-subtle">ไม่ระบุกลุ่ม</span>}
               </div>
               <div className={c.regions.length ? "flex flex-wrap gap-1 xl:justify-center" : "hidden xl:flex xl:justify-center"}>
                 {c.regions.length ? c.regions.map((r) => <RegionBadge key={r.code} region={r} />) : <span className="text-sm text-ink-subtle">—</span>}

@@ -9,7 +9,7 @@ import type { SiteListItem } from "@/lib/sites/load";
 import { cn } from "@/lib/utils";
 
 const card = "rounded-card border border-border bg-card shadow-card";
-const COLS = "xl:grid xl:grid-cols-[minmax(0,2.2fr)_88px_minmax(0,1fr)_64px_56px_96px_140px_20px] xl:items-center xl:gap-4";
+const COLS = "xl:grid xl:grid-cols-[minmax(0,2.2fr)_88px_minmax(0,1fr)_72px_64px_104px_150px_20px] xl:items-center xl:gap-6";
 const fmt = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
 
 /** สถานที่เดียวมีเขตเดียว — เสมอกันเลือกเขตเลขน้อยกว่า */
@@ -67,9 +67,9 @@ export function SiteList({ items, filtered }: { items: SiteListItem[]; filtered:
           <span>สถานที่</span>
           <span className="text-center">เขต</span>
           <span>จังหวัด</span>
-          <span className="text-right">สัญญา</span>
-          <span className="text-right">ตู้</span>
-          <span className="text-right">ทรัพย์สิน</span>
+          <span className="text-center">สัญญา</span>
+          <span className="text-center">ตู้</span>
+          <span className="text-center">ทรัพย์สิน</span>
           <span>แก้ไขล่าสุด</span>
           <span />
         </div>
@@ -96,15 +96,15 @@ export function SiteList({ items, filtered }: { items: SiteListItem[]; filtered:
                 </span>
                 <span className="xl:text-center">{s.region ? <RegionBadge region={s.region} /> : <span className="text-sm text-ink-subtle">ไม่ระบุเขต</span>}</span>
                 <span className="text-base max-xl:text-sm max-xl:text-ink-muted">{s.province ?? <span className="text-ink-subtle">—</span>}</span>
-                <span className="text-sm tabular-nums xl:text-right xl:text-base">
+                <span className="text-sm tabular-nums xl:text-center xl:text-base">
                   {s.currentContracts}
                   <span className="text-ink-muted xl:hidden"> สัญญา</span>
                 </span>
-                <span className="text-sm tabular-nums xl:text-right xl:text-base">
+                <span className="text-sm tabular-nums xl:text-center xl:text-base">
                   {fmt(s.cabinets)}
                   <span className="text-ink-muted xl:hidden"> ตู้</span>
                 </span>
-                <span className="text-sm tabular-nums xl:text-right xl:text-base">
+                <span className="text-sm tabular-nums xl:text-center xl:text-base">
                   {s.assets ? (
                     <>
                       {s.assets}

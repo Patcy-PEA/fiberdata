@@ -457,7 +457,7 @@ async function linkSites() {
   const lines = await prisma.serviceLineItem.findMany({
     where: { serviceType: "SITE" },
     orderBy: { phase: { revision: { revisionNo: "desc" } } },
-    select: { id: true, origin: true, phase: { select: { revision: { select: { contract: { select: { regionId: true } } } } } } },
+    select: { id: true, origin: true, phase: { select: { revision: { select: { contract: { select: { regions: { select: { id: true } } } } } } } } },
   });
   const ids = new Map<string, string>();
   for (const l of lines) {
@@ -466,7 +466,7 @@ async function linkSites() {
     const nameKey = siteKey(name);
     let siteId = ids.get(nameKey);
     if (!siteId) {
-      siteId = (await prisma.site.create({ data: { name, nameKey, regionId: l.phase.revision.contract.regionId }, select: { id: true } })).id;
+      siteId = (await prisma.site.create({ data: { name, nameKey, regionId: l.phase.revision.contract.regions.length === 1 ? l.phase.revision.contract.regions[0].id : null }, select: { id: true } })).id;
       ids.set(nameKey, siteId);
     }
     await prisma.serviceLineItem.update({ where: { id: l.id }, data: { siteId } });

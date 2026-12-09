@@ -221,15 +221,15 @@ describe("parseRevision", () => {
     expect(orderLinesBySection([none, df1, bw1])).toEqual([df1, bw1, none]);
   });
   it("หัวสัญญา: รูปแบบเลขที่ และค่าตั้งต้น", () => {
-    const ok = parseHeader({ contractNo: "บ. 2/2569", customerId: "c", guaranteeType: "E_LG", regionId: "", autoRenewYears: "", paymentDays: "", note: "" });
-    expect(ok).toMatchObject({ ok: true, data: { contractNo: "บ.2/2569", autoRenewYears: 3, paymentDays: 45, regionId: null } });
-    expect(parseHeader({ contractNo: "2/2569", customerId: "", guaranteeType: "", regionId: "", autoRenewYears: "", paymentDays: "0", note: "" })).toMatchObject({
+    const ok = parseHeader({ contractNo: "บ. 2/2569", customerId: "c", guaranteeType: "E_LG", regionIds: [], autoRenewYears: "", paymentDays: "", note: "" });
+    expect(ok).toMatchObject({ ok: true, data: { contractNo: "บ.2/2569", autoRenewYears: 3, paymentDays: 45, regionIds: [] } });
+    expect(parseHeader({ contractNo: "2/2569", customerId: "", guaranteeType: "", regionIds: [], autoRenewYears: "", paymentDays: "0", note: "" })).toMatchObject({
       ok: false,
       errors: { contractNo: expect.any(String), customerId: expect.any(String), paymentDays: expect.any(String) },
     });
   });
   it("หัวสัญญา: หลักประกันเป็นเงินสดได้ และมีชื่อเรียกในรายการประเภท", () => {
-    const cash = parseHeader({ contractNo: "บ.3/2569", customerId: "c", guaranteeType: "CASH", regionId: "", autoRenewYears: "", paymentDays: "", note: "" });
+    const cash = parseHeader({ contractNo: "บ.3/2569", customerId: "c", guaranteeType: "CASH", regionIds: [], autoRenewYears: "", paymentDays: "", note: "" });
     expect(cash).toMatchObject({ ok: true, data: { guaranteeType: "CASH" } });
     expect(GUARANTEE_TYPE_LABEL.CASH).toBe("เงินสด");
   });

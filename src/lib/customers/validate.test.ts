@@ -25,15 +25,23 @@ describe("normalizeTaxId / formatTaxId", () => {
 
 describe("parseCustomer", () => {
   it("ข้อมูลครบ → ตัดช่องว่าง ค่าว่างเป็น null", () => {
-    const r = parseCustomer(form({ companyName: "  บริษัท  ตัวอย่าง จำกัด ", taxId: "", customerGroup: "", address: "  ", regionId: "", provinceId: "" }));
+    const r = parseCustomer(form({ companyName: "  บริษัท  ตัวอย่าง จำกัด ", taxId: "", customerGroup: "", address: "  ", regionIds: "", provinceIds: "" }));
     expect(r).toEqual({
       ok: true,
-      data: { companyName: "บริษัท ตัวอย่าง จำกัด", taxId: null, customerGroup: null, address: null, regionId: null, provinceId: null },
+      data: { companyName: "บริษัท ตัวอย่าง จำกัด", taxId: null, customerGroup: null, address: null, regionIds: [], provinceIds: [] },
     });
   });
   it("รับเขต/จังหวัด และไม่มีช่องสถานะ (คำนวณจากสัญญา)", () => {
-    const r = parseCustomer(form({ companyName: "บริษัท ตัวอย่าง จำกัด", customerGroup: "VSPP", regionId: "r1", provinceId: "p1", status: "INACTIVE" }));
-    expect(r.ok && r.data).toEqual({ companyName: "บริษัท ตัวอย่าง จำกัด", taxId: null, customerGroup: "VSPP", address: null, regionId: "r1", provinceId: "p1" });
+    const r = parseCustomer(form({ companyName: "บริษัท ตัวอย่าง จำกัด", customerGroup: "VSPP", regionIds: "r1", provinceIds: "p1", status: "INACTIVE" }));
+    expect(r.ok && r.data).toEqual({ companyName: "บริษัท ตัวอย่าง จำกัด", taxId: null, customerGroup: "VSPP", address: null, regionIds: ["r1"], provinceIds: ["p1"] });
+  });
+  it("เขต/จังหวัดหลายค่า (ช่องซ้ำ) ตัดค่าว่างและค่าซ้ำ", () => {
+    const f = new FormData();
+    f.set("companyName", "บริษัท ตัวอย่าง จำกัด");
+    for (const id of ["r1", "r2", "", "r1"]) f.append("regionIds", id);
+    for (const id of ["p1", "p2"]) f.append("provinceIds", id);
+    const r = parseCustomer(f);
+    expect(r.ok && [r.data.regionIds, r.data.provinceIds]).toEqual([["r1", "r2"], ["p1", "p2"]]);
   });
   it("รวมข้อผิดพลาดหลายช่อง", () => {
     const r = parseCustomer(form({ companyName: "", taxId: "123", customerGroup: "XX" }));

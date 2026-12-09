@@ -1,5 +1,5 @@
-/** regionId: เขตที่บันทึกไว้กับบริษัท — ฟอร์มสัญญาใช้เติมช่องเขตให้อัตโนมัติ */
-export type Customer = { id: string; companyName: string; regionId?: string | null };
+/** regionIds: เขตที่บันทึกไว้กับบริษัท — ฟอร์มสัญญาแสดงในสรุปก่อนบันทึก */
+export type Customer = { id: string; companyName: string; regionIds?: string[] };
 
 /** รายการพิเศษท้ายลิสต์ "+ เพิ่มบริษัทใหม่" — id นี้ไม่เคยถูกเลือกเป็นค่า มีไว้เรียก onCreate เท่านั้น */
 export const CREATE_ID = "__create__";

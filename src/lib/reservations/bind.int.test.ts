@@ -52,7 +52,7 @@ async function setup(tx: TX) {
     return r.id;
   };
   const createContract = async (coreNumbers = "") => {
-    const h = parseHeader({ contractNo: "บ.9981/2569", customerId: b.id, guaranteeType: "E_LG", regionId: "", autoRenewYears: "", paymentDays: "", note: "ตัวอย่างสำหรับทดสอบ" });
+    const h = parseHeader({ contractNo: "บ.9981/2569", customerId: b.id, guaranteeType: "E_LG", regionIds: [], autoRenewYears: "", paymentDays: "", note: "ตัวอย่างสำหรับทดสอบ" });
     const rev = parseRevision({
       revisionType: "ORIGINAL",
       signedDate: "01/10/2569",

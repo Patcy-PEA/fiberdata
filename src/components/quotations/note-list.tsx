@@ -127,7 +127,7 @@ export function NoteList({
         onClick={() => add()}
         className="inline-flex w-fit items-center gap-1 rounded-control px-2 py-1.5 text-sm font-medium text-primary outline-none hover:bg-brand-purple-soft focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <Plus className="size-4" aria-hidden="true" /> เพิ่มข้อ
+        <Plus className="size-4" aria-hidden="true" /> เพิ่มหมายเหตุ
       </button>
     </div>
   );

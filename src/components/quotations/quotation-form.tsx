@@ -131,12 +131,12 @@ export function QuotationForm({
             />
           </Field>
           <Field id="letterNo" label="เลขที่หนังสือ (มท.)" hint="ไม่บังคับ · ใส่เฉพาะเลข เช่น 5303.14/" error={errors.letterNo}>
-            <input {...fp("letterNo", errors)} placeholder="เช่น 5303.14/1234" value={q.letterNo} onChange={(e) => setQ({ ...q, letterNo: e.target.value })} maxLength={60} className={field} />
+            <input {...fp("letterNo", errors)} placeholder="5303.14/1234" value={q.letterNo} onChange={(e) => setQ({ ...q, letterNo: e.target.value })} maxLength={60} className={field} />
           </Field>
           <Field id="letterDate" label="วันที่หนังสือ" hint="วว/ดด/ปปปป (พ.ศ.)" error={errors.letterDate}>
             <input {...fp("letterDate", errors)} value={q.letterDate} onChange={(e) => setQ({ ...q, letterDate: formatDmyInput(e.target.value) })} placeholder="08/12/2569" className={cn(field, "tabular-nums")} />
           </Field>
-          <Field id="enclosureNo" label="สิ่งที่ส่งมาด้วย ลำดับที่" hint="พิมพ์ที่หัวเอกสาร “สิ่งที่ส่งมาด้วย 1.”" error={errors.enclosureNo}>
+          <Field id="enclosureNo" label="สิ่งที่ส่งมาด้วย ลำดับที่" error={errors.enclosureNo}>
             <input {...fp("enclosureNo", errors)} value={q.enclosureNo} onChange={(e) => setQ({ ...q, enclosureNo: e.target.value })} inputMode="numeric" className={cn(field, "tabular-nums")} />
           </Field>
           <Field id="note" label="หมายเหตุท้ายเอกสาร" hint="ไม่บังคับ — พิมพ์ท้ายเอกสารรายละเอียดค่าบริการ" error={errors.note} className="sm:col-span-2">

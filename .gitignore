@@ -20,6 +20,9 @@
 # production
 /build
 
+# export ฐานข้อมูล (มีข้อมูลลูกค้าจริง) — ดู CLAUDE.md
+/backups/
+
 # misc
 .DS_Store
 *.pem

@@ -295,6 +295,15 @@ branch `feat/reservations` (worktree `D:\Fiberdata-reservations`) — **ยั�
 | เขตตั้งต้นของช่วงสาย/เส้นทาง/สถานที่ที่สร้างใหม่ตอนบันทึกสัญญา | done | ใช้เมื่อสัญญามีเขตเดียวเท่านั้น; หลายเขต = ไม่ใส่ (ไม่เดา) |
 | นำเข้า Excel `ข้อมูลสัญญา กบท.xlsx` | todo | ขั้นถัดไป: สคริปต์ dry-run ก่อน แล้วค่อยเขียนลงฐานข้อมูล |
 
+## L11. ส่งมอบงาน: export DB, Docker, แผน rollout (MacBook) — branch `docs/rollout-mac-docker`
+
+| ขั้น | สถานะ | หมายเหตุ |
+|---|---|---|
+| `npm run db:export` ข้ามแพลตฟอร์ม + กฎใน CLAUDE.md | done | PR #71; ทดสอบบน Windows แล้ว |
+| docker-compose (db, db-test), `test:docker`, `db:restore-check` | untested | เขียนแล้ว ยังไม่เคยรัน (ไม่มี Docker ในเครื่องที่ทำ) |
+| `docs/ROLLOUT.md` ตั้งเครื่อง Mac + แผน prod | done | ขั้น 0 ของแผน prod ต้องตัดสินใจ host/auth/ที่เก็บไฟล์ |
+| ทดสอบสคริปต์ Docker บน Mac แล้วลบป้าย "ยังไม่ทดสอบ" | todo | |
+
 ## ข้อควรรู้
 - ฟอร์มแผงข้าง (`panelBody` ใน `components/fiber/side-panel.tsx`) ใช้ `*:shrink-0` — ช่องข้างในห้ามหดในกล่องเลื่อน ไม่งั้นข้อความยาวล้นทับช่องถัดไป (แก้ 2026-11-23, branch `fix/form-panel-shrink`)
 - dev server :3000 ต้อง restart หลัง migrate/generate; ตรวจในเบราว์เซอร์ด้วย prod build `fiberdata-prod` (:3005)

@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus, Trash2, TriangleAlert } from "lucide-react";
+import { Paperclip, Plus, Trash2, TriangleAlert } from "lucide-react";
 import { useActionState, useRef, useState } from "react";
 import type { QuotationFormState } from "@/app/(app)/quotations/actions";
 import { SERVICE_TINT } from "@/components/contracts/badges";
@@ -12,6 +12,7 @@ import { QuickSiteSheet } from "@/components/contracts/form/quick-site-sheet";
 import { ServiceSection } from "@/components/contracts/form/service-section";
 import { CancelButton } from "@/components/customers/cancel-button";
 import { Field, FormMessage, inputCls } from "@/components/customers/form-bits";
+import { ACCEPT, FILE_HINT, formatSize } from "@/components/fiber/file-bits";
 import { NoteList } from "@/components/quotations/note-list";
 import { buttonVariants } from "@/components/ui/button";
 import { formatBaht } from "@/lib/billing";
@@ -35,13 +36,21 @@ export function QuotationForm({
   initial,
   action,
   cancelHref,
+  attachFiles = false,
 }: {
   options: ContractFormOptions;
   initial: QuotationDraft;
   action: (prev: QuotationFormState, fd: FormData) => Promise<QuotationFormState>;
   cancelHref: string;
+  /** แสดงช่องแนบไฟล์เอกสารที่เกี่ยวข้อง (ตอนสร้างใบเสนอ — ตอนแก้ไขแนบจากหน้ารายละเอียด) */
+  attachFiles?: boolean;
 }) {
-  const [state, formAction, pending] = useActionState(action, {});
+  const [files, setFiles] = useState<File[]>([]);
+  // ไฟล์เก็บใน state (ฟอร์มถูกรีเซ็ตเมื่อ action จบ แม้ตรวจไม่ผ่าน) แล้วเติมเข้า FormData ตอนส่ง
+  const [state, formAction, pending] = useActionState((prev: QuotationFormState, fd: FormData) => {
+    for (const f of files) fd.append("file", f);
+    return action(prev, fd);
+  }, {});
   const errors = state.errors ?? {};
   const [q, setQ] = useState<QuotationDraft>(() => ({ ...initial, phases: initial.phases.map((p) => ({ ...p, lines: orderLinesBySection(p.lines) })) }));
   const initialJson = useRef(JSON.stringify(q));
@@ -243,6 +252,55 @@ export function QuotationForm({
           </p>
         </section>
       ))}
+
+      {attachFiles && (
+        <section aria-labelledby="q-files" className={cn(card, "px-5 py-4 sm:px-6")}>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 id="q-files" className="text-lg font-semibold">
+                ไฟล์แนบ
+              </h2>
+              <p className="text-sm text-ink-muted">เอกสารที่เกี่ยวข้อง แนบได้หลายไฟล์ · {FILE_HINT} (ไม่บังคับ)</p>
+            </div>
+            <label className={cn(buttonVariants({ variant: "outline" }), "cursor-pointer")}>
+              <Paperclip aria-hidden="true" /> เลือกไฟล์
+              <input
+                type="file"
+                multiple
+                accept={ACCEPT}
+                className="sr-only"
+                onChange={(e) => {
+                  setFiles((cur) => [...cur, ...Array.from(e.target.files ?? [])]);
+                  e.target.value = "";
+                }}
+              />
+            </label>
+          </div>
+          {errors.file && (
+            <p role="alert" className="mt-2 text-sm text-danger">
+              {errors.file}
+            </p>
+          )}
+          {files.length > 0 && (
+            <ul className="mt-3 divide-y divide-divider rounded-control border border-border">
+              {files.map((f, i) => (
+                <li key={`${f.name}-${i}`} className="flex items-center gap-3 px-3 py-2">
+                  <span className="min-w-0 flex-1 break-words text-sm font-medium">{f.name}</span>
+                  <span className="shrink-0 text-sm text-ink-muted">{formatSize(f.size)}</span>
+                  <button
+                    type="button"
+                    onClick={() => setFiles(files.filter((_, k) => k !== i))}
+                    aria-label={`เอาไฟล์ ${f.name} ออก`}
+                    className="inline-flex size-8 shrink-0 items-center justify-center rounded-control text-ink-muted outline-none hover:bg-brand-purple-soft hover:text-danger focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <Trash2 className="size-4" aria-hidden="true" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <button

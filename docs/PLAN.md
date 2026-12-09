@@ -304,6 +304,14 @@ branch `feat/reservations` (worktree `D:\Fiberdata-reservations`) — **ยั�
 | `docs/ROLLOUT.md` ตั้งเครื่อง Mac + แผน prod | done | ขั้น 0 ของแผน prod ต้องตัดสินใจ host/auth/ที่เก็บไฟล์ |
 | ทดสอบสคริปต์ Docker บน Mac แล้วลบป้าย "ยังไม่ทดสอบ" | todo | |
 
+## L10. ปรับข้อความและสีฟอร์มใบเสนอ/สัญญา — branch `feat/quotation-form-tweaks`
+
+| ขั้น | สถานะ | หมายเหตุ |
+|---|---|---|
+| placeholder เลขที่หนังสือ ตัดคำว่า "เช่น", ตัดคำอธิบายใต้ "สิ่งที่ส่งมาด้วย ลำดับที่" | done | `quotation-form.tsx`; ตรวจในเบราว์เซอร์แล้ว |
+| หัวตาราง + แถว "รวม" ของแต่ละบริการใช้สีอ่อนตามประเภทบริการ (`HEAD_TINT`) | done | `contracts/form/service-section.tsx` ใช้ร่วมกับฟอร์มสัญญาและใบเสนอ; ยังไม่ได้เห็นบนหน้าจอเพราะต้องเพิ่มรายการก่อน |
+| ปุ่ม "เพิ่มข้อ" ใต้หมายเหตุใบเสนอ → "เพิ่มหมายเหตุ" | done | `quotations/note-list.tsx`; ฟอร์มสัญญาไม่มีรายการหมายเหตุแบบนี้ |
+
 ## ข้อควรรู้
 - ฟอร์มแผงข้าง (`panelBody` ใน `components/fiber/side-panel.tsx`) ใช้ `*:shrink-0` — ช่องข้างในห้ามหดในกล่องเลื่อน ไม่งั้นข้อความยาวล้นทับช่องถัดไป (แก้ 2026-11-23, branch `fix/form-panel-shrink`)
 - dev server :3000 ต้อง restart หลัง migrate/generate; ตรวจในเบราว์เซอร์ด้วย prod build `fiberdata-prod` (:3005)

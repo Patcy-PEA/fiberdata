@@ -88,6 +88,17 @@ const rowComplete = (l: LineDraft, t: ServiceType) =>
   Number(l.quantity) > 0 &&
   (!NEEDS_KM.includes(t) || Number(l.distanceKm) > 0);
 
+/** หัวตารางรายการบริการ: สีอ่อนมากของประเภทบริการ (ตรงกับแท่งหัวหมวด) */
+const HEAD_TINT: Record<ServiceType, string> = {
+  DARK_FIBER: "bg-pastel-yellow/40",
+  SUBMARINE: "bg-pastel-blue/40",
+  OPGW: "bg-pastel-orange/40",
+  WAVELENGTH: "bg-pastel-teal/40",
+  BANDWIDTH: "bg-pastel-pink/40",
+  SITE: "bg-pastel-purple/40",
+  CONDUIT: "bg-pastel-green/40",
+};
+
 const kmText = (v: string) => Number(v).toLocaleString("en-US", { maximumFractionDigits: 3 });
 
 /** ปุ่มเลือกบริษัทที่ใช้ร่วมของแถว → Popover เลือกได้หลายบริษัท; มีบริษัท = แถวใช้ร่วม แสดง ÷ n */
@@ -332,7 +343,7 @@ export function ServiceSection({
             <col className="w-28" />
             <col className="w-11" />
           </colgroup>
-          <thead className="bg-brand-purple-soft">
+          <thead className={HEAD_TINT[type]}>
             <tr>
               <th scope="col" className={cn(th, "text-left")}>
                 <span className="sr-only">ลำดับ</span>
@@ -654,7 +665,7 @@ export function ServiceSection({
                 <td />
               </tr>
             )}
-            <tr className="border-t border-border bg-cream font-semibold">
+            <tr className={cn("border-t border-border font-semibold", HEAD_TINT[type])}>
               <td />
               <td className={td} colSpan={qcols.length + 2}>
                 รวม {label}

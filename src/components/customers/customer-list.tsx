@@ -33,7 +33,7 @@ export function CustomerList({ items, total, filtered }: { items: CustomerListIt
         <span className="text-center">กลุ่มบริษัท</span>
         <span className="text-center">เขต</span>
         <span className="text-center">สัญญา</span>
-        <span className="text-center">ค่าบริการ</span>
+        <span className="text-center">ค่าบริการ/เดือน</span>
         <span />
       </div>
       <ul className="divide-y divide-divider">
@@ -63,7 +63,7 @@ export function CustomerList({ items, total, filtered }: { items: CustomerListIt
               <p className="text-sm whitespace-nowrap tabular-nums xl:text-center">
                 <span className="text-ink-muted xl:hidden">ค่าบริการ </span>
                 <span className="font-semibold whitespace-nowrap text-primary tabular-nums">{formatBaht(c.monthlyTotal)}</span>
-                <span className="text-ink-muted"> บาท/เดือน</span>
+                <span className="text-ink-muted"> บาท<span className="xl:hidden">/เดือน</span></span>
               </p>
               <ChevronRight
                 className="absolute top-4 right-4 size-5 text-ink-subtle transition-transform group-hover:translate-x-0.5 xl:static"

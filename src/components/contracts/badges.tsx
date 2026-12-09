@@ -5,19 +5,13 @@ import { cn } from "@/lib/utils";
 
 const pill = "inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium whitespace-nowrap";
 
-const STATUS_TONE: Record<DisplayStatus, { chip: string; dot: string }> = {
-  ACTIVE: { chip: "bg-success/10 text-success", dot: "bg-success" },
-  CANCELLED: { chip: "bg-danger/10 text-danger", dot: "bg-danger" },
+const STATUS_TONE: Record<DisplayStatus, string> = {
+  ACTIVE: "bg-success/10 text-success",
+  CANCELLED: "bg-danger/10 text-danger",
 };
 
 export function DisplayStatusBadge({ status }: { status: DisplayStatus }) {
-  const t = STATUS_TONE[status];
-  return (
-    <span className={cn(pill, t.chip)}>
-      <span aria-hidden="true" className={cn("size-1.5 rounded-full", t.dot)} />
-      {DISPLAY_STATUS_LABEL[status]}
-    </span>
-  );
+  return <span className={cn(pill, STATUS_TONE[status])}>{DISPLAY_STATUS_LABEL[status]}</span>;
 }
 
 /** สีประจำประเภทบริการ (พาสเทล) — ใช้ชุดเดียวกันทั้งรายการ/ตัวกรอง/หน้าสัญญา/ใบเสนอ; Fiber = เหลือง ตรงกับกราฟ Dashboard */

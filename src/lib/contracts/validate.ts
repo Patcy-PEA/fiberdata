@@ -73,7 +73,8 @@ export type ContractHeaderDraft = {
   contractNo: string;
   customerId: string;
   guaranteeType: GuaranteeType | "";
-  regionId: string;
+  /** เขตของสัญญา (หลายเขตได้) — ว่าง = ตามช่วงสาย */
+  regionIds: string[];
   autoRenewYears: string;
   paymentDays: string;
   note: string;
@@ -318,7 +319,7 @@ export type ParsedHeader = {
   contractNo: string;
   customerId: string;
   guaranteeType: GuaranteeType | null;
-  regionId: string | null;
+  regionIds: string[];
   autoRenewYears: number;
   paymentDays: number;
   note: string | null;
@@ -471,7 +472,7 @@ export function parseHeader(d: ContractHeaderDraft): Result<ParsedHeader> {
       contractNo: no,
       customerId: d.customerId,
       guaranteeType: d.guaranteeType || null,
-      regionId: d.regionId || null,
+      regionIds: [...new Set(d.regionIds.filter(Boolean))],
       autoRenewYears: years,
       paymentDays: days,
       note: txt(d.note),

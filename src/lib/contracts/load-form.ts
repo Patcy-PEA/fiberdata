@@ -27,7 +27,7 @@ export type ContractFormOptions = {
   ductRoutes: RouteLite[];
   /** เส้นทาง Bandwidth ในทะเบียน (ไว้จับคู่รายการ BANDWIDTH) */
   bandwidthRoutes: BandwidthRouteLite[];
-  customers: { id: string; companyName: string; regionId: string | null }[];
+  customers: { id: string; companyName: string; regionIds: string[] }[];
   regions: (RegionRef & { id: string })[];
   segments: SegmentOption[];
   /** ชื่อจุดที่เคยใช้ (ต้นทาง/ปลายทางของช่วงสายและรายการบริการ) — ใช้เป็นคำแนะนำตอนพิมพ์ */
@@ -42,7 +42,7 @@ export type ContractFormOptions = {
 
 export async function loadContractFormOptions(): Promise<ContractFormOptions> {
   const [customers, regions, segments, lineEnds, locations, ductRoutes, bandwidthRoutes, sites, siteOptions] = await Promise.all([
-    db.customer.findMany({ orderBy: { companyName: "asc" }, select: { id: true, companyName: true, regionId: true } }),
+    db.customer.findMany({ orderBy: { companyName: "asc" }, select: { id: true, companyName: true, regions: { select: { id: true } } } }),
     db.region.findMany({ orderBy: { sortOrder: "asc" } }),
     db.fiberSegment.findMany({
       where: { deletedAt: null },
@@ -89,7 +89,7 @@ export async function loadContractFormOptions(): Promise<ContractFormOptions> {
   return {
     ductRoutes,
     bandwidthRoutes: bandwidthRoutes.map((r) => ({ id: r.id, origin: r.origin, destination: r.destination, regionCode: r.region?.code ?? null })),
-    customers,
+    customers: customers.map((c) => ({ id: c.id, companyName: c.companyName, regionIds: c.regions.map((r) => r.id) })),
     regions: regions.map((r) => ({ id: r.id, code: r.code, office: r.office, index: r.sortOrder })),
     segments: segments.map((s) => ({
       id: s.id,

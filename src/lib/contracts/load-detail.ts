@@ -132,7 +132,7 @@ export async function getContract(id: string, now: Date = new Date()): Promise<C
   const k = await db.contract.findUnique({
     where: { id },
     include: {
-      region: true,
+      regions: true,
       customer: {
         select: {
           id: true,
@@ -167,7 +167,7 @@ export async function getContract(id: string, now: Date = new Date()): Promise<C
   if (!k) return null;
 
   const regions = new Map<string, RegionRef>();
-  if (k.region) regions.set(k.region.code, regionRef(k.region));
+  for (const r of k.regions) regions.set(r.code, regionRef(r));
   for (const b of k.ductBookings) {
     const r = b.route.region;
     if (r) regions.set(r.code, regionRef(r));

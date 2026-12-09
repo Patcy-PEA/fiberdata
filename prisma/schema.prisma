@@ -217,11 +217,9 @@ model Customer {
   taxId         String?        @unique
   customerGroup CustomerGroup?
   address       String?
-  /// เขต/จังหวัดของลูกค้า (กรอกเอง) — ถ้าว่าง หน้าลูกค้าใช้ค่าที่หาจากช่วงสาย Fiber ในสัญญา
-  regionId      String?
-  region        Region?        @relation(fields: [regionId], references: [id])
-  provinceId    String?
-  province      Province?      @relation(fields: [provinceId], references: [id])
+  /// เขต/จังหวัดของลูกค้า (หลายค่าได้ — กรอกเอง หรือนำเข้า) — ถ้าเขตว่าง หน้าลูกค้าใช้ค่าที่หาจากช่วงสาย Fiber ในสัญญา
+  regions       Region[]
+  provinces     Province[]
   status        CustomerStatus @default(ACTIVE)
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
@@ -277,9 +275,8 @@ model Contract {
   paymentDays      Int            @default(45)
   /// ดอกเบี้ยค้างชำระต่อปี คิดรายวัน
   lateInterestRate Decimal        @default(0.15) @db.Decimal(5, 4)
-  /// เขตหลักของสัญญา (จากจังหวัดที่ตั้งลูกค้า/เส้นทาง) — ใช้เมื่อสัญญาไม่มีช่วงสาย เช่น Bandwidth อย่างเดียว
-  regionId         String?
-  region           Region?        @relation(fields: [regionId], references: [id])
+  /// เขตของสัญญา (หลายเขตได้ — จากจังหวัดที่ตั้งลูกค้า/เส้นทาง) — ใช้เมื่อสัญญาไม่มีช่วงสาย เช่น Bandwidth อย่างเดียว
+  regions          Region[]
   note             String?
   createdAt        DateTime       @default(now())
   updatedAt        DateTime       @updatedAt

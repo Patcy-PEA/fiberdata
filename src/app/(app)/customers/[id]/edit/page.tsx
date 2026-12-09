@@ -16,7 +16,7 @@ async function EditCustomer({ params }: { params: PageProps<"/customers/[id]/edi
   await connection();
   const { id } = await params;
   const [c, user, locations] = await Promise.all([
-    db.customer.findUnique({ where: { id }, select: { id: true, companyName: true, taxId: true, customerGroup: true, address: true, regionId: true, provinceId: true } }),
+    db.customer.findUnique({ where: { id }, select: { id: true, companyName: true, taxId: true, customerGroup: true, address: true, regions: { select: { id: true } }, provinces: { select: { id: true } } } }),
     getCurrentUser(),
     loadLocationOptions(),
   ]);
@@ -27,7 +27,7 @@ async function EditCustomer({ params }: { params: PageProps<"/customers/[id]/edi
     <>
       <PageHeader title="แก้ไขข้อมูลบริษัท" description={c.companyName} />
       {user.role === "KBT" ? (
-        <CustomerForm action={updateCustomer.bind(null, c.id)} initial={c} cancelHref={back} submitLabel="บันทึกการแก้ไข" locations={locations} />
+        <CustomerForm action={updateCustomer.bind(null, c.id)} initial={{ ...c, regionIds: c.regions.map((r) => r.id), provinceIds: c.provinces.map((p) => p.id) }} cancelHref={back} submitLabel="บันทึกการแก้ไข" locations={locations} />
       ) : (
         <ReadOnlyNotice backHref={back} />
       )}

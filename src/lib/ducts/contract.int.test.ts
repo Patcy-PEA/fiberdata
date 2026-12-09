@@ -23,7 +23,7 @@ const rev = (type: "ORIGINAL" | "AMENDMENT", start: string, lines: LineDraft[]) 
   return r;
 };
 const header = (customerId: string) => {
-  const h = parseHeader({ contractNo: "บ.9993/2569", customerId, guaranteeType: "E_LG", regionId: "", autoRenewYears: "", paymentDays: "", note: "ตัวอย่างสำหรับทดสอบ" });
+  const h = parseHeader({ contractNo: "บ.9993/2569", customerId, guaranteeType: "E_LG", regionIds: [], autoRenewYears: "", paymentDays: "", note: "ตัวอย่างสำหรับทดสอบ" });
   if (!h.ok) throw new Error("parse failed");
   return h.data;
 };

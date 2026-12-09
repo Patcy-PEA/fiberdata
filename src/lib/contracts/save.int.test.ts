@@ -41,7 +41,7 @@ describe.skipIf(!reachable)("สร้าง/แก้ไขสัญญา (DB)
       guaranteeAmount: "",
       phases: [{ effectiveStart: "01/10/2569", effectiveEnd: "30/09/2572", lines: [df("2", String(freeNo)), line({ serviceType: "SITE", origin: "สฟฟ.ทดสอบ", quantity: "1" })] }],
     };
-    const h = parseHeader({ contractNo: "บ.9999/2569", customerId: customer.id, guaranteeType: "E_LG", regionId: "", autoRenewYears: "", paymentDays: "", note: "ตัวอย่างสำหรับทดสอบ" });
+    const h = parseHeader({ contractNo: "บ.9999/2569", customerId: customer.id, guaranteeType: "E_LG", regionIds: [], autoRenewYears: "", paymentDays: "", note: "ตัวอย่างสำหรับทดสอบ" });
     const r0 = parseRevision(rev0);
     const r1 = parseRevision({ ...rev0, revisionType: "AMENDMENT", note: "เพิ่ม core", phases: [{ ...rev0.phases[0], effectiveStart: "01/01/2570", lines: [df("3", String(freeNo))] }] });
     if (!h.ok || !r0.ok || !r1.ok) throw new Error("parse failed");
@@ -192,7 +192,7 @@ describe.skipIf(!reachable)("สร้าง/แก้ไขสัญญา (DB)
     phases: [{ effectiveStart: "01/10/2569", effectiveEnd: "30/09/2572", lines }],
   });
   const hdr = (no: string, customerId: string) => {
-    const h = parseHeader({ contractNo: no, customerId, guaranteeType: "E_LG", regionId: "", autoRenewYears: "", paymentDays: "", note: "ตัวอย่างสำหรับทดสอบ" });
+    const h = parseHeader({ contractNo: no, customerId, guaranteeType: "E_LG", regionIds: [], autoRenewYears: "", paymentDays: "", note: "ตัวอย่างสำหรับทดสอบ" });
     if (!h.ok) throw new Error("parse header failed");
     return h.data;
   };
@@ -408,7 +408,7 @@ describe.skipIf(!reachable)("สร้าง/แก้ไขสัญญา (DB)
       guaranteeAmount: "",
       phases: [{ effectiveStart: "01/10/2569", effectiveEnd: "30/09/2572", lines: [line({ serviceType: "SITE", origin: "สฟฟ.ทดสอบ", quantity: "1" })] }],
     };
-    const h = parseHeader({ contractNo: "บ.9998/2569", customerId: customer.id, guaranteeType: "E_LG", regionId: "", autoRenewYears: "", paymentDays: "", note: "ตัวอย่างสำหรับทดสอบ" });
+    const h = parseHeader({ contractNo: "บ.9998/2569", customerId: customer.id, guaranteeType: "E_LG", regionIds: [], autoRenewYears: "", paymentDays: "", note: "ตัวอย่างสำหรับทดสอบ" });
     const r0 = parseRevision(rev0);
     const r1 = parseRevision({ ...rev0, revisionType: "AMENDMENT", phases: [{ ...rev0.phases[0], effectiveStart: "01/01/2570" }] });
     if (!h.ok || !r0.ok || !r1.ok) throw new Error("parse failed");
@@ -488,7 +488,7 @@ describe.skipIf(!reachable)("สร้าง/แก้ไขสัญญา (DB)
       guaranteeAmount: "",
       phases: [{ effectiveStart: "01/10/2569", effectiveEnd: "30/09/2572", lines: [df("2")] }],
     };
-    const h = parseHeader({ contractNo: "บ.9997/2569", customerId: customer.id, guaranteeType: "E_LG", regionId: "", autoRenewYears: "", paymentDays: "", note: "ตัวอย่างสำหรับทดสอบ" });
+    const h = parseHeader({ contractNo: "บ.9997/2569", customerId: customer.id, guaranteeType: "E_LG", regionIds: [], autoRenewYears: "", paymentDays: "", note: "ตัวอย่างสำหรับทดสอบ" });
     const r0 = parseRevision(rev0);
     const r1 = parseRevision({ ...rev0, revisionType: "AMENDMENT", phases: [{ ...rev0.phases[0], effectiveStart: "01/01/2570", lines: [df("3")] }] });
     // แก้ครั้งที่ 1: กรอกจำนวน core ผิด 3 → 2 และอัตราผิด
@@ -555,7 +555,7 @@ describe.skipIf(!reachable)("สร้าง/แก้ไขสัญญา (DB)
       guaranteeAmount: "",
       phases: [{ effectiveStart: "01/10/2569", effectiveEnd: "30/09/2572", lines: [line({ serviceType: "SITE", origin: "สฟฟ.ทดสอบ", quantity: "1" })] }],
     };
-    const h = parseHeader({ contractNo: "บ.9996/2569", customerId: customer.id, guaranteeType: "E_LG", regionId: "", autoRenewYears: "", paymentDays: "", note: "ตัวอย่างสำหรับทดสอบ" });
+    const h = parseHeader({ contractNo: "บ.9996/2569", customerId: customer.id, guaranteeType: "E_LG", regionIds: [], autoRenewYears: "", paymentDays: "", note: "ตัวอย่างสำหรับทดสอบ" });
     const r0 = parseRevision(rev0);
     const fixed = parseRevision({ ...rev0, note: "แก้ไขหมายเหตุ", documentRefs: "อ้างอิงใหม่" });
     if (!h.ok || !r0.ok || !fixed.ok) throw new Error("parse failed");
@@ -597,7 +597,7 @@ describe.skipIf(!reachable)("สร้าง/แก้ไขสัญญา (DB)
       guaranteeAmount: "",
       phases: [{ effectiveStart: "01/10/2569", effectiveEnd: "30/09/2572", lines: [df("2")] }],
     };
-    const h = parseHeader({ contractNo: "บ.9996/2569", customerId: customer.id, guaranteeType: "E_LG", regionId: "", autoRenewYears: "", paymentDays: "", note: "ตัวอย่างสำหรับทดสอบ" });
+    const h = parseHeader({ contractNo: "บ.9996/2569", customerId: customer.id, guaranteeType: "E_LG", regionIds: [], autoRenewYears: "", paymentDays: "", note: "ตัวอย่างสำหรับทดสอบ" });
     const r0 = parseRevision(rev0);
     const r1 = parseRevision({ ...rev0, revisionType: "AMENDMENT", phases: [{ effectiveStart: "01/01/2570", effectiveEnd: "31/12/2573", lines: [df("3")] }] });
     if (!h.ok || !r0.ok || !r1.ok) throw new Error("parse failed");
@@ -656,7 +656,7 @@ describe.skipIf(!reachable)("สร้าง/แก้ไขสัญญา (DB)
       guaranteeAmount: "",
       phases: [{ effectiveStart: "01/10/2569", effectiveEnd: "30/09/2572", lines: [line({ serviceType: "SITE", origin: "สฟฟ.ทดสอบ", quantity: "1", sharedWith: [partner.id] })] }],
     };
-    const header = { contractNo: "บ.9995/2569", customerId: customer.id, guaranteeType: "E_LG" as const, regionId: "", autoRenewYears: "", paymentDays: "", note: "ตัวอย่างสำหรับทดสอบ" };
+    const header = { contractNo: "บ.9995/2569", customerId: customer.id, guaranteeType: "E_LG" as const, regionIds: [], autoRenewYears: "", paymentDays: "", note: "ตัวอย่างสำหรับทดสอบ" };
     const h = parseHeader(header);
     const r0 = parseRevision(rev0);
     const renamed = parseHeader({ ...header, contractNo: "บ.9994/2569", guaranteeType: "CASH", note: "แก้หมายเหตุ" });
@@ -729,7 +729,7 @@ describe.skipIf(!reachable)("สร้าง/แก้ไขสัญญา (DB)
         },
       ],
     };
-    const h = parseHeader({ contractNo: "บ.9993/2569", customerId: customer.id, guaranteeType: "E_LG", regionId: "", autoRenewYears: "", paymentDays: "", note: "ตัวอย่างสำหรับทดสอบ" });
+    const h = parseHeader({ contractNo: "บ.9993/2569", customerId: customer.id, guaranteeType: "E_LG", regionIds: [], autoRenewYears: "", paymentDays: "", note: "ตัวอย่างสำหรับทดสอบ" });
     const r0 = parseRevision(rev0);
     const r1 = parseRevision({ ...rev0, revisionType: "AMENDMENT", phases: [{ ...rev0.phases[0], effectiveStart: "01/01/2570" }] });
     if (!h.ok || !r0.ok || !r1.ok) throw new Error("parse failed");

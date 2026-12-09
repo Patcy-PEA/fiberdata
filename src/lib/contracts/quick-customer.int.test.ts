@@ -57,16 +57,16 @@ describe.skipIf(!reachable)("เพิ่มบริษัทจากฟอร
     const base = { companyName: "บริษัท ตัวอย่างทดสอบ ที่อยู่ จำกัด", taxId: "", customerGroup: "" };
     const seen = await inRollback(async (tx) => {
       const n0 = await tx.customer.count();
-      const bad = await quickCreateCustomerTx(tx, { ...base, regionId: "ไม่มีเขตนี้", provinceId: "ไม่มีจังหวัดนี้" });
+      const bad = await quickCreateCustomerTx(tx, { ...base, regionIds: ["ไม่มีเขตนี้"], provinceIds: ["ไม่มีจังหวัดนี้"] });
       const addedAfterBad = (await tx.customer.count()) - n0;
-      const ok = await quickCreateCustomerTx(tx, { ...base, address: " 1 ถนนตัวอย่าง \n เขตตัวอย่าง ", regionId: province.defaultRegionId, provinceId: province.id });
+      const ok = await quickCreateCustomerTx(tx, { ...base, address: " 1 ถนนตัวอย่าง \n เขตตัวอย่าง ", regionIds: [province.defaultRegionId], provinceIds: [province.id] });
       if (!("customer" in ok)) throw new Error(JSON.stringify(ok));
-      const row = await tx.customer.findUnique({ where: { id: ok.customer.id }, select: { address: true, regionId: true, provinceId: true } });
+      const row = await tx.customer.findUnique({ where: { id: ok.customer.id }, select: { address: true, regions: { select: { id: true } }, provinces: { select: { id: true } } } });
       return { bad, addedAfterBad, row };
     });
-    expect(seen.bad).toEqual({ errors: { regionId: "เขตไม่ถูกต้อง", provinceId: "จังหวัดไม่ถูกต้อง" } });
+    expect(seen.bad).toEqual({ errors: { regionIds: "เขตไม่ถูกต้อง", provinceIds: "จังหวัดไม่ถูกต้อง" } });
     expect(seen.addedAfterBad).toBe(0);
-    expect(seen.row).toEqual({ address: "1 ถนนตัวอย่าง \n เขตตัวอย่าง", regionId: province.defaultRegionId, provinceId: province.id });
+    expect(seen.row).toEqual({ address: "1 ถนนตัวอย่าง \n เขตตัวอย่าง", regions: [{ id: province.defaultRegionId }], provinces: [{ id: province.id }] });
   });
 
   it("ชื่อว่าง → errors.companyName", async () => {

@@ -66,7 +66,7 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
       orderBy: { contractNo: "asc" },
       include: {
         customer: true,
-        region: { select: { code: true } },
+        regions: { select: { code: true } },
         revisions: {
           include: {
             phases: {
@@ -82,8 +82,8 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
 
   // ───── สัญญา → ContractIn ─────
   const contracts: ContractIn[] = contractsRaw.map((c) => {
-    // เขตของสัญญา = เขตของช่วงสายที่ใช้ ∪ เขตหลักของสัญญา (สำหรับสัญญาที่ไม่มีช่วงสาย เช่น Bandwidth อย่างเดียว)
-    const regionCodes = new Set<string>(c.region ? [c.region.code] : []);
+    // เขตของสัญญา = เขตของช่วงสายที่ใช้ ∪ เขตของสัญญา (สำหรับสัญญาที่ไม่มีช่วงสาย เช่น Bandwidth อย่างเดียว)
+    const regionCodes = new Set<string>(c.regions.map((r) => r.code));
     for (const r of c.revisions)
       for (const p of r.phases) for (const li of p.lineItems) if (li.fiberSegment?.region) regionCodes.add(li.fiberSegment.region.code);
     return {

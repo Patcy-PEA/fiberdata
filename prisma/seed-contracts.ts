@@ -169,7 +169,7 @@ export async function seedContractFiles(prisma: PrismaClient, regionId: Map<stri
         guaranteeType: c.guaranteeType,
         status: c.endDate && c.endDate < today ? "EXPIRED" : "ACTIVE",
         paymentDays: c.paymentDays ?? 45,
-        regionId: region,
+        regions: region ? { connect: [{ id: region }] } : undefined,
         note: c.notes?.length ? c.notes.join(" · ").slice(0, 2000) : null,
         revisions: {
           create: c.revisions.map((rev) => ({

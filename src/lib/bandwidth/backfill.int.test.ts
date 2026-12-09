@@ -24,7 +24,7 @@ const rev = (type: "ORIGINAL" | "AMENDMENT", start: string, lines: LineDraft[]) 
   return r.data;
 };
 const header = (customerId: string, contractNo: string) => {
-  const h = parseHeader({ contractNo, customerId, guaranteeType: "E_LG", regionId: "", autoRenewYears: "", paymentDays: "", note: "ตัวอย่างสำหรับทดสอบ" });
+  const h = parseHeader({ contractNo, customerId, guaranteeType: "E_LG", regionIds: [], autoRenewYears: "", paymentDays: "", note: "ตัวอย่างสำหรับทดสอบ" });
   if (!h.ok) throw new Error("parse failed");
   return h.data;
 };
@@ -147,7 +147,7 @@ describe.skipIf(!reachable)("backfill เส้นทาง Bandwidth (DB)", () 
       const region = await tx.region.findFirstOrThrow({ select: { id: true } });
       const site = await tx.site.create({ data: { name: "สถานีไฟฟ้า ทดสอบ BW (ตัวอย่าง)", nameKey: siteKey("สถานีไฟฟ้า ทดสอบ BW (ตัวอย่าง)") } });
       const id = await create(tx, customerId, "บ.9974/2569", [bw({ origin: "สฟฟ.ทดสอบ BW (ตัวอย่าง)", destination: "ทดสอบ BW ปลาย (ตัวอย่าง)" })]);
-      await tx.contract.update({ where: { id }, data: { regionId: region.id } });
+      await tx.contract.update({ where: { id }, data: { regions: { connect: [{ id: region.id }] } } });
       // ฉบับแก้ไขเขียนชื่อต่างและกลับทิศ — ต้องไม่ถูกใช้เป็นชื่อเส้นทาง
       expect(await reviseContractTx(tx, id, rev("AMENDMENT", "01/01/2570", [bw({ origin: "ทดสอบ BW ปลาย (ตัวอย่าง)", destination: "สฟฟ.ทดสอบ  BW (ตัวอย่าง)" })]), TODAY)).toMatchObject({ revisionNo: 1 });
       await clearRoutes(tx, id);

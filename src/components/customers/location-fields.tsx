@@ -1,75 +1,61 @@
 "use client";
 
-import { FormSelect } from "@/components/ui/form-select";
 import { useState } from "react";
 import type { LocationOptions } from "@/lib/customers/load";
-import { cn } from "@/lib/utils";
-import { Field, fieldProps, inputCls } from "./form-bits";
+import { Field } from "./form-bits";
+import { MultiPick } from "./multi-pick";
 
 const HINT = "ถ้าไม่ระบุ ระบบใช้เขต/จังหวัดจากเส้นทาง Fiber ในสัญญา";
 
 /**
- * เขต + จังหวัดของบริษัท (ไม่บังคับ)
- * - เลือกเขต → รายการจังหวัดเหลือเฉพาะจังหวัดในเขตนั้น (รวมจังหวัดที่บางอำเภออยู่เขตนั้น ถ้ามี)
- * - เลือกจังหวัดก่อน → ตั้งเขตเป็นเขตปริยายของจังหวัดให้อัตโนมัติ (เปลี่ยนเองได้)
+ * เขต + จังหวัดของบริษัท (ไม่บังคับ เลือกได้หลายค่า)
+ * - เลือกเขตแล้ว → รายการจังหวัดเหลือเฉพาะจังหวัดในเขตที่เลือก (รวมจังหวัดที่เลือกไว้แล้ว)
+ * - เพิ่มจังหวัดตอนยังไม่ได้เลือกเขต → เพิ่มเขตปริยายของจังหวัดให้ (เอาออกเองได้)
  */
 export function LocationFields({
   options,
-  initialRegionId,
-  initialProvinceId,
+  initialRegionIds,
+  initialProvinceIds,
   errors,
 }: {
   options: LocationOptions;
-  initialRegionId: string;
-  initialProvinceId: string;
-  errors: { regionId?: string; provinceId?: string };
+  initialRegionIds: string[];
+  initialProvinceIds: string[];
+  errors: { regionIds?: string; provinceIds?: string };
 }) {
-  const [regionId, setRegionId] = useState(initialRegionId);
-  const [provinceId, setProvinceId] = useState(initialProvinceId);
-  const provinces = regionId ? options.provinces.filter((p) => p.regionIds.includes(regionId) || p.id === provinceId) : options.provinces;
+  const [regionIds, setRegionIds] = useState(initialRegionIds);
+  const [provinceIds, setProvinceIds] = useState(initialProvinceIds);
+  const provinces = regionIds.length ? options.provinces.filter((p) => p.regionIds.some((r) => regionIds.includes(r)) || provinceIds.includes(p.id)) : options.provinces;
 
   return (
     <div className="grid gap-5 sm:grid-cols-2">
-      <Field id="regionId" label="เขต" hint={HINT} error={errors.regionId}>
-        <FormSelect
-          {...fieldProps("regionId", errors.regionId, HINT)}
-          value={regionId}
-          onChange={(e) => {
-            const next = e.target.value;
-            setRegionId(next);
-            // จังหวัดเดิมไม่อยู่ในเขตใหม่ → ล้าง
-            const p = options.provinces.find((x) => x.id === provinceId);
-            if (next && p && !p.regionIds.includes(next)) setProvinceId("");
-          }}
-          className={cn(inputCls, "h-11 pr-8")}
-        >
-          <option value="">— ไม่ระบุ —</option>
-          {options.regions.map((r) => (
-            <option key={r.id} value={r.id}>
-              {r.code} {r.office}
-            </option>
-          ))}
-        </FormSelect>
+      <Field id="regionIds" label="เขต" hint={HINT} error={errors.regionIds}>
+        <MultiPick
+          id="regionIds"
+          name="regionIds"
+          options={options.regions.map((r) => ({ id: r.id, label: `${r.code} ${r.office}` }))}
+          value={regionIds}
+          onChange={setRegionIds}
+          addLabel="+ เพิ่มเขต"
+          invalid={!!errors.regionIds}
+          describedBy={errors.regionIds ? "regionIds-error" : "regionIds-hint"}
+        />
       </Field>
-      <Field id="provinceId" label="จังหวัด" error={errors.provinceId}>
-        <FormSelect
-          {...fieldProps("provinceId", errors.provinceId)}
-          value={provinceId}
-          onChange={(e) => {
-            const next = e.target.value;
-            setProvinceId(next);
-            const p = options.provinces.find((x) => x.id === next);
-            if (p && !regionId) setRegionId(p.defaultRegionId);
+      <Field id="provinceIds" label="จังหวัด" error={errors.provinceIds}>
+        <MultiPick
+          id="provinceIds"
+          name="provinceIds"
+          options={provinces.map((p) => ({ id: p.id, label: p.name }))}
+          value={provinceIds}
+          onChange={(next) => {
+            setProvinceIds(next);
+            const added = options.provinces.find((p) => next.includes(p.id) && !provinceIds.includes(p.id));
+            if (added && !regionIds.length) setRegionIds([added.defaultRegionId]);
           }}
-          className={cn(inputCls, "h-11 pr-8")}
-        >
-          <option value="">— ไม่ระบุ —</option>
-          {provinces.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </FormSelect>
+          addLabel="+ เพิ่มจังหวัด"
+          invalid={!!errors.provinceIds}
+          describedBy={errors.provinceIds ? "provinceIds-error" : undefined}
+        />
       </Field>
     </div>
   );

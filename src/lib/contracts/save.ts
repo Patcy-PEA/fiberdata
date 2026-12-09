@@ -281,24 +281,39 @@ async function regionOfRoutesTx(tx: TX, rev: ParsedRevision): Promise<string | n
   return [...segs, ...ducts, ...bws].find((r) => r.regionId)?.regionId ?? null;
 }
 
+/** เขตที่ส่งมาต้องมีในระบบทุกเขต */
+async function regionIdsError(tx: TX, ids: string[]): Promise<string | null> {
+  if (!ids.length) return null;
+  return (await tx.region.count({ where: { id: { in: ids } } })) === ids.length ? null : "เขตไม่ถูกต้อง";
+}
+
+/** เขตที่ใช้เป็นค่าตั้งต้นตอนสร้างช่วงสาย/เส้นทาง/สถานที่ใหม่: มีเขตเดียวจึงใช้ได้; หลายเขต = ไม่รู้ว่าเขตไหน → ไม่ใส่ */
+const singleRegion = (ids: string[]): string | null => (ids.length === 1 ? ids[0] : null);
+
+/** ฟิลด์ของหัวสัญญาที่เป็นคอลัมน์ตรง ๆ (เขตเป็นความสัมพันธ์หลายต่อหลาย แยกเขียน) */
+const headerColumns = (h: ParsedHeader) => ({ contractNo: h.contractNo, customerId: h.customerId, guaranteeType: h.guaranteeType, autoRenewYears: h.autoRenewYears, paymentDays: h.paymentDays, note: h.note });
+
 export async function createContractTx(tx: TX, h: ParsedHeader, rev: ParsedRevision, today: string, attachments: RevisionAttachment[] = []): Promise<Out> {
   const { files, errors } = await storedAttachments(attachments);
   if (await tx.contract.findUnique({ where: { contractNo: h.contractNo }, select: { id: true } })) errors.contractNo = "เลขที่สัญญานี้มีในระบบแล้ว";
   if (!(await tx.customer.findUnique({ where: { id: h.customerId }, select: { id: true } }))) errors.customerId = "ไม่พบบริษัท";
-  if (h.regionId && !(await tx.region.findUnique({ where: { id: h.regionId }, select: { id: true } }))) errors.regionId = "เขตไม่ถูกต้อง";
+  const regionErr = await regionIdsError(tx, h.regionIds);
+  if (regionErr) errors.regionIds = regionErr;
   Object.assign(errors, await segmentErrors(tx, rev), await ductRouteErrors(tx, rev), await bandwidthRouteErrors(tx, rev), await partnerErrors(tx, h.customerId, rev));
   if (Object.keys(errors).length) return { errors };
-  rev = await resolveSegmentsTx(tx, rev, { regionId: h.regionId, contractNo: h.contractNo });
-  rev = await resolveDuctRoutesTx(tx, rev, { regionId: h.regionId, contractNo: h.contractNo });
-  rev = await resolveBandwidthRoutesTx(tx, rev, { regionId: h.regionId, contractNo: h.contractNo });
-  const regionId = h.regionId ?? (await regionOfRoutesTx(tx, rev));
+  const ctxRegion = singleRegion(h.regionIds);
+  rev = await resolveSegmentsTx(tx, rev, { regionId: ctxRegion, contractNo: h.contractNo });
+  rev = await resolveDuctRoutesTx(tx, rev, { regionId: ctxRegion, contractNo: h.contractNo });
+  rev = await resolveBandwidthRoutesTx(tx, rev, { regionId: ctxRegion, contractNo: h.contractNo });
+  const regionId = ctxRegion ?? (h.regionIds.length ? null : await regionOfRoutesTx(tx, rev));
+  const regionIds = h.regionIds.length ? h.regionIds : regionId ? [regionId] : [];
 
   const total = contractValueWith([], asInput(0, rev));
   const guarantee = rev.guaranteeAmount ?? (total ? guaranteeAmount(total).toFixed(2) : null);
   const c = await tx.contract.create({
     data: {
-      ...h,
-      regionId,
+      ...headerColumns(h),
+      regions: { connect: regionIds.map((id) => ({ id })) },
       signedDate: rev.signedDate ? asDate(rev.signedDate) : null,
       startDate: asDate(rev.phases[0].effectiveStart),
       endDate: asDate(rev.phases.at(-1)!.effectiveEnd),
@@ -321,7 +336,7 @@ export async function reviseContractTx(tx: TX, contractId: string, rev: ParsedRe
       status: true,
       contractNo: true,
       customerId: true,
-      regionId: true,
+      regions: { select: { id: true } },
       startDate: true,
       revisions: { select: { revisionNo: true, phases: { select: { phaseNo: true, effectiveStart: true, effectiveEnd: true, monthlyTotal: true } } } },
     },
@@ -331,9 +346,10 @@ export async function reviseContractTx(tx: TX, contractId: string, rev: ParsedRe
   const stored = await storedAttachments(attachments);
   const errors = { ...(await segmentErrors(tx, rev)), ...(await ductRouteErrors(tx, rev)), ...(await bandwidthRouteErrors(tx, rev)), ...(await partnerErrors(tx, k.customerId, rev)), ...stored.errors };
   if (Object.keys(errors).length) return { errors };
-  rev = await resolveSegmentsTx(tx, rev, { regionId: k.regionId, contractNo: k.contractNo });
-  rev = await resolveDuctRoutesTx(tx, rev, { regionId: k.regionId, contractNo: k.contractNo });
-  rev = await resolveBandwidthRoutesTx(tx, rev, { regionId: k.regionId, contractNo: k.contractNo });
+  const ctxRegion = singleRegion(k.regions.map((r) => r.id));
+  rev = await resolveSegmentsTx(tx, rev, { regionId: ctxRegion, contractNo: k.contractNo });
+  rev = await resolveDuctRoutesTx(tx, rev, { regionId: ctxRegion, contractNo: k.contractNo });
+  rev = await resolveBandwidthRoutesTx(tx, rev, { regionId: ctxRegion, contractNo: k.contractNo });
 
   const revisionNo = Math.max(-1, ...k.revisions.map((r) => r.revisionNo)) + 1;
   const previous: RevisionInput[] = k.revisions.map((r) => ({
@@ -343,7 +359,7 @@ export async function reviseContractTx(tx: TX, contractId: string, rev: ParsedRe
   const total = contractValueWith(previous, asInput(revisionNo, rev));
   const guarantee = rev.guaranteeAmount ?? (total ? guaranteeAmount(total).toFixed(2) : null);
 
-  const { revisionId, needs, guaranteeIds } = await writeRevision(tx, contractId, revisionNo, rev, total?.toFixed(2) ?? null, guarantee, today, k.regionId);
+  const { revisionId, needs, guaranteeIds } = await writeRevision(tx, contractId, revisionNo, rev, total?.toFixed(2) ?? null, guarantee, today, ctxRegion);
   const first = rev.phases[0].effectiveStart;
   const start = iso(k.startDate);
   await tx.contract.update({
@@ -406,7 +422,7 @@ export async function editRevisionTx(
       status: true,
       contractNo: true,
       customerId: true,
-      regionId: true,
+      regions: { select: { id: true } },
       revisions: { select: { id: true, revisionNo: true, phases: { select: { phaseNo: true, effectiveStart: true, effectiveEnd: true, monthlyTotal: true } } } },
     },
   });
@@ -419,7 +435,7 @@ export async function editRevisionTx(
   if (revisionNo > 0 && header !== null) return { message: "ข้อมูลที่ส่งมาไม่ตรงกับฉบับที่แก้ไข" };
 
   const customerId = header?.customerId ?? k.customerId;
-  const regionId = header ? header.regionId : k.regionId;
+  const regionId = singleRegion(header ? header.regionIds : k.regions.map((r) => r.id));
   const contractNo = header?.contractNo ?? k.contractNo;
   const stored = await storedAttachments(attachments);
   const errors: FieldErrors = { ...stored.errors };
@@ -427,7 +443,8 @@ export async function editRevisionTx(
     const dup = await tx.contract.findUnique({ where: { contractNo: header.contractNo }, select: { id: true } });
     if (dup && dup.id !== contractId) errors.contractNo = "เลขที่สัญญานี้มีในระบบแล้ว";
     if (!(await tx.customer.findUnique({ where: { id: header.customerId }, select: { id: true } }))) errors.customerId = "ไม่พบบริษัท";
-    if (header.regionId && !(await tx.region.findUnique({ where: { id: header.regionId }, select: { id: true } }))) errors.regionId = "เขตไม่ถูกต้อง";
+    const regionErr = await regionIdsError(tx, header.regionIds);
+    if (regionErr) errors.regionIds = regionErr;
   }
   Object.assign(errors, await segmentErrors(tx, rev), await ductRouteErrors(tx, rev), await bandwidthRouteErrors(tx, rev), await partnerErrors(tx, customerId, rev));
   if (Object.keys(errors).length) return { errors };
@@ -563,9 +580,10 @@ export async function updateContractHeaderTx(tx: TX, contractId: string, h: Pars
       (await tx.lineSharePartner.count({ where: { customerId: h.customerId, lineItem: { phase: { revision: { contractId } } } } }));
     if (partner) errors.customerId = CUSTOMER_IS_PARTNER;
   }
-  if (h.regionId && !(await tx.region.findUnique({ where: { id: h.regionId }, select: { id: true } }))) errors.regionId = "เขตไม่ถูกต้อง";
+  const regionErr = await regionIdsError(tx, h.regionIds);
+  if (regionErr) errors.regionIds = regionErr;
   if (Object.keys(errors).length) return { errors };
-  await tx.contract.update({ where: { id: contractId }, data: h });
+  await tx.contract.update({ where: { id: contractId }, data: { ...headerColumns(h), regions: { set: h.regionIds.map((id) => ({ id })) } } });
   return { id: contractId };
 }
 

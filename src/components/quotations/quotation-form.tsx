@@ -81,8 +81,8 @@ export function QuotationForm({
   const setLine = (pi: number, li: number, patch: Partial<PhaseDraft["lines"][number]>) =>
     setQ((d) => ({ ...d, phases: d.phases.map((p, i) => (i !== pi ? p : { ...p, lines: p.lines.map((l, j) => (j !== li ? l : { ...l, ...patch })) })) }));
 
-  const onQuickCreated = (c: { id: string; companyName: string; regionId?: string | null }) => {
-    setCustomers((cs) => [...cs.filter((x) => x.id !== c.id), { ...c, regionId: c.regionId ?? null }].sort((a, b) => a.companyName.localeCompare(b.companyName, "th")));
+  const onQuickCreated = (c: { id: string; companyName: string; regionIds?: string[] }) => {
+    setCustomers((cs) => [...cs.filter((x) => x.id !== c.id), { ...c, regionIds: c.regionIds ?? [] }].sort((a, b) => a.companyName.localeCompare(b.companyName, "th")));
     if (quick?.target === "customer") setQ((d) => ({ ...d, customerId: c.id }));
     else if (quick) {
       const l = q.phases[quick.pi].lines[quick.li];

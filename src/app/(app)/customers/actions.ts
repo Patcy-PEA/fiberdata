@@ -6,7 +6,7 @@ import { auditedTransaction } from "@/lib/audit";
 import { getCurrentUser } from "@/lib/auth";
 import type { TX } from "@/lib/db";
 import { deleteCustomerCascade } from "@/lib/customers/delete";
-import { parseContact, parseCustomer, type FieldErrors } from "@/lib/customers/validate";
+import { parseContact, parseCustomer, type CustomerInput, type FieldErrors } from "@/lib/customers/validate";
 
 /** ผลของ action ที่ใช้กับ useActionState */
 export type FormState = { ok?: boolean; errors?: FieldErrors; message?: string; values?: Record<string, string> };
@@ -20,8 +20,12 @@ async function kbtActor() {
   return { actor: user.id, role: user.role, unit: user.unit };
 }
 
-const valuesOf = (fd: FormData) =>
-  Object.fromEntries([...fd.entries()].filter(([k, v]) => !k.startsWith("$") && typeof v === "string")) as Record<string, string>;
+/** ค่าฟอร์มส่งกลับไปแสดงซ้ำ — ช่องที่ซ้ำหลายตัว (เขต/จังหวัดหลายค่า) รวมเป็นข้อความคั่นด้วย "," */
+const valuesOf = (fd: FormData) => {
+  const out: Record<string, string> = {};
+  for (const [k, v] of fd.entries()) if (!k.startsWith("$") && typeof v === "string") out[k] = k in out ? `${out[k]},${v}` : v;
+  return out;
+};
 
 async function taxIdTaken(tx: TX, taxId: string | null, exceptId?: string) {
   if (!taxId) return false;
@@ -32,11 +36,17 @@ async function taxIdTaken(tx: TX, taxId: string | null, exceptId?: string) {
 const TAX_TAKEN: FieldErrors = { taxId: "เลขประจำตัวผู้เสียภาษีนี้มีในระบบแล้ว" };
 
 /** เขต/จังหวัดที่เลือกต้องมีอยู่จริง */
-async function locationErrors(tx: TX, d: { regionId: string | null; provinceId: string | null }): Promise<FieldErrors | null> {
+async function locationErrors(tx: TX, d: { regionIds: string[]; provinceIds: string[] }): Promise<FieldErrors | null> {
   const errors: FieldErrors = {};
-  if (d.regionId && !(await tx.region.findUnique({ where: { id: d.regionId }, select: { id: true } }))) errors.regionId = "เขตไม่ถูกต้อง";
-  if (d.provinceId && !(await tx.province.findUnique({ where: { id: d.provinceId }, select: { id: true } }))) errors.provinceId = "จังหวัดไม่ถูกต้อง";
+  if (d.regionIds.length && (await tx.region.count({ where: { id: { in: d.regionIds } } })) !== d.regionIds.length) errors.regionIds = "เขตไม่ถูกต้อง";
+  if (d.provinceIds.length && (await tx.province.count({ where: { id: { in: d.provinceIds } } })) !== d.provinceIds.length) errors.provinceIds = "จังหวัดไม่ถูกต้อง";
   return Object.keys(errors).length ? errors : null;
+}
+
+/** ข้อมูลบริษัทสำหรับ Prisma: เขต/จังหวัดเป็นความสัมพันธ์หลายต่อหลาย (แก้ไข = แทนที่ทั้งชุด) */
+function customerData({ regionIds, provinceIds, ...rest }: CustomerInput, replace = false) {
+  const link = (ids: string[]) => (replace ? { set: ids.map((id) => ({ id })) } : { connect: ids.map((id) => ({ id })) });
+  return { ...rest, regions: link(regionIds), provinces: link(provinceIds) };
 }
 
 export async function createCustomer(_prev: FormState, fd: FormData): Promise<FormState> {
@@ -49,7 +59,7 @@ export async function createCustomer(_prev: FormState, fd: FormData): Promise<Fo
     const loc = await locationErrors(tx, parsed.data);
     if (loc) return { errors: loc };
     if (await taxIdTaken(tx, parsed.data.taxId)) return { errors: TAX_TAKEN };
-    const c = await tx.customer.create({ data: parsed.data, select: { id: true } });
+    const c = await tx.customer.create({ data: customerData(parsed.data), select: { id: true } });
     return { id: c.id };
   });
   if ("errors" in result) return { errors: result.errors, values: valuesOf(fd) };
@@ -67,7 +77,7 @@ export async function updateCustomer(id: string, _prev: FormState, fd: FormData)
     const loc = await locationErrors(tx, parsed.data);
     if (loc) return loc;
     if (await taxIdTaken(tx, parsed.data.taxId, id)) return TAX_TAKEN;
-    await tx.customer.update({ where: { id }, data: parsed.data });
+    await tx.customer.update({ where: { id }, data: customerData(parsed.data, true) });
     return "ok" as const;
   });
   if (result === "missing") return { message: "ไม่พบบริษัทรายนี้ อาจถูกลบไปแล้ว" };

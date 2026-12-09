@@ -18,11 +18,11 @@ export type CustomerFormValues = {
   taxId: string | null;
   customerGroup: CustomerGroup | null;
   address: string | null;
-  regionId: string | null;
-  provinceId: string | null;
+  regionIds: string[];
+  provinceIds: string[];
 };
 
-const EMPTY: CustomerFormValues = { companyName: "", taxId: null, customerGroup: null, address: null, regionId: null, provinceId: null };
+const EMPTY: CustomerFormValues = { companyName: "", taxId: null, customerGroup: null, address: null, regionIds: [], provinceIds: [] };
 
 export function CustomerForm({
   action,
@@ -42,6 +42,8 @@ export function CustomerForm({
   // หลัง submit ไม่ผ่าน ให้คงค่าที่ผู้ใช้กรอก (form action รีเซ็ตฟอร์มเสมอ)
   const v = state.values;
   const val = (k: keyof CustomerFormValues, init: string) => v?.[k] ?? init;
+  // ช่องหลายค่า (เขต/จังหวัด) ส่งกลับมาเป็นข้อความคั่นด้วย ","
+  const ids = (k: "regionIds" | "provinceIds", init: string[]) => (v?.[k] === undefined ? init : v[k].split(",").filter(Boolean));
   const formKey = v ? JSON.stringify(v) : "initial";
   // ค่าตอนเปิดฟอร์มครั้งแรก — ใช้ตัดสินว่ากด "ยกเลิก" แล้วต้องถามยืนยันหรือไม่
   const formRef = useRef<HTMLFormElement>(null);
@@ -114,9 +116,9 @@ export function CustomerForm({
 
       <LocationFields
         options={locations}
-        initialRegionId={val("regionId", initial.regionId ?? "")}
-        initialProvinceId={val("provinceId", initial.provinceId ?? "")}
-        errors={{ regionId: e.regionId, provinceId: e.provinceId }}
+        initialRegionIds={ids("regionIds", initial.regionIds)}
+        initialProvinceIds={ids("provinceIds", initial.provinceIds)}
+        errors={{ regionIds: e.regionIds, provinceIds: e.provinceIds }}
       />
 
       <div className="flex flex-wrap justify-end gap-2 border-t border-divider pt-5">

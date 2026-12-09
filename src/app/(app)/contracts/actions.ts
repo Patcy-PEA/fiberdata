@@ -190,7 +190,7 @@ export async function updateContractHeader(contractId: string, _prev: HeaderForm
     contractNo: str("contractNo"),
     customerId: str("customerId"),
     guaranteeType: str("guaranteeType") as ContractHeaderDraft["guaranteeType"],
-    regionId: str("regionId"),
+    regionIds: fd.getAll("regionIds").filter((x): x is string => typeof x === "string"),
     autoRenewYears: str("autoRenewYears"),
     paymentDays: str("paymentDays"),
     note: str("note"),

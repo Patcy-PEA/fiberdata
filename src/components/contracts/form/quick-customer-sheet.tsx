@@ -4,6 +4,7 @@ import { FormSelect } from "@/components/ui/form-select";
 import { useState, useTransition } from "react";
 import { quickCreateCustomer } from "@/app/(app)/contracts/customer-actions";
 import { Field, inputCls } from "@/components/customers/form-bits";
+import { MultiPick } from "@/components/customers/multi-pick";
 import { buttonVariants } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { similarCompanyName } from "@/lib/contracts/routes";
@@ -11,7 +12,7 @@ import { CUSTOMER_GROUPS } from "@/lib/customers/labels";
 import type { LocationOptions } from "@/lib/customers/load";
 import { cn } from "@/lib/utils";
 
-type Customer = { id: string; companyName: string; regionId?: string | null };
+type Customer = { id: string; companyName: string; regionIds?: string[] };
 type Props = { open: boolean; initialName: string; customers: Customer[]; locations: LocationOptions; onClose: () => void; onCreated: (c: Customer) => void };
 const TAX_HINT = "ตัวเลข 13 หลัก ใส่ขีดหรือไม่ก็ได้";
 const REGION_HINT = "ถ้าไม่ระบุ ระบบใช้เขต/จังหวัดจากเส้นทาง Fiber ในสัญญา";
@@ -34,10 +35,10 @@ function SheetBody({ initialName, customers, locations, onClose, onCreated }: Om
   const [taxId, setTaxId] = useState("");
   const [customerGroup, setCustomerGroup] = useState("");
   const [address, setAddress] = useState("");
-  const [regionId, setRegionId] = useState("");
-  const [provinceId, setProvinceId] = useState("");
-  // เลือกเขต → เหลือเฉพาะจังหวัดในเขตนั้น (พฤติกรรมเดียวกับหน้าเพิ่มบริษัท)
-  const provinces = regionId ? locations.provinces.filter((p) => p.regionIds.includes(regionId) || p.id === provinceId) : locations.provinces;
+  const [regionIds, setRegionIds] = useState<string[]>([]);
+  const [provinceIds, setProvinceIds] = useState<string[]>([]);
+  // เลือกเขตแล้ว → เหลือเฉพาะจังหวัดในเขตที่เลือก (พฤติกรรมเดียวกับหน้าเพิ่มบริษัท)
+  const provinces = regionIds.length ? locations.provinces.filter((p) => p.regionIds.some((r) => regionIds.includes(r)) || provinceIds.includes(p.id)) : locations.provinces;
   const [confirmed, setConfirmed] = useState(false);
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
   const [pending, start] = useTransition();
@@ -50,7 +51,7 @@ function SheetBody({ initialName, customers, locations, onClose, onCreated }: Om
       return;
     }
     start(async () => {
-      const r = await quickCreateCustomer({ companyName, taxId, customerGroup, address, regionId, provinceId });
+      const r = await quickCreateCustomer({ companyName, taxId, customerGroup, address, regionIds, provinceIds });
       if ("errors" in r) setErrors(r.errors);
       else onCreated(r.customer);
     });
@@ -124,51 +125,34 @@ function SheetBody({ initialName, customers, locations, onClose, onCreated }: Om
             className={cn(inputCls, "min-h-24 py-2.5 leading-relaxed")}
           />
         </Field>
-        <Field id="qc-regionId" label="เขต" hint={REGION_HINT} error={errors.regionId}>
-          <FormSelect
-            id="qc-regionId"
-            value={regionId}
-            onChange={(e) => {
-              const next = e.target.value;
-              setRegionId(next);
-              // จังหวัดเดิมไม่อยู่ในเขตใหม่ → ล้าง
-              const p = locations.provinces.find((x) => x.id === provinceId);
-              if (next && p && !p.regionIds.includes(next)) setProvinceId("");
-            }}
-            aria-invalid={errors.regionId ? true : undefined}
-            aria-describedby={errors.regionId ? "qc-regionId-error" : "qc-regionId-hint"}
-            className={cn(field, "pr-8")}
-          >
-            <option value="">— ไม่ระบุ —</option>
-            {locations.regions.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.code} {r.office}
-              </option>
-            ))}
-          </FormSelect>
+        <Field id="qc-regionIds" label="เขต" hint={REGION_HINT} error={errors.regionIds}>
+          <MultiPick
+            id="qc-regionIds"
+            options={locations.regions.map((r) => ({ id: r.id, label: `${r.code} ${r.office}` }))}
+            value={regionIds}
+            onChange={setRegionIds}
+            addLabel="+ เพิ่มเขต"
+            invalid={!!errors.regionIds}
+            describedBy={errors.regionIds ? "qc-regionIds-error" : "qc-regionIds-hint"}
+            className="h-11"
+          />
         </Field>
-        <Field id="qc-provinceId" label="จังหวัด" error={errors.provinceId}>
-          <FormSelect
-            id="qc-provinceId"
-            value={provinceId}
-            onChange={(e) => {
-              const next = e.target.value;
-              setProvinceId(next);
-              // เลือกจังหวัดก่อน → ตั้งเขตปริยายของจังหวัดให้
-              const p = locations.provinces.find((x) => x.id === next);
-              if (p && !regionId) setRegionId(p.defaultRegionId);
+        <Field id="qc-provinceIds" label="จังหวัด" error={errors.provinceIds}>
+          <MultiPick
+            id="qc-provinceIds"
+            options={provinces.map((p) => ({ id: p.id, label: p.name }))}
+            value={provinceIds}
+            onChange={(next) => {
+              setProvinceIds(next);
+              // เพิ่มจังหวัดตอนยังไม่ได้เลือกเขต → เพิ่มเขตปริยายของจังหวัดให้
+              const added = locations.provinces.find((p) => next.includes(p.id) && !provinceIds.includes(p.id));
+              if (added && !regionIds.length) setRegionIds([added.defaultRegionId]);
             }}
-            aria-invalid={errors.provinceId ? true : undefined}
-            aria-describedby={errors.provinceId ? "qc-provinceId-error" : undefined}
-            className={cn(field, "pr-8")}
-          >
-            <option value="">— ไม่ระบุ —</option>
-            {provinces.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </FormSelect>
+            addLabel="+ เพิ่มจังหวัด"
+            invalid={!!errors.provinceIds}
+            describedBy={errors.provinceIds ? "qc-provinceIds-error" : undefined}
+            className="h-11"
+          />
         </Field>
       </div>
       <div className="flex justify-end gap-2 border-t border-divider px-5 py-4">

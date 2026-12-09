@@ -6,6 +6,7 @@ import { useActionState, useEffect, useState } from "react";
 import { updateContractHeader, type HeaderFormState } from "@/app/(app)/contracts/actions";
 import { CustomerCombobox } from "@/components/contracts/form/customer-combobox";
 import { Field, fieldProps, FormMessage, inputCls } from "@/components/customers/form-bits";
+import { MultiPick } from "@/components/customers/multi-pick";
 import { panelBody, panelFooter, SidePanel } from "@/components/fiber/side-panel";
 import { buttonVariants } from "@/components/ui/button";
 import { SheetClose } from "@/components/ui/sheet";
@@ -17,7 +18,7 @@ export type HeaderValues = {
   contractNo: string;
   customerId: string;
   guaranteeType: GuaranteeType | "";
-  regionId: string;
+  regionIds: string[];
   autoRenewYears: string;
   paymentDays: string;
   note: string;
@@ -74,7 +75,7 @@ function HeaderForm({
   const [state, formAction, pending] = useActionState<HeaderFormState, FormData>(updateContractHeader.bind(null, contractId), {});
   const [v, setV] = useState(initial);
   const e = state.errors ?? {};
-  const set = (k: keyof HeaderValues) => (x: { target: { value: string } }) => setV({ ...v, [k]: x.target.value });
+  const set = (k: Exclude<keyof HeaderValues, "regionIds">) => (x: { target: { value: string } }) => setV({ ...v, [k]: x.target.value });
 
   useEffect(() => {
     if (state.ok) onDone();
@@ -101,15 +102,18 @@ function HeaderForm({
             describedBy={e.customerId ? "customerId-error" : undefined}
           />
         </Field>
-        <Field id="regionId" label="เขต (กฟภ.)" error={e.regionId}>
-          <FormSelect {...fieldProps("regionId", e.regionId)} name="regionId" value={v.regionId} onChange={set("regionId")} className={cn(field, "pr-8")}>
-            <option value="">— ตามช่วงสาย —</option>
-            {regions.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.code} {r.office}
-              </option>
-            ))}
-          </FormSelect>
+        <Field id="regionIds" label="เขต (กฟภ.)" hint="เลือกได้หลายเขต · ไม่ระบุ = ตามช่วงสาย" error={e.regionIds}>
+          <MultiPick
+            id="regionIds"
+            name="regionIds"
+            options={regions.map((r) => ({ id: r.id, label: `${r.code} ${r.office}` }))}
+            value={v.regionIds}
+            onChange={(regionIds) => setV({ ...v, regionIds })}
+            addLabel="+ เพิ่มเขต"
+            invalid={!!e.regionIds}
+            describedBy={e.regionIds ? "regionIds-error" : "regionIds-hint"}
+            className="h-11"
+          />
         </Field>
         <Field id="guaranteeType" label="ประเภทหลักประกัน" error={e.guaranteeType}>
           <FormSelect {...fieldProps("guaranteeType", e.guaranteeType)} name="guaranteeType" value={v.guaranteeType} onChange={set("guaranteeType")} className={cn(field, "pr-8")}>

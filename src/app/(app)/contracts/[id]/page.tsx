@@ -40,7 +40,7 @@ const todayIso = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangko
 /** ค่าตั้งต้นและตัวเลือกของแผงแก้ไขหัวสัญญา */
 async function loadHeaderEdit(c: ContractDetail) {
   const [k, customers, regions] = await Promise.all([
-    db.contract.findUnique({ where: { id: c.id }, select: { regionId: true } }),
+    db.contract.findUnique({ where: { id: c.id }, select: { regions: { select: { id: true } } } }),
     db.customer.findMany({ select: { id: true, companyName: true }, orderBy: { companyName: "asc" } }),
     db.region.findMany({ select: { id: true, code: true, office: true }, orderBy: { code: "asc" } }),
   ]);
@@ -50,7 +50,7 @@ async function loadHeaderEdit(c: ContractDetail) {
       contractNo: c.contractNo,
       customerId: c.customer.id,
       guaranteeType: c.guaranteeType ?? ("" as const),
-      regionId: k?.regionId ?? "",
+      regionIds: k?.regions.map((r) => r.id) ?? [],
       autoRenewYears: String(c.autoRenewYears),
       paymentDays: String(c.paymentDays),
       note: c.note ?? "",

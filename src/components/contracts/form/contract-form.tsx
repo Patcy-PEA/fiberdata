@@ -81,7 +81,7 @@ const EMPTY_HEADER: ContractHeaderDraft = {
   contractNo: "",
   customerId: "",
   guaranteeType: "E_LG",
-  regionId: "",
+  regionIds: [],
   autoRenewYears: "3",
   paymentDays: "45",
   note: "",
@@ -195,8 +195,8 @@ export function ContractForm(props: Props) {
       lines: p.lines.map((l) => (l.sharedWith.includes(id) ? { ...l, sharedWith: l.sharedWith.filter((x) => x !== id) } : l)),
     })),
   });
-  const onQuickCreated = (c: { id: string; companyName: string; regionId?: string | null }) => {
-    setCustomers((cs) => [...cs.filter((x) => x.id !== c.id), { ...c, regionId: c.regionId ?? null }].sort((a, b) => a.companyName.localeCompare(b.companyName, "th")));
+  const onQuickCreated = (c: { id: string; companyName: string; regionIds?: string[] }) => {
+    setCustomers((cs) => [...cs.filter((x) => x.id !== c.id), { ...c, regionIds: c.regionIds ?? [] }].sort((a, b) => a.companyName.localeCompare(b.companyName, "th")));
     if (quick?.target === "customer") {
       setHeader((h) => ({ ...h, customerId: c.id }));
       setRev((r) => dropPartner(r, c.id));
@@ -342,14 +342,14 @@ export function ContractForm(props: Props) {
     const value: SummaryFact = { label: "มูลค่าสัญญา", value: total ? `${formatBaht(total)} บาท` : "" };
     if (props.mode === "create") {
       const customer = customers.find((c) => c.id === header.customerId);
-      const region = options.regions.find((r) => r.id === customer?.regionId);
+      const regions = options.regions.filter((r) => customer?.regionIds?.includes(r.id));
       return {
         title: "ยืนยันสร้างสัญญาใหม่",
         subtitle: `เลขที่ ${header.contractNo.trim() || "—"} · ${customer?.companyName ?? "—"}`,
         facts: [
           { label: "เลขที่สัญญา", value: header.contractNo.trim() },
           { label: "บริษัท", value: customer?.companyName ?? "" },
-          { label: "เขต", value: region ? `${region.code} ${region.office}` : "" },
+          { label: "เขต", value: regions.map((r) => `${r.code} ${r.office}`).join(", ") },
           { label: "ต่ออายุอัตโนมัติ", value: header.autoRenewYears.trim() ? `${header.autoRenewYears.trim()} ปี` : "" },
           { label: "ค่าบริการ", value: monthly },
           value,

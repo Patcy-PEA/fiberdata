@@ -71,7 +71,7 @@ async function writePhases(tx: TX, quotationId: string, q: ParsedQuotation) {
  * ParsedQuotation มีรูปร่างเดียวกับ ParsedRevision ในส่วนที่ resolver ใช้ (phases[].lines) และ spread คืนฟิลด์อื่นครบ
  */
 async function resolveRoutesTx(tx: TX, q: ParsedQuotation): Promise<ParsedQuotation> {
-  const ctx = { regionId: null, contractNo: `ใบเสนอเลขที่ ${q.letterNo ?? "-"}`.trim(), source: "" };
+  const ctx = { regionId: null, contractNo: q.letterNo ? `ใบเสนอเลขที่ ${q.letterNo}` : "ใบเสนอค่าบริการ", source: "" };
   let rev = q as unknown as ParsedRevision;
   rev = await resolveSegmentsTx(tx, rev, ctx);
   rev = await resolveDuctRoutesTx(tx, rev, ctx);

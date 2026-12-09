@@ -323,7 +323,7 @@ branch `feat/reservations` (worktree `D:\Fiberdata-reservations`) — **ยั�
 
 | ขั้น | สถานะ | หมายเหตุ |
 |---|---|---|
-| `quotations/save.ts` เรียก resolver เดียวกับสัญญา (Fiber/Bandwidth/ท่อ): ต้นทาง/ปลายทางที่ไม่มีในทะเบียน → สร้างใหม่ (เขตว่าง, note "สร้างจาก ใบเสนอเลขที่ …") แล้วผูก id ลงรายการ | done | `save.int.test.ts` (rollback) ผ่าน |
+| `quotations/save.ts` เรียก resolver เดียวกับสัญญา (Fiber/Bandwidth/ท่อ): ต้นทาง/ปลายทางที่ไม่มีในทะเบียน → สร้างใหม่ (เขตว่าง, note "สร้างจาก ใบเสนอเลขที่ … หรือ ใบเสนอค่าบริการ") แล้วผูก id ลงรายการ | done | `save.int.test.ts` (rollback) ผ่าน |
 | ข้อความกล่อง "เส้นทางใหม่" ในฟอร์มเปลี่ยนเป็น "เมื่อบันทึก" (ใช้ร่วมกับฟอร์มสัญญา) | done | |
 
 ## ข้อควรรู้

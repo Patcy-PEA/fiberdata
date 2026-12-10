@@ -47,7 +47,7 @@ export type DocSection = {
   /** หมายเหตุใต้ตาราง — 1 ข้อ = ไม่มีเลขนำ */
   notes: string[];
 };
-export type DocPhase = { heading: { label: string; rest: string } | null; totalText: string | null; sections: DocSection[] };
+export type DocPhase = { heading: { label: string; rest: string } | null; totalText: string | null; /** รวมค่าบริการต่อเดือนของระยะ (ไม่รวม VAT) */ monthlyTotal: string; sections: DocSection[] };
 export type QuotationDoc = { enclosure: string; title: string; phases: DocPhase[]; note: string | null };
 
 export const TABLE_WIDTH = 9067;
@@ -182,6 +182,7 @@ export function buildQuotationDoc(q: DocInput, partnerNames: Record<string, stri
       return {
         heading: multi ? { label: `ระยะที่ ${pi + 1}`, rest: when } : null,
         totalText: multi ? `มีค่าบริการเท่ากับ ${formatBaht(p.monthlyTotal)} บาทต่อเดือน (ไม่รวมภาษีมูลค่าเพิ่ม)` : null,
+        monthlyTotal: formatBaht(p.monthlyTotal),
         sections: types.map((t, si) =>
           section(
             si + 1,

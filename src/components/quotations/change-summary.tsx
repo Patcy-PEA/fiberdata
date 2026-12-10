@@ -1,4 +1,5 @@
 import { ArrowRight, GitCompare } from "lucide-react";
+import Link from "next/link";
 import { D, formatBaht } from "@/lib/billing";
 import { SERVICE_TYPE_LABEL } from "@/lib/contracts/labels";
 import type { DiffLine, ServiceDiff } from "@/lib/quotations/diff";
@@ -38,18 +39,24 @@ function Cell({ l }: { l: DiffLine | null }) {
 }
 
 /** สรุปสิ่งที่เปลี่ยนจากบริการปัจจุบันของสัญญาเดิม → รายการในใบเสนอ (ไว้ตรวจกับหนังสือ มท.) */
-export function ChangeSummary({ rows, contractNo, baseLabel }: { rows: { title: string | null; diff: ServiceDiff }[]; contractNo: string; baseLabel: string }) {
+export function ChangeSummary({ rows, contractNo, contractId, baseLabel }: { rows: { title: string | null; diff: ServiceDiff }[]; contractNo: string; contractId: string; baseLabel: string }) {
   return (
     <section aria-labelledby="q-change" className="rounded-card border border-border bg-card px-5 py-4 shadow-card sm:px-6">
       <h2 id="q-change" className="flex items-center gap-2 text-lg font-semibold">
         <GitCompare className="size-5 text-primary" aria-hidden="true" /> สรุปการเปลี่ยนแปลงจากเดิม
       </h2>
-      <p className="mt-1 text-sm text-ink-muted">เทียบรายการบริการในใบเสนอ กับบริการปัจจุบันของสัญญา {contractNo} ({baseLabel})</p>
+      <p className="mt-1 text-sm text-ink-muted">เทียบรายการบริการในใบเสนอ กับบริการปัจจุบันของสัญญา{" "}
+        <Link href={`/contracts/${contractId}`} className="font-medium text-primary underline-offset-2 hover:underline">
+          {contractNo}
+        </Link>{" "}
+        ({baseLabel})
+      </p>
 
       <div className="mt-4 flex flex-col gap-6">
         {rows.map(({ title, diff }, i) => {
           const delta = D(diff.delta);
           const list = rowsOf(diff);
+          const adj = D(diff.adjustment);
           return (
             <div key={i} className="flex flex-col gap-3">
               {title && <h3 className="font-semibold">{title}</h3>}
@@ -106,6 +113,19 @@ export function ChangeSummary({ rows, contractNo, baseLabel }: { rows: { title: 
                         </li>
                       );
                     })}
+                    {!adj.eq(0) && (
+                      <li className={cn(COLS, "items-center px-3 py-2.5")}>
+                        <span className="inline-flex h-6 w-fit items-center rounded-full bg-brand-purple-soft px-2.5 text-xs font-medium whitespace-nowrap text-primary">แก้ไข</span>
+                        <span className="min-w-0 sm:col-span-3">
+                          <span className="block font-medium">ค่าบริการขั้นต่ำ Dark Fiber (ADSS)</span>
+                          <span className="block text-xs text-ink-muted">ปรับตามระยะทางรวมที่เปลี่ยนไป</span>
+                        </span>
+                        <span className={cn("text-right tabular-nums font-semibold", adj.gt(0) ? "text-danger" : "text-success")}>
+                          {adj.gt(0) ? "+" : "−"}
+                          {formatBaht(adj.abs().toString())}
+                        </span>
+                      </li>
+                    )}
                   </ul>
                 </div>
               )}

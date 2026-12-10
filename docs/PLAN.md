@@ -327,6 +327,16 @@ branch `feat/reservations` (worktree `D:\Fiberdata-reservations`) — **ยั�
 | ข้อความกล่อง "เส้นทางใหม่" ในฟอร์มเปลี่ยนเป็น "เมื่อบันทึก" (ใช้ร่วมกับฟอร์มสัญญา) | done | |
 | modal "ระบบจะเพิ่มเส้นทางใหม่ N เส้นทาง" ก่อนบันทึกใบเสนอ (ใช้ `NewRouteDialog` ร่วมกับสัญญา; logic หาเส้นทางใหม่แยกเป็น `lib/contracts/new-routes.ts`) | done | ตรวจในเว็บแล้ว: ยืนยัน → บันทึก |
 
+## L13. ใบเสนอ: ประเภทเอกสาร + สัญญาเดิม + สรุปหลักประกัน — branch `feat/quotation-contract-link`
+
+| ขั้น | สถานะ | หมายเหตุ |
+|---|---|---|
+| migration `20261210100000_quotation_contract_link`: `Quotation.revisionType` (ORIGINAL=สัญญาใหม่/AMENDMENT/ATTACHMENT_CHANGE), `baseContractId`, `contractEnd` | done | ต้อง `migrate deploy` + `generate` + restart dev server |
+| ฟอร์มใบเสนอ: เอาเลขที่/วันที่หนังสือ มท. ออกจากฟอร์ม (คอลัมน์เดิมคงไว้), เลือกประเภทเอง, เลือกสัญญาเดิม → "ครั้งที่ N ต่อจากครั้งที่ N-1" (นับต่อเนื่องข้ามข้อตกลง/เอกสารแนบท้าย), ปุ่มดึงรายการของระยะที่มีผลปัจจุบัน, วันสิ้นสุดสัญญา (สัญญาใหม่) | done | ตรวจในเว็บแล้ว |
+| `lib/quotations/guarantee.ts` + `GuaranteeCard` (ฟอร์ม + หน้ารายละเอียด): มูลค่าทั้งสัญญา, หลักประกัน 10% ปัดขึ้น, เทียบหลักประกันเดิมของสัญญา | done | golden test ตัวอย่างหนังสือ มท. สยาม ไชน์นิ่ง = 447,031 |
+| หน้ารายละเอียด/รายการแสดงประเภท; ปุ่ม "เพิ่มข้อตกลงแก้ไข/เอกสารแนบท้ายในสัญญา" → `/contracts/[id]/revise?quotation=` ตั้งรายการและประเภทตามใบเสนอ | done | ยังไม่ผูกใบเสนอกับ revision หลังบันทึก (ไม่มี `contractId` ให้ฉบับแก้ไข) |
+| คอลัมน์บริษัทในรายการใบเสนอกว้างขึ้น (สัญญาแคบลง) | done | |
+
 ## ข้อควรรู้
 - ฟอร์มแผงข้าง (`panelBody` ใน `components/fiber/side-panel.tsx`) ใช้ `*:shrink-0` — ช่องข้างในห้ามหดในกล่องเลื่อน ไม่งั้นข้อความยาวล้นทับช่องถัดไป (แก้ 2026-11-23, branch `fix/form-panel-shrink`)
 - dev server :3000 ต้อง restart หลัง migrate/generate; ตรวจในเบราว์เซอร์ด้วย prod build `fiberdata-prod` (:3005)

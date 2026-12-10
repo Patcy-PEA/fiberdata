@@ -1,8 +1,8 @@
 "use client";
 
 import { Paperclip, Plus, Trash2, TriangleAlert } from "lucide-react";
-import { useActionState, useRef, useState } from "react";
-import type { QuotationFormState } from "@/app/(app)/quotations/actions";
+import { useActionState, useRef, useState, useTransition } from "react";
+import { loadBaseContractAction, type QuotationFormState } from "@/app/(app)/quotations/actions";
 import { SERVICE_TINT } from "@/components/contracts/badges";
 import { fp, smallInput } from "@/components/contracts/form/bits";
 import { sectionsOf } from "@/components/contracts/form/contract-form";
@@ -13,6 +13,7 @@ import { ServiceSection } from "@/components/contracts/form/service-section";
 import { CancelButton } from "@/components/customers/cancel-button";
 import { Field, FormMessage, inputCls } from "@/components/customers/form-bits";
 import { ACCEPT, FILE_HINT, formatSize } from "@/components/fiber/file-bits";
+import { GuaranteeCard } from "@/components/quotations/guarantee-card";
 import { NoteList } from "@/components/quotations/note-list";
 import { buttonVariants } from "@/components/ui/button";
 import { formatBaht } from "@/lib/billing";
@@ -21,26 +22,41 @@ import type { ContractFormOptions } from "@/lib/contracts/load-form";
 import { NewRouteDialog } from "@/components/contracts/form/new-route-dialog";
 import { pendingNewRoutes } from "@/lib/contracts/new-routes";
 import { normNode } from "@/lib/contracts/routes";
-import { computePhase, emptyLine, formatDmyInput, orderLinesBySection, type PhaseDraft } from "@/lib/contracts/validate";
+import { computePhase, emptyLine, formatDmyInput, orderLinesBySection, parseDmyBE, type PhaseDraft } from "@/lib/contracts/validate";
+import type { BaseContractInfo, ContractChoice } from "@/lib/quotations/base-contract";
 import { shareNoteLines } from "@/lib/quotations/document";
+import { summarizeGuarantee } from "@/lib/quotations/guarantee";
 import { nextDayDmy, VAT_NOTE, type QuotationDraft, type QuotationPhaseDraft } from "@/lib/quotations/validate";
 import { cn } from "@/lib/utils";
 
 const card = "rounded-card border border-border bg-card shadow-card";
 const field = cn(inputCls, "h-11");
 
+const TYPE_OPTIONS: { value: QuotationDraft["revisionType"]; label: string; hint: string }[] = [
+  { value: "ORIGINAL", label: "สัญญาใหม่", hint: "เสนอค่าบริการเพื่อทำสัญญาฉบับใหม่" },
+  { value: "AMENDMENT", label: "ข้อตกลงแก้ไขเพิ่มเติม", hint: "แก้ไขสัญญาเดิมด้วยข้อตกลงแก้ไขเพิ่มเติม (มีหน้าลงนาม)" },
+  { value: "ATTACHMENT_CHANGE", label: "เอกสารแนบท้ายสัญญา", hint: "แก้ไขสัญญาเดิมด้วยเอกสารแนบท้าย (ไม่ต้องลงนาม — สัญญาที่ระบุให้ทำได้โดยไม่ต้องมีข้อตกลงอีก)" },
+];
+
 /**
- * ฟอร์มใบเสนอค่าบริการ — หน้าตาและรายการบริการแบบเดียวกับฟอร์มสัญญา (ServiceSection) แต่ไม่มีเลขสัญญา/หลักประกัน
+ * ฟอร์มใบเสนอค่าบริการ — หน้าตาและรายการบริการแบบเดียวกับฟอร์มสัญญา (ServiceSection) แต่ไม่มีเลขสัญญา
+ * ใช้ตรวจตัวเลขก่อนทำหนังสือ มท.: ระบุว่าเป็นสัญญาใหม่ / ข้อตกลงแก้ไข / เอกสารแนบท้าย (อ้างสัญญาเดิมได้) และสรุปหลักประกัน
  * ต่างจากสัญญา: วันที่ของระยะไม่บังคับ, ต้นทาง/ปลายทางพิมพ์ชื่อใหม่ได้ (เส้นทางใหม่สร้างในทะเบียนตอนบันทึกใบเสนอ)
  */
 export function QuotationForm({
   options,
+  contracts,
+  initialBase = null,
   initial,
   action,
   cancelHref,
   attachFiles = false,
 }: {
   options: ContractFormOptions;
+  /** สัญญาที่เลือกแก้ไขได้ (ไม่รวมที่ยกเลิก) */
+  contracts: ContractChoice[];
+  /** สัญญาเดิมของใบเสนอที่เปิดแก้ไข (ไว้คำนวณหลักประกันทันที) */
+  initialBase?: BaseContractInfo | null;
   initial: QuotationDraft;
   action: (prev: QuotationFormState, fd: FormData) => Promise<QuotationFormState>;
   cancelHref: string;
@@ -55,13 +71,17 @@ export function QuotationForm({
   }, {});
   const errors = state.errors ?? {};
   const [q, setQ] = useState<QuotationDraft>(() => ({ ...initial, phases: initial.phases.map((p) => ({ ...p, lines: orderLinesBySection(p.lines) })) }));
-  const newRoutes = pendingNewRoutes(q.phases.flatMap((p) => p.lines), options);  const initialJson = useRef(JSON.stringify(q));
+  const newRoutes = pendingNewRoutes(q.phases.flatMap((p) => p.lines), options);
+  const initialJson = useRef(JSON.stringify(q));
   const [customers, setCustomers] = useState(options.customers);
   const [points, setPoints] = useState(options.points);
   const [siteNames, setSiteNames] = useState(options.siteNames);
   const [quick, setQuick] = useState<{ target: "customer" } | { target: "partner"; pi: number; li: number } | null>(null);
   const [quickName, setQuickName] = useState("");
   const [confirmNew, setConfirmNew] = useState(false);
+  const [base, setBase] = useState<BaseContractInfo | null>(initialBase);
+  const [loadingBase, startBase] = useTransition();
+  const [baseMissing, setBaseMissing] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   const [quickSite, setQuickSite] = useState<{ pi: number; li: number; end: "origin" | "destination"; name: string } | null>(null);
 
@@ -85,6 +105,37 @@ export function QuotationForm({
   const setLine = (pi: number, li: number, patch: Partial<PhaseDraft["lines"][number]>) =>
     setQ((d) => ({ ...d, phases: d.phases.map((p, i) => (i !== pi ? p : { ...p, lines: p.lines.map((l, j) => (j !== li ? l : { ...l, ...patch })) })) }));
 
+  const isNew = q.revisionType === "ORIGINAL";
+  const pickType = (revisionType: QuotationDraft["revisionType"]) => {
+    setQ((d) => (revisionType === "ORIGINAL" ? { ...d, revisionType, baseContractId: "" } : { ...d, revisionType }));
+    if (revisionType === "ORIGINAL") setBase(null);
+  };
+  const pickContract = (baseContractId: string) => {
+    setQ((d) => ({ ...d, baseContractId }));
+    setBase(null);
+    setBaseMissing(false);
+    if (!baseContractId) return;
+    startBase(async () => {
+      const info = await loadBaseContractAction(baseContractId);
+      setBase(info);
+      setBaseMissing(!info);
+    });
+  };
+  /** ดึงรายการบริการของระยะที่มีผลปัจจุบันจากสัญญาเดิมมาเป็นระยะแรก (วันที่เว้นว่างให้กรอกวันที่มีผลของฉบับใหม่) */
+  const pullCurrent = () => {
+    if (!base?.current) return;
+    const has = q.phases.some((p) => p.lines.length);
+    if (has && !window.confirm("แทนที่รายการบริการที่กรอกไว้ด้วยรายการจากสัญญาเดิมใช่ไหม?")) return;
+    const { lines } = base.current.phase;
+    setQ((d) => ({ ...d, phases: [{ effectiveStart: "", effectiveEnd: "", sectionNotes: {}, lines: orderLinesBySection(lines.map((l) => ({ ...l }))) }] }));
+  };
+  const customerContracts = contracts.filter((c) => c.customerId === q.customerId);
+  const guarantee = summarizeGuarantee({
+    phases: q.phases.map((p) => ({ start: p.effectiveStart.trim() ? parseDmyBE(p.effectiveStart) : null, end: p.effectiveEnd.trim() ? parseDmyBE(p.effectiveEnd) : null, monthlyTotal: computePhase(p.lines).total.toFixed(2) })),
+    contractEnd: q.contractEnd.trim() ? parseDmyBE(q.contractEnd) : null,
+    base: !isNew && base ? { endDate: base.endDate, revisions: base.revisions, guaranteeAmount: base.guaranteeAmount } : null,
+    nextRevisionNo: base?.nextRevisionNo ?? 0,
+  });
   const onQuickCreated = (c: { id: string; companyName: string; regionIds?: string[] }) => {
     setCustomers((cs) => [...cs.filter((x) => x.id !== c.id), { ...c, regionIds: c.regionIds ?? [] }].sort((a, b) => a.companyName.localeCompare(b.companyName, "th")));
     if (quick?.target === "customer") setQ((d) => ({ ...d, customerId: c.id }));
@@ -124,7 +175,7 @@ export function QuotationForm({
               value={q.customerId}
               onChange={(customerId) =>
                 // บริษัทหลักต้องไม่เป็นคู่ใช้ร่วมของแถวใด
-                setQ((d) => ({ ...d, customerId, phases: d.phases.map((p) => ({ ...p, lines: p.lines.map((l) => ({ ...l, sharedWith: l.sharedWith.filter((x) => x !== customerId) })) })) }))
+                setQ((d) => ({ ...d, customerId, baseContractId: d.customerId === customerId ? d.baseContractId : "", phases: d.phases.map((p) => ({ ...p, lines: p.lines.map((l) => ({ ...l, sharedWith: l.sharedWith.filter((x) => x !== customerId) })) })) }))
               }
               onCreate={(name) => {
                 setQuickName(name);
@@ -134,12 +185,69 @@ export function QuotationForm({
               describedBy={errors.customerId ? "customerId-error" : undefined}
             />
           </Field>
-          <Field id="letterNo" label="เลขที่หนังสือ (มท.)" hint="ไม่บังคับ · ใส่เฉพาะเลข เช่น 5303.14/" error={errors.letterNo}>
-            <input {...fp("letterNo", errors)} placeholder="5303.14/1234" value={q.letterNo} onChange={(e) => setQ({ ...q, letterNo: e.target.value })} maxLength={60} className={field} />
-          </Field>
-          <Field id="letterDate" label="วันที่หนังสือ" hint="วว/ดด/ปปปป (พ.ศ.)" error={errors.letterDate}>
-            <input {...fp("letterDate", errors)} value={q.letterDate} onChange={(e) => setQ({ ...q, letterDate: formatDmyInput(e.target.value) })} placeholder="08/12/2569" className={cn(field, "tabular-nums")} />
-          </Field>
+          <div className="flex flex-col gap-1.5 sm:col-span-2">
+            <span id="revisionType-label" className="text-sm font-medium">
+              ใบเสนอนี้เพื่อทำ
+            </span>
+            <div role="radiogroup" aria-labelledby="revisionType-label" className="flex flex-wrap gap-2">
+              {TYPE_OPTIONS.map((o) => (
+                <label
+                  key={o.value}
+                  className={cn(
+                    "flex min-h-11 cursor-pointer items-center gap-2 rounded-control border px-3.5 text-sm font-medium has-focus-visible:ring-2 has-focus-visible:ring-ring",
+                    q.revisionType === o.value ? "border-primary bg-brand-purple-soft text-primary" : "border-input bg-surface text-ink hover:border-brand-purple/40",
+                  )}
+                >
+                  <input type="radio" name="revisionTypeRadio" value={o.value} checked={q.revisionType === o.value} onChange={() => pickType(o.value)} className="sr-only" />
+                  {o.label}
+                </label>
+              ))}
+            </div>
+            <p className="text-sm text-ink-muted">{TYPE_OPTIONS.find((o) => o.value === q.revisionType)?.hint}</p>
+            {errors.revisionType && <p className="text-sm text-danger">{errors.revisionType}</p>}
+          </div>
+          {isNew ? (
+            <Field id="contractEnd" label="สัญญามีผลถึงวันที่" hint="ไม่บังคับ · วว/ดด/ปปปป (พ.ศ.) — ใช้คำนวณมูลค่าทั้งสัญญาและหลักประกัน" error={errors.contractEnd}>
+              <input {...fp("contractEnd", errors)} value={q.contractEnd} onChange={(e) => setQ({ ...q, contractEnd: formatDmyInput(e.target.value) })} placeholder="31/12/2572" className={cn(field, "tabular-nums")} />
+            </Field>
+          ) : (
+            <div className="flex flex-col gap-1.5 sm:col-span-2">
+              <label htmlFor="baseContractId" className="text-sm font-medium">
+                สัญญาที่จะแก้ไข<span className="text-danger" aria-hidden="true"> *</span>
+              </label>
+              <select
+                id="baseContractId"
+                value={q.baseContractId}
+                disabled={!q.customerId}
+                aria-invalid={!!errors.baseContractId}
+                onChange={(e) => pickContract(e.target.value)}
+                className={cn(field, "appearance-none disabled:opacity-60")}
+              >
+                <option value="">{q.customerId ? (customerContracts.length ? "เลือกสัญญา" : "บริษัทนี้ยังไม่มีสัญญาในระบบ") : "เลือกบริษัทก่อน"}</option>
+                {customerContracts.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.contractNo}
+                  </option>
+                ))}
+              </select>
+              {errors.baseContractId && <p className="text-sm text-danger">{errors.baseContractId}</p>}
+              {loadingBase && <p className="text-sm text-ink-muted">กำลังดึงข้อมูลสัญญา…</p>}
+              {baseMissing && <p className="text-sm text-danger">ไม่พบข้อมูลสัญญานี้</p>}
+              {base && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-control bg-brand-purple-soft px-3.5 py-2.5 text-sm">
+                  <p>
+                    เอกสารนี้จะเป็น <span className="font-semibold text-primary">ครั้งที่ {base.nextRevisionNo}</span> ของสัญญา {base.contractNo}
+                    <span className="text-ink-muted"> (ต่อจากครั้งที่ {base.latestRevisionNo} — เลขครั้งนับต่อเนื่องทั้งข้อตกลงแก้ไขและเอกสารแนบท้าย)</span>
+                  </p>
+                  {base.current && (
+                    <button type="button" onClick={pullCurrent} className={buttonVariants({ variant: "outline" })}>
+                      ดึงรายการบริการปัจจุบัน ({base.current.label})
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
           <Field id="enclosureNo" label="สิ่งที่ส่งมาด้วย ลำดับที่" error={errors.enclosureNo}>
             <input {...fp("enclosureNo", errors)} value={q.enclosureNo} onChange={(e) => setQ({ ...q, enclosureNo: e.target.value })} inputMode="numeric" className={cn(field, "tabular-nums")} />
           </Field>
@@ -256,6 +364,8 @@ export function QuotationForm({
           </p>
         </section>
       ))}
+
+      {(isNew || base) && <GuaranteeCard summary={guarantee} base={!isNew && base ? { contractNo: base.contractNo, nextRevisionNo: base.nextRevisionNo } : null} />}
 
       {attachFiles && (
         <section aria-labelledby="q-files" className={cn(card, "px-5 py-4 sm:px-6")}>

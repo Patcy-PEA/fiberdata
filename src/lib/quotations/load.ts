@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
+import type { RevisionType } from "@/generated/prisma/enums";
 import { D } from "@/lib/billing";
 import type { SegmentFile } from "@/lib/fiber/load";
 import type { DocInput } from "./document";
@@ -18,6 +19,9 @@ export type QuotationListItem = {
   phaseCount: number;
   contractId: string | null;
   contractNo: string | null;
+  revisionType: RevisionType;
+  /** สัญญาเดิมที่เสนอแก้ไข (ประเภทไม่ใช่สัญญาใหม่) */
+  baseContractNo: string | null;
   signedDate: string | null;
   startDate: string | null;
   endDate: string | null;
@@ -34,7 +38,9 @@ export async function loadQuotations(where: { customerId?: string } = {}): Promi
       letterNo: true,
       letterDate: true,
       contractId: true,
+      revisionType: true,
       updatedAt: true,
+      baseContract: { select: { contractNo: true } },
       customer: { select: { companyName: true } },
       contract: { select: { contractNo: true, signedDate: true, startDate: true, endDate: true } },
       phases: { orderBy: { phaseNo: "asc" }, select: { monthlyTotal: true } },
@@ -50,6 +56,8 @@ export async function loadQuotations(where: { customerId?: string } = {}): Promi
     phaseCount: r.phases.length,
     contractId: r.contractId,
     contractNo: r.contract?.contractNo ?? null,
+    revisionType: r.revisionType,
+    baseContractNo: r.baseContract?.contractNo ?? null,
     signedDate: iso(r.contract?.signedDate ?? null),
     startDate: iso(r.contract?.startDate ?? null),
     endDate: iso(r.contract?.endDate ?? null),
@@ -65,6 +73,11 @@ export type QuotationDetail = DocInput & {
   letterDate: string | null;
   contractId: string | null;
   contractNo: string | null;
+  revisionType: RevisionType;
+  baseContractId: string | null;
+  baseContractNo: string | null;
+  /** วันสิ้นสุดสัญญา (สัญญาใหม่) */
+  contractEnd: string | null;
   phases: (DocInput["phases"][number] & QuotationPhaseLike)[];
   /** id → ชื่อบริษัทที่ใช้ร่วม */
   partnerNames: Record<string, string>;
@@ -77,6 +90,7 @@ export async function loadQuotation(id: string): Promise<QuotationDetail | null>
     include: {
       customer: { select: { companyName: true } },
       contract: { select: { contractNo: true } },
+      baseContract: { select: { contractNo: true } },
       documents: { orderBy: { uploadedAt: "asc" }, select: { id: true, title: true, fileName: true, mimeType: true, sizeBytes: true, uploadedAt: true } },
       phases: { orderBy: { phaseNo: "asc" }, include: { lines: { orderBy: { lineNo: "asc" } } } },
     },
@@ -94,6 +108,10 @@ export async function loadQuotation(id: string): Promise<QuotationDetail | null>
     note: q.note,
     contractId: q.contractId,
     contractNo: q.contract?.contractNo ?? null,
+    revisionType: q.revisionType,
+    baseContractId: q.baseContractId,
+    baseContractNo: q.baseContract?.contractNo ?? null,
+    contractEnd: iso(q.contractEnd),
     files: q.documents,
     partnerNames: Object.fromEntries(partners.map((p) => [p.id, p.companyName])),
     phases: q.phases.map((p) => ({

@@ -10,6 +10,7 @@ import type { PendingUpload } from "@/lib/documents/save";
 import { getStorage, newFileKey } from "@/lib/files/storage";
 import { attachQuotationFilesTx, deleteQuotationFileTx, updateQuotationFileTx } from "@/lib/quotations/files";
 import type { FieldErrors } from "@/lib/contracts/validate";
+import { loadBaseContract, type BaseContractInfo } from "@/lib/quotations/base-contract";
 import { createQuotationTx, deleteQuotationTx, updateQuotationTx } from "@/lib/quotations/save";
 import { parseQuotation, type QuotationDraft } from "@/lib/quotations/validate";
 
@@ -144,4 +145,10 @@ export async function deleteQuotationFile(quotationId: string, documentId: strin
   await removeFile(r.fileKey);
   refresh();
   return { ok: true };
+}
+
+/** ฟอร์มใบเสนอเลือกสัญญาเดิม → ดึงเลขครั้งถัดไป/ตารางค่าบริการเดิม/ระยะที่มีผลปัจจุบัน (อ่านอย่างเดียว) */
+export async function loadBaseContractAction(id: string): Promise<BaseContractInfo | null> {
+  await getCurrentUser();
+  return loadBaseContract(id);
 }

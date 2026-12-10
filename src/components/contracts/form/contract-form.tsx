@@ -63,6 +63,8 @@ type Props = {
       previous: RevisionInput[];
       initialPhases: PhaseDraft[];
       customerId: string;
+      /** เปิดจากใบเสนอ (?quotation=) → ตั้งประเภทเอกสารให้ตามใบเสนอ (ค่าเริ่มต้น = ข้อตกลงแก้ไข) */
+      initialRevisionType?: "AMENDMENT" | "ATTACHMENT_CHANGE";
     }
   /** แก้ไขข้อมูลที่กรอกผิดของฉบับเดิม — ไม่แตะหัวสัญญา (แก้หัวสัญญาที่แผง "แก้ไข" ในหน้ารายละเอียด) */
   | {
@@ -121,7 +123,7 @@ export function ContractForm(props: Props) {
           })),
         }
       : {
-          revisionType: props.mode === "create" ? "ORIGINAL" : "AMENDMENT",
+          revisionType: props.mode === "create" ? "ORIGINAL" : props.mode === "revise" ? (props.initialRevisionType ?? "AMENDMENT") : "AMENDMENT",
           signedDate: "",
           documentRefs: "",
           note: "",

@@ -65,4 +65,33 @@ describe.skipIf(!reachable)("ใบเสนอสร้างเส้นทา
     // rollback แล้วไม่เหลืออะไร
     expect({ seg: await db.fiberSegment.count(), bw: await db.bandwidthRoute.count(), duct: await db.conduitRoute.count() }).toEqual(before);
   });
+
+  it("ใบเสนอแก้ไขสัญญาเดิม: บันทึกประเภท+สัญญาเดิม; สัญญาของบริษัทอื่นถูกปฏิเสธ; rollback", async () => {
+    const contract = await db.contract.findFirstOrThrow({ select: { id: true, customerId: true } });
+    const other = await db.customer.findFirstOrThrow({ where: { id: { not: contract.customerId } }, select: { id: true } });
+    const phases = [{ effectiveStart: "", effectiveEnd: "", sectionNotes: {}, lines: [line({ serviceType: "SITE", origin: "สฟฟ.ทดสอบ", quantity: "1" })] }];
+    const mk = (customerId: string, extra: Partial<ReturnType<typeof emptyQuotation>>) => {
+      const r = parseQuotation({ ...emptyQuotation(customerId), revisionType: "ATTACHMENT_CHANGE", baseContractId: contract.id, phases, ...extra });
+      if (!r.ok) throw new Error(JSON.stringify(r.errors));
+      return r.data;
+    };
+    let seen: Record<string, unknown> = {};
+    await expect(
+      auditedTransaction(kbt, async (tx) => {
+        const bad = await createQuotationTx(tx, mk(other.id, {}));
+        const ok = await createQuotationTx(tx, mk(contract.customerId, {}));
+        if (!("id" in ok)) throw new Error(JSON.stringify(ok));
+        seen = { bad, row: await tx.quotation.findUniqueOrThrow({ where: { id: ok.id }, select: { revisionType: true, baseContractId: true, contractEnd: true } }) };
+        throw new Rollback();
+      }),
+    ).rejects.toBeInstanceOf(Rollback);
+    expect(seen.bad).toEqual({ errors: { baseContractId: "สัญญานี้เป็นของบริษัทอื่น" } });
+    expect(seen.row).toEqual({ revisionType: "ATTACHMENT_CHANGE", baseContractId: contract.id, contractEnd: null });
+  });
+
+  it("แก้ไขสัญญาเดิมต้องเลือกสัญญา", () => {
+    const r = parseQuotation({ ...emptyQuotation("c"), revisionType: "AMENDMENT" });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.errors.baseContractId).toBe("เลือกสัญญาที่จะแก้ไข");
+  });
 });

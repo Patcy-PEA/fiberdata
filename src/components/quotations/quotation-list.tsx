@@ -6,7 +6,7 @@ import { formatDmyBE } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { QuotationListItem } from "@/lib/quotations/load";
 
-const COLS = "lg:grid lg:grid-cols-[minmax(0,1fr)_135px_95px_130px_110px_190px_16px] lg:items-center lg:gap-3";
+const COLS = "lg:grid lg:grid-cols-[minmax(0,1fr)_125px_95px_130px_110px_160px_16px] lg:items-center lg:gap-3";
 
 /** ป้ายสถานะรูปแบบเดียวกับป้ายสถานะสัญญา/บริษัท (h-6, text-xs) */
 function StatusPill({ chip, label }: { chip: string; label: string }) {
@@ -43,9 +43,12 @@ export function QuotationList({ items, empty = "ยังไม่มีใบ�
               href={`/quotations/${q.id}`}
               className={`group relative flex flex-col gap-1.5 px-5 py-4 outline-none transition-colors hover:bg-brand-purple-soft focus-visible:bg-brand-purple-soft focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset ${COLS}`}
             >
-              <p className="min-w-0 pr-8 font-semibold text-primary lg:pr-0">
-                <TruncatedName name={q.companyName} />
-              </p>
+              <div className="min-w-0 pr-8 lg:pr-0">
+                <p className="font-semibold text-primary">
+                  <TruncatedName name={q.companyName} />
+                </p>
+                <p className="truncate text-xs text-ink-muted">{q.revisionType === "ORIGINAL" ? "สัญญาใหม่" : `${q.revisionType === "AMENDMENT" ? "ข้อตกลงแก้ไข" : "เอกสารแนบท้าย"} · ${q.baseContractNo ?? "—"}`}</p>
+              </div>
               <p className="text-sm text-ink-muted">
                 {q.letterNo ?? "ยังไม่ระบุเลขที่"}
               </p>

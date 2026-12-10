@@ -19,6 +19,9 @@ const sample1: QuotationDraft = {
   letterNo: "",
   letterDate: "",
   enclosureNo: "1",
+  revisionType: "ORIGINAL",
+  baseContractId: "",
+  contractEnd: "",
   note: "",
   phases: [
     {

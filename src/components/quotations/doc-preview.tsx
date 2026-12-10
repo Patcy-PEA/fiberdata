@@ -168,6 +168,11 @@ export function DocPreview({ doc }: { doc: QuotationDoc }) {
                 );
               })}
             </div>
+            <p className="mt-4 flex flex-wrap items-baseline justify-end gap-x-3 border-t border-divider pt-3">
+              <span className="font-semibold">{p.heading ? `รวมค่าบริการ${p.heading.label}` : "รวมค่าบริการ"}</span>
+              <span className="text-lg font-bold text-primary tabular-nums">{p.monthlyTotal}</span>
+              <span className="text-sm text-ink-muted">บาท/เดือน (ไม่รวมภาษีมูลค่าเพิ่ม)</span>
+            </p>
           </section>
         </Fragment>
       ))}

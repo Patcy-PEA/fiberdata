@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
 import { REVISION_TYPE_LABEL } from "@/lib/contracts/labels";
 import { loadBaseContract } from "@/lib/quotations/base-contract";
 import { diffServices } from "@/lib/quotations/diff";
-import { lineAmount } from "@/lib/contracts/validate";
+import { computePhase, lineAmount } from "@/lib/contracts/validate";
 import { buildQuotationDoc } from "@/lib/quotations/document";
 import { summarizeGuarantee } from "@/lib/quotations/guarantee";
 import { loadQuotation } from "@/lib/quotations/load";
@@ -48,6 +48,7 @@ async function Detail({ params }: PageProps<"/quotations/[id]">) {
           diff: diffServices(
             base.current!.phase.lines.map((l) => ({ serviceType: l.serviceType, origin: l.origin, destination: l.destination, quantity: l.quantity, amount: (lineAmount(l) ?? 0).toString() })),
             p.lines.map((l) => ({ serviceType: l.serviceType, origin: l.origin, destination: l.destination ?? "", quantity: String(l.quantity), amount: String(l.monthlyAmount) })),
+            { before: computePhase(base.current!.phase.lines).total.toString(), after: String(p.monthlyTotal) },
           ),
         }))
       : null;
@@ -57,7 +58,22 @@ async function Detail({ params }: PageProps<"/quotations/[id]">) {
     <>
       <PageHeader
         title={q.companyName}
-        description={`ใบเสนอรายละเอียดค่าบริการ · ${isNew ? "เพื่อจัดทำสัญญาใหม่" : `${REVISION_TYPE_LABEL[q.revisionType]} ของสัญญา ${q.baseContractNo ?? "—"}${base ? ` (ครั้งที่ ${base.nextRevisionNo})` : ""}`}${q.letterNo ? ` · หนังสือ ${q.letterNo}` : ""}${q.letterDate ? ` ลงวันที่ ${formatDmyBE(q.letterDate)}` : ""}`}
+        description={
+          <>
+            ใบเสนอรายละเอียดค่าบริการ ·{" "}
+            {isNew ? (
+              "เพื่อจัดทำสัญญาใหม่"
+            ) : (
+              <>
+                {REVISION_TYPE_LABEL[q.revisionType]} ของสัญญา{" "}
+                {q.baseContractNo ?? "—"}
+                {base ? ` (ครั้งที่ ${base.nextRevisionNo})` : ""}
+              </>
+            )}
+            {q.letterNo ? ` · หนังสือ ${q.letterNo}` : ""}
+            {q.letterDate ? ` ลงวันที่ ${formatDmyBE(q.letterDate)}` : ""}
+          </>
+        }
       />
       <div className="mb-6 flex flex-wrap items-center gap-2">
         <a href={exportHref("docx")} className={buttonVariants({ size: "lg" })}>
@@ -116,7 +132,7 @@ async function Detail({ params }: PageProps<"/quotations/[id]">) {
       </div>
       {changes && base && (
         <div className="mb-4">
-          <ChangeSummary rows={changes} contractNo={base.contractNo} baseLabel={base.current!.label} />
+          <ChangeSummary rows={changes} contractNo={base.contractNo} contractId={base.id} baseLabel={base.current!.label} />
         </div>
       )}
       <DocPreview doc={doc} />

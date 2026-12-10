@@ -8,7 +8,7 @@ import { UserMenuSkeleton } from "./user-menu-skeleton";
  * Header ของทุกหน้า (DESIGN.md: Layout)
  * หัวข้อ 38px/700 สี primary + คำอธิบาย 16px ซ้าย; กระดิ่ง 44px + วงกลมผู้ใช้ 44px ขวา
  */
-export function PageHeader({ title, description, actions }: { title: string; description?: string; actions?: ReactNode }) {
+export function PageHeader({ title, description, actions }: { title: string; description?: ReactNode; actions?: ReactNode }) {
   return (
     <header className="mb-8 flex flex-wrap items-center gap-3 px-1.5 py-3">
       <div className="min-w-0 flex-1 basis-64">

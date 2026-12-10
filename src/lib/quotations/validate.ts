@@ -2,6 +2,7 @@
  * ใบเสนอรายละเอียดค่าบริการ — ตรวจข้อมูลฟอร์ม (pure ใช้ได้ทั้ง client และ server)
  * รายการใช้กฎ/สูตรเดียวกับฟอร์มสัญญา (parseLine, computePhase) — ต่างกันที่วันที่ของระยะไม่บังคับ
  */
+import type { RevisionType } from "@/generated/prisma/enums";
 import { computePhase, parseDmyBE, parseLine, parseNum, toDmyBE, type FieldErrors, type ParsedLine, type PhaseDraft } from "@/lib/contracts/validate";
 
 /** ระยะของฟอร์มใบเสนอ = ระยะของสัญญา + หมายเหตุใต้ตารางต่อประเภทบริการ (serviceType → ข้อความ) */
@@ -17,6 +18,12 @@ export type QuotationDraft = {
   letterDate: string;
   enclosureNo: string;
   note: string;
+  /** ORIGINAL = สัญญาใหม่ · AMENDMENT = ข้อตกลงแก้ไข · ATTACHMENT_CHANGE = เอกสารแนบท้าย */
+  revisionType: RevisionType;
+  /** สัญญาเดิมที่เสนอแก้ไข ("" เมื่อเป็นสัญญาใหม่) */
+  baseContractId: string;
+  /** วันสิ้นสุดสัญญา วว/ดด/ปปปป พ.ศ. (สัญญาใหม่ — ไม่บังคับ ใช้คำนวณหลักประกัน) */
+  contractEnd: string;
   phases: QuotationPhaseDraft[];
 };
 
@@ -28,6 +35,9 @@ export type ParsedQuotation = {
   letterDate: string | null;
   enclosureNo: number;
   note: string | null;
+  revisionType: RevisionType;
+  baseContractId: string | null;
+  contractEnd: string | null;
   phases: { phaseNo: number; effectiveStart: string | null; effectiveEnd: string | null; monthlyTotal: string; sectionNotes: Record<string, string>; lines: ParsedQuotationLine[] }[];
 };
 
@@ -37,6 +47,9 @@ export const emptyQuotation = (customerId = ""): QuotationDraft => ({
   letterDate: "",
   enclosureNo: "1",
   note: "",
+  revisionType: "ORIGINAL",
+  baseContractId: "",
+  contractEnd: "",
   phases: [{ effectiveStart: "", effectiveEnd: "", lines: [], sectionNotes: {} }],
 });
 
@@ -50,6 +63,9 @@ export function parseQuotation(d: QuotationDraft): { ok: true; data: ParsedQuota
   const enc = Number(d.enclosureNo.trim() || "1");
   if (!Number.isInteger(enc) || enc < 1 || enc > 99) errors.enclosureNo = "ใส่เลข 1–99";
   if (!d.phases.length) errors.phases = "ต้องมีอย่างน้อย 1 ระยะ";
+  const isNew = d.revisionType === "ORIGINAL";
+  if (!["ORIGINAL", "AMENDMENT", "ATTACHMENT_CHANGE"].includes(d.revisionType)) errors.revisionType = "เลือกประเภทเอกสาร";
+  if (!isNew && !d.baseContractId.trim()) errors.baseContractId = "เลือกสัญญาที่จะแก้ไข";
 
   const multi = d.phases.length > 1;
   const phases: ParsedQuotation["phases"] = [];
@@ -60,9 +76,10 @@ export function parseQuotation(d: QuotationDraft): { ok: true; data: ParsedQuota
     const end = p.effectiveEnd.trim() ? parseDmyBE(p.effectiveEnd) : null;
     if (p.effectiveStart.trim() && !start) errors[`${path}.effectiveStart`] = "วันที่ไม่ถูกต้อง (วว/ดด/ปปปป พ.ศ.)";
     if (p.effectiveEnd.trim() && !end) errors[`${path}.effectiveEnd`] = "วันที่ไม่ถูกต้อง (วว/ดด/ปปปป พ.ศ.)";
-    // หลายระยะ: เอกสารเขียน "ระยะที่ n ตั้งแต่วันที่ ..." จึงต้องมีวันเริ่ม; วันสิ้นสุดว่างได้เฉพาะระยะสุดท้าย ("เป็นต้นไป")
-    if (multi && !p.effectiveStart.trim()) errors[`${path}.effectiveStart`] = "ระบุวันเริ่มของระยะ";
-    if (multi && pi < d.phases.length - 1 && !p.effectiveEnd.trim()) errors[`${path}.effectiveEnd`] = "ระบุวันสิ้นสุด (ว่างได้เฉพาะระยะสุดท้าย)";
+    // ทุกระยะต้องมีวันเริ่ม (ใช้คำนวณมูลค่าทั้งสัญญาและหลักประกัน); วันสิ้นสุดว่างได้เฉพาะระยะสุดท้าย ("เป็นต้นไป")
+    if (!p.effectiveStart.trim()) errors[`${path}.effectiveStart`] = multi ? "ระบุวันเริ่มของระยะ" : "ระบุวันที่เริ่มมีผล";
+    // ทุกระยะต้องมีวันสิ้นสุด — ของระยะสุดท้ายคือวันสิ้นสุดสัญญา (ใช้คำนวณมูลค่าทั้งสัญญาและหลักประกัน)
+    if (!p.effectiveEnd.trim()) errors[`${path}.effectiveEnd`] = pi === d.phases.length - 1 ? "ระบุวันสิ้นสุดสัญญา" : "ระบุวันสิ้นสุดของระยะ";
     if (start && end && start > end) errors[`${path}.effectiveEnd`] = "วันสิ้นสุดต้องไม่ก่อนวันเริ่ม";
     if (start && prevEnd && start <= prevEnd) errors[`${path}.effectiveStart`] = `ต้องเริ่มหลังระยะที่ ${pi} สิ้นสุด`;
     prevEnd = end;
@@ -85,7 +102,7 @@ export function parseQuotation(d: QuotationDraft): { ok: true; data: ParsedQuota
   if (Object.keys(errors).length) return { ok: false, errors };
   return {
     ok: true,
-    data: { customerId: d.customerId.trim(), letterNo: txt(d.letterNo), letterDate, enclosureNo: enc, note: txt(d.note), phases },
+    data: { customerId: d.customerId.trim(), letterNo: txt(d.letterNo), letterDate, enclosureNo: enc, note: txt(d.note), revisionType: d.revisionType, baseContractId: isNew ? null : d.baseContractId.trim(), contractEnd: null, phases },
   };
 }
 

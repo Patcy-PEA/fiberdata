@@ -17,6 +17,13 @@ async function partnerErrors(tx: TX, q: ParsedQuotation): Promise<FieldErrors> {
   if (!(await tx.customer.findUnique({ where: { id: q.customerId }, select: { id: true } }))) errors.customerId = "ไม่พบบริษัท";
   const ids = [...new Set(q.phases.flatMap((p) => p.lines.flatMap((l) => l.sharedWith)))];
   const found = new Set((await tx.customer.findMany({ where: { id: { in: ids } }, select: { id: true } })).map((c) => c.id));
+  if (q.baseContractId) {
+    const base = await tx.contract.findUnique({ where: { id: q.baseContractId }, select: { customerId: true, revisions: { orderBy: { revisionNo: "desc" }, take: 1, select: { revisionType: true } } } });
+    if (!base) errors.baseContractId = "ไม่พบสัญญาที่จะแก้ไข";
+    else if (base.customerId !== q.customerId) errors.baseContractId = "สัญญานี้เป็นของบริษัทอื่น";
+    else if (q.revisionType === "AMENDMENT" && base.revisions[0]?.revisionType === "ATTACHMENT_CHANGE")
+      errors.revisionType = "ฉบับล่าสุดของสัญญานี้เป็นเอกสารแนบท้าย — ต้องทำเป็นเอกสารแนบท้ายต่อ";
+  }
   q.phases.forEach((p, pi) =>
     p.lines.forEach((l, li) => {
       if (l.sharedWith.includes(q.customerId)) errors[`phases.${pi}.lines.${li}.sharedWith`] = "บริษัทหลักเป็นบริษัทที่ใช้ร่วมไม่ได้";
@@ -92,6 +99,9 @@ const header = (q: ParsedQuotation) => ({
   letterDate: asDate(q.letterDate),
   enclosureNo: q.enclosureNo,
   note: q.note,
+  revisionType: q.revisionType,
+  baseContractId: q.baseContractId,
+  contractEnd: asDate(q.contractEnd),
 });
 
 export async function createQuotationTx(tx: TX, q: ParsedQuotation): Promise<Out> {

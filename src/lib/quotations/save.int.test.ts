@@ -23,10 +23,11 @@ describe.skipIf(!reachable)("ใบเสนอสร้างเส้นทา
     const before = { seg: await db.fiberSegment.count(), bw: await db.bandwidthRoute.count(), duct: await db.conduitRoute.count() };
     const draft = {
       ...emptyQuotation(customer.id),
+      contractEnd: "31/12/2572",
       phases: [
         {
-          effectiveStart: "",
-          effectiveEnd: "",
+          effectiveStart: "01/01/2569",
+          effectiveEnd: "31/12/2572",
           sectionNotes: {},
           lines: [
             line({ serviceType: "DARK_FIBER", cableType: "ADSS", origin: "สฟฟ.ทดสอบ-ก", destination: "สฟฟ.ทดสอบ-ข", quantity: "2", distanceKm: "10" }),
@@ -64,5 +65,55 @@ describe.skipIf(!reachable)("ใบเสนอสร้างเส้นทา
     expect(seen).toMatchObject({ seg: 1, bw: 1, duct: 1 });
     // rollback แล้วไม่เหลืออะไร
     expect({ seg: await db.fiberSegment.count(), bw: await db.bandwidthRoute.count(), duct: await db.conduitRoute.count() }).toEqual(before);
+  });
+
+  it("ใบเสนอแก้ไขสัญญาเดิม: บันทึกประเภท+สัญญาเดิม; สัญญาของบริษัทอื่นถูกปฏิเสธ; rollback", async () => {
+    const contract = await db.contract.findFirstOrThrow({ select: { id: true, customerId: true } });
+    const other = await db.customer.findFirstOrThrow({ where: { id: { not: contract.customerId } }, select: { id: true } });
+    const phases = [{ effectiveStart: "01/01/2569", effectiveEnd: "31/12/2572", sectionNotes: {}, lines: [line({ serviceType: "SITE", origin: "สฟฟ.ทดสอบ", quantity: "1" })] }];
+    const mk = (customerId: string, extra: Partial<ReturnType<typeof emptyQuotation>>) => {
+      const r = parseQuotation({ ...emptyQuotation(customerId), revisionType: "ATTACHMENT_CHANGE", baseContractId: contract.id, phases, ...extra });
+      if (!r.ok) throw new Error(JSON.stringify(r.errors));
+      return r.data;
+    };
+    let seen: Record<string, unknown> = {};
+    await expect(
+      auditedTransaction(kbt, async (tx) => {
+        const bad = await createQuotationTx(tx, mk(other.id, {}));
+        const ok = await createQuotationTx(tx, mk(contract.customerId, {}));
+        if (!("id" in ok)) throw new Error(JSON.stringify(ok));
+        seen = { bad, row: await tx.quotation.findUniqueOrThrow({ where: { id: ok.id }, select: { revisionType: true, baseContractId: true, contractEnd: true } }) };
+        throw new Rollback();
+      }),
+    ).rejects.toBeInstanceOf(Rollback);
+    expect(seen.bad).toEqual({ errors: { baseContractId: "สัญญานี้เป็นของบริษัทอื่น" } });
+    expect(seen.row).toEqual({ revisionType: "ATTACHMENT_CHANGE", baseContractId: contract.id, contractEnd: null });
+  });
+
+  it("ฉบับล่าสุดเป็นเอกสารแนบท้าย → ใบเสนอแบบข้อตกลงแก้ไขถูกปฏิเสธ แต่เอกสารแนบท้ายต่อได้", async () => {
+    const rev = await db.contractRevision.findFirst({ where: { revisionType: "ATTACHMENT_CHANGE" }, orderBy: { revisionNo: "desc" }, select: { contractId: true, contract: { select: { customerId: true, revisions: { orderBy: { revisionNo: "desc" }, take: 1, select: { revisionType: true } } } } } });
+    const c = rev && rev.contract.revisions[0]?.revisionType === "ATTACHMENT_CHANGE" ? rev : null;
+    if (!c) return; // ไม่มีสัญญาตัวอย่างที่ฉบับล่าสุดเป็นเอกสารแนบท้าย
+    const phases = [{ effectiveStart: "01/01/2569", effectiveEnd: "31/12/2572", sectionNotes: {}, lines: [line({ serviceType: "SITE", origin: "สฟฟ.ทดสอบ", quantity: "1" })] }];
+    const mk = (revisionType: "AMENDMENT" | "ATTACHMENT_CHANGE") => {
+      const r = parseQuotation({ ...emptyQuotation(c.contract.customerId), revisionType, baseContractId: c.contractId, phases });
+      if (!r.ok) throw new Error(JSON.stringify(r.errors));
+      return r.data;
+    };
+    let seen: Record<string, unknown> = {};
+    await expect(
+      auditedTransaction(kbt, async (tx) => {
+        seen = { bad: await createQuotationTx(tx, mk("AMENDMENT")), ok: await createQuotationTx(tx, mk("ATTACHMENT_CHANGE")) };
+        throw new Rollback();
+      }),
+    ).rejects.toBeInstanceOf(Rollback);
+    expect(seen.bad).toEqual({ errors: { revisionType: "ฉบับล่าสุดของสัญญานี้เป็นเอกสารแนบท้าย — ต้องทำเป็นเอกสารแนบท้ายต่อ" } });
+    expect(seen.ok).toHaveProperty("id");
+  });
+
+  it("แก้ไขสัญญาเดิมต้องเลือกสัญญา", () => {
+    const r = parseQuotation({ ...emptyQuotation("c"), revisionType: "AMENDMENT" });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.errors.baseContractId).toBe("เลือกสัญญาที่จะแก้ไข");
   });
 });

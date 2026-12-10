@@ -63,6 +63,8 @@ type Props = {
       previous: RevisionInput[];
       initialPhases: PhaseDraft[];
       customerId: string;
+      /** เปิดจากใบเสนอ (?quotation=) → ตั้งประเภทเอกสารให้ตามใบเสนอ (ค่าเริ่มต้น = ข้อตกลงแก้ไข) */
+      initialRevisionType?: "AMENDMENT" | "ATTACHMENT_CHANGE";
     }
   /** แก้ไขข้อมูลที่กรอกผิดของฉบับเดิม — ไม่แตะหัวสัญญา (แก้หัวสัญญาที่แผง "แก้ไข" ในหน้ารายละเอียด) */
   | {
@@ -121,7 +123,7 @@ export function ContractForm(props: Props) {
           })),
         }
       : {
-          revisionType: props.mode === "create" ? "ORIGINAL" : "AMENDMENT",
+          revisionType: props.mode === "create" ? "ORIGINAL" : props.mode === "revise" ? (props.initialRevisionType ?? "AMENDMENT") : "AMENDMENT",
           signedDate: "",
           documentRefs: "",
           note: "",
@@ -311,7 +313,7 @@ export function ContractForm(props: Props) {
     const names = (id: string) => customers.find((c) => c.id === id)?.companyName ?? id;
     const baseline: RevisionDraft = props.mode === "create" ? { ...rev, signedDate: "", note: "", guaranteeAmount: "", guarantees: [], phases: [] } : initialRev;
     const items = diffRevision(baseline, rev, { names, newFiles: attachments.length });
-    const monthly = rev.phases.map((_, i) => `ระยะที่ ${i + 1}: ${formatBaht(phaseTotals[i].total)} บาท/เดือน`).join("\n");
+    const monthly = rev.phases.map((_, i) => `${rev.phases.length > 1 ? `ระยะที่ ${i + 1}: ` : ""}${formatBaht(phaseTotals[i].total)} บาท/เดือน`).join("\n");
     const value: SummaryFact = { label: "มูลค่าสัญญา", value: total ? `${formatBaht(total)} บาท` : "" };
     if (props.mode === "create") {
       const customer = customers.find((c) => c.id === header.customerId);

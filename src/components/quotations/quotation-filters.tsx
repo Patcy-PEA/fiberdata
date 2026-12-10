@@ -8,8 +8,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { cn } from "@/lib/utils";
 
 const STATUSES = [
-  { value: "waiting", label: "รอทำสัญญา" },
-  { value: "done", label: "ทำสัญญาแล้ว" },
+  { value: "waiting", label: "ยังไม่จัดทำ" },
+  { value: "done", label: "จัดทำแล้ว" },
 ] as const;
 const optCls = (on: boolean) => cn("rounded-lg px-3 py-2 text-sm", on && "bg-brand-purple-tint font-semibold text-primary");
 
@@ -51,7 +51,7 @@ export function QuotationFilters() {
           type="search"
           value={q}
           onChange={(e) => onSearch(e.target.value)}
-          placeholder="ค้นหาชื่อบริษัท เลขที่หนังสือ หรือเลขที่สัญญา"
+          placeholder="ค้นหาชื่อบริษัท หรือเลขที่สัญญา"
           className={cn(
             "h-10 w-full rounded-control border border-input bg-surface pl-10 text-sm text-ink outline-none placeholder:text-ink-subtle hover:border-brand-purple/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 [&::-webkit-search-cancel-button]:hidden",
             any ? "pr-32" : "pr-3",

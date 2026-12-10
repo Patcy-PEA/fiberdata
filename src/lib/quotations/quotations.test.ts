@@ -19,6 +19,9 @@ const sample1: QuotationDraft = {
   letterNo: "",
   letterDate: "",
   enclosureNo: "1",
+  revisionType: "ORIGINAL",
+  baseContractId: "",
+  contractEnd: "31/12/2572",
   note: "",
   phases: [
     {
@@ -40,7 +43,7 @@ const sample1: QuotationDraft = {
     },
     {
       effectiveStart: "01/07/2569",
-      effectiveEnd: "",
+      effectiveEnd: "31/12/2572",
       lines: [
         df("B", "C", "11.399", [LUM]),
         df("C", "D", "17.673"),
@@ -67,26 +70,26 @@ describe("parseQuotation — ยอดตามสูตรเดียวกั
   it("ไฟล์ตัวอย่าง 1: ระยะที่ 1 = 194,011.60 · ระยะที่ 2 (หารใช้ร่วม) = 105,512.00", () => {
     const q = parsed(sample1);
     expect(q.phases.map((p) => p.monthlyTotal)).toEqual(["194011.60", "105512.00"]);
-    expect(q.phases[1].effectiveEnd).toBeNull();
+    expect(q.phases[1].effectiveEnd).toBe("2029-12-31");
     expect(q.phases[1].lines[0].monthlyAmount).toBe("12538.90");
   });
 
   it("ไฟล์ตัวอย่าง 2: Dark Fiber 2 core × 5.9 km < 30 core.km → บวกค่าบำรุงรักษา 11,750", () => {
-    const q = parsed({ ...sample1, phases: [{ effectiveStart: "", effectiveEnd: "", lines: [df("X", "Y", "5.90"), bw("P1", "P3", "2"), site("P3"), site("P5")] }] });
+    const q = parsed({ ...sample1, phases: [{ effectiveStart: "01/01/2569", effectiveEnd: "31/12/2572", lines: [df("X", "Y", "5.90"), bw("P1", "P3", "2"), site("P3"), site("P5")] }] });
     expect(q.phases[0].monthlyTotal).toBe(String(12980 + 11750 + 4115 + 20000) + ".00");
   });
 
   it("ระยะเดียวไม่ต้องมีวันที่ · หลายระยะต้องมีวันเริ่ม และวันสิ้นสุดว่างได้เฉพาะระยะสุดท้าย", () => {
-    expect(parseQuotation({ ...sample1, phases: [{ effectiveStart: "", effectiveEnd: "", lines: [site("S")] }] }).ok).toBe(true);
+    expect(parseQuotation({ ...sample1, phases: [{ effectiveStart: "01/01/2569", effectiveEnd: "31/12/2572", lines: [site("S")] }] }).ok).toBe(true);
     const r = parseQuotation({ ...sample1, phases: [{ ...sample1.phases[0], effectiveEnd: "" }, { ...sample1.phases[1], effectiveStart: "" }] });
     expect(r.ok).toBe(false);
     if (!r.ok) expect(Object.keys(r.errors).sort()).toEqual(["phases.0.effectiveEnd", "phases.1.effectiveStart"]);
   });
 
   it("ยอดที่กรอกเองเก็บเป็น manualAmount", () => {
-    const q = parsed({ ...sample1, phases: [{ effectiveStart: "", effectiveEnd: "", lines: [{ ...site("S"), monthlyAmount: "7,500" }] }] });
+    const q = parsed({ ...sample1, phases: [{ effectiveStart: "01/01/2569", effectiveEnd: "31/12/2572", lines: [{ ...site("S"), monthlyAmount: "7,500" }] }] });
     expect(q.phases[0].lines[0]).toMatchObject({ monthlyAmount: "7500.00", manualAmount: "7500.00" });
-    expect(parsed({ ...sample1, phases: [{ effectiveStart: "", effectiveEnd: "", lines: [site("S")] }] }).phases[0].lines[0].manualAmount).toBeNull();
+    expect(parsed({ ...sample1, phases: [{ effectiveStart: "01/01/2569", effectiveEnd: "31/12/2572", lines: [site("S")] }] }).phases[0].lines[0].manualAmount).toBeNull();
   });
 });
 
@@ -96,7 +99,7 @@ describe("buildQuotationDoc — ตรงกับไฟล์ตัวอย่
   it("หัวระยะ + ยอดต่อเดือน", () => {
     expect(doc.enclosure).toBe("สิ่งที่ส่งมาด้วย 1.");
     expect(doc.phases[0].heading).toEqual({ label: "ระยะที่ 1", rest: " ตั้งแต่วันที่ 25 มิถุนายน 2569 ถึงวันที่ 30 มิถุนายน 2569" });
-    expect(doc.phases[1].heading?.rest).toBe(" ตั้งแต่วันที่ 1 กรกฎาคม 2569 เป็นต้นไป");
+    expect(doc.phases[1].heading?.rest).toBe(" ตั้งแต่วันที่ 1 กรกฎาคม 2569 ถึงวันที่ 31 ธันวาคม 2572");
     expect(doc.phases[0].totalText).toBe("มีค่าบริการเท่ากับ 194,011.60 บาทต่อเดือน (ไม่รวมภาษีมูลค่าเพิ่ม)");
   });
 
@@ -112,7 +115,7 @@ describe("buildQuotationDoc — ตรงกับไฟล์ตัวอย่
   });
 
   it("ระยะเดียว ไม่มีใช้ร่วม → ไม่มีหัวระยะ ไม่มีคอลัมน์ใช้ร่วม และมีแถวค่าบำรุงรักษา ADSS", () => {
-    const one = buildQuotationDoc(parsed({ ...sample1, phases: [{ effectiveStart: "", effectiveEnd: "", lines: [df("X", "Y", "5.90")] }] }), {});
+    const one = buildQuotationDoc(parsed({ ...sample1, phases: [{ effectiveStart: "01/01/2569", effectiveEnd: "31/12/2572", lines: [df("X", "Y", "5.90")] }] }), {});
     const sec = one.phases[0].sections[0];
     expect(one.phases[0].heading).toBeNull();
     expect(sec.headers.some((h) => h.startsWith("ใช้ร่วมกัน"))).toBe(false);
@@ -123,7 +126,7 @@ describe("buildQuotationDoc — ตรงกับไฟล์ตัวอย่
   });
 
   it("หมายเหตุใต้ตาราง: ไม่เคยแก้ = ข้อความ VAT ตั้งต้น · ที่ผู้ใช้พิมพ์ (1 บรรทัด = 1 ข้อ) แทนที่ตั้งต้น · ลบหมด = ไม่มีหมายเหตุ · ทิ้งประเภทที่ไม่มีในระยะ", () => {
-    const base = { effectiveStart: "", effectiveEnd: "", lines: [df("X", "Y", "5.90")] };
+    const base = { effectiveStart: "01/01/2569", effectiveEnd: "31/12/2572", lines: [df("X", "Y", "5.90")] };
     const notesOf = (sectionNotes?: Record<string, string>) => buildQuotationDoc(parsed({ ...sample1, phases: [{ ...base, sectionNotes }] }), {}).phases[0].sections[0].notes;
     expect(notesOf()).toEqual(["ค่าบริการยังไม่รวมภาษีมูลค่าเพิ่ม"]);
     const q = parsed({ ...sample1, phases: [{ ...base, sectionNotes: { DARK_FIBER: " ข้อ ก \r\n\r\nข้อ ข ", SITE: "ไม่มีหมวดนี้" } }] });
@@ -139,12 +142,27 @@ describe("buildQuotationDoc — ตรงกับไฟล์ตัวอย่
 });
 
 describe("draftToContractPhases — นำใบเสนอเข้าฟอร์มสัญญา", () => {
-  it("คงรายการและยอด · ระยะสุดท้ายที่ไม่มีวันสิ้นสุดให้ผู้ใช้กรอกเพิ่ม", () => {
+  it("คงรายการและยอด · ส่งวันที่ของทุกระยะต่อไปสัญญา", () => {
     const phases = draftToContractPhases(parsed(sample1).phases);
     expect(phases).toHaveLength(2);
     expect(phases[0]).toMatchObject({ effectiveStart: "25/06/2569", effectiveEnd: "30/06/2569" });
-    expect(phases[1].effectiveEnd).toBe("");
+    expect(phases[1].effectiveEnd).toBe("31/12/2572");
     expect(phases[1].lines[0]).toMatchObject({ serviceType: "DARK_FIBER", origin: "B", quantity: "2", distanceKm: "11.399", sharedWith: [LUM], monthlyAmount: "" });
+  });
+});
+
+describe("วันที่บังคับ", () => {
+  it("สัญญาใหม่: ทุกระยะต้องมีทั้งวันเริ่มและวันสิ้นสุด (ใช้คำนวณหลักประกัน)", () => {
+    const r = parseQuotation({ ...sample1, phases: [{ effectiveStart: "", effectiveEnd: "", lines: [site("S")] }] });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.errors).toMatchObject({ "phases.0.effectiveStart": "ระบุวันที่เริ่มมีผล", "phases.0.effectiveEnd": "ระบุวันสิ้นสุดสัญญา" });
+  });
+
+  it("แก้ไขสัญญาเดิม: ต้องมีทั้งวันเริ่มและวันสิ้นสุดเหมือนกัน", () => {
+    const d = { ...sample1, revisionType: "AMENDMENT" as const, baseContractId: "k1" };
+    expect(parseQuotation({ ...d, phases: [{ effectiveStart: "01/01/2570", effectiveEnd: "31/12/2572", lines: [site("S")] }] }).ok).toBe(true);
+    expect(parseQuotation({ ...d, phases: [{ effectiveStart: "01/01/2570", effectiveEnd: "", lines: [site("S")] }] }).ok).toBe(false);
+    expect(parseQuotation({ ...d, phases: [{ effectiveStart: "", effectiveEnd: "31/12/2572", lines: [site("S")] }] }).ok).toBe(false);
   });
 });
 

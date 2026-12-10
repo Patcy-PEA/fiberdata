@@ -286,7 +286,9 @@ model Contract {
   documents      Document[]
   bandwidthPorts BandwidthPort[]
   reservations   Reservation[]
-  quotations     Quotation[]
+  quotations     Quotation[] @relation("QuotationCreatedContract")
+  /// ใบเสนอที่เสนอแก้ไขสัญญานี้ (ข้อตกลงแก้ไข/เอกสารแนบท้าย)
+  baseQuotations Quotation[] @relation("QuotationBaseContract")
 
   @@index([customerId])
   @@index([status, endDate])
@@ -954,7 +956,14 @@ model Quotation {
   note        String?
   /// สัญญาที่สร้างจากใบเสนอนี้ (null = ยังไม่ได้ทำสัญญา)
   contractId  String?
-  contract    Contract? @relation(fields: [contractId], references: [id], onDelete: SetNull)
+  contract    Contract? @relation("QuotationCreatedContract", fields: [contractId], references: [id], onDelete: SetNull)
+  /// ใบเสนอนี้เสนอเพื่ออะไร: ORIGINAL = สัญญาใหม่ · AMENDMENT = ข้อตกลงแก้ไข (ลงนาม) · ATTACHMENT_CHANGE = เอกสารแนบท้าย (ไม่ลงนาม)
+  revisionType RevisionType @default(ORIGINAL)
+  /// สัญญาเดิมที่เสนอแก้ไข (เฉพาะ AMENDMENT / ATTACHMENT_CHANGE) — ครั้งที่ของเอกสารใหม่ = ครั้งล่าสุดของสัญญา + 1 (นับต่อเนื่องข้ามประเภท)
+  baseContractId String?
+  baseContract   Contract? @relation("QuotationBaseContract", fields: [baseContractId], references: [id], onDelete: SetNull)
+  /// วันสิ้นสุดสัญญา (เฉพาะสัญญาใหม่ — ใช้คำนวณมูลค่าทั้งสัญญาและหลักประกัน; แก้ไขสัญญาเดิมใช้วันสิ้นสุดของสัญญานั้น)
+  contractEnd DateTime? @db.Date
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
@@ -963,6 +972,7 @@ model Quotation {
 
   @@index([customerId])
   @@index([contractId])
+  @@index([baseContractId])
 }
 
 /// ระยะของใบเสนอ — วันที่ไม่บังคับ (ระยะเดียวไม่ต้องมีวันที่; วันสิ้นสุดว่าง = "เป็นต้นไป")

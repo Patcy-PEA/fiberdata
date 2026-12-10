@@ -7,6 +7,7 @@ import { QuotationForm } from "@/components/quotations/quotation-form";
 import { PageHeader } from "@/components/shell/page-header";
 import { getCurrentUser } from "@/lib/auth";
 import { loadContractFormOptions } from "@/lib/contracts/load-form";
+import { loadBaseContract, loadContractChoices } from "@/lib/quotations/base-contract";
 import { toDmyBE } from "@/lib/contracts/validate";
 import { loadQuotation } from "@/lib/quotations/load";
 import { draftToContractPhases } from "@/lib/quotations/to-contract";
@@ -19,17 +20,23 @@ async function EditQuotation({ params }: PageProps<"/quotations/[id]/edit">) {
   const { id } = await params;
   const user = await getCurrentUser();
   if (user.role !== "KBT") return <ReadOnly backHref={`/quotations/${id}`} message="การสร้างหรือแก้ไขใบเสนอทำได้เฉพาะ กบท." />;
-  const [options, q] = await Promise.all([loadContractFormOptions(), loadQuotation(id)]);
+  const [options, contracts, q] = await Promise.all([loadContractFormOptions(), loadContractChoices(), loadQuotation(id)]);
   if (!q) notFound();
+  const initialBase = q.baseContractId ? await loadBaseContract(q.baseContractId) : null;
   return (
     <QuotationForm
       options={options}
+      contracts={contracts}
+      initialBase={initialBase}
       initial={{
         customerId: q.customerId,
         letterNo: q.letterNo ?? "",
         letterDate: toDmyBE(q.letterDate),
         enclosureNo: String(q.enclosureNo),
         note: q.note ?? "",
+        revisionType: q.revisionType,
+        baseContractId: q.baseContractId ?? "",
+        contractEnd: toDmyBE(q.contractEnd),
         phases: draftToContractPhases(q.phases).map((p, i) => ({ ...p, sectionNotes: q.phases[i].sectionNotes })),
       }}
       action={saveQuotation.bind(null, id)}

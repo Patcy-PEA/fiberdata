@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
+import type { RevisionType } from "@/generated/prisma/enums";
 import { D } from "@/lib/billing";
 import type { SegmentFile } from "@/lib/fiber/load";
 import type { DocInput } from "./document";
@@ -18,6 +19,18 @@ export type QuotationListItem = {
   phaseCount: number;
   contractId: string | null;
   contractNo: string | null;
+  revisionType: RevisionType;
+  /** สัญญาเดิมที่เสนอแก้ไข (ประเภทไม่ใช่สัญญาใหม่) */
+  baseContractNo: string | null;
+  /** จัดทำเป็นอะไร: "สัญญาใหม่" / "ข้อตกลงแก้ไข ครั้งที่ N" / "เอกสารแนบท้าย ครั้งที่ N" */
+  docTitle: string;
+  /** เลขสัญญาที่เกี่ยวข้อง (สัญญาที่สร้างจากใบเสนอ หรือสัญญาเดิมที่แก้ไข) */
+  docContractNo: string | null;
+  /** จัดทำแล้วหรือยัง (สัญญาใหม่: สร้างสัญญาแล้ว; ข้อตกลง/แนบท้าย: มีครั้งที่นั้นในสัญญาเดิมแล้ว) */
+  made: boolean;
+  /** วันที่มีผล (ระยะแรก) – วันสิ้นสุด (ระยะสุดท้าย) ตามใบเสนอ */
+  effectiveStart: string | null;
+  effectiveEnd: string | null;
   signedDate: string | null;
   startDate: string | null;
   endDate: string | null;
@@ -34,13 +47,23 @@ export async function loadQuotations(where: { customerId?: string } = {}): Promi
       letterNo: true,
       letterDate: true,
       contractId: true,
+      revisionType: true,
+      createdAt: true,
       updatedAt: true,
+      baseContractId: true,
+      baseContract: { select: { contractNo: true, revisions: { select: { revisionNo: true, createdAt: true } } } },
       customer: { select: { companyName: true } },
       contract: { select: { contractNo: true, signedDate: true, startDate: true, endDate: true } },
-      phases: { orderBy: { phaseNo: "asc" }, select: { monthlyTotal: true } },
+      phases: { orderBy: { phaseNo: "asc" }, select: { monthlyTotal: true, effectiveStart: true, effectiveEnd: true } },
     },
   });
-  return rows.map((r) => ({
+  return rows.map((r) => {
+    // ครั้งที่ที่เสนอ = ต่อจากครั้งล่าสุดของสัญญาเดิม ณ วันที่ทำใบเสนอ; ถ้ามีครั้งนั้นในสัญญาแล้ว = จัดทำแล้ว
+    const before = (r.baseContract?.revisions ?? []).filter((v) => v.createdAt <= r.createdAt).map((v) => v.revisionNo);
+    const no = before.length ? Math.max(...before) + 1 : 1;
+    const isNew = r.revisionType === "ORIGINAL";
+    const made = isNew ? !!r.contractId : (r.baseContract?.revisions ?? []).some((v) => v.revisionNo === no);
+    return {
     id: r.id,
     customerId: r.customerId,
     companyName: r.customer.companyName,
@@ -50,11 +73,19 @@ export async function loadQuotations(where: { customerId?: string } = {}): Promi
     phaseCount: r.phases.length,
     contractId: r.contractId,
     contractNo: r.contract?.contractNo ?? null,
+    revisionType: r.revisionType,
+    baseContractNo: r.baseContract?.contractNo ?? null,
+    docTitle: isNew ? "สัญญาใหม่" : `${r.revisionType === "AMENDMENT" ? "ข้อตกลงแก้ไข" : "เอกสารแนบท้าย"} ครั้งที่ ${no}`,
+    docContractNo: isNew ? (r.contract?.contractNo ?? null) : (r.baseContract?.contractNo ?? null),
+    made,
+    effectiveStart: iso(r.phases[0]?.effectiveStart ?? null),
+    effectiveEnd: iso(r.phases.at(-1)?.effectiveEnd ?? null),
     signedDate: iso(r.contract?.signedDate ?? null),
     startDate: iso(r.contract?.startDate ?? null),
     endDate: iso(r.contract?.endDate ?? null),
     updatedAt: r.updatedAt,
-  }));
+    };
+  });
 }
 
 export type QuotationDetail = DocInput & {
@@ -65,6 +96,11 @@ export type QuotationDetail = DocInput & {
   letterDate: string | null;
   contractId: string | null;
   contractNo: string | null;
+  revisionType: RevisionType;
+  baseContractId: string | null;
+  baseContractNo: string | null;
+  /** วันสิ้นสุดสัญญา (สัญญาใหม่) */
+  contractEnd: string | null;
   phases: (DocInput["phases"][number] & QuotationPhaseLike)[];
   /** id → ชื่อบริษัทที่ใช้ร่วม */
   partnerNames: Record<string, string>;
@@ -77,6 +113,7 @@ export async function loadQuotation(id: string): Promise<QuotationDetail | null>
     include: {
       customer: { select: { companyName: true } },
       contract: { select: { contractNo: true } },
+      baseContract: { select: { contractNo: true } },
       documents: { orderBy: { uploadedAt: "asc" }, select: { id: true, title: true, fileName: true, mimeType: true, sizeBytes: true, uploadedAt: true } },
       phases: { orderBy: { phaseNo: "asc" }, include: { lines: { orderBy: { lineNo: "asc" } } } },
     },
@@ -94,6 +131,10 @@ export async function loadQuotation(id: string): Promise<QuotationDetail | null>
     note: q.note,
     contractId: q.contractId,
     contractNo: q.contract?.contractNo ?? null,
+    revisionType: q.revisionType,
+    baseContractId: q.baseContractId,
+    baseContractNo: q.baseContract?.contractNo ?? null,
+    contractEnd: iso(q.contractEnd),
     files: q.documents,
     partnerNames: Object.fromEntries(partners.map((p) => [p.id, p.companyName])),
     phases: q.phases.map((p) => ({

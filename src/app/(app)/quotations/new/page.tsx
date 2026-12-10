@@ -6,6 +6,7 @@ import { QuotationForm } from "@/components/quotations/quotation-form";
 import { PageHeader } from "@/components/shell/page-header";
 import { getCurrentUser } from "@/lib/auth";
 import { loadContractFormOptions } from "@/lib/contracts/load-form";
+import { loadContractChoices } from "@/lib/quotations/base-contract";
 import { emptyQuotation } from "@/lib/quotations/validate";
 import { saveQuotation } from "../actions";
 
@@ -17,10 +18,10 @@ async function NewQuotation({ searchParams }: PageProps<"/quotations/new">) {
   await connection();
   const user = await getCurrentUser();
   if (user.role !== "KBT") return <ReadOnly backHref="/quotations" message="การสร้างหรือแก้ไขใบเสนอทำได้เฉพาะ กบท." />;
-  const [options, sp] = await Promise.all([loadContractFormOptions(), searchParams]);
+  const [options, contracts, sp] = await Promise.all([loadContractFormOptions(), loadContractChoices(), searchParams]);
   // เปิดจากหน้าบริษัท (?customer=) → เลือกบริษัทไว้ให้
   const customerId = options.customers.find((c) => c.id === one(sp.customer))?.id ?? "";
-  return <QuotationForm options={options} initial={emptyQuotation(customerId)} action={saveQuotation.bind(null, null)} cancelHref="/quotations" attachFiles />;
+  return <QuotationForm options={options} contracts={contracts} initial={emptyQuotation(customerId)} action={saveQuotation.bind(null, null)} cancelHref="/quotations" attachFiles />;
 }
 
 export default function NewQuotationPage(props: PageProps<"/quotations/new">) {

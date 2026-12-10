@@ -1,4 +1,5 @@
 import "server-only";
+import type { RevisionType } from "@/generated/prisma/enums";
 import type { RevisionInput } from "@/lib/billing";
 import { phasesToDraft } from "@/lib/contracts/draft";
 import { getContract } from "@/lib/contracts/load-detail";
@@ -21,11 +22,18 @@ export type BaseContractInfo = {
   guaranteeAmount: string | null;
   /** ครั้งล่าสุดของสัญญา (ต้นฉบับ = 0) — ฉบับใหม่ = +1 นับต่อเนื่องข้ามข้อตกลง/เอกสารแนบท้าย */
   latestRevisionNo: number;
+  /** ชื่อเอกสารฉบับล่าสุดแบบอ่านได้ เช่น "ข้อตกลงแก้ไขเพิ่มเติม ครั้งที่ 4" / "สัญญาต้นฉบับ" */
+  latestLabel: string;
+  /** ประเภทฉบับล่าสุด — ถ้าเป็นเอกสารแนบท้าย ฉบับต่อไปต้องเป็นเอกสารแนบท้ายต่อ */
+  latestRevisionType: RevisionType;
   nextRevisionNo: number;
   revisions: RevisionInput[];
   /** ระยะที่มีผลวันนี้ของฉบับล่าสุด (หมดแล้ว/ยังไม่เริ่ม → ระยะที่ใกล้ที่สุด) */
   current: { label: string; phase: PhaseDraft } | null;
 };
+
+const SHORT_TYPE = { ORIGINAL: "สัญญาต้นฉบับ", AMENDMENT: "ข้อตกลงแก้ไขเพิ่มเติม", ATTACHMENT_CHANGE: "เอกสารแนบท้ายสัญญา" } as const;
+const docLabel = (type: keyof typeof SHORT_TYPE, no: number) => (type === "ORIGINAL" ? SHORT_TYPE.ORIGINAL : `${SHORT_TYPE[type]} ครั้งที่ ${no}`);
 
 const todayBkk = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date());
 
@@ -44,10 +52,12 @@ export async function loadBaseContract(id: string): Promise<BaseContractInfo | n
     endDate: k.endDate,
     guaranteeAmount: k.guaranteeAmount,
     latestRevisionNo: latest.revisionNo,
+    latestRevisionType: latest.revisionType,
+    latestLabel: docLabel(latest.revisionType, latest.revisionNo),
     nextRevisionNo: latest.revisionNo + 1,
     revisions: [...k.revisions]
       .sort((a, b) => a.revisionNo - b.revisionNo)
       .map((r) => ({ revisionNo: r.revisionNo, phases: r.phases.map((p) => ({ phaseNo: p.phaseNo, effectiveStart: p.effectiveStart, effectiveEnd: p.effectiveEnd, monthlyTotal: p.monthlyTotal })) })),
-    current: cur && draft ? { label: `ระยะที่ ${cur.phaseNo} ของครั้งที่ ${latest.revisionNo}`, phase: draft } : null,
+    current: cur && draft ? { label: phases.length > 1 ? `ระยะที่ ${cur.phaseNo} ของ${docLabel(latest.revisionType, latest.revisionNo)}` : docLabel(latest.revisionType, latest.revisionNo), phase: draft } : null,
   };
 }

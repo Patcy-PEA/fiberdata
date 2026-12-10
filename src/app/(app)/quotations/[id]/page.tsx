@@ -7,6 +7,7 @@ import { Suspense } from "react";
 import { ConfirmDelete } from "@/components/customers/confirm-delete";
 import { SegmentFiles } from "@/components/fiber/segment-files";
 import { DocPreview } from "@/components/quotations/doc-preview";
+import { ChangeSummary } from "@/components/quotations/change-summary";
 import { GuaranteeCard } from "@/components/quotations/guarantee-card";
 import { PageHeader } from "@/components/shell/page-header";
 import { buttonVariants } from "@/components/ui/button";
@@ -16,6 +17,8 @@ import { formatDmyBE } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { REVISION_TYPE_LABEL } from "@/lib/contracts/labels";
 import { loadBaseContract } from "@/lib/quotations/base-contract";
+import { diffServices } from "@/lib/quotations/diff";
+import { lineAmount } from "@/lib/contracts/validate";
 import { buildQuotationDoc } from "@/lib/quotations/document";
 import { summarizeGuarantee } from "@/lib/quotations/guarantee";
 import { loadQuotation } from "@/lib/quotations/load";
@@ -38,13 +41,23 @@ async function Detail({ params }: PageProps<"/quotations/[id]">) {
     base: base ? { endDate: base.endDate, revisions: base.revisions, guaranteeAmount: base.guaranteeAmount } : null,
     nextRevisionNo: base?.nextRevisionNo ?? 0,
   });
+  const changes =
+    base?.current && q.phases.length
+      ? q.phases.map((p, i) => ({
+          title: q.phases.length > 1 ? `ระยะที่ ${i + 1}` : null,
+          diff: diffServices(
+            base.current!.phase.lines.map((l) => ({ serviceType: l.serviceType, origin: l.origin, destination: l.destination, quantity: l.quantity, amount: (lineAmount(l) ?? 0).toString() })),
+            p.lines.map((l) => ({ serviceType: l.serviceType, origin: l.origin, destination: l.destination ?? "", quantity: String(l.quantity), amount: String(l.monthlyAmount) })),
+          ),
+        }))
+      : null;
   const exportHref = (f: "docx" | "pdf") => `/api/quotations/${q.id}/export?format=${f}`;
 
   return (
     <>
       <PageHeader
         title={q.companyName}
-        description={`ใบเสนอรายละเอียดค่าบริการ · ${isNew ? "เพื่อทำสัญญาใหม่" : `${REVISION_TYPE_LABEL[q.revisionType]} ของสัญญา ${q.baseContractNo ?? "—"}${base ? ` (ครั้งที่ ${base.nextRevisionNo})` : ""}`}${q.letterNo ? ` · หนังสือ ${q.letterNo}` : ""}${q.letterDate ? ` ลงวันที่ ${formatDmyBE(q.letterDate)}` : ""}`}
+        description={`ใบเสนอรายละเอียดค่าบริการ · ${isNew ? "เพื่อจัดทำสัญญาใหม่" : `${REVISION_TYPE_LABEL[q.revisionType]} ของสัญญา ${q.baseContractNo ?? "—"}${base ? ` (ครั้งที่ ${base.nextRevisionNo})` : ""}`}${q.letterNo ? ` · หนังสือ ${q.letterNo}` : ""}${q.letterDate ? ` ลงวันที่ ${formatDmyBE(q.letterDate)}` : ""}`}
       />
       <div className="mb-6 flex flex-wrap items-center gap-2">
         <a href={exportHref("docx")} className={buttonVariants({ size: "lg" })}>
@@ -101,6 +114,11 @@ async function Detail({ params }: PageProps<"/quotations/[id]">) {
       <div className="mb-4">
         <GuaranteeCard summary={guarantee} base={base ? { contractNo: base.contractNo, nextRevisionNo: base.nextRevisionNo } : null} />
       </div>
+      {changes && base && (
+        <div className="mb-4">
+          <ChangeSummary rows={changes} contractNo={base.contractNo} baseLabel={base.current!.label} />
+        </div>
+      )}
       <DocPreview doc={doc} />
       <div className="mt-6">
         <SegmentFiles

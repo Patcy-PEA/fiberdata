@@ -6,7 +6,7 @@ import { formatDmyBE } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { QuotationListItem } from "@/lib/quotations/load";
 
-const COLS = "lg:grid lg:grid-cols-[minmax(0,1fr)_125px_95px_130px_110px_160px_16px] lg:items-center lg:gap-3";
+const COLS = "lg:grid lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_105px_175px_140px_105px_16px] lg:items-center lg:gap-3";
 
 /** ป้ายสถานะรูปแบบเดียวกับป้ายสถานะสัญญา/บริษัท (h-6, text-xs) */
 function StatusPill({ chip, label }: { chip: string; label: string }) {
@@ -29,11 +29,11 @@ export function QuotationList({ items, empty = "ยังไม่มีใบ�
     <section aria-label="รายการใบเสนอค่าบริการ" className="overflow-hidden rounded-card border border-border bg-card shadow-card">
       <div className={`hidden border-b border-divider bg-[color-mix(in_oklch,var(--color-ink),white_95%)] px-5 py-3 text-[15px] font-medium text-ink-muted ${COLS}`}>
         <span>บริษัท</span>
-        <span>หนังสือ (มท.)</span>
-        <span>วันที่ทำ</span>
+        <span>ประเภทสัญญา</span>
+        <span>เลขที่สัญญา</span>
+        <span>ระยะเวลา</span>
         <span className="text-right">ค่าบริการ/เดือน</span>
         <span className="text-center">สถานะ</span>
-        <span>สัญญา</span>
         <span />
       </div>
       <ul className="divide-y divide-divider">
@@ -47,12 +47,18 @@ export function QuotationList({ items, empty = "ยังไม่มีใบ�
                 <p className="font-semibold text-primary">
                   <TruncatedName name={q.companyName} />
                 </p>
-                <p className="truncate text-xs text-ink-muted">{q.revisionType === "ORIGINAL" ? "สัญญาใหม่" : `${q.revisionType === "AMENDMENT" ? "ข้อตกลงแก้ไข" : "เอกสารแนบท้าย"} · ${q.baseContractNo ?? "—"}`}</p>
               </div>
-              <p className="text-sm text-ink-muted">
-                {q.letterNo ?? "ยังไม่ระบุเลขที่"}
-              </p>
-              <p className="text-sm tabular-nums text-ink-muted">{formatDmyBE(q.letterDate)}</p>
+              <p className="min-w-0 text-sm">{q.docTitle}</p>
+              <p className="truncate text-sm font-semibold">{q.docContractNo ?? <span className="font-normal text-ink-subtle">—</span>}</p>
+              <div className="text-sm tabular-nums text-ink-muted">
+                {q.effectiveStart || q.effectiveEnd ? (
+                  <p className="whitespace-nowrap">
+                    {formatDmyBE(q.effectiveStart)} – {formatDmyBE(q.effectiveEnd)}
+                  </p>
+                ) : (
+                  <span className="text-ink-subtle">—</span>
+                )}
+              </div>
               <div className="text-sm tabular-nums lg:text-right">
                 <p className="whitespace-nowrap">
                   {formatBaht(q.monthlyTotal)} <span className="text-ink-muted">บาท</span>
@@ -60,23 +66,7 @@ export function QuotationList({ items, empty = "ยังไม่มีใบ�
                 {q.phaseCount > 1 && <p className="text-xs text-ink-muted">{q.phaseCount} ระยะ</p>}
               </div>
               <div className="lg:text-center">
-                {q.contractNo ? (
-                  <StatusPill chip="bg-success/10 text-success" label="ทำสัญญาแล้ว" />
-                ) : (
-                  <StatusPill chip="bg-brand-gold/15 text-ink" label="รอทำสัญญา" />
-                )}
-              </div>
-              <div className="min-w-0 text-sm">
-                {q.contractNo ? (
-                  <>
-                    <p className="font-semibold">{q.contractNo}</p>
-                    <p className="whitespace-nowrap text-ink-muted">
-                      {q.startDate ? `${formatDmyBE(q.startDate)} – ${formatDmyBE(q.endDate)}` : q.signedDate ? `ลงนาม ${formatDmyBE(q.signedDate)}` : "ยังไม่ระบุวันที่"}
-                    </p>
-                  </>
-                ) : (
-                  <span className="text-ink-subtle">—</span>
-                )}
+                {q.made ? <StatusPill chip="bg-success/10 text-success" label="จัดทำแล้ว" /> : <StatusPill chip="bg-brand-gold/15 text-ink" label="ยังไม่จัดทำ" />}
               </div>
               <ChevronRight className="absolute top-4 right-5 size-5 text-ink-subtle lg:static" aria-hidden="true" />
             </Link>

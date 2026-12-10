@@ -1,7 +1,8 @@
 "use client";
 
 import { Paperclip, Plus, Trash2, TriangleAlert } from "lucide-react";
-import { useActionState, useRef, useState, useTransition } from "react";
+import { useActionState, useEffect, useRef, useState, useTransition } from "react";
+import { FormSelect } from "@/components/ui/form-select";
 import { loadBaseContractAction, type QuotationFormState } from "@/app/(app)/quotations/actions";
 import { SERVICE_TINT } from "@/components/contracts/badges";
 import { fp, smallInput } from "@/components/contracts/form/bits";
@@ -22,7 +23,7 @@ import type { ContractFormOptions } from "@/lib/contracts/load-form";
 import { NewRouteDialog } from "@/components/contracts/form/new-route-dialog";
 import { pendingNewRoutes } from "@/lib/contracts/new-routes";
 import { normNode } from "@/lib/contracts/routes";
-import { computePhase, emptyLine, formatDmyInput, orderLinesBySection, parseDmyBE, type PhaseDraft } from "@/lib/contracts/validate";
+import { computePhase, emptyLine, formatDmyInput, orderLinesBySection, parseDmyBE, toDmyBE, type PhaseDraft } from "@/lib/contracts/validate";
 import type { BaseContractInfo, ContractChoice } from "@/lib/quotations/base-contract";
 import { shareNoteLines } from "@/lib/quotations/document";
 import { summarizeGuarantee } from "@/lib/quotations/guarantee";
@@ -32,11 +33,60 @@ import { cn } from "@/lib/utils";
 const card = "rounded-card border border-border bg-card shadow-card";
 const field = cn(inputCls, "h-11");
 
-const TYPE_OPTIONS: { value: QuotationDraft["revisionType"]; label: string; hint: string }[] = [
-  { value: "ORIGINAL", label: "สัญญาใหม่", hint: "เสนอค่าบริการเพื่อทำสัญญาฉบับใหม่" },
-  { value: "AMENDMENT", label: "ข้อตกลงแก้ไขเพิ่มเติม", hint: "แก้ไขสัญญาเดิมด้วยข้อตกลงแก้ไขเพิ่มเติม (มีหน้าลงนาม)" },
-  { value: "ATTACHMENT_CHANGE", label: "เอกสารแนบท้ายสัญญา", hint: "แก้ไขสัญญาเดิมด้วยเอกสารแนบท้าย (ไม่ต้องลงนาม — สัญญาที่ระบุให้ทำได้โดยไม่ต้องมีข้อตกลงอีก)" },
+const TYPE_OPTIONS: { value: QuotationDraft["revisionType"]; label: string }[] = [
+  { value: "ORIGINAL", label: "สัญญาใหม่" },
+  { value: "AMENDMENT", label: "ข้อตกลงแก้ไขเพิ่มเติม" },
+  { value: "ATTACHMENT_CHANGE", label: "เอกสารแนบท้ายสัญญา" },
 ];
+
+/** ลำดับช่องในหน้า: ข้อมูลใบเสนอก่อน แล้วค่อยระยะ/รายการตามลำดับบนลงล่าง */
+const TOP_ORDER = ["customerId", "revisionType", "baseContractId", "enclosureNo", "note", "phases", "file"];
+const topRank = (k: string) => {
+  const i = TOP_ORDER.indexOf(k);
+  return i >= 0 ? [i, 0, 0] : [TOP_ORDER.length, Number(k.match(/^phases\.(\d+)/)?.[1] ?? 0), 0];
+};
+function sortErrorKeys(errors: Record<string, string>): string[] {
+  return Object.keys(errors).sort((a, b) => {
+    const [ra, pa] = topRank(a);
+    const [rb, pb] = topRank(b);
+    return ra - rb || pa - pb || (a < b ? -1 : a > b ? 1 : 0);
+  });
+}
+/** ป้ายบอกว่าข้อผิดพลาดอยู่ที่ไหน เช่น "ระยะที่ 2 · ถึงวันที่" */
+function errorWhere(k: string): string {
+  const LABEL: Record<string, string> = { customerId: "บริษัท", revisionType: "ประเภทใบเสนอ", baseContractId: "สัญญาที่จะแก้ไข", enclosureNo: "สิ่งที่ส่งมาด้วย", note: "หมายเหตุท้ายเอกสาร", file: "ไฟล์แนบ", phases: "รายการค่าบริการ" };
+  if (LABEL[k]) return LABEL[k];
+  const m = k.match(/^phases\.(\d+)\.(.+)$/);
+  if (!m) return k;
+  const pi = `ระยะที่ ${Number(m[1]) + 1}`;
+  const rest = m[2];
+  if (rest === "effectiveStart") return `${pi} · ตั้งแต่วันที่`;
+  if (rest === "effectiveEnd") return `${pi} · ถึงวันที่`;
+  const line = rest.match(/^lines\.(\d+)(?:\.(\w+))?$/);
+  if (line) return `${pi} · รายการที่ ${Number(line[1]) + 1}`;
+  if (rest === "lines") return `${pi} · รายการบริการ`;
+  if (rest === "sectionNotes") return `${pi} · หมายเหตุ`;
+  return pi;
+}
+/** หาองค์ประกอบของช่องที่ error (id ตรงชื่อ key; ไม่เจอให้ไล่หาแม่ เช่น phases.0.lines.1 → ส่วนของระยะนั้น) */
+function anchorFor(k: string): HTMLElement | null {
+  const parts = k.split(".");
+  for (let n = parts.length; n > 0; n--) {
+    const key = parts.slice(0, n).join(".");
+    const el = document.getElementById(key) ?? document.querySelector<HTMLElement>(`[name="${key}"]`);
+    if (el) return el;
+  }
+  const m = k.match(/^phases\.(\d+)/);
+  return m ? document.getElementById(`phase-${m[1]}`) : null;
+}
+/** เลื่อนไปที่ช่องและโฟกัสช่องแรกที่กรอกได้ */
+function focusKey(k: string) {
+  const el = anchorFor(k);
+  if (!el) return;
+  el.scrollIntoView({ block: "center", behavior: "smooth" });
+  const field = el.matches("input,select,textarea,button") ? el : el.querySelector<HTMLElement>("input:not([type=hidden]),select,textarea,button,[role=combobox]");
+  window.setTimeout(() => field?.focus({ preventScroll: true }), 300);
+}
 
 /**
  * ฟอร์มใบเสนอค่าบริการ — หน้าตาและรายการบริการแบบเดียวกับฟอร์มสัญญา (ServiceSection) แต่ไม่มีเลขสัญญา
@@ -70,6 +120,12 @@ export function QuotationForm({
     return action(prev, fd);
   }, {});
   const errors = state.errors ?? {};
+  const errorKeys = sortErrorKeys(errors);
+  // ส่งแล้วผิด → เลื่อนไปช่องแรกที่ผิด
+  useEffect(() => {
+    const ks = sortErrorKeys(state.errors ?? {});
+    if (!state.message && ks.length) focusKey(ks[0]);
+  }, [state]);
   const [q, setQ] = useState<QuotationDraft>(() => ({ ...initial, phases: initial.phases.map((p) => ({ ...p, lines: orderLinesBySection(p.lines) })) }));
   const newRoutes = pendingNewRoutes(q.phases.flatMap((p) => p.lines), options);
   const initialJson = useRef(JSON.stringify(q));
@@ -119,20 +175,22 @@ export function QuotationForm({
       const info = await loadBaseContractAction(baseContractId);
       setBase(info);
       setBaseMissing(!info);
+      // ฉบับล่าสุดเป็นเอกสารแนบท้าย → ต้องเป็นเอกสารแนบท้ายต่อ
+      if (info?.latestRevisionType === "ATTACHMENT_CHANGE") setQ((d) => (d.revisionType === "AMENDMENT" ? { ...d, revisionType: "ATTACHMENT_CHANGE" } : d));
     });
   };
-  /** ดึงรายการบริการของระยะที่มีผลปัจจุบันจากสัญญาเดิมมาเป็นระยะแรก (วันที่เว้นว่างให้กรอกวันที่มีผลของฉบับใหม่) */
+  /** ดึงรายการบริการของระยะที่มีผลปัจจุบันจากสัญญาเดิมมาเป็นระยะแรก (วันสิ้นสุด = ของสัญญาเดิม; วันเริ่มเว้นว่างให้กรอกวันที่มีผลของฉบับใหม่) */
   const pullCurrent = () => {
     if (!base?.current) return;
     const has = q.phases.some((p) => p.lines.length);
     if (has && !window.confirm("แทนที่รายการบริการที่กรอกไว้ด้วยรายการจากสัญญาเดิมใช่ไหม?")) return;
     const { lines } = base.current.phase;
-    setQ((d) => ({ ...d, phases: [{ effectiveStart: "", effectiveEnd: "", sectionNotes: {}, lines: orderLinesBySection(lines.map((l) => ({ ...l }))) }] }));
+    setQ((d) => ({ ...d, phases: [{ effectiveStart: "", effectiveEnd: toDmyBE(base.endDate), sectionNotes: {}, lines: orderLinesBySection(lines.map((l) => ({ ...l }))) }] }));
   };
   const customerContracts = contracts.filter((c) => c.customerId === q.customerId);
   const guarantee = summarizeGuarantee({
     phases: q.phases.map((p) => ({ start: p.effectiveStart.trim() ? parseDmyBE(p.effectiveStart) : null, end: p.effectiveEnd.trim() ? parseDmyBE(p.effectiveEnd) : null, monthlyTotal: computePhase(p.lines).total.toFixed(2) })),
-    contractEnd: q.contractEnd.trim() ? parseDmyBE(q.contractEnd) : null,
+    contractEnd: null,
     base: !isNew && base ? { endDate: base.endDate, revisions: base.revisions, guaranteeAmount: base.guaranteeAmount } : null,
     nextRevisionNo: base?.nextRevisionNo ?? 0,
   });
@@ -161,7 +219,21 @@ export function QuotationForm({
   return (
     <form ref={formRef} action={formAction} noValidate className="flex flex-col gap-5">
       <input type="hidden" name="payload" value={JSON.stringify(q)} />
-      <FormMessage message={state.message ?? (errorCount ? `ข้อมูลยังไม่ครบหรือไม่ถูกต้อง ${errorCount} จุด — ตรวจช่องที่มีข้อความสีแดง` : undefined)} />
+      {state.message ? <FormMessage message={state.message} /> : null}
+      {!state.message && errorCount > 0 && (
+        <div role="alert" className="rounded-control border border-danger/25 bg-danger/5 px-4 py-3 text-sm text-danger">
+          <p>ข้อมูลยังไม่ครบหรือไม่ถูกต้อง {errorCount} จุด — กดรายการเพื่อไปยังช่องนั้น</p>
+          <ul className="mt-2 space-y-1">
+            {errorKeys.map((k) => (
+              <li key={k}>
+                <button type="button" onClick={() => focusKey(k)} className="text-left underline-offset-2 hover:underline">
+                  <span className="font-semibold">{errorWhere(k)}</span>: {errors[k]}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <section aria-labelledby="q-title" className={cn(card, "px-5 py-5 sm:px-6")}>
         <h2 id="q-title" className="mb-4 text-lg font-semibold">
@@ -173,10 +245,15 @@ export function QuotationForm({
               id="customerId"
               customers={customers}
               value={q.customerId}
-              onChange={(customerId) =>
+              onChange={(customerId) => {
+                // เปลี่ยนบริษัท → ล้างสัญญาที่เลือกไว้ (และข้อมูลสรุปของสัญญานั้น)
+                if (customerId !== q.customerId) {
+                  setBase(null);
+                  setBaseMissing(false);
+                }
                 // บริษัทหลักต้องไม่เป็นคู่ใช้ร่วมของแถวใด
-                setQ((d) => ({ ...d, customerId, baseContractId: d.customerId === customerId ? d.baseContractId : "", phases: d.phases.map((p) => ({ ...p, lines: p.lines.map((l) => ({ ...l, sharedWith: l.sharedWith.filter((x) => x !== customerId) })) })) }))
-              }
+                setQ((d) => ({ ...d, customerId, baseContractId: d.customerId === customerId ? d.baseContractId : "", phases: d.phases.map((p) => ({ ...p, lines: p.lines.map((l) => ({ ...l, sharedWith: l.sharedWith.filter((x) => x !== customerId) })) })) }));
+              }}
               onCreate={(name) => {
                 setQuickName(name);
                 setQuick({ target: "customer" });
@@ -187,41 +264,37 @@ export function QuotationForm({
           </Field>
           <div className="flex flex-col gap-1.5 sm:col-span-2">
             <span id="revisionType-label" className="text-sm font-medium">
-              ใบเสนอนี้เพื่อทำ
+              ใบเสนอนี้เพื่อจัดทำ
             </span>
-            <div role="radiogroup" aria-labelledby="revisionType-label" className="flex flex-wrap gap-2">
+            <div id="revisionType" role="radiogroup" aria-labelledby="revisionType-label" className="flex flex-wrap gap-2">
               {TYPE_OPTIONS.map((o) => (
                 <label
                   key={o.value}
                   className={cn(
                     "flex min-h-11 cursor-pointer items-center gap-2 rounded-control border px-3.5 text-sm font-medium has-focus-visible:ring-2 has-focus-visible:ring-ring",
+                    o.value === "AMENDMENT" && base?.latestRevisionType === "ATTACHMENT_CHANGE" && "cursor-not-allowed opacity-50",
                     q.revisionType === o.value ? "border-primary bg-brand-purple-soft text-primary" : "border-input bg-surface text-ink hover:border-brand-purple/40",
                   )}
                 >
-                  <input type="radio" name="revisionTypeRadio" value={o.value} checked={q.revisionType === o.value} onChange={() => pickType(o.value)} className="sr-only" />
+                  <input type="radio" name="revisionTypeRadio" value={o.value} checked={q.revisionType === o.value} disabled={o.value === "AMENDMENT" && base?.latestRevisionType === "ATTACHMENT_CHANGE"} onChange={() => pickType(o.value)} className="sr-only" />
                   {o.label}
                 </label>
               ))}
             </div>
-            <p className="text-sm text-ink-muted">{TYPE_OPTIONS.find((o) => o.value === q.revisionType)?.hint}</p>
             {errors.revisionType && <p className="text-sm text-danger">{errors.revisionType}</p>}
           </div>
-          {isNew ? (
-            <Field id="contractEnd" label="สัญญามีผลถึงวันที่" hint="ไม่บังคับ · วว/ดด/ปปปป (พ.ศ.) — ใช้คำนวณมูลค่าทั้งสัญญาและหลักประกัน" error={errors.contractEnd}>
-              <input {...fp("contractEnd", errors)} value={q.contractEnd} onChange={(e) => setQ({ ...q, contractEnd: formatDmyInput(e.target.value) })} placeholder="31/12/2572" className={cn(field, "tabular-nums")} />
-            </Field>
-          ) : (
+          {isNew ? null : (
             <div className="flex flex-col gap-1.5 sm:col-span-2">
               <label htmlFor="baseContractId" className="text-sm font-medium">
                 สัญญาที่จะแก้ไข<span className="text-danger" aria-hidden="true"> *</span>
               </label>
-              <select
+              <FormSelect
                 id="baseContractId"
                 value={q.baseContractId}
                 disabled={!q.customerId}
                 aria-invalid={!!errors.baseContractId}
                 onChange={(e) => pickContract(e.target.value)}
-                className={cn(field, "appearance-none disabled:opacity-60")}
+                className={cn(field, "disabled:opacity-60")}
               >
                 <option value="">{q.customerId ? (customerContracts.length ? "เลือกสัญญา" : "บริษัทนี้ยังไม่มีสัญญาในระบบ") : "เลือกบริษัทก่อน"}</option>
                 {customerContracts.map((c) => (
@@ -229,15 +302,19 @@ export function QuotationForm({
                     {c.contractNo}
                   </option>
                 ))}
-              </select>
+              </FormSelect>
               {errors.baseContractId && <p className="text-sm text-danger">{errors.baseContractId}</p>}
               {loadingBase && <p className="text-sm text-ink-muted">กำลังดึงข้อมูลสัญญา…</p>}
               {baseMissing && <p className="text-sm text-danger">ไม่พบข้อมูลสัญญานี้</p>}
               {base && (
                 <div className="flex flex-wrap items-center justify-between gap-3 rounded-control bg-brand-purple-soft px-3.5 py-2.5 text-sm">
                   <p>
-                    เอกสารนี้จะเป็น <span className="font-semibold text-primary">ครั้งที่ {base.nextRevisionNo}</span> ของสัญญา {base.contractNo}
-                    <span className="text-ink-muted"> (ต่อจากครั้งที่ {base.latestRevisionNo} — เลขครั้งนับต่อเนื่องทั้งข้อตกลงแก้ไขและเอกสารแนบท้าย)</span>
+                    เอกสารนี้จะเป็น{" "}
+                    <span className="font-semibold text-primary">
+                      {TYPE_OPTIONS.find((o) => o.value === q.revisionType)?.label} ครั้งที่ {base.nextRevisionNo}
+                    </span>{" "}
+                    ของสัญญา {base.contractNo}
+                    <span className="text-ink-muted"> (ต่อจาก{base.latestLabel} — เลขครั้งนับต่อเนื่องทั้งข้อตกลงแก้ไขและเอกสารแนบท้าย)</span>
                   </p>
                   {base.current && (
                     <button type="button" onClick={pullCurrent} className={buttonVariants({ variant: "outline" })}>
@@ -259,7 +336,7 @@ export function QuotationForm({
 
       {errors.phases && <p className="text-sm text-danger">{errors.phases}</p>}
       {q.phases.map((p, pi) => (
-        <section key={pi} aria-labelledby={`phase-${pi}-title`} className={cn(card, "overflow-hidden")}>
+        <section key={pi} id={`phase-${pi}`} aria-labelledby={`phase-${pi}-title`} className={cn(card, "overflow-hidden")}>
           <div className="flex flex-col gap-3 border-b border-divider px-5 py-4 sm:px-6">
             <div className="flex items-center gap-3">
               <h2 id={`phase-${pi}-title`} className="mr-auto text-lg font-semibold">
@@ -280,10 +357,10 @@ export function QuotationForm({
               )}
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field id={`phases.${pi}.effectiveStart`} label="ตั้งแต่วันที่" required={multi} hint={multi ? undefined : "ไม่บังคับเมื่อมีระยะเดียว"} error={errors[`phases.${pi}.effectiveStart`]}>
+              <Field id={`phases.${pi}.effectiveStart`} label="ตั้งแต่วันที่" required error={errors[`phases.${pi}.effectiveStart`]}>
                 <input {...fp(`phases.${pi}.effectiveStart`, errors)} value={p.effectiveStart} onChange={(e) => setPhase(pi, { ...p, effectiveStart: formatDmyInput(e.target.value) })} placeholder="วว/ดด/ปปปป" className={cn(smallInput, "tabular-nums")} />
               </Field>
-              <Field id={`phases.${pi}.effectiveEnd`} label="ถึงวันที่" hint="ว่าง = “เป็นต้นไป”" error={errors[`phases.${pi}.effectiveEnd`]}>
+              <Field id={`phases.${pi}.effectiveEnd`} label="ถึงวันที่" required hint={pi === q.phases.length - 1 ? "ระยะสุดท้าย = วันสิ้นสุดสัญญา" : undefined} error={errors[`phases.${pi}.effectiveEnd`]}>
                 <input {...fp(`phases.${pi}.effectiveEnd`, errors)} value={p.effectiveEnd} onChange={(e) => setEnd(pi, formatDmyInput(e.target.value))} placeholder="วว/ดด/ปปปป" className={cn(smallInput, "tabular-nums")} />
               </Field>
             </div>

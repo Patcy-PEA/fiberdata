@@ -66,8 +66,6 @@ export function parseQuotation(d: QuotationDraft): { ok: true; data: ParsedQuota
   const isNew = d.revisionType === "ORIGINAL";
   if (!["ORIGINAL", "AMENDMENT", "ATTACHMENT_CHANGE"].includes(d.revisionType)) errors.revisionType = "เลือกประเภทเอกสาร";
   if (!isNew && !d.baseContractId.trim()) errors.baseContractId = "เลือกสัญญาที่จะแก้ไข";
-  const contractEnd = isNew && d.contractEnd.trim() ? parseDmyBE(d.contractEnd) : null;
-  if (isNew && d.contractEnd.trim() && !contractEnd) errors.contractEnd = "วันที่ไม่ถูกต้อง (วว/ดด/ปปปป พ.ศ.)";
 
   const multi = d.phases.length > 1;
   const phases: ParsedQuotation["phases"] = [];
@@ -78,9 +76,10 @@ export function parseQuotation(d: QuotationDraft): { ok: true; data: ParsedQuota
     const end = p.effectiveEnd.trim() ? parseDmyBE(p.effectiveEnd) : null;
     if (p.effectiveStart.trim() && !start) errors[`${path}.effectiveStart`] = "วันที่ไม่ถูกต้อง (วว/ดด/ปปปป พ.ศ.)";
     if (p.effectiveEnd.trim() && !end) errors[`${path}.effectiveEnd`] = "วันที่ไม่ถูกต้อง (วว/ดด/ปปปป พ.ศ.)";
-    // หลายระยะ: เอกสารเขียน "ระยะที่ n ตั้งแต่วันที่ ..." จึงต้องมีวันเริ่ม; วันสิ้นสุดว่างได้เฉพาะระยะสุดท้าย ("เป็นต้นไป")
-    if (multi && !p.effectiveStart.trim()) errors[`${path}.effectiveStart`] = "ระบุวันเริ่มของระยะ";
-    if (multi && pi < d.phases.length - 1 && !p.effectiveEnd.trim()) errors[`${path}.effectiveEnd`] = "ระบุวันสิ้นสุด (ว่างได้เฉพาะระยะสุดท้าย)";
+    // ทุกระยะต้องมีวันเริ่ม (ใช้คำนวณมูลค่าทั้งสัญญาและหลักประกัน); วันสิ้นสุดว่างได้เฉพาะระยะสุดท้าย ("เป็นต้นไป")
+    if (!p.effectiveStart.trim()) errors[`${path}.effectiveStart`] = multi ? "ระบุวันเริ่มของระยะ" : "ระบุวันที่เริ่มมีผล";
+    // ทุกระยะต้องมีวันสิ้นสุด — ของระยะสุดท้ายคือวันสิ้นสุดสัญญา (ใช้คำนวณมูลค่าทั้งสัญญาและหลักประกัน)
+    if (!p.effectiveEnd.trim()) errors[`${path}.effectiveEnd`] = pi === d.phases.length - 1 ? "ระบุวันสิ้นสุดสัญญา" : "ระบุวันสิ้นสุดของระยะ";
     if (start && end && start > end) errors[`${path}.effectiveEnd`] = "วันสิ้นสุดต้องไม่ก่อนวันเริ่ม";
     if (start && prevEnd && start <= prevEnd) errors[`${path}.effectiveStart`] = `ต้องเริ่มหลังระยะที่ ${pi} สิ้นสุด`;
     prevEnd = end;
@@ -103,7 +102,7 @@ export function parseQuotation(d: QuotationDraft): { ok: true; data: ParsedQuota
   if (Object.keys(errors).length) return { ok: false, errors };
   return {
     ok: true,
-    data: { customerId: d.customerId.trim(), letterNo: txt(d.letterNo), letterDate, enclosureNo: enc, note: txt(d.note), revisionType: d.revisionType, baseContractId: isNew ? null : d.baseContractId.trim(), contractEnd, phases },
+    data: { customerId: d.customerId.trim(), letterNo: txt(d.letterNo), letterDate, enclosureNo: enc, note: txt(d.note), revisionType: d.revisionType, baseContractId: isNew ? null : d.baseContractId.trim(), contractEnd: null, phases },
   };
 }
 

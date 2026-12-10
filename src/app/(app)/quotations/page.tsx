@@ -26,8 +26,8 @@ async function Content({ searchParams }: { searchParams: PageProps<"/quotations"
   const all = await loadQuotations();
   const items = all.filter(
     (x) =>
-      (!q || [x.companyName, x.letterNo, x.contractNo].some((v) => v?.toLowerCase().includes(q))) &&
-      (s === "done" ? !!x.contractNo : s === "waiting" ? !x.contractNo : true),
+      (!q || [x.companyName, x.letterNo, x.docContractNo, x.docTitle].some((v) => v?.toLowerCase().includes(q))) &&
+      (s === "done" ? x.made : s === "waiting" ? !x.made : true),
   );
   return (
     <>

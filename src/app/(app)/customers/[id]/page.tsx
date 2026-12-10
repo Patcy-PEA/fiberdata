@@ -179,7 +179,7 @@ function Quotations({ rows, customerId, canEdit }: { rows: QuotationListItem[]; 
                   <p className="mt-1 text-sm text-ink-muted tabular-nums">{q.letterDate ? formatDmyBE(q.letterDate) : "ยังไม่ระบุวันที่"}</p>
                 </div>
                 <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:flex-col sm:items-end sm:text-right">
-                  <span className="text-sm">{q.contractNo ? `ทำสัญญาแล้ว ${q.contractNo}` : "รอทำสัญญา"}</span>
+                  <span className="text-sm">{q.docTitle} · {q.made ? "จัดทำแล้ว" : "ยังไม่จัดทำ"}</span>
                   <p className="text-sm">
                     <span className="font-semibold text-primary tabular-nums">{formatBaht(q.monthlyTotal)}</span>
                     <span className="text-ink-muted"> บาท/เดือน</span>

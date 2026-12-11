@@ -233,9 +233,8 @@ export async function loadHistory(where: Prisma.AuditLogWhereInput, take: number
       const counted = made.length ? made : batch;
       const n = (e: string) => counted.filter((x) => x.entity === e).length;
       // ใบเสนอไม่มีระยะ = มีระยะเดียวในระบบ → ไม่ต้องบอกว่า "1 ระยะ"
-      const parts = [n("QuotationPhase") > 1 && `${n("QuotationPhase")} ระยะ`, n("QuotationLine") && `${n("QuotationLine")} รายการค่าบริการ`].filter(Boolean);
-      const company = records.get(a.entityId)?.quotationCompany;
-      t.what = `ใบเสนอค่าบริการ${typeof company === "string" ? ` "${company}"` : ""}${parts.length ? ` (${parts.join(" · ")})` : ""}`;
+      const parts = [n("QuotationPhase") > 1 && `${n("QuotationPhase")} ระยะ`, n("QuotationLine") && `${n("QuotationLine")} รายการ`].filter(Boolean);
+      t.what = `ใบเสนอค่าบริการ${parts.length ? ` (${parts.join(" · ")})` : ""}`;
       if (made.length && dropped.length) {
         // แก้ไขใบเสนอ: เทียบรายการเดิม (ที่ถูกลบ) กับรายการใหม่ → บอกว่าเพิ่ม/ลบ/เปลี่ยนอะไร ยอดเท่าไหร่
         const snap = (x: (typeof batch)[number], useOld: boolean) => (useOld ? x.oldValue : x.newValue) as Rec | null;
@@ -256,7 +255,7 @@ export async function loadHistory(where: Prisma.AuditLogWhereInput, take: number
     // ทุกแถวบอกว่าเป็นของบริษัท/สัญญาใด (ถ้ามี) — ข้ามที่ชื่อบอกอยู่แล้วในหัวแถว
     const isQuotation = a.entity.startsWith("Quotation");
     const ow = isQuotation ? { contractNo: records.get(a.entityId)?.quotationContract as string | undefined } : owners.get(`${a.entity}:${a.entityId}`);
-    const company = isQuotation || a.entity === "Customer" ? undefined : (ow as { company?: string } | undefined)?.company;
+    const company = isQuotation ? (records.get(a.entityId)?.quotationCompany as string | undefined) : a.entity === "Customer" ? undefined : (ow as { company?: string } | undefined)?.company;
     const contractNo = a.entity === "Contract" ? undefined : ow?.contractNo;
     const ctx = [...(company ? [{ label: "บริษัท", value: company }] : []), ...(contractNo ? [{ label: "สัญญา", value: contractNo }] : [])];
     if (ctx.length) facts = [...ctx, ...(facts ?? [])];

@@ -8,10 +8,13 @@ import { loadProvinceRules, type SegmentFormOptions } from "@/lib/fiber/load";
 import { siteCustomerIds } from "./save";
 import { pairKey, similarSites, siteKey } from "./validate";
 
+/** สถานที่ที่แสดง/นับในหน้าสถานที่: ไม่ซ่อน และไม่ใช่ชื่อบริษัท (ขึ้นต้น "บริษัท" — ลูกค้าไม่ใช่สถานีไฟฟ้า) */
+const LISTED = { deletedAt: null, NOT: { name: { startsWith: "บริษัท" } } } as const;
+
 /** สถานที่ที่อาจซ้ำกัน (ชื่อต่างกันที่คำ/เลข) — ให้ผู้ใช้ตัดสินใจรวมเอง */
 async function loadSimilarity() {
   const [sites, pairs] = await Promise.all([
-    db.site.findMany({ select: { id: true, name: true, nameKey: true, aliases: { select: { nameKey: true } } } }),
+    db.site.findMany({ where: LISTED, select: { id: true, name: true, nameKey: true, aliases: { select: { nameKey: true } } } }),
     db.siteDistinctPair.findMany({ select: { siteAId: true, siteBId: true } }),
   ]);
   const similar = similarSites(
@@ -127,6 +130,8 @@ export type SiteListItem = {
   updatedAt: Date;
   /** จำนวนสถานที่อื่นที่อาจเป็นที่เดียวกัน */
   maybeDuplicates: number;
+  /** มีสัญญา/ไฟล์/ทรัพย์สิน/อุปกรณ์อ้างถึง → ปุ่มนี้ซ่อน (ไม่ใช่ลบจริง) */
+  keepsHistory: boolean;
 };
 
 export type SiteQuery = { q?: string; region?: string; province?: string };
@@ -135,8 +140,10 @@ export async function listSites(query: SiteQuery): Promise<{ items: SiteListItem
   const today = todayBangkok();
   const { similar } = await loadSimilarity();
   const rows = await db.site.findMany({
+    where: LISTED,
     include: {
       region: true,
+      _count: { select: { documents: true, bandwidthDevices: true, bandwidthRoutesFrom: true, bandwidthRoutesTo: true } },
       lineItems: lineOfSite,
       assets: { orderBy: { updatedAt: "desc" }, select: { updatedAt: true, ownerType: true } },
       documents: { orderBy: { uploadedAt: "desc" }, take: 1, select: { uploadedAt: true } },
@@ -157,6 +164,7 @@ export async function listSites(query: SiteQuery): Promise<{ items: SiteListItem
       peaAssets: s.assets.filter((a) => a.ownerType === "PEA").length,
       updatedAt: new Date(Math.max(...times.map((d) => d.getTime()))),
       maybeDuplicates: similar.get(s.id)?.length ?? 0,
+      keepsHistory: s.lineItems.length + s.assets.length + s._count.documents + s._count.bandwidthDevices + s._count.bandwidthRoutesFrom + s._count.bandwidthRoutesTo > 0,
     };
   });
 
@@ -207,6 +215,10 @@ export type SiteDetail = {
   maintenanceUpdatedBy: string | null;
   createdAt: Date;
   updatedAt: Date;
+  /** ซ่อนแล้ว — ดูได้อย่างเดียว */
+  deleted: boolean;
+  /** มีสัญญา/ไฟล์/ทรัพย์สิน/อุปกรณ์อ้างถึง → ปุ่มนี้ซ่อน (ไม่ใช่ลบจริง) */
+  keepsHistory: boolean;
   contracts: SiteContract[];
   assets: SiteAssetRow[];
   maintenanceFiles: SiteFile[];
@@ -235,6 +247,7 @@ export async function getSite(id: string): Promise<SiteDetail | null> {
     where: { id },
     include: {
       region: true,
+      _count: { select: { bandwidthDevices: true, bandwidthRoutesFrom: true, bandwidthRoutesTo: true } },
       lineItems: lineOfSite,
       assets: { orderBy: [{ installedAt: "desc" }, { createdAt: "desc" }], include: { ownerCustomer: { select: { companyName: true } }, documents: { orderBy: { uploadedAt: "desc" } } } },
       documents: { where: { siteAssetId: null }, orderBy: { uploadedAt: "desc" } },
@@ -260,6 +273,8 @@ export async function getSite(id: string): Promise<SiteDetail | null> {
     province: s.province,
     district: s.district,
     mapUrl: s.mapUrl,
+    deleted: s.deletedAt !== null,
+    keepsHistory: s.lineItems.length + s.assets.length + s.documents.length + s._count.bandwidthDevices + s._count.bandwidthRoutesFrom + s._count.bandwidthRoutesTo > 0,
     latitude: s.latitude?.toString() ?? null,
     longitude: s.longitude?.toString() ?? null,
     maintenanceNote: s.maintenanceNote,

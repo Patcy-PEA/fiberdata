@@ -30,51 +30,31 @@ const ACTION_CHIP: Record<HistoryItem["action"], string> = {
   แก้ไข: "bg-brand-gold/25 text-primary",
 };
 
-const initials = (actor: string) =>
-  actor
-    .split(/[^\p{L}\p{N}]+/u)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((s) => s[0])
-    .join("")
-    .toUpperCase() || "?";
-
 /**
- * ประวัติการแก้ไข: ซ้าย = ใคร (บัญชี + หน่วยงาน) · ขวา = บรรทัดเดียวตอบ ทำอะไร (ประเภท) กับอะไร ที่หน้าไหน เมื่อไหร่
- * แล้วตามด้วยค่าเดิม→ค่าใหม่ (ถ้ามี) · แสดงอย่างเดียว ไม่มีการกดแถว
+ * ประวัติการแก้ไข: การ์ดละรายการ — มุมขวาบน = หน้าที่แก้ · ป้ายทำอะไร + หัวเรื่องตัวหนา
+ * ใต้หัว = บริษัท / สัญญา / รายละเอียด (ถ้ามี) · ท้ายการ์ด = โดยใคร (หน่วยงาน) · เมื่อไหร่ · แล้วตามด้วยค่าเดิม→ค่าใหม่ · แสดงอย่างเดียว ไม่มีการกดแถว
  */
 export function HistoryList({ items }: { items: HistoryItem[] }) {
   return (
-    <ul>
-      {items.map((h) => {
-        const body = (
-          <>
-            <span className="flex w-[68px] shrink-0 flex-col items-center gap-1 text-center">
-              <span aria-hidden="true" className="flex size-9 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">
-                {initials(h.actor)}
-              </span>
-              <span className="w-full text-xs leading-tight font-medium break-all">{h.actor}</span>
-              <span className="text-xs text-ink-muted">{h.unit}</span>
+    <ul className="space-y-3 py-1.5">
+      {items.map((h) => (
+        <li key={h.id} className="rounded-card border border-border px-4 py-3">
+          <span className="mb-1 flex justify-end">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1 text-xs font-medium">
+              <span aria-hidden="true" className={cn("size-2 rounded-full", TONE_BG[h.tone])} />
+              {h.page}
             </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm leading-relaxed">
-                <span className={cn("mr-1.5 inline-block rounded-full px-2 py-0.5 text-xs font-semibold", ACTION_CHIP[h.action])}>{h.action}</span>
-                <span className="font-medium break-words">{h.what}</span>
-                {/* · ติดกับข้อความถัดไป (nowrap) ไม่ให้ค้างท้ายบรรทัด */}
-                <span className="whitespace-nowrap text-ink-muted">
-                  {" "}
-                  ·{" "}
-                  <span aria-hidden="true" className={cn("mr-1 inline-block size-2 rounded-full align-middle", TONE_BG[h.tone])} />
-                  {h.page}
-                </span>
-                <span className="whitespace-nowrap text-ink-muted"> · {h.relative}</span>
-              </span>
+          </span>
+          <div className="flex items-start gap-2.5">
+            <span className={cn("mt-0.5 shrink-0 rounded-full px-2.5 py-0.5 text-sm font-medium", ACTION_CHIP[h.action])}>{h.action}</span>
+            <div className="min-w-0 flex-1">
+              <p className="text-base leading-snug font-semibold break-words">{h.what}</p>
               {h.facts && h.facts.length > 0 && (
-                <ul className="mt-1.5 space-y-0.5 text-sm">
+                <ul className="mt-1 space-y-0.5 text-sm">
                   {h.facts.map((f) => (
                     <li key={f.label} className="break-words">
-                      <span className="text-ink-muted">{f.label}: </span>
-                      {f.value}
+                      {/* บริษัท = ชื่อบริษัทเอง ไม่ต้องมีป้าย · สัญญา = "สัญญา บ.x/yyyy" · ช่องอื่น = "ช่อง: ค่า" */}
+                      {f.label === "บริษัท" ? f.value : f.label === "สัญญา" ? `สัญญา ${f.value}` : (<><span className="text-ink-muted">{f.label}: </span>{f.value}</>)}
                     </li>
                   ))}
                 </ul>
@@ -92,16 +72,13 @@ export function HistoryList({ items }: { items: HistoryItem[] }) {
                 </ul>
               )}
               {h.diff && <Diff className="mt-2" before={h.diff.before} after={h.diff.after} />}
-              <span className="mt-1 block text-xs text-ink-muted">{h.when}</span>
-            </span>
-          </>
-        );
-        return (
-          <li key={h.id} className="flex items-start gap-3 border-b border-divider py-3.5 last:border-b-0">
-            {body}
-          </li>
-        );
-      })}
+              <p className="mt-1.5 text-xs text-ink-muted">
+                โดย {h.actor} ({h.unit}) • {h.when} ({h.relative})
+              </p>
+            </div>
+          </div>
+        </li>
+      ))}
     </ul>
   );
 }

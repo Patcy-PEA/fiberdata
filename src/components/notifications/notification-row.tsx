@@ -23,7 +23,7 @@ export function NotificationRow({ n, variant = "bell", onNavigate }: { n: NotifV
   };
 
   const title = (
-    <p className={cn("min-w-0 flex-1", n.subject ? "truncate" : "line-clamp-2", page ? "text-[15px]" : "text-sm", n.unread ? "font-semibold text-foreground" : "text-ink-muted")} title={n.text}>
+    <p className={cn("min-w-0 flex-1", n.subject || n.who ? "truncate" : "line-clamp-2", page ? "text-[15px]" : "text-sm", n.unread ? "font-semibold text-foreground" : "text-ink-muted")} title={n.text}>
       {n.unread && <span className="sr-only">ยังไม่อ่าน: </span>}
       {n.text}
     </p>
@@ -49,6 +49,11 @@ export function NotificationRow({ n, variant = "bell", onNavigate }: { n: NotifV
               {n.dateLabel}
             </span>
           </div>
+          {n.who && (
+            <p className={cn("mt-0.5 line-clamp-2 text-sm break-words", n.unread ? "font-medium text-foreground" : "text-ink-muted")}>
+              {[n.who.company, n.who.contractNo && `สัญญา ${n.who.contractNo}`, n.who.detail].filter(Boolean).join(" · ")}
+            </p>
+          )}
           {(n.subject || n.actionLabel) && (
             <div className="mt-0.5 flex min-h-6 items-center gap-2">
               <p className="min-w-0 flex-1 line-clamp-2 text-xs text-ink-muted" title={n.subject}>

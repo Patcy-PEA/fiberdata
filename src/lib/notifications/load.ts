@@ -20,6 +20,8 @@ export type NotifView = {
   text: string;
   /** บรรทัดที่สอง: บริษัท / เส้นทาง / รายละเอียดสั้น ๆ */
   subject: string;
+  /** ของใคร (เน้นตัวหนา): ชื่อบริษัท · เลขสัญญา · เส้นทาง + เลข core/port ที่เกี่ยวข้อง */
+  who?: { company?: string; contractNo?: string; detail?: string };
   /** วันนี้ / เมื่อวาน / วัน/เดือน/ปี พ.ศ. */
   dateLabel: string;
   unread: boolean;
@@ -154,11 +156,11 @@ async function buildViews(rows: NotifRow[], now: Date): Promise<NotifView[]> {
     ids("segmentId").length ? db.fiberSegment.findMany({ where: { id: { in: ids("segmentId") } }, select: { id: true, nodeA: true, nodeB: true } }) : [],
     ids("deviceId").length ? db.bandwidthDevice.findMany({ where: { id: { in: ids("deviceId") } }, select: { id: true, name: true, siteId: true, site: { select: { name: true } } } }) : [],
     ids("customerId").length ? db.customer.findMany({ where: { id: { in: ids("customerId") } }, select: { id: true, companyName: true } }) : [],
-    ids("contractId").length ? db.contract.findMany({ where: { id: { in: ids("contractId") } }, select: { id: true, customer: { select: { companyName: true } } } }) : [],
+    ids("contractId").length ? db.contract.findMany({ where: { id: { in: ids("contractId") } }, select: { id: true, contractNo: true, customer: { select: { companyName: true } } } }) : [],
     ids("lineItemId").length
       ? db.serviceLineItem.findMany({
           where: { id: { in: ids("lineItemId") } },
-          select: { id: true, phase: { select: { revision: { select: { contract: { select: { customer: { select: { companyName: true } } } } } } } } },
+          select: { id: true, phase: { select: { revision: { select: { contract: { select: { contractNo: true, customer: { select: { companyName: true } } } } } } } } },
         })
       : [],
     ids("reservationId").length ? db.reservation.findMany({
@@ -167,6 +169,7 @@ async function buildViews(rows: NotifRow[], now: Date): Promise<NotifView[]> {
             id: true,
             status: true,
             noContract: true,
+            contract: { select: { contractNo: true } },
             cores: { select: { coreNumber: true, segment: { select: { nodeA: true, nodeB: true } } } },
             ports: { select: { portNo: true, device: { select: { name: true, site: { select: { name: true } } } } } },
           },
@@ -176,7 +179,9 @@ async function buildViews(rows: NotifRow[], now: Date): Promise<NotifView[]> {
   const devMap = new Map(devices.map((d) => [d.id, d]));
   const custMap = new Map(customers.map((c) => [c.id, c.companyName]));
   const conMap = new Map(contracts.map((c) => [c.id, c.customer.companyName]));
+  const conNoMap = new Map(contracts.map((c) => [c.id, c.contractNo]));
   const lineMap = new Map(lines.map((l) => [l.id, l.phase.revision.contract.customer.companyName]));
+  const lineNoMap = new Map(lines.map((l) => [l.id, l.phase.revision.contract.contractNo]));
   const resMap = new Map(reservations.map((r) => [r.id, r]));
   // ใบจองที่ยกเลิก/ปล่อยแล้วไม่มี core/port ผูกอยู่ → ย้อนดูจากประวัติ (audit) ว่าเคยจองรายการไหน
   const detailMap = new Map(reservations.map((r) => [r.id, reservationDetail(r)]));
@@ -193,9 +198,13 @@ async function buildViews(rows: NotifRow[], now: Date): Promise<NotifView[]> {
     const legacy = p.subject === undefined ? splitLegacyText(raw) : null;
     const href = safeHref(p.href) ?? (device ? `/bandwidth/${device.siteId}` : undefined);
     // บรรทัดที่สอง: เปลี่ยนเป็นอะไร · ที่หน้าไหน · เมื่อไหร่ แล้วตามด้วยบริษัท/เส้นทาง/อุปกรณ์
-    const subject = [str(p.change), pageLabelOf(href), `${formatDateTimeBE(r.createdAt)} น.`, company, route, device ? `${device.name} · ${device.site.name}` : undefined, legacy?.subject ?? str(p.subject), str(p.reservationId) && detailMap.get(String(p.reservationId))]
+    const contractNo = (str(p.contractId) && conNoMap.get(String(p.contractId))) || (str(p.lineItemId) && lineNoMap.get(String(p.lineItemId))) || (str(p.reservationId) && resMap.get(String(p.reservationId))?.contract?.contractNo) || undefined;
+    const detail = (str(p.reservationId) && detailMap.get(String(p.reservationId))) || undefined;
+    // บรรทัดเล็ก: เปลี่ยนเป็นอะไร · ที่หน้าไหน · เมื่อไหร่ (ส่วนของใคร อยู่ใน who แสดงตัวหนา)
+    const subject = [str(p.change), pageLabelOf(href), `${formatDateTimeBE(r.createdAt)} น.`, route && !detail ? route : undefined, device ? `${device.name} · ${device.site.name}` : undefined]
       .filter(Boolean)
       .join(" · ");
+    const who = { company: company || legacy?.subject || str(p.subject), contractNo, detail };
 
     const label = CATEGORY_ACTION[r.category];
     let actionDone: boolean | undefined;
@@ -213,6 +222,7 @@ async function buildViews(rows: NotifRow[], now: Date): Promise<NotifView[]> {
       category: r.category,
       text: legacy?.text ?? raw,
       subject,
+      who: who.company || who.contractNo || who.detail ? who : undefined,
       dateLabel: formatNotifDateTh(r.createdAt, now),
       unread: r.unread,
       href,

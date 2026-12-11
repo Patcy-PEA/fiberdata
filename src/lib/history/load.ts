@@ -4,6 +4,9 @@ import { db } from "@/lib/db";
 import { formatDateTimeBE, formatRelativeTh } from "@/lib/format";
 import { describeAudit, type CoreBatch, type PageKey, type Rec } from "@/lib/dashboard/audit-text";
 import { ROLE_UNIT } from "@/lib/dashboard/format";
+import { SERVICE_TYPE_LABEL } from "@/lib/contracts/labels";
+import { fmtBahtTh } from "@/lib/dashboard/format";
+import { diffServices, type DiffLine } from "@/lib/quotations/diff";
 import { RESERVATION_KIND_LABEL } from "@/lib/reservations/labels";
 import type { HistoryItem, IconKey, Tone } from "@/lib/dashboard/types";
 
@@ -230,6 +233,22 @@ export async function loadHistory(where: Prisma.AuditLogWhereInput, take: number
       const parts = [n("QuotationPhase") > 1 && `${n("QuotationPhase")} ระยะ`, n("QuotationLine") && `${n("QuotationLine")} รายการค่าบริการ`].filter(Boolean);
       const company = records.get(a.entityId)?.quotationCompany;
       t.what = `ใบเสนอค่าบริการ${typeof company === "string" ? ` "${company}"` : ""}${parts.length ? ` (${parts.join(" · ")})` : ""}`;
+      if (made.length && dropped.length) {
+        // แก้ไขใบเสนอ: เทียบรายการเดิม (ที่ถูกลบ) กับรายการใหม่ → บอกว่าเพิ่ม/ลบ/เปลี่ยนอะไร ยอดเท่าไหร่
+        const snap = (x: (typeof batch)[number], useOld: boolean) => (useOld ? x.oldValue : x.newValue) as Rec | null;
+        const toLine = (r: Rec | null): DiffLine => ({ serviceType: String(r?.serviceType ?? ""), origin: String(r?.origin ?? ""), destination: String(r?.destination ?? ""), quantity: String(r?.quantity ?? "0"), amount: String(r?.manualAmount ?? r?.monthlyAmount ?? "0") });
+        const lines = (xs: typeof batch, useOld: boolean) => xs.filter((x) => x.entity === "QuotationLine").map((x) => toLine(snap(x, useOld)));
+        const total = (xs: typeof batch, useOld: boolean) => xs.filter((x) => x.entity === "QuotationPhase").reduce((sum, x) => sum + Number(snap(x, useOld)?.monthlyTotal ?? 0), 0).toFixed(2);
+        const d = diffServices(lines(dropped, true), lines(made, false), { before: total(dropped, true), after: total(made, false) });
+        const name = (l: DiffLine) => `${SERVICE_TYPE_LABEL[l.serviceType as keyof typeof SERVICE_TYPE_LABEL] ?? l.serviceType} ${l.origin}${l.destination ? ` – ${l.destination}` : ""}`;
+        const qty = (l: DiffLine) => `${Number(l.quantity)} · ${fmtBahtTh(l.amount)}`;
+        diffs = [
+          ...d.added.map((l) => ({ label: `เพิ่ม ${name(l)}`, before: "—", after: qty(l) })),
+          ...d.removed.map((l) => ({ label: `ลบ ${name(l)}`, before: qty(l), after: "—" })),
+          ...d.changed.map((c) => ({ label: name(c.after), before: qty(c.before), after: qty(c.after) })),
+          ...(d.beforeTotal !== d.afterTotal ? [{ label: "ค่าบริการรวมต่อเดือน", before: fmtBahtTh(d.beforeTotal), after: fmtBahtTh(d.afterTotal) }] : []),
+        ];
+      }
     }
     const { tone } = PAGE_STYLE[t.pageKey];
     const unit = ROLE_UNIT[a.role] ?? a.role;

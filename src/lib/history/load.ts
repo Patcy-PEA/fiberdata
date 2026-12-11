@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { formatDateTimeBE, formatRelativeTh } from "@/lib/format";
 import { describeAudit, type CoreBatch, type PageKey, type Rec } from "@/lib/dashboard/audit-text";
 import { ROLE_UNIT } from "@/lib/dashboard/format";
+import { loadOwners } from "./owner";
 import { SERVICE_TYPE_LABEL } from "@/lib/contracts/labels";
 import { fmtBahtTh } from "@/lib/dashboard/format";
 import { diffServices, type DiffLine } from "@/lib/quotations/diff";
@@ -78,7 +79,7 @@ export async function loadHistory(where: Prisma.AuditLogWhereInput, take: number
   };
   const quotationIds = [...new Set(audits.map(quotationOf).filter((x): x is string => !!x))];
   const quotationRecs = quotationIds.length
-    ? await db.quotation.findMany({ where: { id: { in: quotationIds } }, select: { id: true, customer: { select: { companyName: true } } } })
+    ? await db.quotation.findMany({ where: { id: { in: quotationIds } }, select: { id: true, customer: { select: { companyName: true } }, baseContract: { select: { contractNo: true } } } })
     : [];
   const companyOf = new Map(quotationRecs.map((q) => [q.id, q.customer.companyName]));
   // ใบเสนอที่ถูกลบแล้วหาจากฐานข้อมูลไม่เจอ → ใช้ customerId ในบันทึกประวัติของใบเสนอนั้นแทน
@@ -91,10 +92,12 @@ export async function loadHistory(where: Prisma.AuditLogWhereInput, take: number
       if (name) companyOf.set(a.entityId, name);
     }
   }
+  const baseContractOf = new Map(quotationRecs.map((q) => [q.id, q.baseContract?.contractNo]));
+  const owners = await loadOwners(audits);
   const quotationRows = audits.flatMap((a) => {
     const q = quotationOf(a);
     const company = q ? companyOf.get(q) : undefined;
-    return company ? [[a.entityId, { quotationCompany: company }] as [string, Rec]] : [];
+    return company ? [[a.entityId, { quotationCompany: company, quotationContract: baseContractOf.get(q!) ?? "" }] as [string, Rec]] : [];
   });
   // การจอง: ชื่อหน่วยงานที่จอง + เส้นทาง (core → ต้นทาง – ปลายทาง · port → อุปกรณ์)
   const resIds = idsOf("Reservation");
@@ -250,6 +253,13 @@ export async function loadHistory(where: Prisma.AuditLogWhereInput, take: number
         ];
       }
     }
+    // ทุกแถวบอกว่าเป็นของบริษัท/สัญญาใด (ถ้ามี) — ข้ามที่ชื่อบอกอยู่แล้วในหัวแถว
+    const isQuotation = a.entity.startsWith("Quotation");
+    const ow = isQuotation ? { contractNo: records.get(a.entityId)?.quotationContract as string | undefined } : owners.get(`${a.entity}:${a.entityId}`);
+    const company = isQuotation || a.entity === "Customer" ? undefined : (ow as { company?: string } | undefined)?.company;
+    const contractNo = a.entity === "Contract" ? undefined : ow?.contractNo;
+    const ctx = [...(company ? [{ label: "บริษัท", value: company }] : []), ...(contractNo ? [{ label: "สัญญา", value: contractNo }] : [])];
+    if (ctx.length) facts = [...ctx, ...(facts ?? [])];
     const { tone } = PAGE_STYLE[t.pageKey];
     const unit = ROLE_UNIT[a.role] ?? a.role;
     const relative = formatRelativeTh(a.at, now);

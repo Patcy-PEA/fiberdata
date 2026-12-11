@@ -26,7 +26,7 @@ import { OpenReservationsSection } from "@/components/reservations/reservation-c
 import { canConfirm } from "@/lib/reservations/compute";
 import { loadOpenReservedPorts, reservationsOfRoute } from "@/lib/reservations/load";
 import { formatBaht } from "@/lib/billing";
-import { formatDateTimeBE, formatDmyBE } from "@/lib/format";
+import { formatDateTimeBE } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "เส้นทาง Bandwidth · Fiber Data" };
@@ -127,9 +127,6 @@ function Contracts({ rows }: { rows: RouteContract[] }) {
                   </p>
                   <p className="text-sm break-words text-ink-muted">{k.companyName}</p>
                   {k.sharedWith.length > 0 && <p className="mt-1 text-sm break-words text-ink-muted">ใช้ร่วมกับ {k.sharedWith.join(", ")}</p>}
-                  <p className="mt-1 text-sm text-ink-muted tabular-nums">
-                    ลงนาม {formatDmyBE(k.signedDate)} · เริ่ม–สิ้นสุด {formatDmyBE(k.startDate)} – {formatDmyBE(k.endDate)}
-                  </p>
                 </div>
                 <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:flex-col sm:items-end sm:text-right">
                   <ContractStatusBadge status={k.status} />

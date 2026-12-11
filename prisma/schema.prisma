@@ -617,6 +617,8 @@ model Site {
   maintenanceUpdatedBy String?
   createdAt            DateTime  @default(now())
   updatedAt            DateTime  @updatedAt
+  /// ซ่อนแล้ว — ใช้เมื่อสัญญา/ไฟล์/อุปกรณ์เก่ายังอ้างถึง จึงลบแถวจริงไม่ได้ (ไม่แสดงในรายการ/ตัวเลือก)
+  deletedAt            DateTime?
 
   lineItems           ServiceLineItem[]
   assets              SiteAsset[]

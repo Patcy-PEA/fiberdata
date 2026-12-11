@@ -80,7 +80,7 @@ export type DeviceDetail = NonNullable<Awaited<ReturnType<typeof getDevice>>>;
 // ───────────── ตัวเลือกในฟอร์ม ─────────────
 
 export async function loadDeviceFormOptions() {
-  const sites = await db.site.findMany({ select: { id: true, name: true } });
+  const sites = await db.site.findMany({ where: { deletedAt: null }, select: { id: true, name: true } });
   return { sites: sites.sort((a, b) => byThai(a.name, b.name)) };
 }
 export type DeviceFormOptions = Awaited<ReturnType<typeof loadDeviceFormOptions>>;

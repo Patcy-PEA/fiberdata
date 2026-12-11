@@ -53,7 +53,7 @@ export async function loadContractFormOptions(): Promise<ContractFormOptions> {
     loadLocationOptions(),
     loadRouteLites(),
     db.bandwidthRoute.findMany({ where: { deletedAt: null }, orderBy: [{ origin: "asc" }, { destination: "asc" }], select: { id: true, origin: true, destination: true, region: { select: { code: true } } } }),
-    db.site.findMany({ select: { name: true, aliases: { select: { name: true } } } }),
+    db.site.findMany({ where: { deletedAt: null }, select: { name: true, aliases: { select: { name: true } } } }),
     loadSiteFormOptions(),
   ]);
   const points = new Set<string>();

@@ -1,4 +1,4 @@
-import { ChevronLeft, ExternalLink } from "lucide-react";
+import { ChevronLeft, ExternalLink, Trash2 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -6,6 +6,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { SiteDevicesCard } from "@/components/bandwidth/site-devices-card";
 import { ContractStatusBadge, RegionBadge } from "@/components/customers/badges";
+import { ConfirmDelete } from "@/components/customers/confirm-delete";
 import { DetailSkeleton } from "@/components/fiber/skeleton";
 import { PageHeader } from "@/components/shell/page-header";
 import { AssetsCard } from "@/components/sites/assets-card";
@@ -14,6 +15,7 @@ import { MaintenanceCard } from "@/components/sites/maintenance-card";
 import { SiteFormButton } from "@/components/sites/site-form";
 import { buttonVariants } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth";
+import { deleteSite } from "../actions";
 import { loadSiteDevices } from "@/lib/bandwidth/load";
 import { formatBaht } from "@/lib/billing";
 import { formatDateTimeBE } from "@/lib/format";
@@ -189,11 +191,11 @@ async function SiteContent({ params }: { params: PageProps<"/sites/[id]">["param
   const [s, user, devices] = await Promise.all([getSite(id), getCurrentUser(), loadSiteDevices(id)]);
   if (!s) notFound();
   // สิทธิ์: กบท. และ กบข./กดส. (เจ้าหน้าที่เขต) แก้ไขได้ ผู้บริหารดูอย่างเดียว
-  const canEdit = user.role === "KBT" || user.role === "TECH";
+  const canEdit = (user.role === "KBT" || user.role === "TECH") && !s.deleted;
   const options = canEdit ? await loadSiteFormOptions() : null;
   // หัวหน้า: เขต · จังหวัด / อำเภอ — เห็นที่ตั้งโดยไม่ต้องเลื่อนไปดูการ์ดข้อมูลสถานที่
   const place = [s.province, s.district].filter(Boolean).join(" / ");
-  const description = ["สถานที่ติดตั้งอุปกรณ์", s.region ? `${s.region.code} ${s.region.office}` : null, place || null].filter(Boolean).join(" · ");
+  const description = ["สถานที่ติดตั้งอุปกรณ์", s.deleted ? "ซ่อนแล้ว (ดูเป็นประวัติอย่างเดียว)" : null, s.region ? `${s.region.code} ${s.region.office}` : null, place || null].filter(Boolean).join(" · ");
   const link = mapLink(s);
 
   const actions = (
@@ -202,6 +204,21 @@ async function SiteContent({ params }: { params: PageProps<"/sites/[id]">["param
         <a href={link} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "outline", size: "lg" })}>
           <ExternalLink aria-hidden="true" /> Google Map
         </a>
+      )}
+      {canEdit && (
+        <ConfirmDelete
+          action={deleteSite.bind(null, s.id, true)}
+          title={s.keepsHistory ? "ยืนยันซ่อนสถานที่นี้?" : "ยืนยันลบสถานที่นี้?"}
+          description={`${s.name}${s.keepsHistory ? " จะถูกซ่อนจากรายการและตัวเลือก แต่สัญญา ไฟล์ และทรัพย์สินเดิมยังเปิดดูได้เป็นประวัติ" : " จะถูกลบออกจากระบบ"} — ประวัติการลบจะถูกบันทึกไว้`}
+          confirmLabel={s.keepsHistory ? "ยืนยันซ่อน" : "ยืนยันลบ"}
+          pendingLabel={s.keepsHistory ? "กำลังซ่อน…" : "กำลังลบ…"}
+          trigger={
+            <>
+              <Trash2 aria-hidden="true" /> {s.keepsHistory ? "ซ่อน" : "ลบ"}
+            </>
+          }
+          triggerClassName={buttonVariants({ variant: "outline", size: "lg" })}
+        />
       )}
       {options && (
         <SiteFormButton

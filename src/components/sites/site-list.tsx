@@ -1,6 +1,8 @@
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Trash2 } from "lucide-react";
 import Link from "next/link";
+import { deleteSite } from "@/app/(app)/sites/actions";
 import { RegionBadge } from "@/components/customers/badges";
+import { ConfirmDelete } from "@/components/customers/confirm-delete";
 import { StatCards } from "@/components/shell/stat-cards";
 import { NavIcon } from "@/components/shell/nav-icon";
 import { navItem } from "@/components/shell/nav";
@@ -46,7 +48,7 @@ function NoAssets() {
   );
 }
 
-export function SiteList({ items, filtered }: { items: SiteListItem[]; filtered: boolean }) {
+export function SiteList({ items, filtered, canEdit = false }: { items: SiteListItem[]; filtered: boolean; canEdit?: boolean }) {
   if (!items.length) {
     return (
       <div className={cn(card, "px-6 py-14 text-center")}>
@@ -75,10 +77,11 @@ export function SiteList({ items, filtered }: { items: SiteListItem[]; filtered:
         </div>
         <ul className="divide-y divide-divider">
           {items.map((s) => (
-            <li key={s.id}>
+            <li key={s.id} className="relative">
               <Link
                 href={`/sites/${s.id}`}
                 className={cn(
+                  canEdit && "pr-14",
                   "flex flex-wrap items-center gap-x-4 gap-y-1.5 px-5 py-3.5 outline-none transition-colors hover:bg-brand-purple-soft focus-visible:bg-brand-purple-soft focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
                   COLS,
                 )}
@@ -117,6 +120,20 @@ export function SiteList({ items, filtered }: { items: SiteListItem[]; filtered:
                 <span className="text-sm whitespace-nowrap text-ink-muted tabular-nums">{formatDateTimeBE(s.updatedAt)}</span>
                 <ChevronRight className="hidden size-4 text-ink-subtle xl:block" aria-hidden="true" />
               </Link>
+              {canEdit && (
+                <span className="absolute top-3 right-3 z-10 xl:top-1/2 xl:-translate-y-1/2">
+                  <ConfirmDelete
+                    action={deleteSite.bind(null, s.id, false)}
+                    title={s.keepsHistory ? "ยืนยันซ่อนสถานที่นี้?" : "ยืนยันลบสถานที่นี้?"}
+                    description={`${s.name}${s.keepsHistory ? " จะถูกซ่อนจากรายการและตัวเลือก แต่สัญญา ไฟล์ และทรัพย์สินเดิมยังเปิดดูได้เป็นประวัติ" : " จะถูกลบออกจากระบบ"} — ประวัติการลบจะถูกบันทึกไว้`}
+                    confirmLabel={s.keepsHistory ? "ยืนยันซ่อน" : "ยืนยันลบ"}
+                    pendingLabel={s.keepsHistory ? "กำลังซ่อน…" : "กำลังลบ…"}
+                    triggerLabel={`${s.keepsHistory ? "ซ่อน" : "ลบ"}สถานที่ ${s.name}`}
+                    trigger={<Trash2 className="size-4" aria-hidden="true" />}
+                    triggerClassName="flex size-9 items-center justify-center rounded-control text-ink-muted outline-none hover:bg-danger/10 hover:text-danger focus-visible:ring-2 focus-visible:ring-ring"
+                  />
+                </span>
+              )}
             </li>
           ))}
         </ul>

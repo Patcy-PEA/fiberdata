@@ -103,7 +103,7 @@ export async function listRoutes(query: RouteQuery, client: DB | TX = db): Promi
 
 /** ตัวเลือกในฟอร์มเส้นทาง: สถานที่ในทะเบียน + เขต (มี id เพราะฟอร์มส่ง regionId) */
 export async function loadRouteFormOptions() {
-  const [sites, regions] = await Promise.all([db.site.findMany({ select: { id: true, name: true, regionId: true, province: true, district: true } }), db.region.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, code: true, office: true, sortOrder: true } })]);
+  const [sites, regions] = await Promise.all([db.site.findMany({ where: { deletedAt: null }, select: { id: true, name: true, regionId: true, province: true, district: true } }), db.region.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, code: true, office: true, sortOrder: true } })]);
   return { sites: sites.sort((a, b) => byThai(a.name, b.name)), regions: regions.map((r) => ({ id: r.id, ...regionRef(r) })) };
 }
 export type RouteFormOptions = Awaited<ReturnType<typeof loadRouteFormOptions>>;

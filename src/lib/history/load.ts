@@ -78,6 +78,16 @@ export async function loadHistory(where: Prisma.AuditLogWhereInput, take: number
     ? await db.quotation.findMany({ where: { id: { in: quotationIds } }, select: { id: true, customer: { select: { companyName: true } } } })
     : [];
   const companyOf = new Map(quotationRecs.map((q) => [q.id, q.customer.companyName]));
+  // ใบเสนอที่ถูกลบแล้วหาจากฐานข้อมูลไม่เจอ → ใช้ customerId ในบันทึกประวัติของใบเสนอนั้นแทน
+  const missing = audits.filter((a) => a.entity === "Quotation" && !companyOf.has(a.entityId));
+  const snapCustomerIds = missing.map((a) => snapOf(a)?.customerId).filter((x): x is string => typeof x === "string");
+  if (snapCustomerIds.length) {
+    const cs = new Map((await db.customer.findMany({ where: { id: { in: [...new Set(snapCustomerIds)] } }, select: { id: true, companyName: true } })).map((c) => [c.id, c.companyName]));
+    for (const a of missing) {
+      const name = cs.get(String(snapOf(a)?.customerId));
+      if (name) companyOf.set(a.entityId, name);
+    }
+  }
   const quotationRows = audits.flatMap((a) => {
     const q = quotationOf(a);
     const company = q ? companyOf.get(q) : undefined;
@@ -216,7 +226,8 @@ export async function loadHistory(where: Prisma.AuditLogWhereInput, take: number
       if (made.length && dropped.length) t.action = "แก้ไข";
       const counted = made.length ? made : batch;
       const n = (e: string) => counted.filter((x) => x.entity === e).length;
-      const parts = [n("QuotationPhase") && `${n("QuotationPhase")} ระยะ`, n("QuotationLine") && `${n("QuotationLine")} รายการค่าบริการ`].filter(Boolean);
+      // ใบเสนอไม่มีระยะ = มีระยะเดียวในระบบ → ไม่ต้องบอกว่า "1 ระยะ"
+      const parts = [n("QuotationPhase") > 1 && `${n("QuotationPhase")} ระยะ`, n("QuotationLine") && `${n("QuotationLine")} รายการค่าบริการ`].filter(Boolean);
       const company = records.get(a.entityId)?.quotationCompany;
       t.what = `ใบเสนอค่าบริการ${typeof company === "string" ? ` "${company}"` : ""}${parts.length ? ` (${parts.join(" · ")})` : ""}`;
     }

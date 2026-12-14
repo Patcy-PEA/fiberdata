@@ -27,7 +27,7 @@ export function billingSheetPdf(meta: { companyName: string; docLabel: string },
   const th = (text: string): TableCell => ({ text, alignment: "center", bold: true, verticalAlignment: "middle" }) as TableCell;
   const num = (text: string, extra: Partial<TableCell> = {}): TableCell => ({ text, alignment: "right", ...extra }) as TableCell;
 
-  const head: TableCell[] = [th("วันเริ่มต้น"), th("วันสิ้นสุด"), th("จำนวนวัน"), th("จำนวนวันในเดือน"), ...columns.map((c) => th(c.label)), ...(hasPaid ? [th("ชำระไว้")] : []), th("ที่ต้องชำระ")];
+  const head: TableCell[] = [th("วันเริ่มต้น"), th("วันสิ้นสุด"), th("จำนวนวัน"), th("จำนวนวันในเดือน"), ...columns.map((c) => th(c.label)), ...(hasPaid ? [th("ชำระไว้")] : []), th(hasPaid ? "ส่วนต่าง" : "ทบเข้ายอดเดือนเริ่มเก็บ"), th("ที่ต้องชำระ")];
   const body: TableCell[][] = rows.map((r) => {
     const fill = r.month === summary.firstDueMonth ? { fillColor: HIGHLIGHT, bold: true } : {};
     const due = r.due === null ? "" : r.note ? `ยกเว้น${r.note === "OFFSET" ? " (หักลบ)" : ""}` : formatBaht(r.due);
@@ -38,6 +38,7 @@ export function billingSheetPdf(meta: { companyName: string; docLabel: string },
       num(String(r.daysInMonth), fill),
       ...columns.map((c) => num(formatBaht(r.amounts[c.key]), fill)),
       ...(hasPaid ? [num(r.paid ? formatBaht(r.paid) : "", fill)] : []),
+      num(r.diff === null ? "" : formatBaht(r.diff), fill),
       num(due, fill),
     ] as TableCell[];
   });
@@ -48,6 +49,7 @@ export function billingSheetPdf(meta: { companyName: string; docLabel: string },
     {},
     ...columns.map((c) => num(formatBaht(sum(rows.map((r) => r.amounts[c.key]))), { bold: true })),
     ...(hasPaid ? [num(formatBaht(sum(rows.map((r) => r.paid ?? 0))), { bold: true })] : []),
+    num("", { bold: true }),
     num("", { bold: true }),
   ];
 
@@ -63,7 +65,7 @@ export function billingSheetPdf(meta: { companyName: string; docLabel: string },
     { text: "ตารางคำนวณค่าบริการ", bold: true, fontSize: 22 },
     { text: wrap(`${meta.companyName} · ${meta.docLabel}`), margin: [0, 0, 0, 8] },
     {
-      table: { headerRows: 1, dontBreakRows: true, widths: [64, 64, 38, 52, ...columns.map(() => "*"), ...(hasPaid ? ["*"] : []), "*"], body: [head, ...body, totalRow] },
+      table: { headerRows: 1, dontBreakRows: true, widths: [64, 64, 38, 52, ...columns.map(() => "*"), ...(hasPaid ? ["*"] : []), "*", "*"], body: [head, ...body, totalRow] },
       layout: { hLineWidth: () => 0.5, vLineWidth: () => 0.5, paddingLeft: () => 4, paddingRight: () => 4, paddingTop: () => 1.5, paddingBottom: () => 1.5 },
       fontSize: 13,
     },
@@ -78,8 +80,25 @@ export function billingSheetPdf(meta: { companyName: string; docLabel: string },
       `${formatBaht(summary.firstDue ?? 0)} บาท`,
       firstDueRow?.note === "EXEMPT" ? "ยกเว้น — ยอดที่ชำระไว้เกินยกไปหักลบเดือนถัดไป" : undefined,
     ),
+    ...(summary.arrearsFrom && summary.arrearsTo
+      ? [
+          line(
+            `      ${hasPaid ? "ส่วนต่างย้อนหลัง" : "ค่าบริการย้อนหลัง"} ${fmtSheetMonth(summary.arrearsFrom)} – ${fmtSheetMonth(summary.arrearsTo)}`,
+            `${formatBaht(summary.arrears)} บาท`,
+            hasPaid ? "(ค่าใหม่ − ค่าเดิมที่ชำระไว้)" : undefined,
+          ),
+          line(`      ค่าบริการเดือน ${fmtSheetMonth(summary.firstDueMonth!)}`, `${formatBaht(summary.firstMonthCharge)} บาท`),
+        ]
+      : []),
     ...summary.firstDueByService.map((s) => line(`      ${s.label} (${s.percent}%)`, `${formatBaht(s.amount)} บาท`)),
-    ...(summary.nextMonth ? [line(`    ตั้งแต่เดือน ${fmtSheetMonth(summary.nextMonth)}`, `เดือนละ ${formatBaht(summary.normalMonthly)} บาท`)] : []),
+    ...(summary.nextMonth
+      ? [
+          {
+            text: wrap(`และตั้งแต่เดือน ${fmtSheetMonth(summary.nextMonth)} เป็นต้นไป จะเรียกเก็บค่าบริการตามยอดปกติ เป็นเงิน ${formatBaht(summary.normalMonthly)} บาทต่อเดือน (ไม่รวมภาษีมูลค่าเพิ่ม)`),
+            margin: [0, 4, 0, 0],
+          } as Content,
+        ]
+      : []),
     {
       text: wrap("หมายเหตุ: เดือนเริ่มเรียกเก็บเป็นประมาณการ เก็บค่าบริการได้จริงเมื่อบริษัทส่งหนังสือยืนยันการใช้บริการ ตัวเลขจะเปลี่ยนตามเดือนที่เริ่มเรียกเก็บจริง"),
       color: MUTED,

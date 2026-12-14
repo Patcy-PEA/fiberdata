@@ -219,7 +219,7 @@ export function BillingSheetView({ data }: { data: SheetPageData }) {
                 <span className="block text-sm text-ink-muted">คิดจากค่าบริการของเอกสารฉบับนี้เท่านั้น</span>
               </Row>
             </dl>
-            <div className="my-3 rounded-xl bg-button-gold px-4 py-3 text-primary">
+            <div className="mt-3 rounded-xl bg-button-gold px-4 py-3 text-primary">
               <div className="flex items-baseline justify-between gap-3">
                 <span className="font-semibold">ที่ต้องชำระในเดือน {fmtSheetMonth(sheet.summary.firstDueMonth!)}</span>
                 <span className="text-right tabular-nums">
@@ -229,33 +229,58 @@ export function BillingSheetView({ data }: { data: SheetPageData }) {
               {sheet.rows.find((r) => r.month === sheet.summary.firstDueMonth)?.note === "EXEMPT" && (
                 <p className="mt-1 text-sm">ยกเว้น — ยอดที่ชำระไว้เกินยกไปหักลบเดือนถัดไป</p>
               )}
-              <ul className="mt-2 divide-y divide-primary/15 border-t border-primary/25 text-sm tabular-nums">
-                {sheet.summary.firstDueByService.map((s) => (
-                  <li key={s.key} className="flex items-baseline justify-between gap-3 py-1.5">
-                    <span>
-                      {s.label} <span className="opacity-75">({s.percent}%)</span>
-                    </span>
-                    <span>
-                      <span className="font-semibold">{formatBaht(s.amount)}</span> บาท
-                    </span>
-                  </li>
-                ))}
-              </ul>
-              <p className="mt-1 text-xs opacity-75">แบ่งตามสัดส่วนค่าบริการแต่ละประเภทของใบเสนอนี้</p>
+              {sheet.summary.arrearsFrom && sheet.summary.arrearsTo && (
+                <dl className="mt-2 space-y-1 border-t border-primary/25 pt-2 text-sm tabular-nums">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <dt>
+                      {isAmend ? "ส่วนต่างย้อนหลัง" : "ค่าบริการย้อนหลัง"} {fmtSheetMonth(sheet.summary.arrearsFrom)} – {fmtSheetMonth(sheet.summary.arrearsTo)}
+                      {isAmend && <span className="opacity-75"> (ค่าใหม่ − ค่าเดิมที่ชำระไว้)</span>}
+                    </dt>
+                    <dd>
+                      <span className="font-semibold">{formatBaht(sheet.summary.arrears)}</span> บาท
+                    </dd>
+                  </div>
+                  <div className="flex items-baseline justify-between gap-3">
+                    <dt>ค่าบริการเดือน {fmtSheetMonth(sheet.summary.firstDueMonth!)}</dt>
+                    <dd>
+                      <span className="font-semibold">{formatBaht(sheet.summary.firstMonthCharge)}</span> บาท
+                    </dd>
+                  </div>
+                </dl>
+              )}
+              <div className="mt-2 border-t border-primary/25 pt-2">
+                <p className="text-xs opacity-75">แบ่งตามสัดส่วนค่าบริการแต่ละประเภทของใบเสนอนี้</p>
+                <ul className="mt-1 divide-y divide-primary/15 text-sm tabular-nums">
+                  {sheet.summary.firstDueByService.map((s) => (
+                    <li key={s.key} className="flex items-baseline justify-between gap-3 py-1.5">
+                      <span>
+                        {s.label} <span className="opacity-75">({s.percent}%)</span>
+                      </span>
+                      <span>
+                        <span className="font-semibold">{formatBaht(s.amount)}</span> บาท
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              {sheet.summary.nextMonth && (
+                <p className="mt-2 border-t border-primary/25 pt-2 text-sm">
+                  และตั้งแต่เดือน {fmtSheetMonth(sheet.summary.nextMonth)} เป็นต้นไป จะเรียกเก็บค่าบริการตามยอดปกติ เป็นเงิน{" "}
+                  <span className="font-semibold tabular-nums">{formatBaht(sheet.summary.normalMonthly)}</span> บาทต่อเดือน (ไม่รวมภาษีมูลค่าเพิ่ม)
+                </p>
+              )}
             </div>
-            {sheet.summary.nextMonth && (
-              <dl>
-                <Row label={`ตั้งแต่เดือน ${fmtSheetMonth(sheet.summary.nextMonth)}`}>
-                  เดือนละ <span className="font-semibold">{formatBaht(sheet.summary.normalMonthly)}</span> บาท
-                </Row>
-              </dl>
-            )}
           </section>
 
           <section aria-labelledby="calc-table" className="rounded-card border border-border bg-card px-3 py-4 shadow-card sm:px-4">
             <h2 id="calc-table" className="px-2 text-lg font-semibold sm:px-2">
               ตารางรายเดือน
             </h2>
+            {sheet.summary.arrearsFrom && (
+              <p className="mt-1 px-2 text-sm text-ink-muted">
+                {isAmend ? "ส่วนต่างของแต่ละเดือนก่อนหน้า" : "ค่าบริการของแต่ละเดือนก่อนหน้า"} ทบรวมชำระในเดือน {fmtSheetMonth(sheet.summary.firstDueMonth!)} (แถวสีเหลือง)
+              </p>
+            )}
             <div className="mt-2 overflow-x-auto">
               <table className="w-full min-w-[720px] text-sm tabular-nums">
                 <thead>
@@ -275,6 +300,9 @@ export function BillingSheetView({ data }: { data: SheetPageData }) {
                       </th>
                     )}
                     <th scope="col" className="px-2 py-2 text-right font-medium">
+                      {isAmend ? "ส่วนต่าง" : "ทบเข้ายอดเดือนเริ่มเก็บ"}
+                    </th>
+                    <th scope="col" className="px-2 py-2 text-right font-medium">
                       ที่ต้องชำระ
                     </th>
                   </tr>
@@ -292,6 +320,7 @@ export function BillingSheetView({ data }: { data: SheetPageData }) {
                         </td>
                       ))}
                       {isAmend && <td className="px-2 py-1.5 text-right">{r.paid ? formatBaht(r.paid) : ""}</td>}
+                      <td className="px-2 py-1.5 text-right">{r.diff === null ? "" : formatBaht(r.diff)}</td>
                       <td className="px-2 py-1.5 text-right">
                         {r.due === null ? "" : r.note ? <span className="text-ink-muted">ยกเว้น{r.note === "OFFSET" ? " (หักลบ)" : ""}</span> : formatBaht(r.due)}
                       </td>

@@ -49,6 +49,8 @@ export type SheetRow = {
   amounts: Record<string, string>;
   charge: string;
   paid: string | null;
+  /** ส่วนต่างของเดือน = ค่าใหม่ − ชำระไว้ (เฉพาะเดือนถึง B — ทบรวมชำระในเดือน B); หลัง B = null */
+  diff: string | null;
   due: string | null;
   note: "EXEMPT" | "OFFSET" | null;
 };
@@ -62,6 +64,11 @@ export type SheetSummary = {
   guarantee: string;
   firstDueMonth: YearMonth | null;
   firstDue: string | null;
+  /** ส่วนต่างย้อนหลังที่ทบเข้าเดือน B (Σ diff ก่อนเดือน B) และช่วงเดือนที่ทบ; ค่าบริการเดือน B แยกต่างหาก */
+  arrears: string;
+  arrearsFrom: YearMonth | null;
+  arrearsTo: YearMonth | null;
+  firstMonthCharge: string;
   nextMonth: YearMonth | null;
   normalMonthly: string;
   /** ยอดเดือนเริ่มเรียกเก็บ แบ่งตามสัดส่วนค่าบริการแต่ละประเภทของใบเสนอนี้ (รวมได้เท่ายอดพอดี) */
@@ -228,6 +235,7 @@ export function buildBillingSheet(input: SheetInput): SheetResult {
       amounts: Object.fromEntries(keys.map((k) => [k, money(byColumn[k].get(r.month) ?? D(0))])),
       charge: money(charge),
       paid: paid ? money(paid) : null,
+      diff: i <= rowsIdx ? money(charge.minus(paid ?? 0)) : null,
       due: due ? money(due) : null,
       note,
     };
@@ -240,6 +248,7 @@ export function buildBillingSheet(input: SheetInput): SheetResult {
     keys.map((k) => [k, refTotal.isZero() ? "0.00" : round2(monthlyOf(refPhase, k).dividedBy(refTotal).times(100)).toFixed(2)]),
   );
   const next = rows[rowsIdx + 1]?.month ?? null;
+  const arrears = sum(rows.slice(0, rowsIdx).map((r) => r.diff ?? 0));
   const shares = allocate(D(rows[rowsIdx].due ?? 0), keys.map((k) => monthlyOf(refPhase, k)));
 
   return {
@@ -256,6 +265,10 @@ export function buildBillingSheet(input: SheetInput): SheetResult {
       guarantee: money(guaranteeAmount(total)),
       firstDueMonth: B,
       firstDue: rows[rowsIdx].due,
+      arrears: money(arrears),
+      arrearsFrom: rowsIdx > 0 ? rows[0].month : null,
+      arrearsTo: rowsIdx > 0 ? rows[rowsIdx - 1].month : null,
+      firstMonthCharge: rows[rowsIdx].charge,
       nextMonth: next && next === nextMonth(B) ? next : null,
       normalMonthly: money(refTotal),
       firstDueByService: keys.map((k, i) => ({ key: k, label: SERVICE_LABEL[k] ?? k, percent: percent[k], amount: money(shares[i]) })),

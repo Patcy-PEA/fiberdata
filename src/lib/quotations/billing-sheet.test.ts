@@ -147,6 +147,28 @@ describe("buildBillingSheet — แบ่งยอดเดือนแรกต
   });
 });
 
+describe("buildBillingSheet — ส่วนต่างรายเดือนที่ทบเข้ายอดเดือนแรก", () => {
+  it("แก้ไข (ระยอง 5): diff = ค่าใหม่ − ชำระไว้ ทุกเดือนถึง B; หลัง B ว่าง; ส่วนต่างย้อนหลัง + ค่าเดือน B = ยอดเดือน B", () => {
+    const x = ok(buildBillingSheet(AMEND));
+    expect(row(x, "2026-04").diff).toBe("4115.00");
+    expect(row(x, "2026-12").diff).toBe("4115.00");
+    expect(row(x, "2027-01").diff).toBe("36460.00");
+    expect(row(x, "2027-02").diff).toBeNull();
+    expect(x.summary).toMatchObject({ arrears: "38229.68", arrearsFrom: "2026-03", arrearsTo: "2026-12", firstMonthCharge: "36460.00", firstDue: "74689.68" });
+  });
+
+  it("สัญญาใหม่ (ระยอง 1): ไม่มีชำระเดิม diff = ค่าบริการเต็มของเดือน ทบเข้า ม.ค. 2027", () => {
+    const x = ok(buildBillingSheet(ORIGINAL));
+    expect(row(x, "2026-04").diff).toBe("48845.00");
+    expect(x.summary).toMatchObject({ arrears: "453785.81", firstMonthCharge: "48845.00", firstDue: "502630.81" });
+  });
+
+  it("B เป็นเดือนแรกของสัญญา: ไม่มีส่วนต่างย้อนหลัง", () => {
+    const x = ok(buildBillingSheet({ ...ORIGINAL, billingStart: "2026-03" }));
+    expect(x.summary).toMatchObject({ arrears: "0.00", arrearsFrom: null, arrearsTo: null });
+  });
+});
+
 describe("buildBillingSheet — ยอดเดือนแรกติดลบ = ยกเว้น แล้วยกไปหักลบ", () => {
   // เดิม 50,000 → ใหม่ 30,000 ตลอดปี 2026; ชำระเดิมไว้ ม.ค.–มี.ค. (3 เดือน = 150,000); B = เม.ย.
   // ค่าใหม่ ม.ค.–เม.ย. = 120,000 → X = −30,000

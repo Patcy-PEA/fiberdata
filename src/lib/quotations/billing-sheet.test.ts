@@ -118,6 +118,14 @@ describe("buildBillingSheet — ข้อตกลงแก้ไข (ระย�
   });
 });
 
+describe("buildBillingSheet — เรียงประเภทบริการตามลำดับใบเสนอ (SERVICE_ORDER)", () => {
+  it("ลำดับคอลัมน์และการ์ดตามลำดับมาตรฐาน ไม่ขึ้นกับลำดับที่กรอก (SITE ก่อน DARK_FIBER ในข้อมูล → DARK_FIBER ก่อน)", () => {
+    const x = ok(buildBillingSheet({ ...ORIGINAL, phases: [{ ...ORIGINAL.phases[0], byService: { SITE: "20000", DARK_FIBER: "30000" }, monthlyTotal: "50000" }] }));
+    expect(x.columns.map((c) => c.key)).toEqual(["DARK_FIBER", "SITE"]);
+    expect(x.summary.firstDueByService.map((s) => s.key)).toEqual(["DARK_FIBER", "SITE"]);
+  });
+});
+
 describe("buildBillingSheet — แก้ค่าบริการเดิมเอง (paidMonthly)", () => {
   it("ค่าที่แก้ใช้แทนค่าจากสัญญาเดิมทั้งช่วง paidFrom–paidTo (ธ.ค. ชำระไว้ 30,000 ส่วนต่าง 6,460)", () => {
     const x = ok(buildBillingSheet({ ...AMEND, paidMonthly: "30000" }));

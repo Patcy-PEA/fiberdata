@@ -2,6 +2,7 @@
  * ตารางคำนวณค่าบริการ (เอกสารแนบส่ง กปร.) — ฟังก์ชันบริสุทธิ์ ไม่แตะ DB ใช้ซ้ำทั้งหน้าจอ PDF และ Excel
  * สูตรและตัวเลข golden: docs/superpowers/specs/2026-12-14-quotation-billing-sheet-design.md
  */
+import { SERVICE_ORDER } from "@/lib/contracts/labels";
 import {
   D,
   addDays,
@@ -170,6 +171,7 @@ export function buildBillingSheet(input: SheetInput): SheetResult {
   for (const p of dated) {
     for (const [k, v] of Object.entries(p.byService)) if (!D(v).isZero() && !keys.includes(k)) keys.push(k);
   }
+  keys.sort((a, b) => (SERVICE_ORDER[a as keyof typeof SERVICE_ORDER] ?? 99) - (SERVICE_ORDER[b as keyof typeof SERVICE_ORDER] ?? 99)); // เรียงตามใบเสนอ/เอกสาร
   if (dated.some((p) => !adjustOf(p).isZero())) keys.push("ADJUST");
   const monthlyOf = (p: (typeof dated)[number], key: string) => (key === "ADJUST" ? adjustOf(p) : D(p.byService[key] ?? 0));
 

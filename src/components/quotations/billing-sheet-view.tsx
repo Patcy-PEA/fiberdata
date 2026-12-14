@@ -9,6 +9,7 @@ import { buildTimeline, D, formatBaht, lastDayOf, yearMonthOf } from "@/lib/bill
 import { buildBillingSheet, clipSegments, fmtSheetDate, fmtSheetMonth, prevMonth, resolveBillingStart } from "@/lib/quotations/billing-sheet";
 import type { SheetPageData } from "@/lib/quotations/load-sheet";
 import { cn } from "@/lib/utils";
+import { SERVICE_DOT } from "@/components/contracts/badges";
 import { DatePicker } from "./date-picker";
 import { MonthPicker } from "./month-picker";
 import { saveBillingMonths } from "@/app/(app)/quotations/actions";
@@ -294,7 +295,8 @@ export function BillingSheetView({ data }: { data: SheetPageData }) {
               <ul className="mt-1.5 grid gap-2 sm:grid-cols-3">
                 {sheet.summary.firstDueByService.map((s) => (
                   <li key={s.key} className="rounded-lg border border-secondary/40 bg-card/70 px-3 py-2 tabular-nums">
-                    <p className="text-xs text-ink-muted">
+                    <p className="flex items-center gap-1.5 text-xs text-ink-muted">
+                      <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full", SERVICE_DOT[s.key as keyof typeof SERVICE_DOT] ?? "bg-divider")} />
                       {s.label} · {s.percent}%
                     </p>
                     <p className="mt-0.5 text-sm">

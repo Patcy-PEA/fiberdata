@@ -239,7 +239,7 @@ export async function billingSheetXlsx(
   if (summary.nextMonth) {
     put(`A${r}`, `และตั้งแต่เดือน ${fmtSheetMonth(summary.nextMonth)} เป็นต้นไป จะเรียกเก็บค่าบริการตามยอดปกติ เป็นเงิน ${summary.normalMonthly} บาทต่อเดือน (ไม่รวมภาษีมูลค่าเพิ่ม)`, { size: 13 });
     r += 1;
-    for (const x of summary.normalByService) boxLine(`  ${x.label}`, Number(x.amount), { note: "บาท/เดือน" });
+    summary.normalByService.forEach((x, i) => boxLine(`  ${i + 1}. ${x.label}`, Number(x.amount), { note: "บาท/เดือน" }));
   }
   for (let rr = boxStart; rr < r; rr++) for (let i = 1; i <= lastCol; i++) ss.getRow(rr).getCell(i).fill = { type: "pattern", pattern: "solid", fgColor: { argb: B_FILL } };
   put(`A${r + 1}`, "เดือนเริ่มเรียกเก็บเป็นประมาณการ เก็บค่าบริการได้จริงเมื่อบริษัทส่งหนังสือยืนยันการใช้บริการ", { size: 12, color: GREY });

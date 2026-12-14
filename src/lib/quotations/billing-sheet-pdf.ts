@@ -119,7 +119,7 @@ export function billingSheetPdf(meta: { companyName: string; docLabel: string },
     layout: { hLineWidth: (i: number, node: { table: { body: unknown[] } }) => (i > 0 && i < node.table.body.length ? 0.5 : 0), vLineWidth: () => 0, hLineColor: () => lineColor, paddingLeft: () => 0, paddingRight: () => 0, paddingTop: () => 6, paddingBottom: () => 6 },
   });
   const span = (a: string, b: string) => `${fmtSheetDate(a)} – ${fmtSheetDate(b)}`;
-  const h2 = (text: string): Content => ({ text, bold: true, fontSize: 13, margin: [0, 18, 0, 4] });
+  const h2 = (text: string): Content => ({ text, bold: true, fontSize: 13, margin: [0, 12, 0, 3] });
 
   const firstDueRow = rows.find((r) => r.month === bMonth);
   const split = summary.firstDueByService;
@@ -165,8 +165,17 @@ export function billingSheetPdf(meta: { companyName: string; docLabel: string },
               ...(summary.nextMonth && summary.normalByService.length > 1
                 ? [
                     {
-                      columns: summary.normalByService.map((x) => ({ width: "*", stack: [{ text: x.label, fontSize: 9.5, color: MUTED }, { text: `${baht(x.amount)} บาท/เดือน`, bold: true, margin: [0, 1, 0, 0] }] })),
-                      margin: [0, 8, 0, 0],
+                      table: {
+                        widths: [16, "*", NUM, 54],
+                        body: summary.normalByService.map((x, i) => [
+                          { text: `${i + 1}.`, color: MUTED },
+                          { text: x.label },
+                          { text: baht(x.amount), alignment: "right", bold: true },
+                          { text: "บาท/เดือน", color: MUTED, fontSize: 9.5, margin: [4, 2, 0, 0] },
+                        ]) as TableCell[][],
+                      },
+                      layout: { hLineWidth: (i: number, node: { table: { body: unknown[] } }) => (i > 0 && i < node.table.body.length ? 0.5 : 0), vLineWidth: () => 0, hLineColor: () => CREAM_EDGE, paddingLeft: () => 0, paddingRight: () => 0, paddingTop: () => 3, paddingBottom: () => 3 },
+                      margin: [0, 4, 0, 0],
                     } as Content,
                   ]
                 : []),

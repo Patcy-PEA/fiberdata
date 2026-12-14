@@ -74,6 +74,8 @@ export type SheetSummary = {
   firstMonthCharge: string;
   nextMonth: YearMonth | null;
   normalMonthly: string;
+  /** ยอดปกติรายเดือน (ตั้งแต่เดือนถัดจาก B) แยกตามประเภทบริการ — รวมเท่ากับ normalMonthly */
+  normalByService: { key: string; label: string; amount: string }[];
   /** ยอดเดือนเริ่มเรียกเก็บ แบ่งตามสัดส่วนค่าบริการแต่ละประเภทของใบเสนอนี้ (รวมได้เท่ายอดพอดี) */
   firstDueByService: { key: string; label: string; percent: string; amount: string }[];
 };
@@ -295,6 +297,7 @@ export function buildBillingSheet(input: SheetInput): SheetResult {
       firstMonthCharge: rows[rowsIdx].charge,
       nextMonth: next && next === nextMonth(B) ? next : null,
       normalMonthly: money(refTotal),
+      normalByService: keys.map((k) => ({ key: k, label: SERVICE_LABEL[k] ?? k, amount: money(monthlyOf(refPhase, k)) })),
       firstDueByService: keys.map((k, i) => ({ key: k, label: SERVICE_LABEL[k] ?? k, percent: percent[k], amount: money(shares[i]) })),
     },
     warnings,

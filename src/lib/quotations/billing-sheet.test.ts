@@ -182,6 +182,18 @@ describe("buildBillingSheet — แบ่งยอดเดือนแรกต
     ]);
   });
 
+  it("ยอดปกติรายเดือนแยกประเภท (normalByService): ระยอง 1 = 24,730 / 4,115 / 20,000, ระยอง 5 = 16,460 / 20,000 และรวมเท่ากับ normalMonthly", () => {
+    const o = ok(buildBillingSheet(ORIGINAL));
+    expect(o.summary.normalByService).toEqual([
+      { key: "DARK_FIBER", label: "Dark Fiber", amount: "24730.00" },
+      { key: "BANDWIDTH", label: "Bandwidth", amount: "4115.00" },
+      { key: "SITE", label: "สถานที่", amount: "20000.00" },
+    ]);
+    const a = ok(buildBillingSheet(AMEND));
+    expect(a.summary.normalByService.map((s) => s.amount)).toEqual(["16460.00", "20000.00"]);
+    expect(a.summary.normalByService.reduce((t, s) => t + Number(s.amount), 0)).toBeCloseTo(Number(a.summary.normalMonthly), 2);
+  });
+
   it("สัญญาใหม่ (ระยอง 1): 3 ประเภทรวมได้ 502,630.81 พอดี", () => {
     const x = ok(buildBillingSheet(ORIGINAL));
     expect(x.summary.firstDueByService.map((s) => s.amount)).toEqual(["254479.68", "42344.68", "205806.45"]);

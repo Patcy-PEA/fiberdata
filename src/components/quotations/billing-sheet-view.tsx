@@ -319,6 +319,21 @@ export function BillingSheetView({ data }: { data: SheetPageData }) {
                   <span className="font-semibold tabular-nums">{formatBaht(sheet.summary.normalMonthly)}</span> บาทต่อเดือน (ไม่รวมภาษีมูลค่าเพิ่ม)
                 </p>
               )}
+              {sheet.summary.nextMonth && (
+                <ul className="mt-2 grid gap-2 sm:grid-cols-3" aria-label="ค่าบริการอัตราปกติรายเดือนแยกประเภท">
+                  {sheet.summary.normalByService.map((s) => (
+                    <li key={s.key} className="rounded-lg border border-secondary/40 bg-card/70 px-3 py-2 tabular-nums">
+                      <p className="flex items-center gap-1.5 text-xs text-ink-muted">
+                        <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full", SERVICE_DOT[s.key as keyof typeof SERVICE_DOT] ?? "bg-divider")} />
+                        {s.label}
+                      </p>
+                      <p className="mt-0.5 text-sm">
+                        <span className="font-semibold text-primary">{formatBaht(s.amount)}</span> บาท/เดือน
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           </section>
 

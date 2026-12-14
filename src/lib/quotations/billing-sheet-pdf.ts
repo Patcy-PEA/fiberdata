@@ -162,6 +162,14 @@ export function billingSheetPdf(meta: { companyName: string; docLabel: string },
               ...(summary.nextMonth
                 ? [{ text: wrap(`และตั้งแต่เดือน ${fmtSheetMonth(summary.nextMonth)} เป็นต้นไป จะเรียกเก็บค่าบริการตามยอดปกติ เป็นเงิน ${baht(summary.normalMonthly)} บาทต่อเดือน\n(ไม่รวมภาษีมูลค่าเพิ่ม)`), fontSize: 10.5, margin: [0, 12, 0, 0] } as Content]
                 : []),
+              ...(summary.nextMonth && summary.normalByService.length > 1
+                ? [
+                    {
+                      columns: summary.normalByService.map((x) => ({ width: "*", stack: [{ text: x.label, fontSize: 9.5, color: MUTED }, { text: `${baht(x.amount)} บาท/เดือน`, bold: true, margin: [0, 1, 0, 0] }] })),
+                      margin: [0, 8, 0, 0],
+                    } as Content,
+                  ]
+                : []),
             ],
           },
         ],

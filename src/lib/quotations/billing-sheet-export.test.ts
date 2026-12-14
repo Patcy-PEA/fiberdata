@@ -52,6 +52,23 @@ describe("ส่งออก PDF ตารางคำนวณค่าบร�
     expect(buf.byteLength).toBeGreaterThan(5_000);
   });
 
+  it("Excel สรุป: ใบเสนอหลายระยะแจกแจงอัตราของแต่ละระยะ (ดึงจากรายการในใบเสนอ)", async () => {
+    const input: SheetInput = {
+      ...ORIGINAL,
+      phases: [
+        { start: "2026-03-23", end: "2027-06-30", monthlyTotal: "1100", byService: { DARK_FIBER: "1100" }, rates: { DARK_FIBER: ["1100"] } },
+        { start: "2027-07-01", end: "2029-12-31", monthlyTotal: "1300", byService: { DARK_FIBER: "1300" }, rates: { DARK_FIBER: ["1300"] } },
+      ],
+    };
+    const { summarySheet } = await load(input);
+    const text: string[] = [];
+    summarySheet.eachRow((r) => r.eachCell((c) => text.push(String(c.value))));
+    expect(text).toContain("อัตราค่าบริการแยกตามระยะ");
+    expect(text.filter((t) => t.startsWith("ระยะที่ ")).length).toBe(2);
+    expect(text).toContain("1,100.00 บาทต่อ Core ต่อกิโลเมตรต่อเดือน");
+    expect(text).toContain("1,300.00 บาทต่อ Core ต่อกิโลเมตรต่อเดือน");
+  });
+
   it("สัญญายาว 20 ปี (240 แถว) และสัญญาหลายระยะ → ได้ PDF ที่ถูกต้อง (ตัวอักษรตารางย่อถึงขั้นต่ำแล้วขึ้นหน้าถัดไป)", async () => {
     const long: SheetInput = { ...ORIGINAL, phases: [{ ...ORIGINAL.phases[0], start: "2026-03-23", end: "2046-03-22" }] };
     const multi: SheetInput = {

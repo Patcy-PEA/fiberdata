@@ -9,6 +9,7 @@ import "server-only";
 import ExcelJS from "exceljs";
 import { D, lastDayOf, sum, type ISODate, type Money, type YearMonth } from "@/lib/billing";
 import { fmtSheetDate, fmtSheetMonth, prevMonth, type SheetResult } from "./billing-sheet";
+import { serviceRateText } from "./document";
 
 const FONT = "TH Sarabun New";
 const MONEY = "#,##0.00";
@@ -172,7 +173,7 @@ export async function billingSheetXlsx(
     r += 1;
   };
   kv("ระยะเวลา", `${fmtSheetDate(summary.start)} – ${fmtSheetDate(summary.end)} (${summary.durationText})`);
-  kv("ค่าบริการต่อเดือน (ไม่รวม VAT)", Number(summary.monthlyTotal), MONEY, columns.map((c) => `${c.label} ${summary.percent[c.key]}%`).join(" · "));
+  kv("ค่าบริการต่อเดือน (ไม่รวม VAT)", Number(summary.monthlyTotal), MONEY, summary.percentText);
   kv("ค่าบริการทั้งสัญญา (ไม่รวม VAT)", { formula: totalRef, result: total }, MONEY);
   kv("หลักประกัน e-LG (10%)", { formula: `ROUNDUP(${totalRef}*0.1,0)`, result: Number(summary.guarantee) }, MONEY);
 
@@ -212,6 +213,24 @@ export async function billingSheetXlsx(
     ["ช่วงวันที่", "ค่าบริการรายเดือน", ...(phases[0]?.byService.map((x) => (x.key === "SITE" ? "ค่าอำนวยการสถานที่" : x.label)) ?? [])],
     phases.map((p) => [span(p.start, p.end), Number(p.monthlyTotal), ...p.byService.map((x) => Number(x.amount))]),
   );
+
+  // หลายระยะ: แจกแจงอัตราของแต่ละระยะ (ดึงจากรายการในใบเสนอ)
+  if (phases.length > 1) {
+    heading("อัตราค่าบริการแยกตามระยะ");
+    phases.forEach((ph, i) => {
+      put(`A${r}`, `ระยะที่ ${i + 1}  ตั้งแต่ ${fmtSheetDate(ph.start)} ถึง ${fmtSheetDate(ph.end)}`, { bold: true });
+      put(`B${r}`, Number(ph.monthlyTotal), { bold: true, fmt: MONEY, align: "right" });
+      put(`C${r}`, "บาท/เดือน", { size: 12, color: GREY });
+      rule(r);
+      r += 1;
+      for (const x of ph.byService.filter((y) => y.key !== "ADJUST" || Number(y.amount) !== 0)) {
+        put(`A${r}`, `  ${x.label}`);
+        put(`B${r}`, Number(x.amount), { fmt: MONEY, align: "right" });
+        put(`C${r}`, serviceRateText(x.key, x.rates), { size: 12, color: GREY });
+        r += 1;
+      }
+    });
+  }
 
   // กรอบสรุปการชำระ (เหลืองอ่อนเหมือนหน้าจอ)
   r += 1;

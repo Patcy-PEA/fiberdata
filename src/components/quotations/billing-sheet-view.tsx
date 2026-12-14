@@ -7,6 +7,7 @@ import { buttonVariants, Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { buildTimeline, D, formatBaht, lastDayOf, yearMonthOf } from "@/lib/billing";
 import { buildBillingSheet, clipSegments, fmtSheetDate, fmtSheetMonth, prevMonth, resolveBillingStart } from "@/lib/quotations/billing-sheet";
+import { serviceRateText } from "@/lib/quotations/document";
 import type { SheetPageData } from "@/lib/quotations/load-sheet";
 import { cn } from "@/lib/utils";
 import { SERVICE_DOT } from "@/components/contracts/badges";
@@ -284,7 +285,7 @@ export function BillingSheetView({ data }: { data: SheetPageData }) {
               <Row label="ค่าบริการต่อเดือน (ไม่รวม VAT)">
                 <span className="font-semibold text-primary">{formatBaht(sheet.summary.monthlyTotal)}</span> บาท
                 <span className="block text-sm text-ink-muted">
-                  {sheet.columns.map((c) => `${c.label} ${sheet.summary.percent[c.key]}%`).join(" · ")}
+                  {sheet.summary.percentText}
                 </span>
               </Row>
               <Row label="ค่าบริการทั้งสัญญา">
@@ -362,6 +363,46 @@ export function BillingSheetView({ data }: { data: SheetPageData }) {
               )}
             </div>
           </section>
+
+          {sheet.phases.length > 1 && (
+            <section aria-labelledby="calc-phases" className="rounded-card border border-border bg-card px-5 py-4 shadow-card sm:px-6">
+              <h2 id="calc-phases" className="text-lg font-semibold">
+                ค่าบริการแยกตามระยะ
+              </h2>
+              <p className="mt-1 text-sm text-ink-muted">อัตราและยอดของแต่ละระยะดึงจากรายละเอียดที่กรอกในใบเสนอ</p>
+              <div className="mt-3 space-y-3">
+                {sheet.phases.map((p, i) => (
+                  <div key={p.start} className="overflow-hidden rounded-lg border border-divider">
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 bg-surface px-4 py-2.5">
+                      <h3 className="font-semibold">
+                        ระยะที่ {i + 1}{" "}
+                        <span className="font-normal text-ink-muted">
+                          ตั้งแต่ {fmtSheetDate(p.start)} ถึง {fmtSheetDate(p.end)}
+                        </span>
+                      </h3>
+                      <p className="tabular-nums">
+                        <span className="font-semibold text-primary">{formatBaht(p.monthlyTotal)}</span> บาท/เดือน
+                      </p>
+                    </div>
+                    <ul className="divide-y divide-divider px-4 text-sm">
+                      {p.byService.filter((x) => x.key !== "ADJUST" || Number(x.amount) !== 0).map((x) => (
+                        <li key={x.key} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 py-2">
+                          <span className="flex min-w-32 items-center gap-1.5 font-medium">
+                            <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full", SERVICE_DOT[x.key as keyof typeof SERVICE_DOT] ?? "bg-divider")} />
+                            {x.label}
+                          </span>
+                          <span className="flex-1 text-ink-muted">{serviceRateText(x.key, x.rates)}</span>
+                          <span className="tabular-nums">
+                            <span className="font-semibold">{formatBaht(x.amount)}</span> บาท/เดือน
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
 
           <section aria-labelledby="calc-table" className="rounded-card border border-border bg-card px-3 py-4 shadow-card sm:px-4">
             <h2 id="calc-table" className="px-2 text-lg font-semibold sm:px-2">

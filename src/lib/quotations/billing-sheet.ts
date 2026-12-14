@@ -26,7 +26,7 @@ import {
 export type SheetInput = {
   revisionType: "ORIGINAL" | "AMENDMENT" | "ATTACHMENT_CHANGE";
   /** ระยะของเอกสารนี้ (ตามลำดับ) — byService = ผลรวม monthlyAmount ของรายการในระยะ แยกตาม serviceType */
-  phases: { start: ISODate | null; end: ISODate | null; monthlyTotal: string; byService: Record<string, string> }[];
+  phases: { start: ISODate | null; end: ISODate | null; monthlyTotal: string; byService: Record<string, string>; /** อัตราต่อหน่วยของรายการในระยะ แยกตาม serviceType (ดึงจากใบเสนอ) */ rates?: Record<string, string[]> }[];
   /** วันสิ้นสุดของระยะที่ว่าง (contractEnd หรือ base.endDate) */
   fallbackEnd: ISODate | null;
   /** ฉบับก่อนหน้าของสัญญาเดิม (ไม่ใช่ ORIGINAL) */
@@ -76,16 +76,22 @@ export type SheetSummary = {
   normalMonthly: string;
   /** ยอดปกติรายเดือน (ตั้งแต่เดือนถัดจาก B) แยกตามประเภทบริการ — รวมเท่ากับ normalMonthly */
   normalByService: { key: string; label: string; amount: string }[];
+  /** สัดส่วนต่อเดือนเป็นข้อความ เช่น "Dark Fiber 80.71% · Bandwidth 9.78%" (ไม่รวมส่วนปรับยอดที่เป็น 0) */
+  percentText: string;
   /** ยอดเดือนเริ่มเรียกเก็บ แบ่งตามสัดส่วนค่าบริการแต่ละประเภทของใบเสนอนี้ (รวมได้เท่ายอดพอดี) */
   firstDueByService: { key: string; label: string; percent: string; amount: string }[];
 };
 /** ระยะของเอกสารนี้ พร้อมยอดต่อเดือนแยกประเภท (ใช้ในหน้า 2 ของ PDF) */
-export type SheetPhase = { start: ISODate; end: ISODate; monthlyTotal: string; byService: { key: string; label: string; amount: string }[] };
+export type SheetPhase = { start: ISODate; end: ISODate; monthlyTotal: string; byService: { key: string; label: string; amount: string; /** อัตราต่อหน่วยที่ไม่ซ้ำ เรียงน้อย→มาก (ว่าง = ไม่มี/ไม่ใช่รายการที่มีอัตรา เช่น ส่วนปรับยอด) */ rates: string[] }[] };
 /** ค่าบริการเดิมที่มีผลตามเส้นเวลาของสัญญาเดิม (หรือค่าที่ผู้ใช้แก้เอง) — สัญญาใหม่ = ว่าง */
 export type OldPhase = { start: ISODate; end: ISODate; monthly: string };
 export type SheetResult =
   | { ok: true; columns: SheetColumn[]; rows: SheetRow[]; summary: SheetSummary; phases: SheetPhase[]; oldPhases: OldPhase[]; warnings: string[] }
   | { ok: false; reason: string };
+
+/** อัตราที่ไม่ซ้ำ เรียงน้อย→มาก ทศนิยม 2 ตำแหน่ง */
+const distinctRates = (rates: string[] | undefined): string[] =>
+  [...new Map((rates ?? []).map((r) => [D(r).toFixed(2), D(r)])).entries()].sort((a, b) => a[1].comparedTo(b[1])).map(([t]) => t);
 
 export const SERVICE_LABEL: Record<string, string> = {
   DARK_FIBER: "Dark Fiber",
@@ -95,7 +101,7 @@ export const SERVICE_LABEL: Record<string, string> = {
   BANDWIDTH: "Bandwidth",
   SITE: "สถานที่",
   CONDUIT: "ท่อร้อยสาย",
-  ADJUST: "ปรับตามเกณฑ์ขั้นต่ำ",
+  ADJUST: "ส่วนปรับยอด", // = ยอดรวมของระยะ − ผลรวมรายการ
 };
 
 export const MONTH_TH = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
@@ -268,7 +274,9 @@ export function buildBillingSheet(input: SheetInput): SheetResult {
   );
   const next = rows[rowsIdx + 1]?.month ?? null;
   const arrears = sum(rows.slice(0, rowsIdx).map((r) => r.diff ?? 0));
-  const shares = allocate(D(rows[rowsIdx].due ?? 0), keys.map((k) => monthlyOf(refPhase, k)));
+  // ส่วนปรับยอดที่เป็น 0 ในระยะที่ใช้คิดยอด ไม่ต้องแสดงในสรุป (ยังอยู่ในตารางรายเดือน)
+  const shownKeys = keys.filter((k) => k !== "ADJUST" || !monthlyOf(refPhase, k).isZero());
+  const shares = allocate(D(rows[rowsIdx].due ?? 0), shownKeys.map((k) => monthlyOf(refPhase, k)));
 
   return {
     ok: true,
@@ -276,7 +284,7 @@ export function buildBillingSheet(input: SheetInput): SheetResult {
       start: p.start,
       end: p.end,
       monthlyTotal: money(D(p.monthlyTotal)),
-      byService: keys.map((k) => ({ key: k, label: SERVICE_LABEL[k] ?? k, amount: money(monthlyOf(p, k)) })),
+      byService: keys.map((k) => ({ key: k, label: SERVICE_LABEL[k] ?? k, amount: money(monthlyOf(p, k)), rates: distinctRates(p.rates?.[k]) })),
     })),
     oldPhases,
     columns: keys.map((key) => ({ key, label: SERVICE_LABEL[key] ?? key })),
@@ -297,8 +305,9 @@ export function buildBillingSheet(input: SheetInput): SheetResult {
       firstMonthCharge: rows[rowsIdx].charge,
       nextMonth: next && next === nextMonth(B) ? next : null,
       normalMonthly: money(refTotal),
-      normalByService: keys.map((k) => ({ key: k, label: SERVICE_LABEL[k] ?? k, amount: money(monthlyOf(refPhase, k)) })),
-      firstDueByService: keys.map((k, i) => ({ key: k, label: SERVICE_LABEL[k] ?? k, percent: percent[k], amount: money(shares[i]) })),
+      percentText: shownKeys.map((k) => `${SERVICE_LABEL[k] ?? k} ${percent[k]}%`).join(" · "),
+      normalByService: shownKeys.map((k) => ({ key: k, label: SERVICE_LABEL[k] ?? k, amount: money(monthlyOf(refPhase, k)) })),
+      firstDueByService: shownKeys.map((k, i) => ({ key: k, label: SERVICE_LABEL[k] ?? k, percent: percent[k], amount: money(shares[i]) })),
     },
     warnings,
   };

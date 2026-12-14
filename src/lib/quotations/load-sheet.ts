@@ -47,7 +47,9 @@ export async function loadSheetData(id: string): Promise<SheetPageData | null> {
     phases: q.phases.map((p) => {
       const byService: Record<string, string> = {};
       for (const l of p.lines) byService[l.serviceType] = sum([byService[l.serviceType] ?? 0, l.monthlyAmount]).toFixed(2);
-      return { start: p.effectiveStart, end: p.effectiveEnd, monthlyTotal: D(p.monthlyTotal).toFixed(2), byService };
+      const rates: Record<string, string[]> = {};
+      for (const l of p.lines) if (l.rate != null) (rates[l.serviceType] ??= []).push(D(l.rate).toFixed(2));
+      return { start: p.effectiveStart, end: p.effectiveEnd, monthlyTotal: D(p.monthlyTotal).toFixed(2), byService, rates };
     }),
     fallbackEnd: isNew ? q.contractEnd : (base?.endDate ?? null),
     baseRevisions,

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { serviceRateText } from "./document";
 import { buildBillingSheet, fmtSheetDate, fmtSheetMonth, resolveBillingStart, type SheetInput, type SheetResult } from "./billing-sheet";
 
 type Ok = Extract<SheetResult, { ok: true }>;
@@ -127,11 +128,50 @@ describe("buildBillingSheet — ระยะของเอกสารใหม
         end: "2029-12-31",
         monthlyTotal: "36460.00",
         byService: [
-          { key: "BANDWIDTH", label: "Bandwidth", amount: "16460.00" },
-          { key: "SITE", label: "สถานที่", amount: "20000.00" },
+          { key: "BANDWIDTH", label: "Bandwidth", amount: "16460.00", rates: [] },
+          { key: "SITE", label: "สถานที่", amount: "20000.00", rates: [] },
         ],
       },
     ]);
+  });
+
+  it("phases: อัตราต่อหน่วยของแต่ละระยะดึงจากรายการในใบเสนอ (ไม่ซ้ำ เรียงน้อย→มาก) — หลายระยะอัตราไม่เหมือนกันได้", () => {
+    const x = ok(
+      buildBillingSheet({
+        ...ORIGINAL,
+        phases: [
+          { start: "2026-01-01", end: "2026-06-30", monthlyTotal: "1100", byService: { DARK_FIBER: "1100" }, rates: { DARK_FIBER: ["1100"] } },
+          { start: "2026-07-01", end: "2026-12-31", monthlyTotal: "1300", byService: { DARK_FIBER: "1300" }, rates: { DARK_FIBER: ["1300", "1200.5", "1300"] } },
+        ],
+        billingStart: "2026-02",
+      }),
+    );
+    expect(x.phases.map((p) => p.byService[0].rates)).toEqual([["1100.00"], ["1200.50", "1300.00"]]);
+  });
+
+  it("ส่วนปรับยอด = 0 ในระยะที่ใช้คิดยอด → ไม่โผล่ในสรุป (สัดส่วน/แบ่งยอด/ยอดปกติ); ไม่เป็น 0 → แสดง", () => {
+    const phases = [
+      { start: "2026-01-01", end: "2026-06-30", monthlyTotal: "100", byService: { DARK_FIBER: "90" } },
+      { start: "2026-07-01", end: "2026-12-31", monthlyTotal: "120", byService: { DARK_FIBER: "120" } },
+    ];
+    const zero = ok(buildBillingSheet({ ...ORIGINAL, phases, billingStart: "2026-07" }));
+    expect(zero.summary.firstDueByService.map((x) => x.key)).toEqual(["DARK_FIBER"]);
+    expect(zero.summary.normalByService.map((x) => x.key)).toEqual(["DARK_FIBER"]);
+    expect(zero.summary.percentText).toBe("Dark Fiber 100.00%");
+    const some = ok(buildBillingSheet({ ...ORIGINAL, phases, billingStart: "2026-02" }));
+    expect(some.summary.firstDueByService.map((x) => x.key)).toEqual(["DARK_FIBER", "ADJUST"]);
+    expect(some.summary.percentText).toBe("Dark Fiber 90.00% · ส่วนปรับยอด 10.00%");
+  });
+
+  it("คอลัมน์ ADJUST ใช้ชื่อที่อ่านเข้าใจ: 'ส่วนปรับยอด' (ผลต่างยอดรวมระยะกับผลรวมรายการ)", () => {
+    const x = ok(
+      buildBillingSheet({
+        ...ORIGINAL,
+        phases: [{ start: "2026-01-01", end: "2026-12-31", monthlyTotal: "100", byService: { DARK_FIBER: "90" } }],
+        billingStart: "2026-02",
+      }),
+    );
+    expect(x.columns.find((c) => c.key === "ADJUST")?.label).toBe("ส่วนปรับยอด");
   });
 
   it("oldPhases: ค่าบริการเดิมตามเส้นเวลาของสัญญาเดิม; แก้ค่าเอง = ช่วงเดียวตาม paidFrom–paidTo; สัญญาใหม่ = ว่าง", () => {
@@ -382,5 +422,15 @@ describe("รูปแบบวันที่", () => {
   it("เป็น ค.ศ. ตัวย่อเดือนไทย", () => {
     expect(fmtSheetDate("2026-03-23")).toBe("23 มี.ค. 2026");
     expect(fmtSheetMonth("2027-01")).toBe("ม.ค. 2027");
+  });
+});
+
+describe("serviceRateText — อัตราต่อหน่วยของระยะ (ใช้แสดงแยกระยะ)", () => {
+  it("1 อัตรา = อัตรา + หน่วยตามประเภทบริการ; หลายอัตรา = ช่วงต่ำ–สูง; ไม่มี = ขีด; ส่วนปรับยอด = คำอธิบาย", () => {
+    expect(serviceRateText("DARK_FIBER", ["1100.00"])).toBe("1,100.00 บาทต่อ Core ต่อกิโลเมตรต่อเดือน");
+    expect(serviceRateText("SUBMARINE", ["6500.00"])).toBe("6,500.00 บาทต่อ Core ต่อกิโลเมตรต่อเดือน");
+    expect(serviceRateText("DARK_FIBER", ["1100.00", "1300.00"])).toBe("หลายอัตรา (1,100.00 – 1,300.00 บาทต่อ Core ต่อกิโลเมตรต่อเดือน)");
+    expect(serviceRateText("SITE", [])).toBe("—");
+    expect(serviceRateText("ADJUST", [])).toBe("ผลต่างระหว่างยอดรวมของระยะกับผลรวมรายการ");
   });
 });

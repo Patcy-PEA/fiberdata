@@ -11,7 +11,7 @@ import pdfmake from "pdfmake";
 import type { Content, TableCell, TDocumentDefinitions } from "pdfmake/interfaces";
 import { formatBaht } from "@/lib/billing";
 import { fmtSheetDate, fmtSheetMonth, type SheetResult } from "./billing-sheet";
-import { thaiBreaks as wrap } from "./document";
+import { serviceRateText, thaiBreaks as wrap } from "./document";
 
 const FONT_DIR = path.join(process.cwd(), "src/lib/quotations/fonts");
 const regular = path.join(FONT_DIR, "Anuphan-Regular.ttf");
@@ -201,6 +201,30 @@ export function billingSheetPdf(meta: { companyName: string; docLabel: string },
     fontSize: 10,
   });
 
+  // หลายระยะ: ระยะละ 1 กล่อง — หัว (ช่วงวันที่ + ยอดรวม/เดือน) แล้วแจกแจงประเภท อัตรา และยอด (อัตราดึงจากรายการในใบเสนอ)
+  const phaseBlock = (p: (typeof phases)[number]): Content => ({
+    unbreakable: true,
+    table: {
+      widths: [92, "*", 84],
+      body: [
+        [
+          { text: `ระยะที่ ${phases.indexOf(p) + 1}  ตั้งแต่ ${fmtSheetDate(p.start)} ถึง ${fmtSheetDate(p.end)}`, bold: true, colSpan: 2, fillColor: HEAD },
+          {},
+          { text: `${baht(p.monthlyTotal)} บาท/เดือน`, bold: true, alignment: "right", fillColor: HEAD, noWrap: true },
+        ] as TableCell[],
+        ...p.byService.filter((x) => x.key !== "ADJUST" || Number(x.amount) !== 0).map(
+          (x): TableCell[] => [
+            { text: x.label },
+            { text: wrap(serviceRateText(x.key, x.rates)), color: MUTED, fontSize: 9 },
+            { text: baht(x.amount), alignment: "right" },
+          ],
+        ),
+      ],
+    },
+    layout: { hLineWidth: () => 0.5, vLineWidth: () => 0, hLineColor: () => LINE, paddingLeft: () => 6, paddingRight: () => 6, paddingTop: () => 3, paddingBottom: () => 3 },
+    fontSize: 10,
+  });
+
   const content: Content[] = [
     { text: "ตารางแสดงการคำนวณค่าบริการ", bold: true, fontSize: 15 },
     { text: wrap(`${meta.companyName} · ${meta.docLabel}`), color: MUTED, fontSize: 9, margin: [0, 1, 0, 6] },
@@ -214,7 +238,7 @@ export function billingSheetPdf(meta: { companyName: string; docLabel: string },
         h2("ภาพรวมสัญญา"),
         list([
           [{ stack: [{ text: "ระยะเวลา" }, { text: summary.durationText, fontSize: 9, color: MUTED }] }, { text: span(summary.start, summary.end), bold: true, alignment: "right", colSpan: 2, noWrap: true }, {}] as TableCell[],
-          row("ค่าบริการต่อเดือน (ไม่รวม VAT)", baht(summary.monthlyTotal), { sub: columns.map((c) => `${c.label} ${summary.percent[c.key]}%`).join(" · ") }),
+          row("ค่าบริการต่อเดือน (ไม่รวม VAT)", baht(summary.monthlyTotal), { sub: summary.percentText }),
           row("ค่าบริการทั้งสัญญา (ไม่รวม VAT)", baht(summary.contractTotal)),
           row("หลักประกัน e-LG (10%)", baht(summary.guarantee)),
         ]),
@@ -222,11 +246,15 @@ export function billingSheetPdf(meta: { companyName: string; docLabel: string },
         hero,
         { text: wrap("หมายเหตุ: เดือนเริ่มเรียกเก็บเป็นประมาณการ เก็บค่าบริการได้จริงเมื่อบริษัทส่งหนังสือยืนยันการใช้บริการ"), color: MUTED, fontSize: 9.5, margin: [0, 4, 0, 0] },
         ...(oldPhases.length ? [h2("ค่าบริการเดิม"), mini(["ช่วงวันที่", "ค่าบริการรายเดือน"], oldPhases.map((o) => [span(o.start, o.end), baht(o.monthly)]))] : []),
-        h2(multi ? "ค่าบริการตามเอกสารนี้ (แยกระยะ)" : "ค่าบริการตามเอกสารนี้"),
-        mini(
-          ["ช่วงวันที่", "ค่าบริการรายเดือน", ...phases[0].byService.map((x) => x.label)],
-          phases.map((p) => [span(p.start, p.end), baht(p.monthlyTotal), ...p.byService.map((x) => baht(x.amount))]),
-        ),
+        multi ? ({ text: "ค่าบริการตามเอกสารนี้ (แยกระยะ)", bold: true, fontSize: 13, margin: [0, 0, 0, 3], pageBreak: "before" } as Content) : h2("ค่าบริการตามเอกสารนี้"),
+        ...(multi
+          ? phases.flatMap((p, i): Content[] => [...(i ? [{ text: "", margin: [0, 8, 0, 0] } as Content] : []), phaseBlock(p)])
+          : [
+              mini(
+                ["ช่วงวันที่", "ค่าบริการรายเดือน", ...phases[0].byService.map((x) => x.label)],
+                phases.map((p) => [span(p.start, p.end), baht(p.monthlyTotal), ...p.byService.map((x) => baht(x.amount))]),
+              ),
+            ]),
         ...sheet.warnings.map((w): Content => ({ text: wrap(w), color: MUTED, fontSize: 9.5 })),
       ],
     },

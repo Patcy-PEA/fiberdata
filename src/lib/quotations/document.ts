@@ -67,6 +67,15 @@ const SPEC: Record<ServiceType, Spec> = {
   SITE: { title: "ค่าอำนวยการสถานที่", unitText: "บาทต่อพื้นที่ ไม่เกิน 1 ตารางเมตรต่อเดือน", qtyHeader: `จำนวน${BR}(ตู้)`, kind: "site" },
 };
 
+/** อัตราต่อหน่วยของระยะ เป็นข้อความอ่านง่าย: 1 อัตรา → "1,100.00 บาทต่อ Core …"; หลายอัตรา → ช่วง; ไม่มี → "—" */
+export function serviceRateText(type: string, rates: string[]): string {
+  if (type === "ADJUST") return "ผลต่างระหว่างยอดรวมของระยะกับผลรวมรายการ";
+  const unit = SPEC[type as ServiceType]?.unitText;
+  if (rates.length === 0 || !unit) return "—";
+  if (rates.length === 1) return `${formatBaht(rates[0])} ${unit}`;
+  return `หลายอัตรา (${formatBaht(rates[0])} – ${formatBaht(rates[rates.length - 1])} ${unit})`;
+}
+
 // ความกว้างคอลัมน์ตามไฟล์ตัวอย่าง (มี/ไม่มีคอลัมน์ใช้ร่วม — ไม่มี = แบ่งความกว้างให้ต้นทาง/ปลายทาง)
 const WIDTHS = {
   route: { shared: [846, 1984, 1701, 906, 1079, 1134, 1417], plain: [846, 2551, 2268, 906, 1079, 1417] },

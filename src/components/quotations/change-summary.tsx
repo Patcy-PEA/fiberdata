@@ -10,7 +10,7 @@ const UNIT: Record<string, string> = { DARK_FIBER: "Core", SUBMARINE: "Core", OP
 const route = (l: DiffLine) => (l.destination ? `${l.origin} → ${l.destination}` : l.origin);
 const typeName = (l: DiffLine) => SERVICE_TYPE_LABEL[l.serviceType as ServiceType] ?? l.serviceType;
 
-const COLS = "grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-3 sm:grid-cols-[76px_minmax(0,1fr)_150px_150px_110px] sm:gap-x-4";
+const COLS = "grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-3 sm:grid-cols-[76px_120px_minmax(0,1fr)_150px_150px_110px] sm:gap-x-4";
 
 const TAG = {
   add: { label: "เพิ่มใหม่", cls: "bg-success/10 text-success" },
@@ -84,8 +84,9 @@ export function ChangeSummary({ rows, contractNo, contractId, baseLabel }: { row
               ) : (
                 <div className="overflow-hidden rounded-control border border-border text-sm">
                   <div className={cn(COLS, "hidden border-b border-divider bg-[color-mix(in_oklch,var(--color-ink),white_95%)] px-3 py-2 font-medium text-ink-muted sm:grid")}>
-                    <span>ประเภท</span>
-                    <span>บริการ</span>
+                    <span>การเปลี่ยน</span>
+                    <span>ประเภทบริการ</span>
+                    <span>ชื่อสถานที่ / เส้นทาง</span>
                     <span>เดิม</span>
                     <span>ใหม่</span>
                     <span className="text-right">ส่วนต่าง/เดือน</span>
@@ -97,9 +98,10 @@ export function ChangeSummary({ rows, contractNo, contractId, baseLabel }: { row
                       return (
                         <li key={j} className={cn(COLS, "items-center px-3 py-2.5", r.kind === "remove" && "bg-danger/[0.03]")}>
                           <span className={cn("inline-flex h-6 w-fit items-center rounded-full px-2.5 text-xs font-medium whitespace-nowrap", TAG[r.kind].cls)}>{TAG[r.kind].label}</span>
+                          <span className="hidden sm:block">{typeName(l)}</span>
                           <span className="min-w-0">
                             <span className="block break-words font-medium">{route(l)}</span>
-                            <span className="block text-xs text-ink-muted">{typeName(l)}</span>
+                            <span className="block text-xs text-ink-muted sm:hidden">{typeName(l)}</span>
                           </span>
                           <span className="hidden sm:block">
                             <Cell l={r.before} />
@@ -116,7 +118,7 @@ export function ChangeSummary({ rows, contractNo, contractId, baseLabel }: { row
                     {!adj.eq(0) && (
                       <li className={cn(COLS, "items-center px-3 py-2.5")}>
                         <span className="inline-flex h-6 w-fit items-center rounded-full bg-brand-purple-soft px-2.5 text-xs font-medium whitespace-nowrap text-primary">แก้ไข</span>
-                        <span className="min-w-0 sm:col-span-3">
+                        <span className="min-w-0 sm:col-span-4">
                           <span className="block font-medium">ค่าบริการขั้นต่ำ Dark Fiber (ADSS)</span>
                           <span className="block text-xs text-ink-muted">ปรับตามระยะทางรวมที่เปลี่ยนไป</span>
                         </span>

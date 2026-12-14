@@ -6,6 +6,7 @@ import { auditedTransaction } from "@/lib/audit";
 import { getCurrentUser } from "@/lib/auth";
 import { parseDocTitle } from "@/lib/fiber/validate";
 import { validateUpload } from "@/lib/documents/upload";
+import { isQuotationMade } from "@/lib/quotations/load";
 import type { PendingUpload } from "@/lib/documents/save";
 import { getStorage, newFileKey } from "@/lib/files/storage";
 import { attachQuotationFilesTx, deleteQuotationFileTx, updateQuotationFileTx } from "@/lib/quotations/files";
@@ -17,6 +18,7 @@ import { parseQuotation, type QuotationDraft } from "@/lib/quotations/validate";
 export type QuotationFormState = { errors?: FieldErrors; message?: string };
 
 const NO_PERMISSION: QuotationFormState = { message: "สิทธิ์ของคุณดูข้อมูลได้อย่างเดียว — การสร้าง/แก้ไขใบเสนอทำได้เฉพาะ กบท." };
+const MADE_LOCKED = "ใบเสนอนี้จัดทำเป็นสัญญาแล้ว แก้ไขไม่ได้";
 const FAILED: QuotationFormState = { message: "บันทึกไม่สำเร็จ ข้อมูลยังไม่ถูกเปลี่ยน — ลองใหม่อีกครั้ง" };
 
 async function kbtActor(reason: string) {
@@ -62,6 +64,7 @@ async function prepareFiles(fd: FormData): Promise<{ uploads: PendingUpload[] } 
 export async function saveQuotation(id: string | null, _prev: QuotationFormState, fd: FormData): Promise<QuotationFormState> {
   const actor = await kbtActor(id ? "แก้ไขใบเสนอค่าบริการ" : "สร้างใบเสนอค่าบริการ");
   if (!actor) return NO_PERMISSION;
+  if (id && (await isQuotationMade(id))) return { message: MADE_LOCKED };
   const d = draftOf(fd);
   if (!d) return FAILED;
   const r = parseQuotation(d);

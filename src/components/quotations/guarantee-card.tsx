@@ -31,7 +31,7 @@ export function GuaranteeCard({ summary, base }: { summary: GuaranteeSummary; ba
           </p>
           <dl className="mt-2 divide-y divide-divider">
             <Row label="มูลค่าทั้งสัญญา (ไม่รวม VAT)" value={formatBaht(summary.totalValue)} />
-            <Row label="หลักประกันที่ต้องวาง" value={formatBaht(summary.required)} strong />
+            <Row label="หลักประกันตามใบเสนอราคานี้" value={formatBaht(summary.required)} strong />
             {base && summary.existing != null && <Row label={`หลักประกันที่สัญญา ${base.contractNo} มีอยู่`} value={formatBaht(summary.existing)} />}
             {base && summary.existing != null && summary.diff != null && !D(summary.diff).eq(0) && (
               <Row label={D(summary.diff).gt(0) ? "ต้องวางเพิ่ม" : "หลักประกันเดิมเกินอยู่"} value={formatBaht(D(summary.diff).abs().toString())} tone={D(summary.diff).gt(0) ? "up" : "down"} />

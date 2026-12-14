@@ -9,7 +9,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { loadContractFormOptions } from "@/lib/contracts/load-form";
 import { loadBaseContract, loadContractChoices } from "@/lib/quotations/base-contract";
 import { toDmyBE } from "@/lib/contracts/validate";
-import { loadQuotation } from "@/lib/quotations/load";
+import { isQuotationMade, loadQuotation } from "@/lib/quotations/load";
 import { draftToContractPhases } from "@/lib/quotations/to-contract";
 import { saveQuotation } from "../../actions";
 
@@ -22,6 +22,7 @@ async function EditQuotation({ params }: PageProps<"/quotations/[id]/edit">) {
   if (user.role !== "KBT") return <ReadOnly backHref={`/quotations/${id}`} message="การสร้างหรือแก้ไขใบเสนอทำได้เฉพาะ กบท." />;
   const [options, contracts, q] = await Promise.all([loadContractFormOptions(), loadContractChoices(), loadQuotation(id)]);
   if (!q) notFound();
+  if (await isQuotationMade(id)) return <ReadOnly backHref={`/quotations/${id}`} message="ใบเสนอนี้จัดทำเป็นสัญญาแล้ว แก้ไขไม่ได้" />;
   const initialBase = q.baseContractId ? await loadBaseContract(q.baseContractId) : null;
   return (
     <QuotationForm

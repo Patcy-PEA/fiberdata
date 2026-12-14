@@ -43,7 +43,7 @@ export function ChangeSummary({ rows, contractNo, contractId, baseLabel }: { row
   return (
     <section aria-labelledby="q-change" className="rounded-card border border-border bg-card px-5 py-4 shadow-card sm:px-6">
       <h2 id="q-change" className="flex items-center gap-2 text-lg font-semibold">
-        <GitCompare className="size-5 text-primary" aria-hidden="true" /> สรุปการเปลี่ยนแปลงจากเดิม
+        <GitCompare className="size-5 text-primary" aria-hidden="true" /> สรุปรายการที่มีการเปลี่ยนแปลง
       </h2>
       <p className="mt-1 text-sm text-ink-muted">เทียบรายการบริการในใบเสนอ กับบริการปัจจุบันของสัญญา{" "}
         <Link href={`/contracts/${contractId}`} className="font-medium text-primary underline-offset-2 hover:underline">
@@ -80,7 +80,7 @@ export function ChangeSummary({ rows, contractNo, contractId, baseLabel }: { row
               </div>
 
               {list.length === 0 ? (
-                <p className="text-sm text-ink-muted">รายการบริการเหมือนเดิมทุกรายการ ({diff.unchanged} รายการ)</p>
+                <p className="text-sm text-ink-muted">รายการที่ไม่เปลี่ยนแปลง ({diff.unchanged} รายการ)</p>
               ) : (
                 <div className="overflow-hidden rounded-control border border-border text-sm">
                   <div className={cn(COLS, "hidden border-b border-divider bg-[color-mix(in_oklch,var(--color-ink),white_95%)] px-3 py-2 font-medium text-ink-muted sm:grid")}>

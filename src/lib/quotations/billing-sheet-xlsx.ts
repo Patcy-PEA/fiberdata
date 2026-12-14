@@ -1,5 +1,5 @@
 /**
- * Excel (.xlsx) ตารางคำนวณค่าบริการ — ชีตเดียว
+ * Excel (.xlsx) ตารางคำนวณค่าบริการ — 2 ชีต: "ตารางรายเดือน" (สูตร) และ "สรุป" (อ้างสูตรจากชีตแรก)
  * เซลล์ป้อน: C3 = เดือนเริ่มเรียกเก็บ (B), C4 = ชำระเดิมไว้ถึงวันที่ (P, เฉพาะแก้ไข)
  * ยอดต่อประเภทบริการ/วัน/อัตราเป็นค่า; "ที่ต้องชำระ", ผลต่างสะสม (C5), ยอดยกไป, ผลรวมและหลักประกันเป็นสูตร
  * จึงแก้ B ในไฟล์แล้วคำนวณใหม่ได้ (สูตรมีค่าที่คำนวณแล้วแนบไว้ด้วย โปรแกรมที่ไม่คำนวณซ้ำก็เห็นตัวเลขถูก)
@@ -16,6 +16,10 @@ const GREY = "FF6B7280";
 const HEAD_FILL = "FFF7F4FC";
 const B_FILL = "FFFDF1C9";
 
+const TABLE_SHEET = "ตารางรายเดือน";
+const INK = "FF1B2A41";
+const LINE = "FFE5E7EB";
+
 const utc = (iso: string) => new Date(`${iso}T00:00:00Z`);
 
 export async function billingSheetXlsx(
@@ -23,10 +27,10 @@ export async function billingSheetXlsx(
   sheet: Extract<SheetResult, { ok: true }>,
   months: { billingStart: YearMonth; paidTo: ISODate | null },
 ): Promise<Buffer> {
-  const { columns, rows, summary } = sheet;
+  const { columns, rows, summary, phases, oldPhases } = sheet;
   const wb = new ExcelJS.Workbook();
   wb.calcProperties.fullCalcOnLoad = true;
-  const ws = wb.addWorksheet("ตารางคำนวณค่าบริการ", { views: [{ state: "frozen", ySplit: 7 }] });
+  const ws = wb.addWorksheet(TABLE_SHEET, { views: [{ state: "frozen", ySplit: 7 }] });
 
   const nS = columns.length;
   const chargeI = 5 + nS;
@@ -135,29 +139,109 @@ export async function billingSheetXlsx(
     c.border = { top: { style: "thin" } };
   });
 
+  // ───── ชีตสรุป: ยอดรวม/หลักประกัน/ที่ต้องชำระอ้างสูตรจากชีตตาราง (แก้ B ที่ชีตแรกแล้วตามอัตโนมัติ) ─────
   const total = Number(summary.contractTotal);
-  const totalRef = `${L(chargeI)}${t}`;
-  const lines: [string, ExcelJS.CellValue, string?][] = [
-    ["ระยะเวลา", `${fmtSheetDate(summary.start)} – ${fmtSheetDate(summary.end)} (${summary.durationText})`],
-    ["ค่าบริการต่อเดือน (ไม่รวม VAT)", Number(summary.monthlyTotal), columns.map((c) => `${c.label} ${summary.percent[c.key]}%`).join(" · ")],
-    ["ค่าบริการทั้งสัญญา (ไม่รวม VAT)", { formula: totalRef, result: total }],
-    ["หลักประกัน e-LG (10%)", { formula: `ROUNDUP(${totalRef}*0.1,0)`, result: Number(summary.guarantee) }, "คิดจากค่าบริการของเอกสารฉบับนี้เท่านั้น"],
-    [`ที่ต้องชำระในเดือนเริ่มเรียกเก็บ (${fmtSheetMonth(months.billingStart)})`, { formula: "MAX(0,$C$5)", result: Number(summary.firstDue ?? 0) }, "แก้เดือน B ได้ที่ช่อง C3"],
-    ...(summary.nextMonth ? ([[`ตั้งแต่เดือนถัดไป เดือนละ`, Number(summary.normalMonthly)]] as [string, ExcelJS.CellValue][]) : []),
-  ];
-  lines.forEach(([label, value, note], k) => {
-    const r = ws.getRow(t + 2 + k);
-    r.getCell(1).value = label;
-    ws.mergeCells(r.number, 1, r.number, 4);
-    r.getCell(5).value = value;
-    if (typeof value !== "string") r.getCell(5).numFmt = MONEY;
-    if (note) {
-      r.getCell(6).value = note;
-      r.getCell(6).font = { name: FONT, size: 12, italic: true, color: { argb: GREY } };
+  const ref = (cell: string) => `'${TABLE_SHEET}'!${cell}`;
+  const totalRef = ref(`${L(chargeI)}${t}`);
+  const ss = wb.addWorksheet("สรุป", { views: [{ showGridLines: false }] });
+  const nSvc = phases[0]?.byService.length ?? 0;
+  const lastCol = Math.max(3, 2 + nSvc);
+  ss.getColumn(1).width = 44;
+  for (let i = 2; i <= lastCol; i++) ss.getColumn(i).width = 22;
+  const put = (cell: string, value: ExcelJS.CellValue, o: { bold?: boolean; size?: number; color?: string; fmt?: string; align?: "left" | "right" | "center" } = {}) => {
+    const c = ss.getCell(cell);
+    c.value = value;
+    c.font = { name: FONT, size: o.size ?? 14, bold: o.bold, color: { argb: o.color ?? INK } };
+    if (o.fmt) c.numFmt = o.fmt;
+    if (o.align) c.alignment = { horizontal: o.align, vertical: "middle" };
+    return c;
+  };
+  const rule = (row: number, to = lastCol) => {
+    for (let i = 1; i <= to; i++) ss.getRow(row).getCell(i).border = { bottom: { style: "thin", color: { argb: LINE } } };
+  };
+  let r = 1;
+  put("A1", "สรุป", { bold: true, size: 22 });
+  put("A2", `${meta.companyName} · ${meta.docLabel}`, { size: 13, color: GREY });
+  r = 4;
+  const kv = (label: string, value: ExcelJS.CellValue, fmt?: string, note?: string) => {
+    put(`A${r}`, label);
+    put(`B${r}`, value, { bold: true, fmt, align: "right" });
+    if (note) put(`C${r}`, note, { size: 12, color: GREY });
+    rule(r);
+    ss.getRow(r).height = 22;
+    r += 1;
+  };
+  kv("ระยะเวลา", `${fmtSheetDate(summary.start)} – ${fmtSheetDate(summary.end)} (${summary.durationText})`);
+  kv("ค่าบริการต่อเดือน (ไม่รวม VAT)", Number(summary.monthlyTotal), MONEY, columns.map((c) => `${c.label} ${summary.percent[c.key]}%`).join(" · "));
+  kv("ค่าบริการทั้งสัญญา (ไม่รวม VAT)", { formula: totalRef, result: total }, MONEY);
+  kv("หลักประกัน e-LG (10%)", { formula: `ROUNDUP(${totalRef}*0.1,0)`, result: Number(summary.guarantee) }, MONEY);
+
+  const heading = (text: string) => {
+    r += 1;
+    put(`A${r}`, text, { bold: true, size: 16 });
+    r += 1;
+  };
+  const tableRows = (heads: string[], body: ExcelJS.CellValue[][], moneyFrom = 1) => {
+    heads.forEach((h, i) => {
+      const c = ss.getRow(r).getCell(i + 1);
+      c.value = h;
+      c.font = { name: FONT, size: 14, bold: true, color: { argb: INK } };
+      c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: HEAD_FILL } };
+      c.alignment = { horizontal: i === 0 ? "left" : "right" };
+    });
+    r += 1;
+    for (const row of body) {
+      row.forEach((v, i) => {
+        const c = ss.getRow(r).getCell(i + 1);
+        c.value = v;
+        c.font = { name: FONT, size: 14, color: { argb: INK } };
+        c.alignment = { horizontal: i === 0 ? "left" : "right" };
+        if (i >= moneyFrom) c.numFmt = MONEY;
+      });
+      rule(r, heads.length);
+      r += 1;
     }
-    r.getCell(1).font = { name: FONT, size: 14 };
-    r.getCell(5).font = { name: FONT, size: 14, bold: true };
-  });
+  };
+  const span = (a: string, b: string) => `${fmtSheetDate(a)} – ${fmtSheetDate(b)}`;
+  if (oldPhases.length) {
+    heading("ค่าบริการเดิม");
+    tableRows(["ช่วงวันที่", "ค่าบริการรายเดือน"], oldPhases.map((o) => [span(o.start, o.end), Number(o.monthly)]));
+  }
+  heading(phases.length > 1 ? "ค่าบริการตามเอกสารนี้ (แยกระยะ)" : "ค่าบริการตามเอกสารนี้");
+  tableRows(
+    ["ช่วงวันที่", "ค่าบริการรายเดือน", ...(phases[0]?.byService.map((x) => (x.key === "SITE" ? "ค่าอำนวยการสถานที่" : x.label)) ?? [])],
+    phases.map((p) => [span(p.start, p.end), Number(p.monthlyTotal), ...p.byService.map((x) => Number(x.amount))]),
+  );
+
+  // กรอบสรุปการชำระ (เหลืองอ่อนเหมือนหน้าจอ)
+  r += 1;
+  const boxStart = r;
+  put(`A${r}`, "สรุปการชำระค่าบริการ", { size: 13, color: GREY });
+  r += 1;
+  const boxLine = (label: string, value: ExcelJS.CellValue, o: { note?: string; bold?: boolean; size?: number } = {}) => {
+    put(`A${r}`, label, { bold: o.bold, size: o.size });
+    put(`B${r}`, value, { bold: true, fmt: typeof value === "string" ? undefined : MONEY, size: o.size, align: "right" });
+    if (o.note) put(`C${r}`, o.note, { size: 12, color: GREY });
+    r += 1;
+  };
+  if (summary.arrearsFrom && summary.arrearsTo) {
+    boxLine(`${meta.isAmendment ? "ส่วนต่างย้อนหลัง" : "ค่าบริการย้อนหลัง"} ${fmtSheetMonth(summary.arrearsFrom)} – ${fmtSheetMonth(summary.arrearsTo)}`, Number(summary.arrears), {
+      note: meta.isAmendment ? "ค่าใหม่ − ค่าเดิมที่ชำระไว้ ของแต่ละเดือน" : undefined,
+    });
+    boxLine(`ค่าบริการเดือน ${fmtSheetMonth(months.billingStart)}`, Number(summary.firstMonthCharge));
+  }
+  if (summary.firstDueByService.length > 1) {
+    put(`A${r}`, "แบ่งยอดนี้ตามสัดส่วนค่าบริการแต่ละประเภทของใบเสนอ", { size: 12, color: GREY });
+    r += 1;
+    for (const x of summary.firstDueByService) boxLine(`  ${x.label} · ${x.percent}%`, Number(x.amount));
+  }
+  boxLine(`ที่ต้องชำระในเดือน ${fmtSheetMonth(months.billingStart)}`, { formula: `MAX(0,${ref("$C$5")})`, result: Number(summary.firstDue ?? 0) }, { bold: true, size: 18 });
+  if (summary.nextMonth) {
+    put(`A${r}`, `และตั้งแต่เดือน ${fmtSheetMonth(summary.nextMonth)} เป็นต้นไป จะเรียกเก็บค่าบริการตามยอดปกติ เป็นเงิน ${summary.normalMonthly} บาทต่อเดือน (ไม่รวมภาษีมูลค่าเพิ่ม)`, { size: 13 });
+    r += 1;
+  }
+  for (let rr = boxStart; rr < r; rr++) for (let i = 1; i <= lastCol; i++) ss.getRow(rr).getCell(i).fill = { type: "pattern", pattern: "solid", fgColor: { argb: B_FILL } };
+  put(`A${r + 1}`, "เดือนเริ่มเรียกเก็บเป็นประมาณการ เก็บค่าบริการได้จริงเมื่อบริษัทส่งหนังสือยืนยันการใช้บริการ", { size: 12, color: GREY });
 
   // ───── ฟอนต์/ความกว้าง ─────
   for (const a of ["A2", "A3", "A4", "A5", "C3", "C4", "C5"]) ws.getCell(a).font = { name: FONT, size: 14, bold: a.startsWith("C") };

@@ -62,7 +62,7 @@ const load = async (input: SheetInput) => {
   );
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(buf as unknown as ArrayBuffer);
-  return { ws: wb.worksheets[0], sheet };
+  return { ws: wb.worksheets[0], summarySheet: wb.worksheets[1], names: wb.worksheets.map((w) => w.name), sheet };
 };
 // exceljs ไม่เขียนค่าที่คำนวณไว้เมื่อเป็น 0 หรือ "" (อ่านกลับเป็น undefined) — Excel คำนวณสูตรใหม่ตอนเปิดอยู่แล้ว
 const result = (v: ExcelJS.CellValue) => Number((v as ExcelJS.CellFormulaValue).result ?? 0);
@@ -119,18 +119,41 @@ describe("ส่งออก Excel ตารางคำนวณค่าบร
     expect(String((ws.getCell("C5").value as ExcelJS.CellFormulaValue).result)).toBe("-30000");
   });
 
-  it("แถวรวมและสรุป: ทั้งสัญญา 2,212,205.81 หลักประกัน ROUNDUP 221,221 (เป็นสูตร)", async () => {
-    const { ws } = await load(ORIGINAL);
+  it("แยกเป็น 2 ชีต: ตารางรายเดือน (ไม่มีบล็อกสรุปท้ายตาราง) และสรุป", async () => {
+    const { ws, names } = await load(ORIGINAL);
+    expect(names).toEqual(["ตารางรายเดือน", "สรุป"]);
+    let labels = 0;
+    ws.eachRow((row) => {
+      if (String(row.getCell(1).value ?? "").startsWith("หลักประกัน")) labels += 1;
+    });
+    expect(labels).toBe(0);
+  });
+
+  it("ชีตสรุป: ทั้งสัญญา 2,212,205.81 หลักประกัน ROUNDUP 221,221 ที่ต้องชำระอ้างสูตรจากชีตตาราง", async () => {
+    const { summarySheet } = await load(ORIGINAL);
     let total: ExcelJS.CellValue = null;
     let guarantee: ExcelJS.CellValue = null;
-    ws.eachRow((row) => {
+    let due: ExcelJS.CellValue = null;
+    summarySheet.eachRow((row) => {
       const label = String(row.getCell(1).value ?? "");
-      if (label.startsWith("ค่าบริการทั้งสัญญา")) total = row.getCell(5).value;
-      if (label.startsWith("หลักประกัน")) guarantee = row.getCell(5).value;
+      if (label.startsWith("ค่าบริการทั้งสัญญา")) total = row.getCell(2).value;
+      if (label.startsWith("หลักประกัน")) guarantee = row.getCell(2).value;
+      if (label.startsWith("ที่ต้องชำระในเดือน")) due = row.getCell(2).value;
     });
     expect(isFormula(total)).toBe(true);
+    expect((total as unknown as ExcelJS.CellFormulaValue).formula).toContain("ตารางรายเดือน");
     expect(result(total)).toBeCloseTo(2212205.81, 2);
     expect((guarantee as unknown as ExcelJS.CellFormulaValue).formula).toContain("ROUNDUP");
     expect(result(guarantee)).toBe(221221);
+    expect((due as unknown as ExcelJS.CellFormulaValue).formula).toContain("$C$5");
+    expect(result(due)).toBeCloseTo(502630.81, 2);
+  });
+
+  it("ชีตสรุปของข้อตกลงแก้ไข: มีค่าบริการเดิม (32,345.00) และส่วนต่างย้อนหลัง", async () => {
+    const { summarySheet } = await load(AMEND);
+    const cells: ExcelJS.CellValue[] = [];
+    summarySheet.eachRow((row) => row.eachCell((c) => cells.push(c.value)));
+    expect(cells).toContain(32345);
+    expect(cells.filter((v) => typeof v === "string" && v.startsWith("ส่วนต่างย้อนหลัง")).length).toBe(1);
   });
 });

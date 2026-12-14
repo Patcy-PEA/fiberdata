@@ -89,6 +89,12 @@ describe("ส่งออก Excel ตารางคำนวณค่าบร
     expect((ws.getCell("C4").value as Date).toISOString().slice(0, 10)).toBe("2026-12-01");
   });
 
+  it("ไม่ได้บันทึก P (null) → C4 = เดือนก่อน B (ไม่ใช่เดือนแรกของสัญญา) และยอดเดือน B ยังเป็น 74,689.68", async () => {
+    const { ws } = await load({ ...AMEND, paidThrough: null });
+    expect((ws.getCell("C4").value as Date).toISOString().slice(0, 10)).toBe("2026-12-01");
+    expect(result((ws.getCell("C5").value))).toBeCloseTo(74689.68, 2);
+  });
+
   it("ที่ต้องชำระเป็นสูตรทุกแถว (เปลี่ยน B แล้วคำนวณใหม่) และค่าที่เก็บไว้ตรงกับหน้าจอ", async () => {
     const { ws, sheet } = await load(ORIGINAL);
     const col = dueCol(ws);

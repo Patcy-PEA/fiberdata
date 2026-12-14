@@ -86,7 +86,7 @@ export const fmtSheetDate = (iso: ISODate) => `${Number(iso.slice(8, 10))} ${fmt
 const fail = (reason: string): SheetResult => ({ ok: false, reason });
 const money = (m: Money) => m.toFixed(2);
 
-function prevMonth(ym: YearMonth): YearMonth {
+export function prevMonth(ym: YearMonth): YearMonth {
   const [y, m] = ym.split("-").map(Number);
   return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
 }

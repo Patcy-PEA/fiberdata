@@ -8,7 +8,7 @@
 import "server-only";
 import ExcelJS from "exceljs";
 import { D, sum, type Money, type YearMonth } from "@/lib/billing";
-import { fmtSheetDate, fmtSheetMonth, type SheetResult } from "./billing-sheet";
+import { fmtSheetDate, fmtSheetMonth, prevMonth, type SheetResult } from "./billing-sheet";
 
 const FONT = "TH Sarabun New";
 const MONEY = "#,##0.00";
@@ -49,8 +49,7 @@ export async function billingSheetXlsx(
   ws.getCell("C3").numFmt = "mmm yyyy";
   if (meta.isAmendment) {
     ws.getCell("A4").value = "ชำระเดิมไว้ถึงเดือน (P)";
-    const p = months.paidThrough ?? rows.find((r) => r.paid !== null && r.month < months.billingStart)?.month;
-    if (p) ws.getCell("C4").value = utc(`${p}-01`);
+    ws.getCell("C4").value = utc(`${months.paidThrough ?? prevMonth(months.billingStart)}-01`);
     ws.getCell("C4").numFmt = "mmm yyyy";
   }
   for (const a of ["C3", "C4"]) ws.getCell(a).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFF3C4" } };

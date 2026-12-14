@@ -1,4 +1,4 @@
-import { FileDown, FilePlus2, Pencil, Trash2 } from "lucide-react";
+import { FilePlus2, Pencil, Trash2 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -7,6 +7,7 @@ import { Suspense } from "react";
 import { ConfirmDelete } from "@/components/customers/confirm-delete";
 import { SegmentFiles } from "@/components/fiber/segment-files";
 import { DocPreview } from "@/components/quotations/doc-preview";
+import { DownloadMenu } from "@/components/quotations/download-menu";
 import { ChangeSummary } from "@/components/quotations/change-summary";
 import { GuaranteeCard } from "@/components/quotations/guarantee-card";
 import { PageHeader } from "@/components/shell/page-header";
@@ -52,7 +53,6 @@ async function Detail({ params }: PageProps<"/quotations/[id]">) {
           ),
         }))
       : null;
-  const exportHref = (f: "docx" | "pdf") => `/api/quotations/${q.id}/export?format=${f}`;
 
   return (
     <>
@@ -76,17 +76,7 @@ async function Detail({ params }: PageProps<"/quotations/[id]">) {
         }
       />
       <div className="mb-6 flex flex-wrap items-center gap-2">
-        <a href={exportHref("docx")} className={buttonVariants({ size: "lg" })}>
-          <FileDown aria-hidden="true" /> ดาวน์โหลด Word
-        </a>
-        <a href={exportHref("pdf")} className={buttonVariants({ variant: "outline", size: "lg" })}>
-          <FileDown aria-hidden="true" /> ดาวน์โหลด PDF
-        </a>
-        {kbt && (
-          <Link href={`/quotations/${q.id}/edit`} className={buttonVariants({ variant: "outline", size: "lg" })}>
-            <Pencil aria-hidden="true" /> แก้ไข
-          </Link>
-        )}
+        <DownloadMenu id={q.id} />
         <span className="mx-1 hidden h-8 w-px bg-divider sm:block" aria-hidden="true" />
         {q.contractId ? (
           <Link href={`/contracts/${q.contractId}`} className={buttonVariants({ variant: "outline", size: "lg" })}>
@@ -107,7 +97,10 @@ async function Detail({ params }: PageProps<"/quotations/[id]">) {
           ))
         )}
         {kbt && (
-          <div className="ml-auto">
+          <div className="ml-auto flex items-center gap-2">
+            <Link href={`/quotations/${q.id}/edit`} className={buttonVariants({ variant: "outline", size: "lg" })}>
+              <Pencil aria-hidden="true" /> แก้ไข
+            </Link>
             <ConfirmDelete
               action={deleteQuotation.bind(null, q.id)}
               title="ลบใบเสนอนี้?"

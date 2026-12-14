@@ -123,6 +123,11 @@ export function BillingSheetView({ data }: { data: SheetPageData }) {
                 />
               </div>
             </div>
+            {docStart && docEnd && (
+              <p className="mt-2 text-xs text-ink-muted">
+                อิงช่วงของใบเสนอนี้: {fmtSheetDate(docStart)} – {fmtSheetDate(docEnd)} (เลือกวันที่ได้ภายในช่วงนี้)
+              </p>
+            )}
             <p className="mt-3 text-sm">
               <span className="text-ink-muted">เดือนที่เริ่มเรียกเก็บ (คำนวณอัตโนมัติ เป็นเดือนถัดจากวันสิ้นสุด): </span>
               <span className="font-semibold tabular-nums">{effective ? fmtSheetMonth(effective) : "—"}</span>
@@ -213,18 +218,38 @@ export function BillingSheetView({ data }: { data: SheetPageData }) {
                 <span className="font-semibold">{formatBaht(sheet.summary.guarantee)}</span> บาท
                 <span className="block text-sm text-ink-muted">คิดจากค่าบริการของเอกสารฉบับนี้เท่านั้น</span>
               </Row>
-              <Row label={`ที่ต้องชำระในเดือน ${fmtSheetMonth(sheet.summary.firstDueMonth!)}`}>
-                <span className="text-base font-semibold text-primary">{formatBaht(sheet.summary.firstDue ?? 0)}</span> บาท
-                {sheet.rows.find((r) => r.month === sheet.summary.firstDueMonth)?.note === "EXEMPT" && (
-                  <span className="block text-sm text-ink-muted">ยกเว้น — ยอดที่ชำระไว้เกินยกไปหักลบเดือนถัดไป</span>
-                )}
-              </Row>
-              {sheet.summary.nextMonth && (
+            </dl>
+            <div className="my-3 rounded-xl bg-button-gold px-4 py-3 text-primary">
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="font-semibold">ที่ต้องชำระในเดือน {fmtSheetMonth(sheet.summary.firstDueMonth!)}</span>
+                <span className="text-right tabular-nums">
+                  <span className="text-xl font-bold">{formatBaht(sheet.summary.firstDue ?? 0)}</span> บาท
+                </span>
+              </div>
+              {sheet.rows.find((r) => r.month === sheet.summary.firstDueMonth)?.note === "EXEMPT" && (
+                <p className="mt-1 text-sm">ยกเว้น — ยอดที่ชำระไว้เกินยกไปหักลบเดือนถัดไป</p>
+              )}
+              <ul className="mt-2 divide-y divide-primary/15 border-t border-primary/25 text-sm tabular-nums">
+                {sheet.summary.firstDueByService.map((s) => (
+                  <li key={s.key} className="flex items-baseline justify-between gap-3 py-1.5">
+                    <span>
+                      {s.label} <span className="opacity-75">({s.percent}%)</span>
+                    </span>
+                    <span>
+                      <span className="font-semibold">{formatBaht(s.amount)}</span> บาท
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-1 text-xs opacity-75">แบ่งตามสัดส่วนค่าบริการแต่ละประเภทของใบเสนอนี้</p>
+            </div>
+            {sheet.summary.nextMonth && (
+              <dl>
                 <Row label={`ตั้งแต่เดือน ${fmtSheetMonth(sheet.summary.nextMonth)}`}>
                   เดือนละ <span className="font-semibold">{formatBaht(sheet.summary.normalMonthly)}</span> บาท
                 </Row>
-              )}
-            </dl>
+              </dl>
+            )}
           </section>
 
           <section aria-labelledby="calc-table" className="rounded-card border border-border bg-card px-3 py-4 shadow-card sm:px-4">
@@ -256,7 +281,7 @@ export function BillingSheetView({ data }: { data: SheetPageData }) {
                 </thead>
                 <tbody>
                   {sheet.rows.map((r) => (
-                    <tr key={r.month} className={cn("border-b border-divider last:border-0", r.month === sheet.summary.firstDueMonth && "bg-brand-purple-soft font-semibold")}>
+                    <tr key={r.month} className={cn("border-b border-divider last:border-0", r.month === sheet.summary.firstDueMonth && "bg-button-gold font-semibold text-primary")}>
                       <td className="px-2 py-1.5">{fmtSheetDate(r.from)}</td>
                       <td className="px-2 py-1.5">{fmtSheetDate(r.to)}</td>
                       <td className="px-2 py-1.5 text-right">{r.days}</td>

@@ -64,6 +64,8 @@ export type SheetSummary = {
   firstDue: string | null;
   nextMonth: YearMonth | null;
   normalMonthly: string;
+  /** ยอดเดือนเริ่มเรียกเก็บ แบ่งตามสัดส่วนค่าบริการแต่ละประเภทของใบเสนอนี้ (รวมได้เท่ายอดพอดี) */
+  firstDueByService: { key: string; label: string; percent: string; amount: string }[];
 };
 export type SheetResult =
   | { ok: true; columns: SheetColumn[]; rows: SheetRow[]; summary: SheetSummary; warnings: string[] }
@@ -84,6 +86,18 @@ export const MONTH_TH = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "
 /** ปีเป็น ค.ศ. ตามตัวอย่างเอกสารจริง */
 export const fmtSheetMonth = (ym: YearMonth) => `${MONTH_TH[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`;
 export const fmtSheetDate = (iso: ISODate) => `${Number(iso.slice(8, 10))} ${fmtSheetMonth(yearMonthOf(iso))}`;
+
+/** แบ่งยอดตามน้ำหนัก ปัดเป็นสตางค์ — เศษที่เหลือให้ส่วนที่มีเศษทศนิยมมากสุด เพื่อให้รวมได้เท่ายอดเป๊ะ */
+function allocate(total: Money, weights: Money[]): Money[] {
+  const wsum = sum(weights);
+  if (wsum.isZero() || total.isZero()) return weights.map(() => D(0));
+  const raw = weights.map((w) => total.times(100).times(w).dividedBy(wsum));
+  const cents = raw.map((r) => r.floor());
+  const rest = total.times(100).minus(sum(cents)).toNumber();
+  const order = raw.map((r, i) => ({ i, frac: r.minus(cents[i]) })).sort((a, b) => b.frac.comparedTo(a.frac));
+  for (let k = 0; k < rest; k++) cents[order[k % order.length].i] = cents[order[k % order.length].i].plus(1);
+  return cents.map((c) => c.dividedBy(100));
+}
 
 const fail = (reason: string): SheetResult => ({ ok: false, reason });
 const money = (m: Money) => m.toFixed(2);
@@ -226,6 +240,7 @@ export function buildBillingSheet(input: SheetInput): SheetResult {
     keys.map((k) => [k, refTotal.isZero() ? "0.00" : round2(monthlyOf(refPhase, k).dividedBy(refTotal).times(100)).toFixed(2)]),
   );
   const next = rows[rowsIdx + 1]?.month ?? null;
+  const shares = allocate(D(rows[rowsIdx].due ?? 0), keys.map((k) => monthlyOf(refPhase, k)));
 
   return {
     ok: true,
@@ -243,6 +258,7 @@ export function buildBillingSheet(input: SheetInput): SheetResult {
       firstDue: rows[rowsIdx].due,
       nextMonth: next && next === nextMonth(B) ? next : null,
       normalMonthly: money(refTotal),
+      firstDueByService: keys.map((k, i) => ({ key: k, label: SERVICE_LABEL[k] ?? k, percent: percent[k], amount: money(shares[i]) })),
     },
     warnings,
   };

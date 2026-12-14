@@ -18,7 +18,7 @@ pdfmake.setFonts({ Sarabun: { normal: regular, bold, italics: regular, bolditali
 (pdfmake as unknown as { setUrlAccessPolicy?: (f: () => boolean) => void }).setUrlAccessPolicy?.(() => false);
 
 // สีตาม token ใน globals.css (--fd-accent-tint-soft, --fd-text-muted)
-const HIGHLIGHT = "#f7f4fc";
+const HIGHLIGHT = "#eac406";
 const MUTED = "#6b7280";
 
 export function billingSheetPdf(meta: { companyName: string; docLabel: string }, sheet: Extract<SheetResult, { ok: true }>): Promise<Buffer> {
@@ -78,6 +78,7 @@ export function billingSheetPdf(meta: { companyName: string; docLabel: string },
       `${formatBaht(summary.firstDue ?? 0)} บาท`,
       firstDueRow?.note === "EXEMPT" ? "ยกเว้น — ยอดที่ชำระไว้เกินยกไปหักลบเดือนถัดไป" : undefined,
     ),
+    ...summary.firstDueByService.map((s) => line(`      ${s.label} (${s.percent}%)`, `${formatBaht(s.amount)} บาท`)),
     ...(summary.nextMonth ? [line(`    ตั้งแต่เดือน ${fmtSheetMonth(summary.nextMonth)}`, `เดือนละ ${formatBaht(summary.normalMonthly)} บาท`)] : []),
     {
       text: wrap("หมายเหตุ: เดือนเริ่มเรียกเก็บเป็นประมาณการ เก็บค่าบริการได้จริงเมื่อบริษัทส่งหนังสือยืนยันการใช้บริการ ตัวเลขจะเปลี่ยนตามเดือนที่เริ่มเรียกเก็บจริง"),

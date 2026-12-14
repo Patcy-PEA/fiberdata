@@ -118,6 +118,35 @@ describe("buildBillingSheet — ข้อตกลงแก้ไข (ระย�
   });
 });
 
+describe("buildBillingSheet — แบ่งยอดเดือนแรกตามสัดส่วนประเภทบริการของใบเสนอ", () => {
+  it("แก้ไข (ระยอง 5): BW 45.15% / สถานที่ 54.85% รวมได้ 74,689.68 พอดี (เศษสตางค์ให้ส่วนที่เศษมากสุด)", () => {
+    const x = ok(buildBillingSheet(AMEND));
+    expect(x.summary.firstDueByService).toEqual([
+      { key: "BANDWIDTH", label: "Bandwidth", percent: "45.15", amount: "33718.93" },
+      { key: "SITE", label: "สถานที่", percent: "54.85", amount: "40970.75" },
+    ]);
+  });
+
+  it("สัญญาใหม่ (ระยอง 1): 3 ประเภทรวมได้ 502,630.81 พอดี", () => {
+    const x = ok(buildBillingSheet(ORIGINAL));
+    expect(x.summary.firstDueByService.map((s) => s.amount)).toEqual(["254479.68", "42344.68", "205806.45"]);
+    expect(x.summary.firstDue).toBe("502630.81");
+  });
+
+  it("เดือนแรกถูกยกเว้น (ยอด 0) → ทุกประเภท 0.00", () => {
+    const exempt = ok(
+      buildBillingSheet({
+        ...AMEND,
+        phases: [{ start: "2026-01-01", end: "2026-12-31", monthlyTotal: "30000", byService: { SITE: "30000" } }],
+        baseRevisions: [{ revisionNo: 1, phases: [{ phaseNo: 1, effectiveStart: "2026-01-01", effectiveEnd: "2026-12-31", monthlyTotal: "50000" }] }],
+        billingStart: null,
+        paidTo: "2026-03-31",
+      }),
+    );
+    expect(exempt.summary.firstDueByService).toEqual([{ key: "SITE", label: "สถานที่", percent: "100.00", amount: "0.00" }]);
+  });
+});
+
 describe("buildBillingSheet — ยอดเดือนแรกติดลบ = ยกเว้น แล้วยกไปหักลบ", () => {
   // เดิม 50,000 → ใหม่ 30,000 ตลอดปี 2026; ชำระเดิมไว้ ม.ค.–มี.ค. (3 เดือน = 150,000); B = เม.ย.
   // ค่าใหม่ ม.ค.–เม.ย. = 120,000 → X = −30,000

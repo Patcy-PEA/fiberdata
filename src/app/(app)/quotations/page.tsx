@@ -4,7 +4,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { ContractListSkeleton } from "@/components/contracts/skeleton";
-import { QuotationFilters } from "@/components/quotations/quotation-filters";
+import { QuotationFilters, type QuotationTab } from "@/components/quotations/quotation-filters";
 import { QuotationList } from "@/components/quotations/quotation-list";
 import { navItem } from "@/components/shell/nav";
 import { PageHeader } from "@/components/shell/page-header";
@@ -22,17 +22,16 @@ async function Content({ searchParams }: { searchParams: PageProps<"/quotations"
   await connection();
   const sp = await searchParams;
   const q = one(sp.q)?.trim().toLowerCase();
-  const s = one(sp.s);
+  const tab: QuotationTab = one(sp.s) === "done" ? "done" : "waiting";
   const all = await loadQuotations();
-  const items = all.filter(
-    (x) =>
-      (!q || [x.companyName, x.letterNo, x.docContractNo, x.docTitle].some((v) => v?.toLowerCase().includes(q))) &&
-      (s === "done" ? x.made : s === "waiting" ? !x.made : true),
-  );
+  const matched = all.filter((x) => !q || [x.companyName, x.letterNo, x.docContractNo, x.docTitle].some((v) => v?.toLowerCase().includes(q)));
+  const counts = { waiting: matched.filter((x) => !x.made).length, done: matched.filter((x) => x.made).length };
+  const items = matched.filter((x) => (tab === "done") === x.made);
+  const empty = q ? "ไม่พบใบเสนอตามคำค้น" : tab === "done" ? "ยังไม่มีใบเสนอที่จัดทำแล้ว" : "ไม่มีใบเสนอที่รอจัดทำ";
   return (
     <>
-      {all.length > 0 && <QuotationFilters />}
-      <QuotationList items={items} empty={all.length && !items.length ? "ไม่พบใบเสนอตามตัวกรอง" : undefined} />
+      {all.length > 0 && <QuotationFilters tab={tab} counts={counts} />}
+      <QuotationList items={items} empty={all.length ? empty : undefined} />
     </>
   );
 }

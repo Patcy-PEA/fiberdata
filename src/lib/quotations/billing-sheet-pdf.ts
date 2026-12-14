@@ -84,11 +84,11 @@ export function billingSheetPdf(meta: { companyName: string; docLabel: string },
       cell(String(r.daysInMonth), "center"),
       ...columns.map((c) => cell(baht(r.amounts[c.key]))),
       ...(hasPaid ? [cell(r.paid ? baht(r.paid) : "")] : []),
-      cell(diffText),
+      isB ? ({ text: diffText, alignment: "right", noWrap: true, ...mark } as TableCell) : cell(diffText),
       dueCell,
     ] as TableCell[];
   });
-  const widths = [26, 46, 46, 20, 42, ...columns.map(() => "*"), ...(hasPaid ? ["*"] : []), 56, 74];
+  const widths = [26, 46, 46, 20, 42, ...columns.map(() => "*"), ...(hasPaid ? ["*"] : []), 68, 74];
   const thick = (i: number) => i === 1 || (i >= 2 && i <= rows.length && phaseIdx[i - 1] !== phaseIdx[i - 2]);
   const table: Content = {
     table: { headerRows: 1, dontBreakRows: true, widths, body: [head, ...body] },

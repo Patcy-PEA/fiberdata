@@ -364,6 +364,20 @@ branch `feat/reservations` (worktree `D:\Fiberdata-reservations`) — **ยั�
 | ตารางสรุปการเปลี่ยนแปลง: แยกคอลัมน์ "ประเภทบริการ" ออกจาก "ชื่อสถานที่ / เส้นทาง" (หัวคอลัมน์แรกเปลี่ยน "ประเภท" → "การเปลี่ยน"); มือถือยังแสดงประเภทบริการเป็นบรรทัดรองใต้ชื่อ | done | แถวค่าบริการขั้นต่ำ ADSS ขยายเป็น `sm:col-span-4` |
 | typecheck/lint ผ่าน; ตรวจในเบราว์เซอร์ (:3001): เมนูดาวน์โหลดเปิด, ลิงก์ docx/pdf ตอบ 200, ตำแหน่งปุ่มแก้ไข, คอลัมน์ใหม่ | done | ไม่ได้ทดสอบหน้าจอมือถือ |
 
+## L17. ใบเสนอ: ตารางคำนวณค่าบริการ (เอกสารแนบส่ง กปร.) — branch `feat/quotation-billing-sheet`
+
+design: `docs/superpowers/specs/2026-12-14-quotation-billing-sheet-design.md` · แผน: `docs/superpowers/plans/2026-12-14-quotation-billing-sheet.md`
+
+| ขั้น | สถานะ | หมายเหตุ |
+|---|---|---|
+| ฟังก์ชันคำนวณ `lib/quotations/billing-sheet.ts` (`buildBillingSheet`) + test 23 ข้อ — ตัวเลข golden ตรงตัวอย่างจริง ระยอง 1 (เดือน B 502,630.81 / ทั้งสัญญา 2,212,205.81 / หลักประกัน 221,221) และ ระยอง 5 (74,689.68 / 1,651,285.16 / 165,129) ถึงสตางค์; ยอดเดือนแรกติดลบ = "ยกเว้น" แล้วยกไปหักลบเดือนถัดไป (ผู้ใช้ตัดสิน 2026-12-14) | done | ไม่แตะ DB ใช้ฝั่ง client ได้ |
+| migration `20261214100000_quotation_billing_sheet`: `Quotation.billingStartMonth` / `paidThroughMonth` (DATE nullable) + `setBillingMonthsTx` + action `saveBillingMonths` (เฉพาะ KBT, audit) + `loadSheetData` (ฉบับก่อนหน้า = เฉพาะที่ทำก่อนใบเสนอนี้) | done | int test (rollback) ผ่าน; apply แล้วที่ DB dev; **ยังไม่ export DB** |
+| หน้า `/quotations/[id]/calc` (`billing-sheet-view.tsx` คำนวณสดตามเดือนที่เลือก) + ปุ่ม "เพิ่มตารางคำนวณค่าบริการ" ในหน้าใบเสนอ | done | ตรวจในเบราว์เซอร์ (:3047): ตัวเลข บ.15/2569 B=มิ.ย. 2026 = 230,915.20 ตรงสูตร, บันทึก/ล้างเดือน, เดือนนอกช่วง → กล่องเตือน; **ยังไม่ได้ดูหน้าจอมือถือ** |
+| ส่งออก PDF (`billing-sheet-pdf.ts`, A4 แนวนอน) + route `/api/quotations/[id]/calc?format=pdf|xlsx` | done | route ตอบ 200 ทั้งสองชนิด; **ยังไม่ได้เปิดดูหน้าตา PDF** (เครื่องไม่มี poppler) — ตรวจโครงสร้างด้วย test |
+| ส่งออก Excel (`billing-sheet-xlsx.ts`, dependency ใหม่ `exceljs`): เซลล์ป้อน B (C3)/P (C4), ที่ต้องชำระ/ผลต่างสะสม/ยอดยกไป/ผลรวม/หลักประกัน เป็นสูตร | done | ยอดเดือน B ในไฟล์ = หน้าจอ; **ยังไม่ได้เปิดใน Excel/LibreOffice จริง** (ไล่สูตรกรณียกเว้นด้วยมือ); เพิ่ม P เกินที่ส่งออกในไฟล์ไม่ได้ ต้องส่งออกใหม่ |
+
+ข้อควรรู้: หลักประกันในตารางคิดจากค่าบริการ**ของเอกสารฉบับนี้**เท่านั้น (ตามตัวอย่างจริง) จึงต่างจากการ์ดสรุปหลักประกันในหน้าใบเสนอที่คิดทุกฉบับของสัญญา · ผู้ใช้เลือก "คำนวณใหม่ทับได้ ไม่เก็บหลายฉบับ" — ฉบับที่ส่งไปแล้วเก็บเป็น PDF แนบกับใบเสนอด้วยระบบแนบไฟล์เดิม · Google Sheet: อัปโหลด .xlsx ขึ้น Drive (ไม่ได้ต่อ Google API)
+
 ## ข้อควรรู้
 - ฟอร์มแผงข้าง (`panelBody` ใน `components/fiber/side-panel.tsx`) ใช้ `*:shrink-0` — ช่องข้างในห้ามหดในกล่องเลื่อน ไม่งั้นข้อความยาวล้นทับช่องถัดไป (แก้ 2026-11-23, branch `fix/form-panel-shrink`)
 - dev server :3000 ต้อง restart หลัง migrate/generate; ตรวจในเบราว์เซอร์ด้วย prod build `fiberdata-prod` (:3005)

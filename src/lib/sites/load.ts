@@ -219,6 +219,8 @@ export type SiteDetail = {
   deleted: boolean;
   /** มีสัญญา/ไฟล์/ทรัพย์สิน/อุปกรณ์อ้างถึง → ปุ่มนี้ซ่อน (ไม่ใช่ลบจริง) */
   keepsHistory: boolean;
+  /** เหตุผลที่ซ่อนแทนลบ เช่น "เส้นทาง Bandwidth 1 เส้น" — ไว้บอกผู้ใช้ในกล่องยืนยัน */
+  historyReasons: string[];
   contracts: SiteContract[];
   assets: SiteAssetRow[];
   maintenanceFiles: SiteFile[];
@@ -275,6 +277,13 @@ export async function getSite(id: string): Promise<SiteDetail | null> {
     mapUrl: s.mapUrl,
     deleted: s.deletedAt !== null,
     keepsHistory: s.lineItems.length + s.assets.length + s.documents.length + s._count.bandwidthDevices + s._count.bandwidthRoutesFrom + s._count.bandwidthRoutesTo > 0,
+    historyReasons: [
+      s.lineItems.length ? `รายการในสัญญา ${s.lineItems.length} รายการ` : null,
+      s.assets.length ? `ทรัพย์สิน ${s.assets.length} รายการ` : null,
+      s.documents.length ? `ไฟล์แนบ ${s.documents.length} ไฟล์` : null,
+      s._count.bandwidthDevices ? `อุปกรณ์ Bandwidth ${s._count.bandwidthDevices} เครื่อง` : null,
+      s._count.bandwidthRoutesFrom + s._count.bandwidthRoutesTo ? `เส้นทาง Bandwidth ${s._count.bandwidthRoutesFrom + s._count.bandwidthRoutesTo} เส้น` : null,
+    ].filter((x): x is string => !!x),
     latitude: s.latitude?.toString() ?? null,
     longitude: s.longitude?.toString() ?? null,
     maintenanceNote: s.maintenanceNote,

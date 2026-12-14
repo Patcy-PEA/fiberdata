@@ -205,11 +205,18 @@ async function SiteContent({ params }: { params: PageProps<"/sites/[id]">["param
           <ExternalLink aria-hidden="true" /> Google Map
         </a>
       )}
+      {options && (
+        <SiteFormButton
+          siteId={s.id}
+          options={options}
+          initial={{ name: s.name, regionId: s.region?.id ?? null, province: s.province, district: s.district, map: mapFieldValue(s) }}
+        />
+      )}
       {canEdit && (
         <ConfirmDelete
           action={deleteSite.bind(null, s.id, true)}
           title={s.keepsHistory ? "ยืนยันซ่อนสถานที่นี้?" : "ยืนยันลบสถานที่นี้?"}
-          description={`${s.name}${s.keepsHistory ? " จะถูกซ่อนจากรายการและตัวเลือก แต่สัญญา ไฟล์ และทรัพย์สินเดิมยังเปิดดูได้เป็นประวัติ" : " จะถูกลบออกจากระบบ"} — ประวัติการลบจะถูกบันทึกไว้`}
+          description={`${s.name}${s.keepsHistory ? ` จะถูกซ่อนจากรายการและตัวเลือก (ซ่อนแทนลบ เพราะมี ${s.historyReasons.join(", ")} อ้างถึงอยู่) แต่ข้อมูลเดิมยังเปิดดูได้เป็นประวัติ` : " จะถูกลบออกจากระบบ"} — ประวัติการลบจะถูกบันทึกไว้`}
           confirmLabel={s.keepsHistory ? "ยืนยันซ่อน" : "ยืนยันลบ"}
           pendingLabel={s.keepsHistory ? "กำลังซ่อน…" : "กำลังลบ…"}
           trigger={
@@ -218,13 +225,6 @@ async function SiteContent({ params }: { params: PageProps<"/sites/[id]">["param
             </>
           }
           triggerClassName={buttonVariants({ variant: "outline", size: "lg" })}
-        />
-      )}
-      {options && (
-        <SiteFormButton
-          siteId={s.id}
-          options={options}
-          initial={{ name: s.name, regionId: s.region?.id ?? null, province: s.province, district: s.district, map: mapFieldValue(s) }}
         />
       )}
     </>

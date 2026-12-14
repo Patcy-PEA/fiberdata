@@ -82,6 +82,30 @@ export function ChangeSummary({
               <span className="font-medium text-danger">ลด</span> {s.removed.map((x) => `${SERVICE_TYPE_LABEL[x.serviceType]} ${x.count} ${UNIT[x.serviceType]}`).join(" · ")}
             </p>
           )}
+          {s.changed.length > 0 && (
+            <ul className="flex flex-col gap-1">
+              {s.changed.map((c, i) => (
+                <li key={i}>
+                  {(() => {
+                    const up = c.deltas.every((d) => d.to > d.from);
+                    const down = c.deltas.every((d) => d.to < d.from);
+                    const tag = up ? "เพิ่มขึ้น" : down ? "ลดลง" : "แก้ไข";
+                    return <span className={cn("font-medium", up ? "text-success" : down ? "text-danger" : "text-primary")}>{tag}</span>;
+                  })()}{" "}
+                  {SERVICE_TYPE_LABEL[c.serviceType]} {c.name} ·{" "}
+                  {c.deltas.map((d, j) => (
+                    <span key={d.label} className="tabular-nums">
+                      {j > 0 && " · "}
+                      {d.label} {d.from} → <span className="font-semibold text-primary">{d.to}</span> {d.unit}{" "}
+                      <span className={cn("font-medium", d.to > d.from ? "text-success" : "text-danger")}>
+                        ({d.to > d.from ? "เพิ่มขึ้น" : "ลดลง"} {Math.abs(d.to - d.from)} {d.unit})
+                      </span>
+                    </span>
+                  ))}
+                </li>
+              ))}
+            </ul>
+          )}
           {s.monthly && (
             <p className="tabular-nums">
               ค่าบริการ {formatBaht(s.monthly.from)} → <span className="font-semibold text-primary">{formatBaht(s.monthly.to)}</span> บาท/เดือน{" "}
@@ -90,7 +114,7 @@ export function ChangeSummary({
               </span>
             </p>
           )}
-          {!s.added.length && !s.removed.length && !s.monthly && <p className="text-ink-muted">ไม่มีการเปลี่ยนแปลงบริการและค่าบริการ</p>}
+          {!s.added.length && !s.removed.length && !s.changed.length && !s.monthly && <p className="text-ink-muted">ไม่มีการเปลี่ยนแปลงบริการและค่าบริการ</p>}
         </div>
       )}
     </div>

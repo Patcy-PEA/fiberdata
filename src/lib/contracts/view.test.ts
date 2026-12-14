@@ -181,6 +181,33 @@ describe("changeSummary", () => {
     const rows = groupServices(cur, prev, "c1").groups[0].rows;
     expect(rows.filter((r) => r.isNew)).toHaveLength(1);
   });
+  it("same route with fewer cores / more circuits is a change, not add/remove", () => {
+    const prev = phase(1, null, null, "10", [
+      ln("DARK_FIBER", "A", "B", 4, 1, 1, "1.00", { quantityUnit: "CORE" }),
+      ln("BANDWIDTH", "C", "D", 100, null, 1, "1.00", { quantityUnit: "MBPS", circuitCount: 1 }),
+      ln("SITE", "S", null, 1, null, 1, "1.00"),
+    ]);
+    const cur = phase(2, null, null, "9", [
+      ln("DARK_FIBER", "A", "B", 2, 1, 1, "1.00", { quantityUnit: "CORE" }),
+      ln("BANDWIDTH", "C", "D", 100, null, 1, "1.00", { quantityUnit: "MBPS", circuitCount: 3 }),
+      ln("SITE", "S", null, 1, null, 1, "1.00"),
+    ]);
+    const s = changeSummary(cur, prev)!;
+    expect(s.added).toEqual([]);
+    expect(s.removed).toEqual([]);
+    expect(s.changed).toEqual([
+      { serviceType: "DARK_FIBER", name: "A → B", deltas: [{ label: "จำนวน", unit: "core", from: 4, to: 2 }] },
+      { serviceType: "BANDWIDTH", name: "C → D", deltas: [{ label: "จำนวน", unit: "วงจร", from: 1, to: 3 }] },
+    ]);
+  });
+  it("bandwidth: speed up but fewer circuits lists both deltas", () => {
+    const prev = phase(1, null, null, "1", [ln("BANDWIDTH", "C", "D", 100, null, 1, "1.00", { quantityUnit: "MBPS", circuitCount: 3 })]);
+    const cur = phase(2, null, null, "1", [ln("BANDWIDTH", "C", "D", 200, null, 1, "1.00", { quantityUnit: "MBPS", circuitCount: 2 })]);
+    expect(changeSummary(cur, prev)!.changed[0].deltas).toEqual([
+      { label: "ความเร็ว", unit: "Mbps", from: 100, to: 200 },
+      { label: "จำนวน", unit: "วงจร", from: 3, to: 2 },
+    ]);
+  });
   it("binding a fiber segment later is not a change", () => {
     const prev = phase(1, null, null, "1", [ln("DARK_FIBER", "a", "b", 1, 1, 1, "1.00")]);
     const cur = phase(2, null, null, "1", [ln("DARK_FIBER", "a", "b", 1, 1, 1, "1.00", { fiberSegmentId: "SEG1" })]);

@@ -13,19 +13,20 @@ export type SheetPageData = {
   contractNo: string | null;
   revisionType: RevisionType;
   letterNo: string | null;
-  /** billingStart/paidThrough = ค่าที่เก็บไว้ (YYYY-MM) หรือ null */
+  /** billingStart = ค่าที่เก็บไว้ (YYYY-MM); paidFrom/paidTo = ช่วงค่าบริการเดิมที่ชำระไว้ (YYYY-MM-DD) หรือ null */
   input: SheetInput;
   canEdit: boolean;
 };
 
 const ym = (d: Date | null) => (d ? d.toISOString().slice(0, 7) : null);
+const iso = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
 
 /** ข้อมูลเข้าของตารางคำนวณค่าบริการ — ดึงจากใบเสนอ + สัญญาเดิมทุกครั้ง (ไม่เก็บซ้ำ) */
 export async function loadSheetData(id: string): Promise<SheetPageData | null> {
   const [q, user, stored] = await Promise.all([
     loadQuotation(id),
     getCurrentUser(),
-    db.quotation.findUnique({ where: { id }, select: { createdAt: true, billingStartMonth: true, paidThroughMonth: true } }),
+    db.quotation.findUnique({ where: { id }, select: { createdAt: true, billingStartMonth: true, paidFromDate: true, paidToDate: true } }),
   ]);
   if (!q || !stored) return null;
 
@@ -51,7 +52,8 @@ export async function loadSheetData(id: string): Promise<SheetPageData | null> {
     fallbackEnd: isNew ? q.contractEnd : (base?.endDate ?? null),
     baseRevisions,
     billingStart: ym(stored.billingStartMonth),
-    paidThrough: ym(stored.paidThroughMonth),
+    paidFrom: iso(stored.paidFromDate),
+    paidTo: iso(stored.paidToDate),
   };
 
   return {

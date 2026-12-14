@@ -20,16 +20,20 @@ describe.skipIf(!reachable)("เดือนเริ่มเรียกเก
     let seen: Record<string, unknown> = {};
     await expect(
       auditedTransaction(kbt, async (tx) => {
-        const out = await setBillingMonthsTx(tx, q.id, { billingStart: "2027-01", paidThrough: "2026-12" });
-        const row = await tx.quotation.findUniqueOrThrow({ where: { id: q.id }, select: { billingStartMonth: true, paidThroughMonth: true } });
-        const logs = await tx.auditLog.findMany({ where: { entity: "Quotation", entityId: q.id, field: { in: ["billingStartMonth", "paidThroughMonth"] } } });
+        const out = await setBillingMonthsTx(tx, q.id, { billingStart: "2027-01", paidFrom: "2026-03-23", paidTo: "2026-12-31" });
+        const row = await tx.quotation.findUniqueOrThrow({ where: { id: q.id }, select: { billingStartMonth: true, paidFromDate: true, paidToDate: true } });
+        const logs = await tx.auditLog.findMany({ where: { entity: "Quotation", entityId: q.id, field: { in: ["billingStartMonth", "paidFromDate", "paidToDate"] } } });
         seen = { out, row, fields: logs.map((l) => l.field).sort() };
         throw new Rollback();
       }),
     ).rejects.toBeInstanceOf(Rollback);
     expect(seen.out).toEqual({ ok: true });
-    expect(seen.row).toEqual({ billingStartMonth: new Date("2027-01-01T00:00:00Z"), paidThroughMonth: new Date("2026-12-01T00:00:00Z") });
-    expect(seen.fields).toEqual(["billingStartMonth", "paidThroughMonth"]);
+    expect(seen.row).toEqual({
+      billingStartMonth: new Date("2027-01-01T00:00:00Z"),
+      paidFromDate: new Date("2026-03-23T00:00:00Z"),
+      paidToDate: new Date("2026-12-31T00:00:00Z"),
+    });
+    expect(seen.fields).toEqual(["billingStartMonth", "paidFromDate", "paidToDate"]);
   });
 
   it("ส่ง null = ล้างค่า; รูปแบบเดือนผิดหรือไม่พบใบเสนอ → ข้อความ ไม่เขียนอะไร", async () => {
@@ -37,14 +41,15 @@ describe.skipIf(!reachable)("เดือนเริ่มเรียกเก
     let seen: Record<string, unknown> = {};
     await expect(
       auditedTransaction(kbt, async (tx) => {
-        await setBillingMonthsTx(tx, q.id, { billingStart: "2027-01", paidThrough: null });
-        const cleared = await setBillingMonthsTx(tx, q.id, { billingStart: null, paidThrough: null });
+        await setBillingMonthsTx(tx, q.id, { billingStart: "2027-01", paidFrom: null, paidTo: null });
+        const cleared = await setBillingMonthsTx(tx, q.id, { billingStart: null, paidFrom: null, paidTo: null });
         seen = {
           cleared,
           row: await tx.quotation.findUniqueOrThrow({ where: { id: q.id }, select: { billingStartMonth: true } }),
-          bad: await setBillingMonthsTx(tx, q.id, { billingStart: "2027-13", paidThrough: null }),
-          badText: await setBillingMonthsTx(tx, q.id, { billingStart: "ม.ค. 2570", paidThrough: null }),
-          missing: await setBillingMonthsTx(tx, "ไม่มีใบนี้", { billingStart: "2027-01", paidThrough: null }),
+          bad: await setBillingMonthsTx(tx, q.id, { billingStart: "2027-13", paidFrom: null, paidTo: null }),
+          badDate: await setBillingMonthsTx(tx, q.id, { billingStart: null, paidFrom: null, paidTo: "2026-02-30" }),
+          badText: await setBillingMonthsTx(tx, q.id, { billingStart: "ม.ค. 2570", paidFrom: null, paidTo: null }),
+          missing: await setBillingMonthsTx(tx, "ไม่มีใบนี้", { billingStart: "2027-01", paidFrom: null, paidTo: null }),
         };
         throw new Rollback();
       }),
@@ -52,6 +57,7 @@ describe.skipIf(!reachable)("เดือนเริ่มเรียกเก
     expect(seen.cleared).toEqual({ ok: true });
     expect(seen.row).toEqual({ billingStartMonth: null });
     expect(seen.bad).toMatchObject({ message: expect.stringContaining("เดือน") });
+    expect(seen.badDate).toMatchObject({ message: expect.stringContaining("วันที่") });
     expect(seen.badText).toMatchObject({ message: expect.stringContaining("เดือน") });
     expect(seen.missing).toMatchObject({ message: expect.stringContaining("ไม่พบ") });
   });

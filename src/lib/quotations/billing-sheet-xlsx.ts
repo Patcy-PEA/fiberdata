@@ -1,13 +1,13 @@
 /**
  * Excel (.xlsx) ตารางคำนวณค่าบริการ — ชีตเดียว
- * เซลล์ป้อน: C3 = เดือนเริ่มเรียกเก็บ (B), C4 = ชำระเดิมไว้ถึงเดือน (P, เฉพาะแก้ไข)
+ * เซลล์ป้อน: C3 = เดือนเริ่มเรียกเก็บ (B), C4 = ชำระเดิมไว้ถึงวันที่ (P, เฉพาะแก้ไข)
  * ยอดต่อประเภทบริการ/วัน/อัตราเป็นค่า; "ที่ต้องชำระ", ผลต่างสะสม (C5), ยอดยกไป, ผลรวมและหลักประกันเป็นสูตร
  * จึงแก้ B ในไฟล์แล้วคำนวณใหม่ได้ (สูตรมีค่าที่คำนวณแล้วแนบไว้ด้วย โปรแกรมที่ไม่คำนวณซ้ำก็เห็นตัวเลขถูก)
  * P ลดลงได้ในไฟล์ (แถวที่ชำระไว้จะเป็น 0) แต่เพิ่มเกินที่ส่งออกไม่ได้ — ให้ส่งออกใหม่จากระบบ
  */
 import "server-only";
 import ExcelJS from "exceljs";
-import { D, sum, type Money, type YearMonth } from "@/lib/billing";
+import { D, lastDayOf, sum, type ISODate, type Money, type YearMonth } from "@/lib/billing";
 import { fmtSheetDate, fmtSheetMonth, prevMonth, type SheetResult } from "./billing-sheet";
 
 const FONT = "TH Sarabun New";
@@ -21,7 +21,7 @@ const utc = (iso: string) => new Date(`${iso}T00:00:00Z`);
 export async function billingSheetXlsx(
   meta: { companyName: string; docLabel: string; isAmendment: boolean },
   sheet: Extract<SheetResult, { ok: true }>,
-  months: { billingStart: YearMonth; paidThrough: YearMonth | null },
+  months: { billingStart: YearMonth; paidTo: ISODate | null },
 ): Promise<Buffer> {
   const { columns, rows, summary } = sheet;
   const wb = new ExcelJS.Workbook();
@@ -48,9 +48,9 @@ export async function billingSheetXlsx(
   ws.getCell("C3").value = utc(`${months.billingStart}-01`);
   ws.getCell("C3").numFmt = "mmm yyyy";
   if (meta.isAmendment) {
-    ws.getCell("A4").value = "ชำระเดิมไว้ถึงเดือน (P)";
-    ws.getCell("C4").value = utc(`${months.paidThrough ?? prevMonth(months.billingStart)}-01`);
-    ws.getCell("C4").numFmt = "mmm yyyy";
+    ws.getCell("A4").value = "ชำระเดิมไว้ถึงวันที่ (P)";
+    ws.getCell("C4").value = utc(months.paidTo ?? lastDayOf(prevMonth(months.billingStart)));
+    ws.getCell("C4").numFmt = "d mmm yyyy";
   }
   for (const a of ["C3", "C4"]) ws.getCell(a).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFF3C4" } };
   ws.getCell("A5").value = "ผลต่างสะสมถึง B";

@@ -24,7 +24,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
       ? await billingSheetPdf({ companyName: data.companyName, docLabel }, sheet)
       : await billingSheetXlsx({ companyName: data.companyName, docLabel, isAmendment: data.revisionType !== "ORIGINAL" }, sheet, {
           billingStart: data.input.billingStart,
-          paidThrough: data.input.paidThrough,
+          paidTo: data.input.paidTo,
         });
   return new Response(new Uint8Array(body), {
     headers: {

@@ -32,8 +32,10 @@ export type SheetInput = {
   baseRevisions: RevisionInput[] | null;
   /** B — เดือนที่คาดว่าจะเริ่มเรียกเก็บ */
   billingStart: YearMonth | null;
-  /** P — ชำระค่าบริการเดิมไว้ถึงเดือน (null = B − 1 เดือน) */
-  paidThrough: YearMonth | null;
+  /** วันเริ่มนับค่าบริการเดิมที่ชำระไว้ (null = วันเริ่มของเอกสารนี้) */
+  paidFrom: ISODate | null;
+  /** วันสิ้นสุดค่าบริการเดิมที่ชำระไว้ (null = สิ้นเดือนก่อน B) — แก้ไข/แนบท้าย: B = เดือนถัดจากเดือนของวันนี้อัตโนมัติ */
+  paidTo: ISODate | null;
 };
 
 /** key = serviceType | "ADJUST" */
@@ -111,14 +113,27 @@ function durationText(start: ISODate, end: ISODate): string {
   return parts.length ? parts.map(([n, u]) => `${n} ${u}`).join(" ") : "0 วัน";
 }
 
+/** ตัดเส้นเวลาอัตราให้อยู่ใน [from, to] (to = null → ไม่จำกัดปลาย) */
+export function clipSegments(segments: RateSegment[], from: ISODate, to: ISODate | null): RateSegment[] {
+  return segments
+    .map((sg) => ({ ...sg, start: sg.start < from ? from : sg.start, end: to && sg.end > to ? to : sg.end }))
+    .filter((sg) => sg.start <= sg.end);
+}
+
+/** เดือนเริ่มเรียกเก็บ: แก้ไข/แนบท้ายที่มี paidTo = เดือนถัดจากเดือนของ paidTo; นอกนั้นใช้ billingStart */
+export function resolveBillingStart(input: Pick<SheetInput, "revisionType" | "billingStart" | "paidTo">): YearMonth | null {
+  return input.revisionType !== "ORIGINAL" && input.paidTo ? nextMonth(yearMonthOf(input.paidTo)) : input.billingStart;
+}
+
 export function buildBillingSheet(input: SheetInput): SheetResult {
-  const { phases, revisionType, billingStart: B } = input;
+  const { phases, revisionType } = input;
+  const B = resolveBillingStart(input);
   if (phases.length === 0) return fail("ใบเสนอยังไม่มีระยะค่าบริการ — กรอกที่ใบเสนอก่อน");
   if (phases.some((p) => !p.start)) return fail("ใบเสนอยังไม่มีวันเริ่มมีผล — กรอกวันเริ่มที่ใบเสนอก่อน");
   const ph = phases.map((p) => ({ ...p, start: p.start as ISODate, end: p.end ?? input.fallbackEnd }));
   if (ph.some((p) => !p.end)) return fail("ใบเสนอยังไม่มีวันสิ้นสุด — กรอกวันสิ้นสุดที่ใบเสนอก่อน");
   const dated = ph as (Omit<(typeof ph)[number], "end"> & { end: ISODate })[];
-  if (!B) return fail("เลือกเดือนที่คาดว่าจะเริ่มเรียกเก็บ");
+  if (!B) return fail(revisionType === "ORIGINAL" ? "เลือกเดือนที่คาดว่าจะเริ่มเรียกเก็บ" : "เลือกวันสิ้นสุดของค่าบริการเดิม");
 
   const start = dated.reduce((m, p) => (p.start < m ? p.start : m), dated[0].start);
   const end = dated.reduce((m, p) => (p.end > m ? p.end : m), dated[0].end);
@@ -135,6 +150,11 @@ export function buildBillingSheet(input: SheetInput): SheetResult {
   if (dated.some((p) => !adjustOf(p).isZero())) keys.push("ADJUST");
   const monthlyOf = (p: (typeof dated)[number], key: string) => (key === "ADJUST" ? adjustOf(p) : D(p.byService[key] ?? 0));
 
+  const isAmend = revisionType !== "ORIGINAL";
+  const paidFrom = input.paidFrom ?? start;
+  const paidTo = isAmend ? (input.paidTo ?? lastDayOf(prevMonth(B))) : null;
+  if (paidTo && paidTo < paidFrom) return fail("วันสิ้นสุดของค่าบริการเดิมต้องไม่ก่อนวันเริ่มนับ");
+
   const warnings: string[] = [];
   let totalRows: ReturnType<typeof monthlySchedule>;
   const byColumn: Record<string, Map<YearMonth, Money>> = {};
@@ -150,7 +170,8 @@ export function buildBillingSheet(input: SheetInput): SheetResult {
       if (!input.baseRevisions?.length) warnings.push("ไม่พบสัญญาเดิม — ยอดชำระไว้ถือเป็น 0");
       const tl = buildTimeline(input.baseRevisions ?? []);
       warnings.push(...tl.warnings);
-      for (const r of monthlySchedule(tl.segments)) paidByMonth.set(r.month, r.amount);
+      // นับเฉพาะช่วง [paidFrom, paidTo] — เดือนที่ตกครึ่งเดือน prorate ตามวัน
+      for (const r of monthlySchedule(clipSegments(tl.segments, paidFrom, paidTo))) paidByMonth.set(r.month, r.amount);
     }
   } catch (e) {
     return fail(e instanceof Error ? e.message : "คำนวณตารางไม่ได้");
@@ -159,15 +180,12 @@ export function buildBillingSheet(input: SheetInput): SheetResult {
   const rowsIdx = totalRows.findIndex((r) => r.month === B);
   if (rowsIdx < 0) return fail("เดือนเริ่มเรียกเก็บอยู่นอกช่วงสัญญา — เลือกเดือนใหม่");
 
-  const isAmend = revisionType !== "ORIGINAL";
-  const P = isAmend ? (input.paidThrough ?? prevMonth(B)) : null;
-  if (P && P >= B) return fail("ชำระค่าบริการเดิมไว้ถึงเดือนที่ต้องอยู่ก่อนเดือนเริ่มเรียกเก็บ");
 
   const amountsOf = (month: YearMonth) => keys.map((k) => byColumn[k].get(month) ?? D(0));
   const chargeOf = (month: YearMonth) => sum(amountsOf(month));
-  const paidOf = (month: YearMonth) => (P && month <= P ? (paidByMonth.get(month) ?? D(0)) : null);
+  const paidOf = (month: YearMonth) => (paidTo && month <= yearMonthOf(paidTo) ? (paidByMonth.get(month) ?? D(0)) : null);
 
-  // X = Σ ค่าใหม่ (start..B) − Σ ชำระไว้ (start..P); ติดลบ = ยกเว้นแล้วยกไปหักลบเดือนถัดไป
+  // X = Σ ค่าใหม่ (start..B) − Σ ชำระไว้ (paidFrom..paidTo); ติดลบ = ยกเว้นแล้วยกไปหักลบเดือนถัดไป
   const upToB = totalRows.slice(0, rowsIdx + 1);
   const x = sum(upToB.map((r) => chargeOf(r.month))).minus(sum(upToB.map((r) => paidOf(r.month) ?? 0)));
   let carry = x.isNegative() ? x.negated() : D(0);

@@ -19,7 +19,8 @@ const ORIGINAL: SheetInput = {
   fallbackEnd: null,
   baseRevisions: null,
   billingStart: "2027-01",
-  paidThrough: null,
+  paidFrom: null,
+  paidTo: null,
 };
 const AMEND: SheetInput = {
   revisionType: "AMENDMENT",
@@ -27,14 +28,16 @@ const AMEND: SheetInput = {
   fallbackEnd: null,
   baseRevisions: [{ revisionNo: 1, phases: [{ phaseNo: 1, effectiveStart: "2026-03-23", effectiveEnd: "2029-12-31", monthlyTotal: "32345" }] }],
   billingStart: "2027-01",
-  paidThrough: "2026-12",
+  paidFrom: null,
+  paidTo: "2026-12-31",
 };
 const EXEMPT: SheetInput = {
   ...AMEND,
   phases: [{ start: "2026-01-01", end: "2026-12-31", monthlyTotal: "30000", byService: { SITE: "30000" } }],
   baseRevisions: [{ revisionNo: 1, phases: [{ phaseNo: 1, effectiveStart: "2026-01-01", effectiveEnd: "2026-12-31", monthlyTotal: "50000" }] }],
   billingStart: "2026-04",
-  paidThrough: "2026-03",
+  paidFrom: null,
+  paidTo: "2026-03-31",
 };
 const META = { companyName: "บริษัท ทดสอบ จำกัด", docLabel: "ข้อตกลงแก้ไขเพิ่มเติม ครั้งที่ 1 ของสัญญา บ.1/2569" };
 
@@ -55,7 +58,7 @@ const load = async (input: SheetInput) => {
   const buf = await billingSheetXlsx(
     { ...META, isAmendment: input.revisionType !== "ORIGINAL" },
     sheet,
-    { billingStart: input.billingStart!, paidThrough: input.paidThrough },
+    { billingStart: input.billingStart!, paidTo: input.paidTo },
   );
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(buf as unknown as ArrayBuffer);
@@ -83,15 +86,15 @@ const dueCol = (ws: ExcelJS.Worksheet) => {
 };
 
 describe("ส่งออก Excel ตารางคำนวณค่าบริการ", () => {
-  it("มีเซลล์ป้อน B (C3) และ P (C4) เป็นวันที่ 1 ของเดือนตามที่ส่ง", async () => {
+  it("มีเซลล์ป้อน B (C3 = วันที่ 1 ของเดือน) และ P (C4 = วันสิ้นสุดค่าบริการเดิมตามที่ส่ง)", async () => {
     const { ws } = await load(AMEND);
     expect((ws.getCell("C3").value as Date).toISOString().slice(0, 10)).toBe("2027-01-01");
-    expect((ws.getCell("C4").value as Date).toISOString().slice(0, 10)).toBe("2026-12-01");
+    expect((ws.getCell("C4").value as Date).toISOString().slice(0, 10)).toBe("2026-12-31");
   });
 
   it("ไม่ได้บันทึก P (null) → C4 = เดือนก่อน B (ไม่ใช่เดือนแรกของสัญญา) และยอดเดือน B ยังเป็น 74,689.68", async () => {
-    const { ws } = await load({ ...AMEND, paidThrough: null });
-    expect((ws.getCell("C4").value as Date).toISOString().slice(0, 10)).toBe("2026-12-01");
+    const { ws } = await load({ ...AMEND, paidTo: null });
+    expect((ws.getCell("C4").value as Date).toISOString().slice(0, 10)).toBe("2026-12-31");
     expect(result((ws.getCell("C5").value))).toBeCloseTo(74689.68, 2);
   });
 

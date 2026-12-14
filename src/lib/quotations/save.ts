@@ -137,14 +137,22 @@ export async function deleteQuotationTx(tx: TX, id: string) {
 
 const YM_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 
-/** เดือนเริ่มเรียกเก็บ / ชำระค่าบริการเดิมไว้ถึงเดือน ของตารางคำนวณค่าบริการ (YYYY-MM หรือ null = ล้าง) เก็บเป็นวันที่ 1 ของเดือน */
+const ISO_RE = /^\d{4}-\d{2}-\d{2}$/;
+const validDate = (iso: string) => ISO_RE.test(iso) && new Date(`${iso}T00:00:00Z`).toISOString().slice(0, 10) === iso;
+
+/** ตารางคำนวณค่าบริการ: เดือนเริ่มเรียกเก็บ (YYYY-MM) + ช่วงวันที่ค่าบริการเดิมที่ชำระไว้ (YYYY-MM-DD) — null = ล้างค่า */
 export async function setBillingMonthsTx(
   tx: TX,
   id: string,
-  v: { billingStart: string | null; paidThrough: string | null },
+  v: { billingStart: string | null; paidFrom: string | null; paidTo: string | null },
 ): Promise<{ ok: true } | { message: string }> {
-  for (const m of [v.billingStart, v.paidThrough]) if (m !== null && !YM_RE.test(m)) return { message: "รูปแบบเดือนไม่ถูกต้อง (ต้องเป็นปี-เดือน เช่น 2027-01)" };
+  if (v.billingStart !== null && !YM_RE.test(v.billingStart)) return { message: "รูปแบบเดือนไม่ถูกต้อง (ต้องเป็นปี-เดือน เช่น 2027-01)" };
+  for (const d of [v.paidFrom, v.paidTo]) if (d !== null && !validDate(d)) return { message: "รูปแบบวันที่ไม่ถูกต้อง (ต้องเป็นปี-เดือน-วัน เช่น 2026-12-31)" };
+  if (v.paidFrom && v.paidTo && v.paidTo < v.paidFrom) return { message: "วันสิ้นสุดของค่าบริการเดิมต้องไม่ก่อนวันเริ่มนับ" };
   if (!(await tx.quotation.findUnique({ where: { id }, select: { id: true } }))) return { message: "ไม่พบใบเสนอนี้" };
-  await tx.quotation.update({ where: { id }, data: { billingStartMonth: asDate(v.billingStart && v.billingStart + "-01"), paidThroughMonth: asDate(v.paidThrough && v.paidThrough + "-01") } });
+  await tx.quotation.update({
+    where: { id },
+    data: { billingStartMonth: asDate(v.billingStart && v.billingStart + "-01"), paidFromDate: asDate(v.paidFrom), paidToDate: asDate(v.paidTo) },
+  });
   return { ok: true };
 }

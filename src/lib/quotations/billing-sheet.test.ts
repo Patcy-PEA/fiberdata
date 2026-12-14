@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildBillingSheet, fmtSheetDate, fmtSheetMonth, type SheetInput, type SheetResult } from "./billing-sheet";
+import { buildBillingSheet, fmtSheetDate, fmtSheetMonth, resolveBillingStart, type SheetInput, type SheetResult } from "./billing-sheet";
 
 type Ok = Extract<SheetResult, { ok: true }>;
 const ok = (r: SheetResult): Ok => {
@@ -22,7 +22,8 @@ const ORIGINAL: SheetInput = {
   fallbackEnd: null,
   baseRevisions: null,
   billingStart: "2027-01",
-  paidThrough: null,
+  paidFrom: null,
+  paidTo: null,
 };
 
 // ตัวอย่างจริง: ข้อตกลงแก้ไข ระยอง 5 — เดิม 32,345 คงที่ → ใหม่ BW 16,460 + สถานที่ 20,000
@@ -44,7 +45,8 @@ const AMEND: SheetInput = {
     },
   ],
   billingStart: "2027-01",
-  paidThrough: "2026-12",
+  paidFrom: null,
+  paidTo: "2026-12-31",
 };
 
 describe("buildBillingSheet — สัญญาใหม่ (ระยอง 1)", () => {
@@ -110,8 +112,8 @@ describe("buildBillingSheet — ข้อตกลงแก้ไข (ระย�
     expect(row(x, "2027-01").due).toBe("74689.68");
   });
 
-  it("paidThrough ว่าง = เดือนก่อน B", () => {
-    const x = ok(buildBillingSheet({ ...AMEND, paidThrough: null }));
+  it("paidTo ว่าง = สิ้นเดือนก่อน B", () => {
+    const x = ok(buildBillingSheet({ ...AMEND, paidTo: null }));
     expect(row(x, "2027-01").due).toBe("74689.68");
   });
 });
@@ -127,7 +129,8 @@ describe("buildBillingSheet — ยอดเดือนแรกติดลบ
       { revisionNo: 1, phases: [{ phaseNo: 1, effectiveStart: "2026-01-01", effectiveEnd: "2026-12-31", monthlyTotal: "50000" }] },
     ],
     billingStart: "2026-04",
-    paidThrough: "2026-03",
+    paidFrom: null,
+    paidTo: "2026-03-31",
   };
   const r = ok(buildBillingSheet(input));
 
@@ -218,9 +221,42 @@ describe("buildBillingSheet — ข้อมูลไม่พร้อมต้
     if (!r.ok) expect(r.reason.length).toBeGreaterThan(5);
   });
 
-  it("แก้ไข: paidThrough >= billingStart → ok:false; สัญญาใหม่ไม่สนใจ paidThrough", () => {
-    expect(buildBillingSheet({ ...AMEND, paidThrough: "2027-01" }).ok).toBe(false);
-    expect(buildBillingSheet({ ...ORIGINAL, paidThrough: "2030-01" }).ok).toBe(true);
+  it("แก้ไข: paidTo ก่อน paidFrom → ok:false; สัญญาใหม่ไม่สนใจ paidFrom/paidTo", () => {
+    expect(buildBillingSheet({ ...AMEND, paidFrom: "2026-06-01", paidTo: "2026-05-31" }).ok).toBe(false);
+    expect(buildBillingSheet({ ...ORIGINAL, paidFrom: "2026-06-01", paidTo: "2030-01-31" }).ok).toBe(true);
+  });
+});
+
+describe("buildBillingSheet — ช่วงวันที่ชำระค่าบริการเดิม (paidFrom–paidTo)", () => {
+  // ชำระเดิม 9,390.48 (มี.ค.) + 8×32,345 (เม.ย.–พ.ย.) + ธ.ค. 15/31 = 283,801.29; ค่าใหม่ถึง ม.ค. 2027 = 375,185.16
+  it("paidTo กลางเดือน: เดือน B อัตโนมัติ = เดือนถัดไป, เดือนสุดท้ายที่ชำระ prorate ตามวัน", () => {
+    const x = ok(buildBillingSheet({ ...AMEND, billingStart: null, paidTo: "2026-12-15" }));
+    expect(x.summary.firstDueMonth).toBe("2027-01");
+    expect(row(x, "2026-12").paid).toBe("15650.81");
+    expect(row(x, "2026-12").due).toBeNull();
+    expect(row(x, "2027-01").due).toBe("91383.87");
+  });
+
+  it("paidFrom หลังวันเริ่มเอกสาร: ช่วงก่อนหน้านั้นไม่นับว่าชำระ", () => {
+    const x = ok(buildBillingSheet({ ...AMEND, paidFrom: "2026-04-01" }));
+    expect(row(x, "2026-03").paid).toBe("0.00");
+    expect(row(x, "2027-01").due).toBe("84080.16");
+  });
+
+  it("แก้ไข: มี paidTo แล้ว billingStart ที่เก็บไว้ไม่มีผล (ใช้เดือนถัดจาก paidTo)", () => {
+    const x = ok(buildBillingSheet({ ...AMEND, billingStart: "2027-05" }));
+    expect(x.summary.firstDueMonth).toBe("2027-01");
+  });
+
+  it("แก้ไข: ไม่มีทั้ง paidTo และ billingStart → ok:false", () => {
+    expect(buildBillingSheet({ ...AMEND, billingStart: null, paidTo: null }).ok).toBe(false);
+  });
+
+  it("resolveBillingStart: แก้ไข = เดือนถัดจาก paidTo, สัญญาใหม่ = billingStart", () => {
+    expect(resolveBillingStart({ ...AMEND, billingStart: null, paidTo: "2026-12-31" })).toBe("2027-01");
+    expect(resolveBillingStart({ ...AMEND, billingStart: null, paidTo: "2026-12-01" })).toBe("2027-01");
+    expect(resolveBillingStart({ ...ORIGINAL, paidTo: "2026-12-31" })).toBe("2027-01");
+    expect(resolveBillingStart({ ...ORIGINAL, billingStart: null })).toBeNull();
   });
 });
 

@@ -358,7 +358,7 @@ export function BillingSheetView({ data }: { data: SheetPageData }) {
                 </thead>
                 <tbody>
                   {sheet.rows.map((r) => (
-                    <tr key={r.month} className={cn("border-b border-divider last:border-0", r.month === sheet.summary.firstDueMonth && "bg-button-gold font-semibold text-primary")}>
+                    <tr key={r.month} className={cn("border-b border-divider last:border-0", r.month === sheet.summary.firstDueMonth && "bg-pastel-yellow font-semibold text-primary")}>
                       <td className="px-2 py-1.5">{fmtSheetDate(r.from)}</td>
                       <td className="px-2 py-1.5">{fmtSheetDate(r.to)}</td>
                       <td className="px-2 py-1.5 text-right">{r.days}</td>
@@ -370,21 +370,15 @@ export function BillingSheetView({ data }: { data: SheetPageData }) {
                       ))}
                       {isAmend && <td className="px-2 py-1.5 text-right">{r.paid ? formatBaht(r.paid) : ""}</td>}
                       <td className="px-2 py-1.5 text-right">
-                        {r.month === sheet.summary.firstDueMonth && r.diff !== null && !r.note && sheet.summary.arrearsFrom ? (
-                          <>
-                            {formatBaht(sheet.summary.firstDue ?? 0)}
-                            <span className="block text-xs font-normal opacity-75">
-                              ({formatBaht(sheet.summary.arrears)} + {formatBaht(r.diff)})
-                            </span>
-                          </>
-                        ) : r.diff === null ? (
-                          ""
-                        ) : (
-                          formatBaht(r.diff)
-                        )}
+                        {r.diff === null ? "" : r.month === sheet.summary.firstDueMonth && sheet.summary.arrearsFrom ? formatBaht(sheet.summary.arrears) : formatBaht(r.diff)}
                       </td>
                       <td className="px-2 py-1.5 text-right">
                         {r.due === null ? "" : r.note ? <span className="text-ink-muted">ยกเว้น{r.note === "OFFSET" ? " (หักลบ)" : ""}</span> : formatBaht(r.due)}
+                        {r.month === sheet.summary.firstDueMonth && !r.note && sheet.summary.arrearsFrom && (
+                          <span className="block text-xs font-normal opacity-75">
+                            ({formatBaht(sheet.summary.arrears)} + {formatBaht(r.charge)})
+                          </span>
+                        )}
                       </td>
                     </tr>
                   ))}

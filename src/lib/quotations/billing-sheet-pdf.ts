@@ -18,7 +18,7 @@ pdfmake.setFonts({ Sarabun: { normal: regular, bold, italics: regular, bolditali
 (pdfmake as unknown as { setUrlAccessPolicy?: (f: () => boolean) => void }).setUrlAccessPolicy?.(() => false);
 
 // สีตาม token ใน globals.css (--fd-accent-tint-soft, --fd-text-muted)
-const HIGHLIGHT = "#eac406";
+const HIGHLIGHT = "#fdf1c9";
 const MUTED = "#6b7280";
 
 export function billingSheetPdf(meta: { companyName: string; docLabel: string }, sheet: Extract<SheetResult, { ok: true }>): Promise<Buffer> {

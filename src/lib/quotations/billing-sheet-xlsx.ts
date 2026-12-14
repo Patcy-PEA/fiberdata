@@ -14,7 +14,7 @@ const FONT = "TH Sarabun New";
 const MONEY = "#,##0.00";
 const GREY = "FF6B7280";
 const HEAD_FILL = "FFF7F4FC";
-const B_FILL = "FFEAC406";
+const B_FILL = "FFFDF1C9";
 
 const utc = (iso: string) => new Date(`${iso}T00:00:00Z`);
 

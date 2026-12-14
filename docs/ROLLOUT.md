@@ -1,7 +1,7 @@
 # แผนส่งมอบงานให้นักพัฒนาคนถัดไป (MacBook + Docker)
 
 เอกสารนี้ใช้ตั้งเครื่องใหม่ให้ทำงานต่อได้ และเป็นโครงแผนนำขึ้นระบบจริง อ่านคู่กับ [CLAUDE.md](../CLAUDE.md), [docs/PLAN.md](PLAN.md) และ "Agent notes" ใน [AGENTS.md](../AGENTS.md)
-สถานะ ณ 2026-12-09: `main` = หลัง PR #71 · migration ล่าสุด `20261209110000_multi_region_province` · ฐาน dev มี 155 บริษัท / 184 สัญญา
+สถานะ ณ 2026-12-14: `main` = หลัง PR #71 · migration ล่าสุด `20261209110000_multi_region_province` · ฐาน dev มี 153 บริษัท / 182 สัญญา (snapshot ล่าสุด 2026-12-14 รวมผนวกสัญญา PDF ทุกปี: 329 ฉบับ / 828 สถานที่)
 
 > ส่วนที่ติดป้าย **[ยังไม่ทดสอบ]** เขียนไว้แต่ยังไม่เคยรันจริง (เครื่องที่ทำเอกสารไม่มี Docker) — รันครั้งแรกบน Mac แล้วแก้เอกสาร/สคริปต์ตามที่พบ
 
@@ -43,7 +43,7 @@ npm run db:seed                    # ⚠ ล้างทุกตารางย
 npm run db:backfill-bw-routes      # ต้องรันหลัง seed ทุกครั้ง
 ```
 
-### ทาง B — กู้คืน snapshot ของฐาน dev (ข้อมูลจริง: 155 บริษัท / 184 สัญญา)
+### ทาง B — กู้คืน snapshot ของฐาน dev (ข้อมูลจริง: 153 บริษัท / 182 สัญญา)
 
 ไฟล์ snapshot อยู่ที่ branch `db-snapshots` ของ remote `backup` (`D:/Fiberdata-remote.git` บนเครื่อง Windows เดิม) **ไม่อยู่บน GitHub** เพราะมีชื่อบริษัท เลขผู้เสียภาษี ผู้ติดต่อ
 ให้ผู้ดูแลส่งไฟล์ `fiberdata-<วันที่>-<migration>.sql` และโฟลเดอร์ `storage/files/` (ไฟล์แนบ — **dump ไม่รวมไฟล์แนบ**) มาทางช่องทางที่เข้ารหัส/ภายในองค์กร ห้ามส่งผ่าน GitHub, อีเมลสาธารณะ หรือแชตที่ไม่ใช่ขององค์กร
@@ -56,7 +56,7 @@ npx prisma migrate deploy          # ควรไม่ทำอะไร (ต�
 mkdir -p storage && cp -R /path/to/files storage/files          # ไฟล์แนบ (หรือชี้ FILE_STORAGE_DIR ใน .env)
 ```
 
-ตรวจว่ากู้ได้ครบ (ควรได้ 155 / 184):
+ตรวจว่ากู้ได้ครบ (ควรได้ 153 / 182):
 
 ```bash
 docker compose exec db psql -U fiberdata -d fiberdata -tAc 'select (select count(*) from "Customer"), (select count(*) from "Contract")'
@@ -111,7 +111,7 @@ npm run dev                        # http://localhost:3000 — เปิด /cus
 
 - [ ] ผู้รับมีสิทธิ์ repo และ `gh auth login` แล้ว
 - [ ] ได้ไฟล์ snapshot `.sql` + `storage/files/` ทางช่องทางปลอดภัย (ถ้าเลือกทาง B)
-- [ ] `docker compose up -d --wait db` + `npm run dev` เปิดหน้า `/customers` ได้ และได้ 155 / 184 (ทาง B)
+- [ ] `docker compose up -d --wait db` + `npm run dev` เปิดหน้า `/customers` ได้ และได้ 153 / 182 (ทาง B)
 - [ ] `npm run test:docker` ผ่าน — ถ้าไม่ผ่านให้แก้สคริปต์แล้วลบป้าย [ยังไม่ทดสอบ] ในเอกสารนี้
 - [ ] อ่าน CLAUDE.md, REQUIREMENTS.md, AGENTS.md "Agent notes" และ PLAN.md แล้ว
 - [ ] ตัดสินใจข้อ 4 ขั้น 0 (host, auth, ที่เก็บไฟล์) และข้อ 5 (visibility ของ repo)

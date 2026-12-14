@@ -1,8 +1,10 @@
+import ExcelJS from "exceljs";
 import { describe, expect, it, vi } from "vitest";
 import { buildBillingSheet, type SheetInput, type SheetResult } from "./billing-sheet";
 
 vi.mock("server-only", () => ({}));
 const { billingSheetPdf } = await import("./billing-sheet-pdf");
+const { billingSheetXlsx } = await import("./billing-sheet-xlsx");
 
 type Ok = Extract<SheetResult, { ok: true }>;
 const ok = (r: SheetResult): Ok => {
@@ -45,5 +47,81 @@ describe("ส่งออก PDF ตารางคำนวณค่าบร�
     const buf = await billingSheetPdf(META, ok(buildBillingSheet(input)));
     expect(buf.subarray(0, 5).toString("latin1")).toBe("%PDF-");
     expect(buf.byteLength).toBeGreaterThan(5_000);
+  });
+});
+
+const load = async (input: SheetInput) => {
+  const sheet = ok(buildBillingSheet(input));
+  const buf = await billingSheetXlsx(
+    { ...META, isAmendment: input.revisionType !== "ORIGINAL" },
+    sheet,
+    { billingStart: input.billingStart!, paidThrough: input.paidThrough },
+  );
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(buf as unknown as ArrayBuffer);
+  return { ws: wb.worksheets[0], sheet };
+};
+// exceljs ไม่เขียนค่าที่คำนวณไว้เมื่อเป็น 0 หรือ "" (อ่านกลับเป็น undefined) — Excel คำนวณสูตรใหม่ตอนเปิดอยู่แล้ว
+const result = (v: ExcelJS.CellValue) => Number((v as ExcelJS.CellFormulaValue).result ?? 0);
+const isFormula = (v: ExcelJS.CellValue) => typeof v === "object" && v !== null && "formula" in v && !!(v as ExcelJS.CellFormulaValue).formula;
+/** แถวข้อมูลของเดือน ym (คอลัมน์ A = วันเริ่มต้นของแถว) */
+const rowOf = (ws: ExcelJS.Worksheet, ym: string) => {
+  let found: ExcelJS.Row | undefined;
+  ws.eachRow((r) => {
+    const a = r.getCell(1).value;
+    if (a instanceof Date && a.toISOString().slice(0, 7) === ym) found = r;
+  });
+  if (!found) throw new Error(`ไม่พบแถว ${ym}`);
+  return found;
+};
+const dueCol = (ws: ExcelJS.Worksheet) => {
+  let c = 0;
+  ws.getRow(7).eachCell((cell, i) => {
+    if (cell.value === "ที่ต้องชำระ") c = i;
+  });
+  return c;
+};
+
+describe("ส่งออก Excel ตารางคำนวณค่าบริการ", () => {
+  it("มีเซลล์ป้อน B (C3) และ P (C4) เป็นวันที่ 1 ของเดือนตามที่ส่ง", async () => {
+    const { ws } = await load(AMEND);
+    expect((ws.getCell("C3").value as Date).toISOString().slice(0, 10)).toBe("2027-01-01");
+    expect((ws.getCell("C4").value as Date).toISOString().slice(0, 10)).toBe("2026-12-01");
+  });
+
+  it("ที่ต้องชำระเป็นสูตรทุกแถว (เปลี่ยน B แล้วคำนวณใหม่) และค่าที่เก็บไว้ตรงกับหน้าจอ", async () => {
+    const { ws, sheet } = await load(ORIGINAL);
+    const col = dueCol(ws);
+    expect(col).toBeGreaterThan(4);
+    for (const r of sheet.rows) {
+      const cell = rowOf(ws, r.month).getCell(col).value;
+      expect(isFormula(cell)).toBe(true);
+      expect((cell as ExcelJS.CellFormulaValue).result ?? "").toBe(r.due === null ? "" : Number(r.due));
+    }
+    expect(result(rowOf(ws, "2027-01").getCell(col).value)).toBeCloseTo(502630.81, 2);
+  });
+
+  it("ยอดติดลบ: แถว B เป็น ยกเว้น 0 แล้วยกไปหักเดือนถัดไป", async () => {
+    const { ws } = await load(EXEMPT);
+    const col = dueCol(ws);
+    expect(result(rowOf(ws, "2026-04").getCell(col).value)).toBe(0);
+    expect(result(rowOf(ws, "2026-05").getCell(col).value)).toBe(0);
+    expect(result(rowOf(ws, "2026-06").getCell(col).value)).toBe(30000);
+    expect(String((ws.getCell("C5").value as ExcelJS.CellFormulaValue).result)).toBe("-30000");
+  });
+
+  it("แถวรวมและสรุป: ทั้งสัญญา 2,212,205.81 หลักประกัน ROUNDUP 221,221 (เป็นสูตร)", async () => {
+    const { ws } = await load(ORIGINAL);
+    let total: ExcelJS.CellValue = null;
+    let guarantee: ExcelJS.CellValue = null;
+    ws.eachRow((row) => {
+      const label = String(row.getCell(1).value ?? "");
+      if (label.startsWith("ค่าบริการทั้งสัญญา")) total = row.getCell(5).value;
+      if (label.startsWith("หลักประกัน")) guarantee = row.getCell(5).value;
+    });
+    expect(isFormula(total)).toBe(true);
+    expect(result(total)).toBeCloseTo(2212205.81, 2);
+    expect((guarantee as unknown as ExcelJS.CellFormulaValue).formula).toContain("ROUNDUP");
+    expect(result(guarantee)).toBe(221221);
   });
 });

@@ -33,6 +33,11 @@ export function BillingSheetView({ data }: { data: SheetPageData }) {
   const isAmend = input.revisionType !== "ORIGINAL";
   const docStart = input.phases.reduce<string | null>((m, p) => (p.start && (!m || p.start < m) ? p.start : m), null);
   const docEnd = input.phases.reduce<string | null>((m, p) => ((p.end ?? input.fallbackEnd) && (!m || (p.end ?? input.fallbackEnd)! > m) ? (p.end ?? input.fallbackEnd) : m), null);
+  // ระยะของใบเสนอเรียงตามวันเริ่ม (วันสิ้นสุดที่ว่าง = ใช้วันสิ้นสุดรวมของเอกสาร)
+  const phaseRanges = input.phases
+    .filter((p) => p.start && (p.end ?? input.fallbackEnd))
+    .map((p) => ({ start: p.start!, end: (p.end ?? input.fallbackEnd)! }))
+    .sort((a, b) => a.start.localeCompare(b.start));
   const [billingStart, setBillingStart] = useState(input.billingStart ?? "");
   const [paidFrom, setPaidFrom] = useState(input.paidFrom ?? docStart ?? "");
   const [paidTo, setPaidTo] = useState(input.paidTo ?? "");
@@ -154,7 +159,7 @@ export function BillingSheetView({ data }: { data: SheetPageData }) {
                 <span id="calc-from-label" className="mb-1.5 block text-sm font-medium">
                   เริ่มนับตั้งแต่วันที่
                 </span>
-                <DatePicker value={paidFrom} onChange={setPaidFrom} labelledBy="calc-from-label" disabled={!canEdit} max={paidTo || docEnd || undefined} startMonth={docStart ? yearMonthOf(docStart) : undefined} />
+                <DatePicker value={paidFrom} onChange={setPaidFrom} labelledBy="calc-from-label" disabled={!canEdit} min={docStart || undefined} max={paidTo || docEnd || undefined} startMonth={docStart ? yearMonthOf(docStart) : undefined} />
               </div>
               <div>
                 <span id="calc-to-label" className="mb-1.5 block text-sm font-medium">
@@ -176,6 +181,28 @@ export function BillingSheetView({ data }: { data: SheetPageData }) {
               <p className="mt-2 text-xs text-ink-muted">
                 นับตั้งแต่วันที่เริ่มใช้บริการตามใบเสนอราคา
               </p>
+            )}
+            {canEdit && phaseRanges.length > 1 && (
+              <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+                <span className="text-ink-muted">เลือกตามระยะในใบเสนอ:</span>
+                {phaseRanges.map((r, i) => {
+                  const active = paidFrom === r.start && paidTo === r.end;
+                  return (
+                    <button
+                      key={r.start}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => {
+                        setPaidFrom(r.start);
+                        setPaidTo(r.end);
+                      }}
+                      className={cn("rounded-full border px-3 py-1 tabular-nums transition-colors", active ? "border-secondary bg-pastel-yellow text-primary" : "border-border bg-card hover:bg-surface")}
+                    >
+                      ระยะที่ {i + 1} · {fmtSheetDate(r.start)} – {fmtSheetDate(r.end)}
+                    </button>
+                  );
+                })}
+              </div>
             )}
             <p className="mt-3 text-sm">
               <span className="text-ink-muted">เดือนที่เริ่มเรียกเก็บ (คำนวณอัตโนมัติ เป็นเดือนถัดจากวันสิ้นสุด): </span>

@@ -81,7 +81,6 @@ async function Detail({ params }: PageProps<"/quotations/[id]">) {
         <Link href={`/quotations/${q.id}/calc`} className={buttonVariants({ variant: "outline", size: "lg" })}>
           <Calculator aria-hidden="true" /> {stored?.billingStartMonth ? "ตารางคำนวณค่าบริการ" : "เพิ่มตารางคำนวณค่าบริการ"}
         </Link>
-        <span className="mx-1 hidden h-8 w-px bg-divider sm:block" aria-hidden="true" />
         {q.contractId ? (
           <Link href={`/contracts/${q.contractId}`} className={buttonVariants({ variant: "outline", size: "lg" })}>
             ทำสัญญาแล้ว: {q.contractNo}

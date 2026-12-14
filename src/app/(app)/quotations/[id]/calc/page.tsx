@@ -29,7 +29,7 @@ async function Sheet({ params }: PageProps<"/quotations/[id]/calc">) {
       />
       <div className="mb-4">
         <Link href={`/quotations/${id}`} className={buttonVariants({ variant: "outline", size: "lg" })}>
-          กลับไปใบเสนอ
+          กลับ
         </Link>
       </div>
       <BillingSheetView data={data} />

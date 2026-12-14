@@ -6,13 +6,11 @@ import { useMemo, useState, useTransition } from "react";
 import { buttonVariants, Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { formatBaht } from "@/lib/billing";
-import { buildBillingSheet, fmtSheetDate, fmtSheetMonth } from "@/lib/quotations/billing-sheet";
+import { buildBillingSheet, fmtSheetDate, fmtSheetMonth, prevMonth } from "@/lib/quotations/billing-sheet";
 import type { SheetPageData } from "@/lib/quotations/load-sheet";
 import { cn } from "@/lib/utils";
+import { MonthPicker } from "./month-picker";
 import { saveBillingMonths } from "@/app/(app)/quotations/actions";
-
-const monthInput =
-  "h-11 w-full rounded-lg border border-border bg-card px-3 text-base tabular-nums outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/30 disabled:bg-surface disabled:text-ink-muted";
 
 const EXPORTS = [
   { value: "pdf", label: "PDF (.pdf)" },
@@ -59,29 +57,33 @@ export function BillingSheetView({ data }: { data: SheetPageData }) {
         </h2>
         <p className="mt-1 flex gap-2 text-sm text-ink-muted">
           <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          เป็นประมาณการ — เก็บค่าบริการได้จริงเมื่อบริษัทส่งหนังสือยืนยันการใช้บริการมา เปลี่ยนเดือนแล้วตารางคำนวณใหม่ทันที
+          สามารถปรับเปลี่ยนกำหนดการชำระเงินใหม่ได้
         </p>
-        <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          <label className="block text-sm font-medium">
-            เดือนที่คาดว่าจะเริ่มเรียกเก็บ
-            <input type="month" className={cn(monthInput, "mt-1")} value={billingStart} disabled={!canEdit} onChange={(e) => setBillingStart(e.target.value)} />
-          </label>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <div>
+            <span id="calc-start-label" className="mb-1.5 block text-sm font-medium">
+              เดือนที่คาดว่าจะเริ่มเรียกเก็บ
+            </span>
+            <MonthPicker value={billingStart} onChange={setBillingStart} labelledBy="calc-start-label" disabled={!canEdit} defaultYear={Number(input.phases[0]?.start?.slice(0, 4)) || undefined} />
+          </div>
           {isAmend && (
-            <label className="block text-sm font-medium">
-              ชำระค่าบริการเดิมไว้ถึงเดือน
-              <input
-                type="month"
-                className={cn(monthInput, "mt-1")}
+            <div>
+              <span id="calc-paid-label" className="mb-1.5 block text-sm font-medium">
+                ชำระค่าบริการเดิมไว้ถึงเดือน
+              </span>
+              <MonthPicker
                 value={paidThrough}
-                placeholder={billingStart}
+                onChange={setPaidThrough}
+                labelledBy="calc-paid-label"
                 disabled={!canEdit}
-                onChange={(e) => setPaidThrough(e.target.value)}
+                clearable
+                placeholder={billingStart ? `${fmtSheetMonth(prevMonth(billingStart))} (อัตโนมัติ)` : "เดือนก่อนเดือนเริ่มเรียกเก็บ"}
+                defaultYear={Number(billingStart.slice(0, 4)) || undefined}
               />
-              <span className="mt-1 block text-xs font-normal text-ink-muted">เว้นว่าง = เดือนก่อนเดือนเริ่มเรียกเก็บ</span>
-            </label>
+            </div>
           )}
         </div>
-        <div className="mt-3 flex flex-wrap items-center gap-2">
+        <div className="mt-4 flex flex-wrap items-center gap-2">
           {canEdit && (
             <Button type="button" size="lg" onClick={save} disabled={pending || !dirty}>
               {pending ? "กำลังบันทึก…" : "บันทึก"}
@@ -102,7 +104,7 @@ export function BillingSheetView({ data }: { data: SheetPageData }) {
             </DropdownMenu>
           ) : (
             <span className="text-sm text-ink-muted">
-              {!billingStart ? "เลือกเดือนก่อน ตารางจะคำนวณให้ทันที" : !sheet.ok ? "ส่งออกไม่ได้จนกว่าจะแก้ข้อมูลตามข้อความด้านล่าง" : dirty ? "บันทึกเดือนก่อน จึงจะส่งออกได้" : "เลือกเดือนแล้วกดบันทึกเพื่อส่งออก"}
+              {!billingStart ? "เลือกเดือน/ปี ที่บริษัทเริ่มชำระค่าบริการ" : !sheet.ok ? "ส่งออกไม่ได้จนกว่าจะแก้ข้อมูลตามข้อความด้านล่าง" : dirty ? "บันทึกเดือนก่อน จึงจะส่งออกได้" : "เลือกเดือนแล้วกดบันทึกเพื่อส่งออก"}
             </span>
           )}
           {!canEdit && <span className="text-sm text-ink-muted">สิทธิ์ของคุณดูข้อมูลได้อย่างเดียว — บันทึกเดือนได้เฉพาะ กบท.</span>}
@@ -115,7 +117,7 @@ export function BillingSheetView({ data }: { data: SheetPageData }) {
       </section>
 
       {!sheet.ok && !billingStart ? (
-        <p className="px-2 text-ink-muted">เลือกเดือนที่คาดว่าจะเริ่มเรียกเก็บด้านบน แล้วระบบจะแสดงสรุปและตารางรายเดือน</p>
+        <p className="px-2 text-ink-muted">กรอกรายละเอียดเพื่อจัดทำตารางคำนวณค่าบริการ</p>
       ) : !sheet.ok ? (
         <section role="alert" className="flex gap-3 rounded-card border border-secondary/60 bg-pastel-yellow px-5 py-4 text-pastel-yellow-ink">
           <AlertTriangle className="mt-0.5 size-5 shrink-0" aria-hidden="true" />

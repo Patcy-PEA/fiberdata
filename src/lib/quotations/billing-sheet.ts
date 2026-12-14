@@ -78,7 +78,7 @@ export const SERVICE_LABEL: Record<string, string> = {
   ADJUST: "ปรับตามเกณฑ์ขั้นต่ำ",
 };
 
-const MONTH_TH = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+export const MONTH_TH = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
 /** ปีเป็น ค.ศ. ตามตัวอย่างเอกสารจริง */
 export const fmtSheetMonth = (ym: YearMonth) => `${MONTH_TH[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`;
 export const fmtSheetDate = (iso: ISODate) => `${Number(iso.slice(8, 10))} ${fmtSheetMonth(yearMonthOf(iso))}`;

@@ -22,7 +22,7 @@ export function SiteFormButton({ siteId, initial, options }: { siteId?: string; 
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} className={buttonVariants({ size: "lg" })}>
-        {editing ? <Pencil aria-hidden="true" /> : <Plus aria-hidden="true" />} {editing ? "แก้ไขข้อมูลสถานที่" : "เพิ่มสถานที่"}
+        {editing ? <Pencil aria-hidden="true" /> : <Plus aria-hidden="true" />} {editing ? "แก้ไข" : "เพิ่มสถานที่"}
       </button>
       <SidePanel open={open} onClose={() => setOpen(false)} eyebrow={initial?.name} title={editing ? "แก้ไขข้อมูลสถานที่" : "เพิ่มสถานที่"}>
         {open && <SiteForm siteId={siteId} initial={initial} options={options} onDone={() => setOpen(false)} />}

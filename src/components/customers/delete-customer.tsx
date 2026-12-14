@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 
 const dangerBtn = "bg-danger text-white hover:bg-danger/85 aria-expanded:bg-danger/85";
 
-/** การ์ดลบบริษัท (เฉพาะ กบท.) — กดแล้วเด้ง modal ยืนยันอีกครั้ง */
+/** ปุ่มลบบริษัท (เฉพาะ กบท.) วางในหัวหน้าข้างปุ่มแก้ไข — กดแล้วเด้ง modal ยืนยันอีกครั้ง */
 export function DeleteCustomer({
   action,
   companyName,
@@ -27,10 +27,10 @@ export function DeleteCustomer({
   const [state, formAction, pending] = useActionState(action, {});
 
   return (
-    <section aria-label="ลบบริษัท" className="rounded-card border border-danger/25 bg-card px-5 py-4 shadow-card">
+    <>
       <Dialog.Root open={open} onOpenChange={setOpen}>
-        <Dialog.Trigger className={cn(buttonVariants({ size: "lg" }), dangerBtn, "w-full")}>
-          <Trash2 aria-hidden="true" /> ลบบริษัท
+        <Dialog.Trigger className={buttonVariants({ variant: "outline", size: "lg" })}>
+          <Trash2 aria-hidden="true" /> ลบ
         </Dialog.Trigger>
         <Dialog.Portal>
           <Dialog.Backdrop className="fixed inset-0 z-50 bg-black/30 transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0" />
@@ -72,6 +72,6 @@ export function DeleteCustomer({
           </Dialog.Popup>
         </Dialog.Portal>
       </Dialog.Root>
-    </section>
+    </>
   );
 }

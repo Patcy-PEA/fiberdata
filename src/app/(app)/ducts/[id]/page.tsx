@@ -115,7 +115,9 @@ async function RouteContent({ params }: { params: PageProps<"/ducts/[id]">["para
               </Link>
               <ConfirmDelete
                 action={deleteRoute.bind(null, r.id)}
-                title="ยืนยันลบจุดนี้?"
+                title={r.lineItemCount > 0 || r.bookingCount > 0 ? "ยืนยันซ่อนจุดนี้?" : "ยืนยันลบจุดนี้?"}
+                confirmLabel={r.lineItemCount > 0 || r.bookingCount > 0 ? "ยืนยันซ่อน" : "ยืนยันลบ"}
+                pendingLabel={r.lineItemCount > 0 || r.bookingCount > 0 ? "กำลังซ่อน…" : "กำลังลบ…"}
                 description={`${title}${r.lineItemCount > 0 || r.bookingCount > 0 ? " จะถูกซ่อนจากรายการและตัวเลือกในสัญญา แต่สัญญาเดิมที่เคยใช้ยังเปิดดูได้เป็นประวัติ" : " พร้อมท่อใหญ่และท่อย่อยจะถูกลบออกจากระบบ"} — ประวัติการลบจะถูกบันทึกไว้`}
                 trigger={
                   <>

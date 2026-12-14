@@ -209,7 +209,9 @@ async function SegmentContent({ params }: { params: PageProps<"/fiber/[id]">["pa
       </Link>
       <ConfirmDelete
         action={deleteSegment.bind(null, s.id)}
-        title="ลบเส้นทางนี้?"
+        title={keepsHistory ? "ซ่อนเส้นทางนี้?" : "ลบเส้นทางนี้?"}
+        confirmLabel={keepsHistory ? "ยืนยันซ่อน" : "ยืนยันลบ"}
+        pendingLabel={keepsHistory ? "กำลังซ่อน…" : "กำลังลบ…"}
         description={
           blockers.length || s.deleteBlockers.cores.length
             ? `ยังใช้อยู่: ${[...blockers, ...(s.deleteBlockers.cores.length ? [`core ${s.deleteBlockers.cores.join(", ")} ที่ตั้งสถานะไว้`] : [])].join(", ")} — จัดการก่อนแล้วลบอีกครั้ง`

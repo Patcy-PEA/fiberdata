@@ -7,12 +7,12 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { cn } from "@/lib/utils";
 
 export const TABS = [
-  { value: "waiting", label: "รอจัดทำ" },
-  { value: "done", label: "จัดทำแล้ว" },
+  { value: "waiting", label: "รอจัดทำสัญญา" },
+  { value: "done", label: "จัดทำสัญญาแล้ว" },
 ] as const;
 export type QuotationTab = (typeof TABS)[number]["value"];
 
-/** ค้นหา + แท็บ รอจัดทำ/จัดทำแล้ว เก็บใน URL (?q=&s=done; ไม่มี s = รอจัดทำ) เหมือนหน้าสถานที่ */
+/** ค้นหา + แท็บ รอจัดทำสัญญา/จัดทำสัญญาแล้ว เก็บใน URL (?q=&s=done; ไม่มี s = รอจัดทำ) เหมือนหน้าสถานที่ */
 export function QuotationFilters({ tab, counts }: { tab: QuotationTab; counts: Record<QuotationTab, number> }) {
   const router = useRouter();
   const pathname = usePathname();

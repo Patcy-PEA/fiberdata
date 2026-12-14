@@ -36,6 +36,8 @@ export type SheetInput = {
   paidFrom: ISODate | null;
   /** วันสิ้นสุดค่าบริการเดิมที่ชำระไว้ (null = สิ้นเดือนก่อน B) — แก้ไข/แนบท้าย: B = เดือนถัดจากเดือนของวันนี้อัตโนมัติ */
   paidTo: ISODate | null;
+  /** ผู้ใช้แก้ค่าบริการเดิม/เดือนเอง (ใช้แทนค่าจากสัญญาเดิมทั้งช่วง paidFrom–paidTo); null = ใช้ค่าจากสัญญา */
+  paidMonthly?: string | null;
 };
 
 /** key = serviceType | "ADJUST" */
@@ -188,11 +190,17 @@ export function buildBillingSheet(input: SheetInput): SheetResult {
       byColumn[k] = new Map(monthlySchedule(seg((p) => monthlyOf(p, k))).map((r) => [r.month, r.amount]));
     }
     if (revisionType !== "ORIGINAL") {
-      if (!input.baseRevisions?.length) warnings.push("ไม่พบสัญญาเดิม — ยอดชำระไว้ถือเป็น 0");
-      const tl = buildTimeline(input.baseRevisions ?? []);
-      warnings.push(...tl.warnings);
+      let paidSegments: RateSegment[];
+      if (input.paidMonthly != null && paidTo) {
+        paidSegments = [{ start: paidFrom, end: paidTo, monthly: D(input.paidMonthly) }];
+      } else {
+        if (!input.baseRevisions?.length) warnings.push("ไม่พบสัญญาเดิม — ยอดชำระไว้ถือเป็น 0");
+        const tl = buildTimeline(input.baseRevisions ?? []);
+        warnings.push(...tl.warnings);
+        paidSegments = tl.segments;
+      }
       // นับเฉพาะช่วง [paidFrom, paidTo] — เดือนที่ตกครึ่งเดือน prorate ตามวัน
-      for (const r of monthlySchedule(clipSegments(tl.segments, paidFrom, paidTo))) paidByMonth.set(r.month, r.amount);
+      for (const r of monthlySchedule(clipSegments(paidSegments, paidFrom, paidTo))) paidByMonth.set(r.month, r.amount);
     }
   } catch (e) {
     return fail(e instanceof Error ? e.message : "คำนวณตารางไม่ได้");

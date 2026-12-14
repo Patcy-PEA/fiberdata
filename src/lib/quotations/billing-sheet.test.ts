@@ -118,6 +118,30 @@ describe("buildBillingSheet — ข้อตกลงแก้ไข (ระย�
   });
 });
 
+describe("buildBillingSheet — แก้ค่าบริการเดิมเอง (paidMonthly)", () => {
+  it("ค่าที่แก้ใช้แทนค่าจากสัญญาเดิมทั้งช่วง paidFrom–paidTo (ธ.ค. ชำระไว้ 30,000 ส่วนต่าง 6,460)", () => {
+    const x = ok(buildBillingSheet({ ...AMEND, paidMonthly: "30000" }));
+    expect(row(x, "2026-12").paid).toBe("30000.00");
+    expect(row(x, "2026-12").diff).toBe("6460.00");
+    expect(row(x, "2027-01").paid).toBeNull();
+  });
+
+  it("เดือนแรกที่ตกครึ่งเดือนยัง prorate ตามวัน (23 มี.ค. = 9/31 ของ 30,000 = 8,709.68)", () => {
+    expect(ok(buildBillingSheet({ ...AMEND, paidMonthly: "30000" })).rows[0].paid).toBe("8709.68");
+  });
+
+  it("แก้ค่าเอง ไม่เตือน \"ไม่พบสัญญาเดิม\" แม้ไม่มีสัญญาเดิม", () => {
+    const x = ok(buildBillingSheet({ ...AMEND, baseRevisions: null, paidMonthly: "30000" }));
+    expect(x.warnings).toEqual([]);
+    expect(row(x, "2026-12").paid).toBe("30000.00");
+  });
+
+  it("ไม่ได้แก้ (null) = ใช้ค่าจากสัญญาเหมือนเดิม; สัญญาใหม่ไม่สนค่านี้", () => {
+    expect(row(ok(buildBillingSheet({ ...AMEND, paidMonthly: null })), "2026-12").paid).toBe("32345.00");
+    expect(ok(buildBillingSheet({ ...ORIGINAL, paidMonthly: "30000" })).summary.firstDue).toBe("502630.81");
+  });
+});
+
 describe("buildBillingSheet — แบ่งยอดเดือนแรกตามสัดส่วนประเภทบริการของใบเสนอ", () => {
   it("แก้ไข (ระยอง 5): BW 45.15% / สถานที่ 54.85% รวมได้ 74,689.68 พอดี (เศษสตางค์ให้ส่วนที่เศษมากสุด)", () => {
     const x = ok(buildBillingSheet(AMEND));

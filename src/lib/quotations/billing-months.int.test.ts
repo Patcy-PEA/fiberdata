@@ -36,6 +36,28 @@ describe.skipIf(!reachable)("เดือนเริ่มเรียกเก
     expect(seen.fields).toEqual(["billingStartMonth", "paidFromDate", "paidToDate"]);
   });
 
+  it("ค่าบริการเดิมที่แก้เอง: บันทึกเป็นทศนิยม 2 ตำแหน่ง, ติดลบ/ศูนย์/ข้อความ → ข้อความ ไม่เขียน", async () => {
+    const q = await db.quotation.findFirstOrThrow({ select: { id: true } });
+    let seen: Record<string, unknown> = {};
+    await expect(
+      auditedTransaction(kbt, async (tx) => {
+        const ok = await setBillingMonthsTx(tx, q.id, { billingStart: null, paidFrom: null, paidTo: null, paidMonthly: "30000" });
+        const row = await tx.quotation.findUniqueOrThrow({ where: { id: q.id }, select: { paidMonthlyFee: true } });
+        seen = {
+          ok,
+          saved: row.paidMonthlyFee?.toFixed(2),
+          zero: await setBillingMonthsTx(tx, q.id, { billingStart: null, paidFrom: null, paidTo: null, paidMonthly: "0" }),
+          text: await setBillingMonthsTx(tx, q.id, { billingStart: null, paidFrom: null, paidTo: null, paidMonthly: "สามหมื่น" }),
+          neg: await setBillingMonthsTx(tx, q.id, { billingStart: null, paidFrom: null, paidTo: null, paidMonthly: "-5" }),
+        };
+        throw new Rollback();
+      }),
+    ).rejects.toBeInstanceOf(Rollback);
+    expect(seen.ok).toEqual({ ok: true });
+    expect(seen.saved).toBe("30000.00");
+    for (const k of ["zero", "text", "neg"]) expect(seen[k]).toMatchObject({ message: expect.stringContaining("ค่าบริการเดิม") });
+  });
+
   it("ส่ง null = ล้างค่า; รูปแบบเดือนผิดหรือไม่พบใบเสนอ → ข้อความ ไม่เขียนอะไร", async () => {
     const q = await db.quotation.findFirstOrThrow({ select: { id: true } });
     let seen: Record<string, unknown> = {};

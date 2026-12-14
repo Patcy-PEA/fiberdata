@@ -144,15 +144,16 @@ const validDate = (iso: string) => ISO_RE.test(iso) && new Date(`${iso}T00:00:00
 export async function setBillingMonthsTx(
   tx: TX,
   id: string,
-  v: { billingStart: string | null; paidFrom: string | null; paidTo: string | null },
+  v: { billingStart: string | null; paidFrom: string | null; paidTo: string | null; paidMonthly?: string | null },
 ): Promise<{ ok: true } | { message: string }> {
   if (v.billingStart !== null && !YM_RE.test(v.billingStart)) return { message: "รูปแบบเดือนไม่ถูกต้อง (ต้องเป็นปี-เดือน เช่น 2027-01)" };
   for (const d of [v.paidFrom, v.paidTo]) if (d !== null && !validDate(d)) return { message: "รูปแบบวันที่ไม่ถูกต้อง (ต้องเป็นปี-เดือน-วัน เช่น 2026-12-31)" };
+  if (v.paidMonthly != null && !(/^\d{1,12}(\.\d{1,2})?$/.test(v.paidMonthly) && Number(v.paidMonthly) > 0)) return { message: "ค่าบริการเดิมต้องเป็นตัวเลขมากกว่า 0 (ทศนิยมไม่เกิน 2 ตำแหน่ง)" };
   if (v.paidFrom && v.paidTo && v.paidTo < v.paidFrom) return { message: "วันสิ้นสุดของค่าบริการเดิมต้องไม่ก่อนวันเริ่มนับ" };
   if (!(await tx.quotation.findUnique({ where: { id }, select: { id: true } }))) return { message: "ไม่พบใบเสนอนี้" };
   await tx.quotation.update({
     where: { id },
-    data: { billingStartMonth: asDate(v.billingStart && v.billingStart + "-01"), paidFromDate: asDate(v.paidFrom), paidToDate: asDate(v.paidTo) },
+    data: { billingStartMonth: asDate(v.billingStart && v.billingStart + "-01"), paidFromDate: asDate(v.paidFrom), paidToDate: asDate(v.paidTo), paidMonthlyFee: v.paidMonthly ?? null },
   });
   return { ok: true };
 }

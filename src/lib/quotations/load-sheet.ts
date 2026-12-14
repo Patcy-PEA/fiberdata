@@ -26,7 +26,7 @@ export async function loadSheetData(id: string): Promise<SheetPageData | null> {
   const [q, user, stored] = await Promise.all([
     loadQuotation(id),
     getCurrentUser(),
-    db.quotation.findUnique({ where: { id }, select: { createdAt: true, billingStartMonth: true, paidFromDate: true, paidToDate: true } }),
+    db.quotation.findUnique({ where: { id }, select: { createdAt: true, billingStartMonth: true, paidFromDate: true, paidToDate: true, paidMonthlyFee: true } }),
   ]);
   if (!q || !stored) return null;
 
@@ -54,6 +54,7 @@ export async function loadSheetData(id: string): Promise<SheetPageData | null> {
     billingStart: ym(stored.billingStartMonth),
     paidFrom: iso(stored.paidFromDate),
     paidTo: iso(stored.paidToDate),
+    paidMonthly: stored.paidMonthlyFee ? D(stored.paidMonthlyFee).toFixed(2) : null,
   };
 
   return {

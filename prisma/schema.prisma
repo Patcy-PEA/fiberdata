@@ -972,6 +972,8 @@ model Quotation {
   paidFromDate DateTime? @db.Date
   /// ... ถึงวันนี้ — เดือนเริ่มเรียกเก็บ = เดือนถัดจากเดือนของวันนี้ (ว่าง = สิ้นเดือนก่อนเดือนเริ่มเรียกเก็บ)
   paidToDate DateTime? @db.Date
+  /// ตารางคำนวณค่าบริการ: ค่าบริการเดิม/เดือนที่ผู้ใช้แก้เอง (ใช้แทนค่าจากสัญญาเดิมในช่วง paidFrom–paidTo; ว่าง = ใช้ค่าจากสัญญา)
+  paidMonthlyFee Decimal? @db.Decimal(14, 2)
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 

@@ -99,7 +99,7 @@ export async function deleteQuotation(id: string): Promise<{ message?: string }>
 }
 
 /** ตารางคำนวณค่าบริการ: บันทึกเดือนเริ่มเรียกเก็บ (YYYY-MM) + ช่วงวันที่ค่าบริการเดิมที่ชำระไว้ (YYYY-MM-DD) — null = ล้าง */
-export async function saveBillingMonths(id: string, v: { billingStart: string | null; paidFrom: string | null; paidTo: string | null }): Promise<{ message?: string }> {
+export async function saveBillingMonths(id: string, v: { billingStart: string | null; paidFrom: string | null; paidTo: string | null; paidMonthly?: string | null }): Promise<{ message?: string }> {
   const actor = await kbtActor("บันทึกเดือนเริ่มเรียกเก็บของตารางคำนวณค่าบริการ");
   if (!actor) return NO_PERMISSION;
   const out = await auditedTransaction(actor, (tx) => setBillingMonthsTx(tx, id, v)).catch((e: unknown) => {

@@ -130,18 +130,10 @@ export function billingSheetPdf(meta: { companyName: string; docLabel: string },
         [
           {
             fillColor: CREAM,
-            margin: [18, 14, 18, 14],
+            margin: [18, 10, 18, 10],
             stack: [
-              {
-                columns: [
-                  { stack: [{ text: "ที่ต้องชำระในเดือน", fontSize: 10.5, color: MUTED }, { text: fmtSheetMonth(bMonth!), bold: true, fontSize: 17, margin: [0, 1, 0, 0] }], width: "*" },
-                  { stack: [{ text: baht(summary.firstDue ?? 0), bold: true, fontSize: 28, alignment: "right" }, { text: "บาท (ไม่รวมภาษีมูลค่าเพิ่ม)", fontSize: 9.5, color: MUTED, alignment: "right" }], width: "auto" },
-                ],
-              },
-              ...(firstDueRow?.note === "EXEMPT" ? [{ text: "ยกเว้น — ยอดที่ชำระไว้เกินยกไปหักลบเดือนถัดไป", fontSize: 10, color: MUTED, margin: [0, 6, 0, 0] } as Content] : []),
               ...(summary.arrearsFrom && summary.arrearsTo
                 ? [
-                    { canvas: [{ type: "line" as const, x1: 0, y1: 0, x2: W - 44, y2: 0, lineWidth: 0.8, lineColor: CREAM_EDGE }], margin: [0, 12, 0, 2] as [number, number, number, number] },
                     list(
                       [
                         row(`${isAmend ? "ส่วนต่างย้อนหลัง" : "ค่าบริการย้อนหลัง"} ${fmtSheetMonth(summary.arrearsFrom)} – ${fmtSheetMonth(summary.arrearsTo)}`, baht(summary.arrears), { sub: isAmend ? "ค่าใหม่ − ค่าเดิมที่ชำระไว้ ของแต่ละเดือน" : undefined }),
@@ -159,6 +151,14 @@ export function billingSheetPdf(meta: { companyName: string; docLabel: string },
                     } as Content,
                   ]
                 : []),
+              { canvas: [{ type: "line" as const, x1: 0, y1: 0, x2: W - 44, y2: 0, lineWidth: 0.8, lineColor: CREAM_EDGE }], margin: [0, 8, 0, 8] as [number, number, number, number] },
+              {
+                columns: [
+                  { stack: [{ text: "ที่ต้องชำระในเดือน", fontSize: 10.5, color: MUTED }, { text: fmtSheetMonth(bMonth!), bold: true, fontSize: 17, margin: [0, 1, 0, 0] }], width: "*" },
+                  { stack: [{ text: baht(summary.firstDue ?? 0), bold: true, fontSize: 28, alignment: "right" }, { text: "บาท (ไม่รวมภาษีมูลค่าเพิ่ม)", fontSize: 9.5, color: MUTED, alignment: "right" }], width: "auto" },
+                ],
+              },
+              ...(firstDueRow?.note === "EXEMPT" ? [{ text: "ยกเว้น — ยอดที่ชำระไว้เกินยกไปหักลบเดือนถัดไป", fontSize: 10, color: MUTED, margin: [0, 6, 0, 0] } as Content] : []),
               ...(summary.nextMonth
                 ? [{ text: wrap(`และตั้งแต่เดือน ${fmtSheetMonth(summary.nextMonth)} เป็นต้นไป จะเรียกเก็บค่าบริการตามยอดปกติ เป็นเงิน ${baht(summary.normalMonthly)} บาทต่อเดือน\n(ไม่รวมภาษีมูลค่าเพิ่ม)`), fontSize: 10.5, margin: [0, 12, 0, 0] } as Content]
                 : []),
@@ -210,8 +210,7 @@ export function billingSheetPdf(meta: { companyName: string; docLabel: string },
       margin: [20, 0, 20, 0],
       stack: [
         { text: "สรุป", bold: true, fontSize: 22 },
-        { text: wrap(`${meta.companyName} · ${meta.docLabel}`), color: MUTED, fontSize: 10, margin: [0, 2, 0, 12] },
-        hero,
+        { text: wrap(`${meta.companyName} · ${meta.docLabel}`), color: MUTED, fontSize: 10, margin: [0, 2, 0, 4] },
         h2("ภาพรวมสัญญา"),
         list([
           [{ stack: [{ text: "ระยะเวลา" }, { text: summary.durationText, fontSize: 9, color: MUTED }] }, { text: span(summary.start, summary.end), bold: true, alignment: "right", colSpan: 2, noWrap: true }, {}] as TableCell[],
@@ -219,13 +218,15 @@ export function billingSheetPdf(meta: { companyName: string; docLabel: string },
           row("ค่าบริการทั้งสัญญา (ไม่รวม VAT)", baht(summary.contractTotal)),
           row("หลักประกัน e-LG (10%)", baht(summary.guarantee)),
         ]),
+        { text: "", margin: [0, 2, 0, 0] },
+        hero,
+        { text: wrap("หมายเหตุ: เดือนเริ่มเรียกเก็บเป็นประมาณการ เก็บค่าบริการได้จริงเมื่อบริษัทส่งหนังสือยืนยันการใช้บริการ"), color: MUTED, fontSize: 9.5, margin: [0, 4, 0, 0] },
         ...(oldPhases.length ? [h2("ค่าบริการเดิม"), mini(["ช่วงวันที่", "ค่าบริการรายเดือน"], oldPhases.map((o) => [span(o.start, o.end), baht(o.monthly)]))] : []),
         h2(multi ? "ค่าบริการตามเอกสารนี้ (แยกระยะ)" : "ค่าบริการตามเอกสารนี้"),
         mini(
           ["ช่วงวันที่", "ค่าบริการรายเดือน", ...phases[0].byService.map((x) => x.label)],
           phases.map((p) => [span(p.start, p.end), baht(p.monthlyTotal), ...p.byService.map((x) => baht(x.amount))]),
         ),
-        { text: wrap("หมายเหตุ: เดือนเริ่มเรียกเก็บเป็นประมาณการ เก็บค่าบริการได้จริงเมื่อบริษัทส่งหนังสือยืนยันการใช้บริการ"), color: MUTED, fontSize: 9.5, margin: [0, 16, 0, 0] },
         ...sheet.warnings.map((w): Content => ({ text: wrap(w), color: MUTED, fontSize: 9.5 })),
       ],
     },

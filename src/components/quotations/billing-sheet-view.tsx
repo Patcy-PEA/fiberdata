@@ -174,7 +174,7 @@ export function BillingSheetView({ data }: { data: SheetPageData }) {
             </div>
             {docStart && docEnd && (
               <p className="mt-2 text-xs text-ink-muted">
-                อิงช่วงของใบเสนอนี้: {fmtSheetDate(docStart)} – {fmtSheetDate(docEnd)} (เลือกวันที่ได้ภายในช่วงนี้)
+                นับตั้งแต่วันที่เริ่มใช้บริการตามใบเสนอราคา
               </p>
             )}
             <p className="mt-3 text-sm">
@@ -265,7 +265,6 @@ export function BillingSheetView({ data }: { data: SheetPageData }) {
               </Row>
               <Row label="หลักประกัน e-LG (10%)">
                 <span className="font-semibold">{formatBaht(sheet.summary.guarantee)}</span> บาท
-                <span className="block text-sm text-ink-muted">คิดจากค่าบริการของเอกสารฉบับนี้เท่านั้น</span>
               </Row>
             </dl>
             <div className="mt-3 rounded-card border border-secondary/60 bg-pastel-yellow px-5 py-4 text-primary">

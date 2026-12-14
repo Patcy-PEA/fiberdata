@@ -1,0 +1,233 @@
+/**
+ * ตารางคำนวณค่าบริการ (เอกสารแนบส่ง กปร.) — ฟังก์ชันบริสุทธิ์ ไม่แตะ DB ใช้ซ้ำทั้งหน้าจอ PDF และ Excel
+ * สูตรและตัวเลข golden: docs/superpowers/specs/2026-12-14-quotation-billing-sheet-design.md
+ */
+import {
+  D,
+  addDays,
+  buildTimeline,
+  daysInMonth,
+  diffDays,
+  guaranteeAmount,
+  lastDayOf,
+  monthlySchedule,
+  nextMonth,
+  round2,
+  sum,
+  yearMonthOf,
+  type ISODate,
+  type Money,
+  type RateSegment,
+  type RevisionInput,
+  type YearMonth,
+} from "@/lib/billing";
+
+export type SheetInput = {
+  revisionType: "ORIGINAL" | "AMENDMENT" | "ATTACHMENT_CHANGE";
+  /** ระยะของเอกสารนี้ (ตามลำดับ) — byService = ผลรวม monthlyAmount ของรายการในระยะ แยกตาม serviceType */
+  phases: { start: ISODate | null; end: ISODate | null; monthlyTotal: string; byService: Record<string, string> }[];
+  /** วันสิ้นสุดของระยะที่ว่าง (contractEnd หรือ base.endDate) */
+  fallbackEnd: ISODate | null;
+  /** ฉบับก่อนหน้าของสัญญาเดิม (ไม่ใช่ ORIGINAL) */
+  baseRevisions: RevisionInput[] | null;
+  /** B — เดือนที่คาดว่าจะเริ่มเรียกเก็บ */
+  billingStart: YearMonth | null;
+  /** P — ชำระค่าบริการเดิมไว้ถึงเดือน (null = B − 1 เดือน) */
+  paidThrough: YearMonth | null;
+};
+
+/** key = serviceType | "ADJUST" */
+export type SheetColumn = { key: string; label: string };
+export type SheetRow = {
+  month: YearMonth;
+  from: ISODate;
+  to: ISODate;
+  days: number;
+  daysInMonth: number;
+  amounts: Record<string, string>;
+  charge: string;
+  paid: string | null;
+  due: string | null;
+  note: "EXEMPT" | "OFFSET" | null;
+};
+export type SheetSummary = {
+  start: ISODate;
+  end: ISODate;
+  durationText: string;
+  monthlyTotal: string;
+  percent: Record<string, string>;
+  contractTotal: string;
+  guarantee: string;
+  firstDueMonth: YearMonth | null;
+  firstDue: string | null;
+  nextMonth: YearMonth | null;
+  normalMonthly: string;
+};
+export type SheetResult =
+  | { ok: true; columns: SheetColumn[]; rows: SheetRow[]; summary: SheetSummary; warnings: string[] }
+  | { ok: false; reason: string };
+
+export const SERVICE_LABEL: Record<string, string> = {
+  DARK_FIBER: "Dark Fiber",
+  SUBMARINE: "Submarine",
+  OPGW: "OPGW",
+  WAVELENGTH: "Wavelength",
+  BANDWIDTH: "Bandwidth",
+  SITE: "สถานที่",
+  CONDUIT: "ท่อร้อยสาย",
+  ADJUST: "ปรับตามเกณฑ์ขั้นต่ำ",
+};
+
+const MONTH_TH = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+/** ปีเป็น ค.ศ. ตามตัวอย่างเอกสารจริง */
+export const fmtSheetMonth = (ym: YearMonth) => `${MONTH_TH[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`;
+export const fmtSheetDate = (iso: ISODate) => `${Number(iso.slice(8, 10))} ${fmtSheetMonth(yearMonthOf(iso))}`;
+
+const fail = (reason: string): SheetResult => ({ ok: false, reason });
+const money = (m: Money) => m.toFixed(2);
+
+function prevMonth(ym: YearMonth): YearMonth {
+  const [y, m] = ym.split("-").map(Number);
+  return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
+}
+
+/** ระยะเวลา [start, end] นับรวมวันสิ้นสุด เป็น ปี/เดือน/วัน (ตัดส่วนที่เป็นศูนย์) */
+function durationText(start: ISODate, end: ISODate): string {
+  const stop = addDays(end, 1);
+  const [y1, m1, d1] = start.split("-").map(Number);
+  const [y2, m2, d2] = stop.split("-").map(Number);
+  let total = (y2 - y1) * 12 + (m2 - m1);
+  if (d2 < d1) total--;
+  // วันที่ครบ total เดือน (ถ้าเดือนปลายทางสั้นกว่า ใช้วันสุดท้ายของเดือนนั้น)
+  const idx = y1 * 12 + (m1 - 1) + total;
+  const ym = `${Math.floor(idx / 12)}-${String((idx % 12) + 1).padStart(2, "0")}`;
+  const anchor = `${ym}-${String(Math.min(d1, daysInMonth(ym))).padStart(2, "0")}`;
+  const days = diffDays(anchor, stop);
+  const parts = [
+    [Math.floor(total / 12), "ปี"],
+    [total % 12, "เดือน"],
+    [days, "วัน"],
+  ].filter(([n]) => n !== 0);
+  return parts.length ? parts.map(([n, u]) => `${n} ${u}`).join(" ") : "0 วัน";
+}
+
+export function buildBillingSheet(input: SheetInput): SheetResult {
+  const { phases, revisionType, billingStart: B } = input;
+  if (phases.length === 0) return fail("ใบเสนอยังไม่มีระยะค่าบริการ — กรอกที่ใบเสนอก่อน");
+  if (phases.some((p) => !p.start)) return fail("ใบเสนอยังไม่มีวันเริ่มมีผล — กรอกวันเริ่มที่ใบเสนอก่อน");
+  const ph = phases.map((p) => ({ ...p, start: p.start as ISODate, end: p.end ?? input.fallbackEnd }));
+  if (ph.some((p) => !p.end)) return fail("ใบเสนอยังไม่มีวันสิ้นสุด — กรอกวันสิ้นสุดที่ใบเสนอก่อน");
+  const dated = ph as (Omit<(typeof ph)[number], "end"> & { end: ISODate })[];
+  if (!B) return fail("เลือกเดือนที่คาดว่าจะเริ่มเรียกเก็บ");
+
+  const start = dated.reduce((m, p) => (p.start < m ? p.start : m), dated[0].start);
+  const end = dated.reduce((m, p) => (p.end > m ? p.end : m), dated[0].end);
+  if (B < yearMonthOf(start) || B > yearMonthOf(end)) {
+    return fail("เดือนเริ่มเรียกเก็บอยู่นอกช่วงสัญญา — เลือกเดือนใหม่");
+  }
+
+  // ยอดปรับ = ยอดรวมของระยะ − ผลรวมรายการ (ค่าขั้นต่ำ/เพดาน)
+  const adjustOf = (p: (typeof dated)[number]) => D(p.monthlyTotal).minus(sum(Object.values(p.byService)));
+  const keys: string[] = [];
+  for (const p of dated) {
+    for (const [k, v] of Object.entries(p.byService)) if (!D(v).isZero() && !keys.includes(k)) keys.push(k);
+  }
+  if (dated.some((p) => !adjustOf(p).isZero())) keys.push("ADJUST");
+  const monthlyOf = (p: (typeof dated)[number], key: string) => (key === "ADJUST" ? adjustOf(p) : D(p.byService[key] ?? 0));
+
+  const warnings: string[] = [];
+  let totalRows: ReturnType<typeof monthlySchedule>;
+  const byColumn: Record<string, Map<YearMonth, Money>> = {};
+  const paidByMonth = new Map<YearMonth, Money>();
+  try {
+    const seg = (pick: (p: (typeof dated)[number]) => Money): RateSegment[] =>
+      dated.map((p) => ({ start: p.start, end: p.end, monthly: pick(p) }));
+    totalRows = monthlySchedule(seg((p) => D(p.monthlyTotal)));
+    for (const k of keys) {
+      byColumn[k] = new Map(monthlySchedule(seg((p) => monthlyOf(p, k))).map((r) => [r.month, r.amount]));
+    }
+    if (revisionType !== "ORIGINAL") {
+      if (!input.baseRevisions?.length) warnings.push("ไม่พบสัญญาเดิม — ยอดชำระไว้ถือเป็น 0");
+      const tl = buildTimeline(input.baseRevisions ?? []);
+      warnings.push(...tl.warnings);
+      for (const r of monthlySchedule(tl.segments)) paidByMonth.set(r.month, r.amount);
+    }
+  } catch (e) {
+    return fail(e instanceof Error ? e.message : "คำนวณตารางไม่ได้");
+  }
+
+  const rowsIdx = totalRows.findIndex((r) => r.month === B);
+  if (rowsIdx < 0) return fail("เดือนเริ่มเรียกเก็บอยู่นอกช่วงสัญญา — เลือกเดือนใหม่");
+
+  const isAmend = revisionType !== "ORIGINAL";
+  const P = isAmend ? (input.paidThrough ?? prevMonth(B)) : null;
+  if (P && P >= B) return fail("ชำระค่าบริการเดิมไว้ถึงเดือนที่ต้องอยู่ก่อนเดือนเริ่มเรียกเก็บ");
+
+  const amountsOf = (month: YearMonth) => keys.map((k) => byColumn[k].get(month) ?? D(0));
+  const chargeOf = (month: YearMonth) => sum(amountsOf(month));
+  const paidOf = (month: YearMonth) => (P && month <= P ? (paidByMonth.get(month) ?? D(0)) : null);
+
+  // X = Σ ค่าใหม่ (start..B) − Σ ชำระไว้ (start..P); ติดลบ = ยกเว้นแล้วยกไปหักลบเดือนถัดไป
+  const upToB = totalRows.slice(0, rowsIdx + 1);
+  const x = sum(upToB.map((r) => chargeOf(r.month))).minus(sum(upToB.map((r) => paidOf(r.month) ?? 0)));
+  let carry = x.isNegative() ? x.negated() : D(0);
+
+  const rows: SheetRow[] = totalRows.map((r, i) => {
+    const charge = chargeOf(r.month);
+    const paid = paidOf(r.month);
+    let due: Money | null = null;
+    let note: SheetRow["note"] = null;
+    if (i === rowsIdx) {
+      due = x.isNegative() ? D(0) : x;
+      if (x.isNegative()) note = "EXEMPT";
+    } else if (i > rowsIdx) {
+      if (carry.gt(0)) {
+        due = Money_max0(charge.minus(carry));
+        carry = Money_max0(carry.minus(charge));
+        note = "OFFSET";
+      } else due = charge;
+    }
+    return {
+      month: r.month,
+      from: r.parts[0].from,
+      to: r.parts[r.parts.length - 1].to,
+      days: r.parts.reduce((n, p) => n + p.days, 0),
+      daysInMonth: r.parts[0].daysInMonth,
+      amounts: Object.fromEntries(keys.map((k) => [k, money(byColumn[k].get(r.month) ?? D(0))])),
+      charge: money(charge),
+      paid: paid ? money(paid) : null,
+      due: due ? money(due) : null,
+      note,
+    };
+  });
+
+  const total = sum(rows.map((r) => r.charge));
+  const refPhase = dated.find((p) => p.start <= lastDayOf(B) && lastDayOf(B) <= p.end) ?? dated[dated.length - 1];
+  const refTotal = D(refPhase.monthlyTotal);
+  const percent = Object.fromEntries(
+    keys.map((k) => [k, refTotal.isZero() ? "0.00" : round2(monthlyOf(refPhase, k).dividedBy(refTotal).times(100)).toFixed(2)]),
+  );
+  const next = rows[rowsIdx + 1]?.month ?? null;
+
+  return {
+    ok: true,
+    columns: keys.map((key) => ({ key, label: SERVICE_LABEL[key] ?? key })),
+    rows,
+    summary: {
+      start,
+      end,
+      durationText: durationText(start, end),
+      monthlyTotal: money(refTotal),
+      percent,
+      contractTotal: money(total),
+      guarantee: money(guaranteeAmount(total)),
+      firstDueMonth: B,
+      firstDue: rows[rowsIdx].due,
+      nextMonth: next && next === nextMonth(B) ? next : null,
+      normalMonthly: money(refTotal),
+    },
+    warnings,
+  };
+}
+
+const Money_max0 = (m: Money) => (m.isNegative() ? D(0) : m);

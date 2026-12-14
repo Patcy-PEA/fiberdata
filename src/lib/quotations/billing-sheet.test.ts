@@ -1,0 +1,232 @@
+import { describe, expect, it } from "vitest";
+import { buildBillingSheet, fmtSheetDate, fmtSheetMonth, type SheetInput, type SheetResult } from "./billing-sheet";
+
+type Ok = Extract<SheetResult, { ok: true }>;
+const ok = (r: SheetResult): Ok => {
+  if (!r.ok) throw new Error(`expected ok, got: ${r.reason}`);
+  return r;
+};
+const row = (r: Ok, month: string) => r.rows.find((x) => x.month === month)!;
+
+// ตัวอย่างจริง: สัญญาใหม่ อมตะ บี.กริม ระยอง 1 (ชำระ ม.ค. 2027)
+const ORIGINAL: SheetInput = {
+  revisionType: "ORIGINAL",
+  phases: [
+    {
+      start: "2026-03-23",
+      end: "2029-12-31",
+      monthlyTotal: "48845",
+      byService: { DARK_FIBER: "24730", BANDWIDTH: "4115", SITE: "20000" },
+    },
+  ],
+  fallbackEnd: null,
+  baseRevisions: null,
+  billingStart: "2027-01",
+  paidThrough: null,
+};
+
+// ตัวอย่างจริง: ข้อตกลงแก้ไข ระยอง 5 — เดิม 32,345 คงที่ → ใหม่ BW 16,460 + สถานที่ 20,000
+const AMEND: SheetInput = {
+  revisionType: "AMENDMENT",
+  phases: [
+    {
+      start: "2026-03-23",
+      end: "2029-12-31",
+      monthlyTotal: "36460",
+      byService: { BANDWIDTH: "16460", SITE: "20000" },
+    },
+  ],
+  fallbackEnd: null,
+  baseRevisions: [
+    {
+      revisionNo: 1,
+      phases: [{ phaseNo: 1, effectiveStart: "2026-03-23", effectiveEnd: "2029-12-31", monthlyTotal: "32345" }],
+    },
+  ],
+  billingStart: "2027-01",
+  paidThrough: "2026-12",
+};
+
+describe("buildBillingSheet — สัญญาใหม่ (ระยอง 1)", () => {
+  const r = ok(buildBillingSheet(ORIGINAL));
+
+  it("แถวแรก 23–31 มี.ค. 2026 prorate ทีละประเภทบริการ", () => {
+    const first = r.rows[0];
+    expect(first).toMatchObject({ month: "2026-03", from: "2026-03-23", to: "2026-03-31", days: 9, daysInMonth: 31 });
+    expect(first.amounts).toMatchObject({ DARK_FIBER: "7179.68", BANDWIDTH: "1194.68", SITE: "5806.45" });
+    expect(first.charge).toBe("14180.81");
+    expect(first.due).toBeNull();
+    expect(first.paid).toBeNull();
+  });
+
+  it("เดือน B (ม.ค. 2027) ต้องชำระ 502,630.81 และเดือนถัดไป 48,845.00", () => {
+    expect(row(r, "2027-01").due).toBe("502630.81");
+    expect(row(r, "2027-02").due).toBe("48845.00");
+    expect(row(r, "2026-12").due).toBeNull();
+  });
+
+  it("สรุป: ทั้งสัญญา หลักประกัน ระยะเวลา และ %", () => {
+    expect(r.summary).toMatchObject({
+      start: "2026-03-23",
+      end: "2029-12-31",
+      durationText: "3 ปี 9 เดือน 9 วัน",
+      contractTotal: "2212205.81",
+      guarantee: "221221.00",
+      firstDueMonth: "2027-01",
+      firstDue: "502630.81",
+      nextMonth: "2027-02",
+      normalMonthly: "48845.00",
+      monthlyTotal: "48845.00",
+    });
+    expect(r.summary.percent.DARK_FIBER).toBe("50.63");
+    expect(r.columns.map((c) => c.key)).toEqual(["DARK_FIBER", "BANDWIDTH", "SITE"]);
+  });
+});
+
+describe("buildBillingSheet — ข้อตกลงแก้ไข (ระยอง 5)", () => {
+  const r = ok(buildBillingSheet(AMEND));
+
+  it("ชำระไว้ใช้ตารางของสัญญาเดิมรายเดือน (prorate เดือนแรก)", () => {
+    expect(r.rows[0].charge).toBe("10585.16");
+    expect(r.rows[0].paid).toBe("9390.48");
+    expect(row(r, "2026-04").paid).toBe("32345.00");
+    expect(row(r, "2026-12").paid).toBe("32345.00");
+    expect(row(r, "2027-01").paid).toBeNull();
+  });
+
+  it("เดือน B ต้องชำระ 74,689.68 เดือนหลัง B 36,460.00", () => {
+    expect(row(r, "2027-01").due).toBe("74689.68");
+    expect(row(r, "2027-02").due).toBe("36460.00");
+  });
+
+  it("ทั้งสัญญา 1,651,285.16 หลักประกัน 165,129 ไม่มีคอลัมน์ DF (ศูนย์ทุกระยะ)", () => {
+    expect(r.summary.contractTotal).toBe("1651285.16");
+    expect(r.summary.guarantee).toBe("165129.00");
+    expect(r.columns.map((c) => c.key)).toEqual(["BANDWIDTH", "SITE"]);
+  });
+
+  it("ATTACHMENT_CHANGE คิดเหมือน AMENDMENT", () => {
+    const x = ok(buildBillingSheet({ ...AMEND, revisionType: "ATTACHMENT_CHANGE" }));
+    expect(row(x, "2027-01").due).toBe("74689.68");
+  });
+
+  it("paidThrough ว่าง = เดือนก่อน B", () => {
+    const x = ok(buildBillingSheet({ ...AMEND, paidThrough: null }));
+    expect(row(x, "2027-01").due).toBe("74689.68");
+  });
+});
+
+describe("buildBillingSheet — ยอดเดือนแรกติดลบ = ยกเว้น แล้วยกไปหักลบ", () => {
+  // เดิม 50,000 → ใหม่ 30,000 ตลอดปี 2026; ชำระเดิมไว้ ม.ค.–มี.ค. (3 เดือน = 150,000); B = เม.ย.
+  // ค่าใหม่ ม.ค.–เม.ย. = 120,000 → X = −30,000
+  const input: SheetInput = {
+    revisionType: "AMENDMENT",
+    phases: [{ start: "2026-01-01", end: "2026-12-31", monthlyTotal: "30000", byService: { SITE: "30000" } }],
+    fallbackEnd: null,
+    baseRevisions: [
+      { revisionNo: 1, phases: [{ phaseNo: 1, effectiveStart: "2026-01-01", effectiveEnd: "2026-12-31", monthlyTotal: "50000" }] },
+    ],
+    billingStart: "2026-04",
+    paidThrough: "2026-03",
+  };
+  const r = ok(buildBillingSheet(input));
+
+  it("เดือน B = 0 หมายเหตุ EXEMPT; เดือนถัดไปหัก 30,000 → 0 หมายเหตุ OFFSET; แล้วเก็บเต็ม", () => {
+    expect(row(r, "2026-04")).toMatchObject({ due: "0.00", note: "EXEMPT" });
+    expect(row(r, "2026-05")).toMatchObject({ due: "0.00", note: "OFFSET" });
+    expect(row(r, "2026-06")).toMatchObject({ due: "30000.00", note: null });
+  });
+
+  it("ยกยอดหลายเดือน: ติดลบมากกว่าค่า 1 เดือน หักต่อจนหมด", () => {
+    // ชำระ ม.ค.–มี.ค. (150,000) แต่ B = ม.ค.? ไม่ได้ (P<B) จึงลดค่าใหม่เป็น 10,000 → X = 40,000−150,000 = −110,000
+    const x = ok(
+      buildBillingSheet({
+        ...input,
+        phases: [{ start: "2026-01-01", end: "2026-12-31", monthlyTotal: "10000", byService: { SITE: "10000" } }],
+      }),
+    );
+    expect(row(x, "2026-04")).toMatchObject({ due: "0.00", note: "EXEMPT" });
+    // ยกไป 110,000: พ.ค.–ธ.ค. = 8 เดือน × 10,000 = 80,000 หักไม่หมด → ทุกเดือนต่อมา 0 หมายเหตุ OFFSET
+    expect(row(x, "2026-12")).toMatchObject({ due: "0.00", note: "OFFSET" });
+  });
+});
+
+describe("buildBillingSheet — ขอบเขต", () => {
+  it("B = เดือนแรกของสัญญา → ยอดเดือน B = ยอดเดือนแรก", () => {
+    const r = ok(buildBillingSheet({ ...ORIGINAL, billingStart: "2026-03" }));
+    expect(r.rows[0].due).toBe("14180.81");
+    expect(row(r, "2026-04").due).toBe("48845.00");
+  });
+
+  it("เดือนสิ้นสุดไม่เต็มเดือน และ ก.พ. ปีอธิกวาร 29 วัน", () => {
+    const r = ok(
+      buildBillingSheet({
+        ...ORIGINAL,
+        phases: [{ start: "2028-01-01", end: "2028-02-15", monthlyTotal: "29000", byService: { SITE: "29000" } }],
+        billingStart: "2028-01",
+      }),
+    );
+    expect(row(r, "2028-02")).toMatchObject({ from: "2028-02-01", to: "2028-02-15", days: 15, daysInMonth: 29 });
+    expect(row(r, "2028-02").amounts.SITE).toBe("15000.00");
+    expect(r.summary.durationText).toBe("1 เดือน 15 วัน");
+  });
+
+  it("หลายระยะ + ยอดต่างจากผลรวมรายการ → คอลัมน์ ADJUST และผลรวมคอลัมน์ = ยอดระยะ", () => {
+    const r = ok(
+      buildBillingSheet({
+        ...ORIGINAL,
+        phases: [
+          { start: "2026-01-01", end: "2026-06-30", monthlyTotal: "100", byService: { DARK_FIBER: "90" } },
+          { start: "2026-07-01", end: "2026-12-31", monthlyTotal: "120", byService: { DARK_FIBER: "120" } },
+        ],
+        billingStart: "2026-02",
+      }),
+    );
+    expect(r.columns.map((c) => c.key)).toEqual(["DARK_FIBER", "ADJUST"]);
+    expect(row(r, "2026-03")).toMatchObject({ charge: "100.00", amounts: { DARK_FIBER: "90.00", ADJUST: "10.00" } });
+    expect(row(r, "2026-09")).toMatchObject({ charge: "120.00", amounts: { DARK_FIBER: "120.00", ADJUST: "0.00" } });
+    expect(r.summary.contractTotal).toBe("1320.00");
+  });
+
+  it("ระยะสุดท้ายไม่มีวันสิ้นสุด ใช้ fallbackEnd", () => {
+    const r = ok(
+      buildBillingSheet({
+        ...ORIGINAL,
+        phases: [{ start: "2026-01-01", end: null, monthlyTotal: "100", byService: { SITE: "100" } }],
+        fallbackEnd: "2026-03-31",
+        billingStart: "2026-01",
+      }),
+    );
+    expect(r.summary.end).toBe("2026-03-31");
+    expect(r.summary.contractTotal).toBe("300.00");
+  });
+});
+
+describe("buildBillingSheet — ข้อมูลไม่พร้อมต้องไม่ crash", () => {
+  const bad = (patch: Partial<SheetInput>) => buildBillingSheet({ ...ORIGINAL, ...patch });
+  it.each([
+    ["ไม่มีวันเริ่ม", { phases: [{ ...ORIGINAL.phases[0], start: null }] }],
+    ["ไม่มีระยะเลย", { phases: [] }],
+    ["ไม่มีวันสิ้นสุดและไม่มี fallback", { phases: [{ ...ORIGINAL.phases[0], end: null }], fallbackEnd: null }],
+    ["ยังไม่เลือก B", { billingStart: null }],
+    ["B ก่อนวันเริ่ม", { billingStart: "2026-02" }],
+    ["B หลังวันสิ้นสุด", { billingStart: "2030-01" }],
+    ["ระยะซ้อนกัน", { phases: [ORIGINAL.phases[0], ORIGINAL.phases[0]] }],
+  ] as [string, Partial<SheetInput>][])("%s → ok:false พร้อมเหตุผล", (_n, patch) => {
+    const r = bad(patch);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.reason.length).toBeGreaterThan(5);
+  });
+
+  it("แก้ไข: paidThrough >= billingStart → ok:false; สัญญาใหม่ไม่สนใจ paidThrough", () => {
+    expect(buildBillingSheet({ ...AMEND, paidThrough: "2027-01" }).ok).toBe(false);
+    expect(buildBillingSheet({ ...ORIGINAL, paidThrough: "2030-01" }).ok).toBe(true);
+  });
+});
+
+describe("รูปแบบวันที่", () => {
+  it("เป็น ค.ศ. ตัวย่อเดือนไทย", () => {
+    expect(fmtSheetDate("2026-03-23")).toBe("23 มี.ค. 2026");
+    expect(fmtSheetMonth("2027-01")).toBe("ม.ค. 2027");
+  });
+});

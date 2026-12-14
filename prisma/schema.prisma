@@ -966,6 +966,14 @@ model Quotation {
   baseContract   Contract? @relation("QuotationBaseContract", fields: [baseContractId], references: [id], onDelete: SetNull)
   /// วันสิ้นสุดสัญญา (เฉพาะสัญญาใหม่ — ใช้คำนวณมูลค่าทั้งสัญญาและหลักประกัน; แก้ไขสัญญาเดิมใช้วันสิ้นสุดของสัญญานั้น)
   contractEnd DateTime? @db.Date
+  /// ตารางคำนวณค่าบริการ: เดือนที่คาดว่าจะเริ่มเรียกเก็บ (ประมาณการ — เก็บได้จริงเมื่อบริษัทส่งหนังสือยืนยันการใช้บริการ) เก็บเป็นวันที่ 1 ของเดือน
+  billingStartMonth DateTime? @db.Date
+  /// ตารางคำนวณค่าบริการ (เฉพาะแก้ไข/เอกสารแนบท้าย): ค่าบริการเดิมที่ชำระไว้นับตั้งแต่วันนี้ — ว่าง = วันเริ่มของเอกสารนี้
+  paidFromDate DateTime? @db.Date
+  /// ... ถึงวันนี้ — เดือนเริ่มเรียกเก็บ = เดือนถัดจากเดือนของวันนี้ (ว่าง = สิ้นเดือนก่อนเดือนเริ่มเรียกเก็บ)
+  paidToDate DateTime? @db.Date
+  /// ตารางคำนวณค่าบริการ: ค่าบริการเดิม/เดือนที่ผู้ใช้แก้เอง (ใช้แทนค่าจากสัญญาเดิมในช่วง paidFrom–paidTo; ว่าง = ใช้ค่าจากสัญญา)
+  paidMonthlyFee Decimal? @db.Decimal(14, 2)
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 

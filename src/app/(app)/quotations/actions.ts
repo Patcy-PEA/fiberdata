@@ -12,7 +12,7 @@ import { getStorage, newFileKey } from "@/lib/files/storage";
 import { attachQuotationFilesTx, deleteQuotationFileTx, updateQuotationFileTx } from "@/lib/quotations/files";
 import type { FieldErrors } from "@/lib/contracts/validate";
 import { loadBaseContract, type BaseContractInfo } from "@/lib/quotations/base-contract";
-import { createQuotationTx, deleteQuotationTx, updateQuotationTx } from "@/lib/quotations/save";
+import { createQuotationTx, deleteQuotationTx, setBillingMonthsTx, updateQuotationTx } from "@/lib/quotations/save";
 import { parseQuotation, type QuotationDraft } from "@/lib/quotations/validate";
 
 export type QuotationFormState = { errors?: FieldErrors; message?: string };
@@ -99,6 +99,19 @@ export async function deleteQuotation(id: string): Promise<{ message?: string }>
   );
   if (!ok) return { message: "ลบไม่สำเร็จ — ลองใหม่อีกครั้ง" };
   redirect("/quotations");
+}
+
+/** ตารางคำนวณค่าบริการ: บันทึกเดือนเริ่มเรียกเก็บ (YYYY-MM) + ช่วงวันที่ค่าบริการเดิมที่ชำระไว้ (YYYY-MM-DD) — null = ล้าง */
+export async function saveBillingMonths(id: string, v: { billingStart: string | null; paidFrom: string | null; paidTo: string | null; paidMonthly?: string | null }): Promise<{ message?: string }> {
+  const actor = await kbtActor("บันทึกเดือนเริ่มเรียกเก็บของตารางคำนวณค่าบริการ");
+  if (!actor) return NO_PERMISSION;
+  const out = await auditedTransaction(actor, (tx) => setBillingMonthsTx(tx, id, v)).catch((e: unknown) => {
+    console.error("saveBillingMonths failed", id, e);
+    return FAILED;
+  });
+  if ("message" in out && out.message) return { message: out.message };
+  refresh();
+  return {};
 }
 
 // ───────── ไฟล์เอกสารแนบ (หลายไฟล์) ─────────

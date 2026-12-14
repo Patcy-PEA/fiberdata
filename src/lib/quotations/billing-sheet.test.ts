@@ -118,6 +118,29 @@ describe("buildBillingSheet — ข้อตกลงแก้ไข (ระย�
   });
 });
 
+describe("buildBillingSheet — ระยะของเอกสารใหม่และค่าบริการเดิม (ใช้ในหน้า 2 ของ PDF)", () => {
+  it("phases: ระยะของเอกสาร พร้อมยอดต่อเดือนแยกประเภท (เรียงตามลำดับมาตรฐาน)", () => {
+    const x = ok(buildBillingSheet(AMEND));
+    expect(x.phases).toEqual([
+      {
+        start: "2026-03-23",
+        end: "2029-12-31",
+        monthlyTotal: "36460.00",
+        byService: [
+          { key: "BANDWIDTH", label: "Bandwidth", amount: "16460.00" },
+          { key: "SITE", label: "สถานที่", amount: "20000.00" },
+        ],
+      },
+    ]);
+  });
+
+  it("oldPhases: ค่าบริการเดิมตามเส้นเวลาของสัญญาเดิม; แก้ค่าเอง = ช่วงเดียวตาม paidFrom–paidTo; สัญญาใหม่ = ว่าง", () => {
+    expect(ok(buildBillingSheet(AMEND)).oldPhases).toEqual([{ start: "2026-03-23", end: "2029-12-31", monthly: "32345.00" }]);
+    expect(ok(buildBillingSheet({ ...AMEND, paidMonthly: "30000" })).oldPhases).toEqual([{ start: "2026-03-23", end: "2026-12-31", monthly: "30000.00" }]);
+    expect(ok(buildBillingSheet(ORIGINAL)).oldPhases).toEqual([]);
+  });
+});
+
 describe("buildBillingSheet — เรียงประเภทบริการตามลำดับใบเสนอ (SERVICE_ORDER)", () => {
   it("ลำดับคอลัมน์และการ์ดตามลำดับมาตรฐาน ไม่ขึ้นกับลำดับที่กรอก (SITE ก่อน DARK_FIBER ในข้อมูล → DARK_FIBER ก่อน)", () => {
     const x = ok(buildBillingSheet({ ...ORIGINAL, phases: [{ ...ORIGINAL.phases[0], byService: { SITE: "20000", DARK_FIBER: "30000" }, monthlyTotal: "50000" }] }));

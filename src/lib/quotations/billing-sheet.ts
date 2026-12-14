@@ -77,8 +77,12 @@ export type SheetSummary = {
   /** ยอดเดือนเริ่มเรียกเก็บ แบ่งตามสัดส่วนค่าบริการแต่ละประเภทของใบเสนอนี้ (รวมได้เท่ายอดพอดี) */
   firstDueByService: { key: string; label: string; percent: string; amount: string }[];
 };
+/** ระยะของเอกสารนี้ พร้อมยอดต่อเดือนแยกประเภท (ใช้ในหน้า 2 ของ PDF) */
+export type SheetPhase = { start: ISODate; end: ISODate; monthlyTotal: string; byService: { key: string; label: string; amount: string }[] };
+/** ค่าบริการเดิมที่มีผลตามเส้นเวลาของสัญญาเดิม (หรือค่าที่ผู้ใช้แก้เอง) — สัญญาใหม่ = ว่าง */
+export type OldPhase = { start: ISODate; end: ISODate; monthly: string };
 export type SheetResult =
-  | { ok: true; columns: SheetColumn[]; rows: SheetRow[]; summary: SheetSummary; warnings: string[] }
+  | { ok: true; columns: SheetColumn[]; rows: SheetRow[]; summary: SheetSummary; phases: SheetPhase[]; oldPhases: OldPhase[]; warnings: string[] }
   | { ok: false; reason: string };
 
 export const SERVICE_LABEL: Record<string, string> = {
@@ -184,6 +188,7 @@ export function buildBillingSheet(input: SheetInput): SheetResult {
   let totalRows: ReturnType<typeof monthlySchedule>;
   const byColumn: Record<string, Map<YearMonth, Money>> = {};
   const paidByMonth = new Map<YearMonth, Money>();
+  const oldPhases: OldPhase[] = [];
   try {
     const seg = (pick: (p: (typeof dated)[number]) => Money): RateSegment[] =>
       dated.map((p) => ({ start: p.start, end: p.end, monthly: pick(p) }));
@@ -195,11 +200,13 @@ export function buildBillingSheet(input: SheetInput): SheetResult {
       let paidSegments: RateSegment[];
       if (input.paidMonthly != null && paidTo) {
         paidSegments = [{ start: paidFrom, end: paidTo, monthly: D(input.paidMonthly) }];
+        oldPhases.push({ start: paidFrom, end: paidTo, monthly: money(D(input.paidMonthly)) });
       } else {
         if (!input.baseRevisions?.length) warnings.push("ไม่พบสัญญาเดิม — ยอดชำระไว้ถือเป็น 0");
         const tl = buildTimeline(input.baseRevisions ?? []);
         warnings.push(...tl.warnings);
         paidSegments = tl.segments;
+        oldPhases.push(...tl.segments.map((sg) => ({ start: sg.start, end: sg.end, monthly: money(D(sg.monthly)) })));
       }
       // นับเฉพาะช่วง [paidFrom, paidTo] — เดือนที่ตกครึ่งเดือน prorate ตามวัน
       for (const r of monthlySchedule(clipSegments(paidSegments, paidFrom, paidTo))) paidByMonth.set(r.month, r.amount);
@@ -263,6 +270,13 @@ export function buildBillingSheet(input: SheetInput): SheetResult {
 
   return {
     ok: true,
+    phases: dated.map((p) => ({
+      start: p.start,
+      end: p.end,
+      monthlyTotal: money(D(p.monthlyTotal)),
+      byService: keys.map((k) => ({ key: k, label: SERVICE_LABEL[k] ?? k, amount: money(monthlyOf(p, k)) })),
+    })),
+    oldPhases,
     columns: keys.map((key) => ({ key, label: SERVICE_LABEL[key] ?? key })),
     rows,
     summary: {

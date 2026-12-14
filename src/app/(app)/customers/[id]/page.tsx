@@ -250,9 +250,12 @@ async function CustomerContent({ params }: { params: PageProps<"/customers/[id]"
   const canEdit = user.role === "KBT";
 
   const actions = canEdit && (
-    <Link href={`/customers/${c.id}/edit`} className={buttonVariants({ size: "lg" })}>
-      <Pencil aria-hidden="true" /> แก้ไข
-    </Link>
+    <>
+      <Link href={`/customers/${c.id}/edit`} className={buttonVariants({ size: "lg" })}>
+        <Pencil aria-hidden="true" /> แก้ไข
+      </Link>
+      <DeleteCustomer action={deleteCustomer.bind(null, c.id)} companyName={c.companyName} contractCount={c.contracts.length} sharedIn={c.sharedIn} />
+    </>
   );
 
   return (
@@ -270,7 +273,6 @@ async function CustomerContent({ params }: { params: PageProps<"/customers/[id]"
           </div>
           <div className="flex min-w-0 flex-col gap-5">
             <Contacts customerId={c.id} customerName={c.companyName} contacts={c.contacts} canEdit={canEdit} />
-            {canEdit && <DeleteCustomer action={deleteCustomer.bind(null, c.id)} companyName={c.companyName} contractCount={c.contracts.length} sharedIn={c.sharedIn} />}
           </div>
         </div>
       </div>

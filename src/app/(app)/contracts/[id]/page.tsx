@@ -138,10 +138,9 @@ async function ContractContent({ params, searchParams }: PageProps<"/contracts/[
             revision && (
               <GuaranteeSummary
                 label={label}
-                items={revision.guarantees}
-                total={revision.guaranteeAmount}
+                history={[...c.revisions].sort((a, b) => a.revisionNo - b.revisionNo).map((r) => ({ revisionNo: r.revisionNo, label: revisionLabel(r.revisionNo), total: r.guaranteeAmount, items: r.guarantees }))}
+                selected={revision.revisionNo}
                 today={today}
-                revisionLabel={revisionLabel(revision.revisionNo)}
                 editHref={canEdit && !cancelled && revision.revisionNo === c.revisions[0]?.revisionNo ? `/contracts/${c.id}/edit?rev=${revision.revisionNo}` : undefined}
               />
             )

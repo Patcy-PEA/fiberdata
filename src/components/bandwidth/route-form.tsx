@@ -34,7 +34,7 @@ export function RouteFormButton({ routeId, initial, options }: { routeId?: strin
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} className={buttonVariants({ size: "lg" })}>
-        {editing ? <Pencil aria-hidden="true" /> : <Plus aria-hidden="true" />} {editing ? "แก้ไขเส้นทาง" : "เพิ่มเส้นทาง"}
+        {editing ? <Pencil aria-hidden="true" /> : <Plus aria-hidden="true" />} {editing ? "แก้ไข" : "เพิ่มเส้นทาง"}
       </button>
       <SidePanel open={open} onClose={() => setOpen(false)} eyebrow={initial?.origin} title={editing ? "แก้ไขเส้นทาง" : "เพิ่มเส้นทาง Bandwidth"}>
         {open && <RouteForm routeId={routeId} initial={initial} options={options} onDone={() => setOpen(false)} />}

@@ -51,6 +51,21 @@ describe("ส่งออก PDF ตารางคำนวณค่าบร�
     expect(buf.subarray(0, 5).toString("latin1")).toBe("%PDF-");
     expect(buf.byteLength).toBeGreaterThan(5_000);
   });
+
+  it("สัญญายาว 20 ปี (240 แถว) และสัญญาหลายระยะ → ได้ PDF ที่ถูกต้อง (ตัวอักษรตารางย่อถึงขั้นต่ำแล้วขึ้นหน้าถัดไป)", async () => {
+    const long: SheetInput = { ...ORIGINAL, phases: [{ ...ORIGINAL.phases[0], start: "2026-03-23", end: "2046-03-22" }] };
+    const multi: SheetInput = {
+      ...ORIGINAL,
+      phases: [
+        { start: "2026-03-23", end: "2027-06-30", monthlyTotal: "48845", byService: { DARK_FIBER: "24730", BANDWIDTH: "4115", SITE: "20000" } },
+        { start: "2027-07-01", end: "2029-12-31", monthlyTotal: "60000", byService: { DARK_FIBER: "30000", BANDWIDTH: "10000", SITE: "20000" } },
+      ],
+    };
+    for (const input of [long, multi]) {
+      const buf = await billingSheetPdf(META, ok(buildBillingSheet(input)));
+      expect(buf.subarray(0, 5).toString("latin1")).toBe("%PDF-");
+    }
+  });
 });
 
 const load = async (input: SheetInput) => {

@@ -320,19 +320,18 @@ export function BillingSheetView({ data }: { data: SheetPageData }) {
                 </p>
               )}
               {sheet.summary.nextMonth && (
-                <ul className="mt-2 grid gap-2 sm:grid-cols-3" aria-label="ค่าบริการอัตราปกติรายเดือนแยกประเภท">
-                  {sheet.summary.normalByService.map((s) => (
-                    <li key={s.key} className="rounded-lg border border-secondary/40 bg-card/70 px-3 py-2 tabular-nums">
-                      <p className="flex items-center gap-1.5 text-xs text-ink-muted">
-                        <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full", SERVICE_DOT[s.key as keyof typeof SERVICE_DOT] ?? "bg-divider")} />
-                        {s.label}
-                      </p>
-                      <p className="mt-0.5 text-sm">
+                <ol className="mt-2 divide-y divide-secondary/40 rounded-lg bg-card/70 px-3" aria-label="ค่าบริการอัตราปกติรายเดือนแยกประเภท">
+                  {sheet.summary.normalByService.map((s, i) => (
+                    <li key={s.key} className="flex items-center gap-2 py-2 text-sm tabular-nums">
+                      <span className="w-5 text-ink-muted">{i + 1}.</span>
+                      <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full", SERVICE_DOT[s.key as keyof typeof SERVICE_DOT] ?? "bg-divider")} />
+                      <span className="flex-1">{s.label}</span>
+                      <span>
                         <span className="font-semibold text-primary">{formatBaht(s.amount)}</span> บาท/เดือน
-                      </p>
+                      </span>
                     </li>
                   ))}
-                </ul>
+                </ol>
               )}
             </div>
           </section>

@@ -8,6 +8,12 @@ import type { QuotationPhaseLike } from "./to-contract";
 
 const iso = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
 
+/** ครั้งที่ที่ใบเสนอเสนอ = ต่อจากครั้งล่าสุดของสัญญาเดิม ณ วันที่ทำใบเสนอ */
+export function proposedRevisionNo(createdAt: Date, revisions: { revisionNo: number; createdAt: Date }[]): number {
+  const before = revisions.filter((v) => v.createdAt <= createdAt).map((v) => v.revisionNo);
+  return before.length ? Math.max(...before) + 1 : 1;
+}
+
 export type QuotationListItem = {
   id: string;
   customerId: string;
@@ -59,8 +65,7 @@ export async function loadQuotations(where: { customerId?: string } = {}): Promi
   });
   return rows.map((r) => {
     // ครั้งที่ที่เสนอ = ต่อจากครั้งล่าสุดของสัญญาเดิม ณ วันที่ทำใบเสนอ; ถ้ามีครั้งนั้นในสัญญาแล้ว = จัดทำแล้ว
-    const before = (r.baseContract?.revisions ?? []).filter((v) => v.createdAt <= r.createdAt).map((v) => v.revisionNo);
-    const no = before.length ? Math.max(...before) + 1 : 1;
+    const no = proposedRevisionNo(r.createdAt, r.baseContract?.revisions ?? []);
     const isNew = r.revisionType === "ORIGINAL";
     const made = isNew ? !!r.contractId : (r.baseContract?.revisions ?? []).some((v) => v.revisionNo === no);
     return {
@@ -161,4 +166,24 @@ export async function loadQuotation(id: string): Promise<QuotationDetail | null>
       })),
     })),
   };
+}
+
+/** ครั้งที่ของใบเสนอ (ข้อตกลงแก้ไข/เอกสารแนบท้าย) + ว่าจัดทำแล้วหรือยัง (มีครั้งนั้นในสัญญาเดิมแล้ว) */
+export async function loadQuotationSlot(quotationId: string): Promise<{ no: number; made: { contractId: string; contractNo: string } | null } | null> {
+  const q = await db.quotation.findUnique({
+    where: { id: quotationId },
+    select: { createdAt: true, revisionType: true, baseContract: { select: { id: true, contractNo: true, revisions: { select: { revisionNo: true, createdAt: true } } } } },
+  });
+  if (!q?.baseContract || q.revisionType === "ORIGINAL") return null;
+  const no = proposedRevisionNo(q.createdAt, q.baseContract.revisions);
+  const made = q.baseContract.revisions.some((v) => v.revisionNo === no) ? { contractId: q.baseContract.id, contractNo: q.baseContract.contractNo } : null;
+  return { no, made };
+}
+
+/** จัดทำเป็นสัญญาแล้วหรือยัง — ใบเสนอที่จัดทำแล้วแก้ไขไม่ได้ (สัญญาเป็นแหล่งความจริงแล้ว) */
+export async function isQuotationMade(quotationId: string): Promise<boolean> {
+  const q = await db.quotation.findUnique({ where: { id: quotationId }, select: { contractId: true } });
+  if (!q) return false;
+  if (q.contractId) return true;
+  return !!(await loadQuotationSlot(quotationId))?.made;
 }

@@ -1,20 +1,19 @@
 "use client";
 
-import { ChevronDown, Search, X } from "lucide-react";
+import { Search, X } from "lucide-react";
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { selectTrigger } from "@/components/dashboard/filters";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 
-const STATUSES = [
-  { value: "waiting", label: "ยังไม่จัดทำ" },
+export const TABS = [
+  { value: "waiting", label: "รอจัดทำ" },
   { value: "done", label: "จัดทำแล้ว" },
 ] as const;
-const optCls = (on: boolean) => cn("rounded-lg px-3 py-2 text-sm", on && "bg-brand-purple-tint font-semibold text-primary");
+export type QuotationTab = (typeof TABS)[number]["value"];
 
-/** ตัวกรองหน้าใบเสนอเก็บใน URL (?q=&s=) เหมือนหน้าสถานที่ */
-export function QuotationFilters() {
+/** ค้นหา + แท็บ รอจัดทำ/จัดทำแล้ว เก็บใน URL (?q=&s=done; ไม่มี s = รอจัดทำ) เหมือนหน้าสถานที่ */
+export function QuotationFilters({ tab, counts }: { tab: QuotationTab; counts: Record<QuotationTab, number> }) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -39,11 +38,36 @@ export function QuotationFilters() {
     timer.current = setTimeout(() => set({ q: v.trim() || null }), 300);
   };
 
-  const status = STATUSES.find((s) => s.value === params.get("s"));
-  const any = !!(params.get("q") || status);
+  const any = !!params.get("q");
+  const tabHref = (v: QuotationTab) => {
+    const next = new URLSearchParams(params.toString());
+    if (v === "done") next.set("s", "done");
+    else next.delete("s");
+    const qs = next.toString();
+    return qs ? `${pathname}?${qs}` : pathname;
+  };
 
   return (
-    <div className={cn("mb-4 flex flex-wrap items-center gap-2", pending && "opacity-70")} aria-busy={pending}>
+    <div className="mb-4">
+      <nav aria-label="สถานะใบเสนอ" className="mb-3 flex gap-1 border-b border-divider">
+        {TABS.map((t) => (
+          <Link
+            key={t.value}
+            href={tabHref(t.value)}
+            replace
+            scroll={false}
+            aria-current={t.value === tab ? "page" : undefined}
+            className={cn(
+              "-mb-px flex items-center gap-2 border-b-2 px-4 py-2.5 text-[15px] outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              t.value === tab ? "border-primary font-semibold text-primary" : "border-transparent font-medium text-ink-muted hover:text-primary",
+            )}
+          >
+            {t.label}
+            <span className={cn("rounded-full px-2 text-xs tabular-nums", t.value === tab ? "bg-brand-purple-tint text-primary" : "bg-ink/5")}>{counts[t.value]}</span>
+          </Link>
+        ))}
+      </nav>
+    <div className={cn("flex flex-wrap items-center gap-2", pending && "opacity-70")} aria-busy={pending}>
       <label className="relative flex min-w-0 flex-1 basis-60 items-center">
         <span className="sr-only">ค้นหาใบเสนอ</span>
         <Search className="pointer-events-none absolute left-3.5 size-4 text-ink-muted" aria-hidden="true" />
@@ -62,7 +86,7 @@ export function QuotationFilters() {
             type="button"
             onClick={() => {
               setQ("");
-              set({ q: null, s: null });
+              set({ q: null });
             }}
             className="absolute right-1 flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-primary outline-none hover:bg-brand-purple-soft focus-visible:ring-2 focus-visible:ring-ring"
           >
@@ -71,21 +95,7 @@ export function QuotationFilters() {
         )}
       </label>
 
-      <DropdownMenu modal={false}>
-        <DropdownMenuTrigger aria-label={`สถานะ: ${status?.label ?? "ทุกสถานะ"}`} className={cn(selectTrigger, "w-[170px] max-sm:w-auto max-sm:flex-1 max-sm:basis-[40%]")}>
-          <span className="truncate">{status?.label ?? "ทุกสถานะ"}</span> <ChevronDown className="ml-auto size-3.5 shrink-0" aria-hidden="true" />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-[200px] rounded-xl p-1.5 shadow-menu ring-border">
-          <DropdownMenuItem className={optCls(!status)} onClick={() => set({ s: null })}>
-            ทุกสถานะ
-          </DropdownMenuItem>
-          {STATUSES.map((s) => (
-            <DropdownMenuItem key={s.value} className={optCls(s.value === status?.value)} onClick={() => set({ s: s.value })}>
-              {s.label}
-            </DropdownMenuItem>
-          ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
+    </div>
     </div>
   );
 }

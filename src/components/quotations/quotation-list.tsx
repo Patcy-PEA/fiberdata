@@ -3,19 +3,9 @@ import Link from "next/link";
 import { TruncatedName } from "@/components/customers/truncated-name";
 import { formatBaht } from "@/lib/billing";
 import { formatDmyBE } from "@/lib/format";
-import { cn } from "@/lib/utils";
 import type { QuotationListItem } from "@/lib/quotations/load";
 
-const COLS = "lg:grid lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_105px_175px_140px_105px_16px] lg:items-center lg:gap-3";
-
-/** ป้ายสถานะรูปแบบเดียวกับป้ายสถานะสัญญา/บริษัท (h-6, text-xs) */
-function StatusPill({ chip, label }: { chip: string; label: string }) {
-  return (
-    <span className={cn("inline-flex h-6 shrink-0 items-center rounded-full px-2.5 text-xs font-medium whitespace-nowrap", chip)}>
-      {label}
-    </span>
-  );
-}
+const COLS = "lg:grid lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_105px_175px_140px_16px] lg:items-center lg:gap-3";
 
 export function QuotationList({ items, empty = "ยังไม่มีใบเสนอค่าบริการ" }: { items: QuotationListItem[]; empty?: string }) {
   if (!items.length)
@@ -33,7 +23,6 @@ export function QuotationList({ items, empty = "ยังไม่มีใบ�
         <span>เลขที่สัญญา</span>
         <span>ระยะเวลา</span>
         <span className="text-right">ค่าบริการ/เดือน</span>
-        <span className="text-center">สถานะ</span>
         <span />
       </div>
       <ul className="divide-y divide-divider">
@@ -64,9 +53,6 @@ export function QuotationList({ items, empty = "ยังไม่มีใบ�
                   {formatBaht(q.monthlyTotal)} <span className="text-ink-muted">บาท</span>
                 </p>
                 {q.phaseCount > 1 && <p className="text-xs text-ink-muted">{q.phaseCount} ระยะ</p>}
-              </div>
-              <div className="lg:text-center">
-                {q.made ? <StatusPill chip="bg-success/10 text-success" label="จัดทำแล้ว" /> : <StatusPill chip="bg-brand-gold/15 text-ink" label="ยังไม่จัดทำ" />}
               </div>
               <ChevronRight className="absolute top-4 right-5 size-5 text-ink-subtle lg:static" aria-hidden="true" />
             </Link>

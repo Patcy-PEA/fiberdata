@@ -1,4 +1,4 @@
-import { FilePlus2, Pencil, Trash2 } from "lucide-react";
+import { Calculator, FilePlus2, Pencil, Trash2 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -14,6 +14,7 @@ import { PageHeader } from "@/components/shell/page-header";
 import { buttonVariants } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth";
 import { formatBaht } from "@/lib/billing";
+import { db } from "@/lib/db";
 import { formatDmyBE } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { REVISION_TYPE_LABEL } from "@/lib/contracts/labels";
@@ -30,7 +31,7 @@ export const metadata: Metadata = { title: "ใบเสนอค่าบริ
 async function Detail({ params }: PageProps<"/quotations/[id]">) {
   await connection();
   const { id } = await params;
-  const [q, user] = await Promise.all([loadQuotation(id), getCurrentUser()]);
+  const [q, user, stored] = await Promise.all([loadQuotation(id), getCurrentUser(), db.quotation.findUnique({ where: { id }, select: { billingStartMonth: true } })]);
   if (!q) notFound();
   const kbt = user.role === "KBT";
   const doc = buildQuotationDoc(q, q.partnerNames);
@@ -77,6 +78,9 @@ async function Detail({ params }: PageProps<"/quotations/[id]">) {
       />
       <div className="mb-6 flex flex-wrap items-center gap-2">
         <DownloadMenu id={q.id} />
+        <Link href={`/quotations/${q.id}/calc`} className={buttonVariants({ variant: "outline", size: "lg" })}>
+          <Calculator aria-hidden="true" /> {stored?.billingStartMonth ? "ตารางคำนวณค่าบริการ" : "เพิ่มตารางคำนวณค่าบริการ"}
+        </Link>
         <span className="mx-1 hidden h-8 w-px bg-divider sm:block" aria-hidden="true" />
         {q.contractId ? (
           <Link href={`/contracts/${q.contractId}`} className={buttonVariants({ variant: "outline", size: "lg" })}>

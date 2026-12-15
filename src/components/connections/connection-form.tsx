@@ -386,7 +386,7 @@ export function ConnectionForm({
               </button>
             </>
           ) : (
-            <button type="button" onClick={() => setConfirmDelete(true)} className="text-ink-muted underline-offset-4 hover:text-danger hover:underline">
+            <button type="button" onClick={() => setConfirmDelete(true)} className={buttonVariants({ variant: "destructive", size: "sm" })}>
               ลบร่างนี้
             </button>
           )}

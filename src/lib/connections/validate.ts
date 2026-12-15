@@ -162,10 +162,9 @@ export function parseConnection(d: ConnectionDraft, mode: "draft" | "send"): { o
   need("companyName", "ระบุชื่อบริษัท");
   if (send) {
     need("provinceName", "ระบุจังหวัด");
-    need("siteName", "ระบุสถานที่ที่เข้าตรวจ");
     need("repName", "ระบุผู้แทนบริษัท");
     need("visitDate", "ระบุวันที่เข้าพื้นที่");
-    if (!d.certified) errors.certified = "ติ๊กรับรองความถูกต้องก่อนส่ง";
+    if (!d.certified) errors.certified = "กดรับรองความถูกต้องก่อนส่ง";
   }
   need("preparedDate", "ระบุวันที่จัดทำ");
   for (const k of ["visitDate", "preparedDate", "peaSignDate", "companySignDate"] as const) if (txt(d[k]) && !validDate(txt(d[k]))) errors[k] = "วันที่ไม่ถูกต้อง";

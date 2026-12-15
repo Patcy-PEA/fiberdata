@@ -10,7 +10,7 @@ import type { PendingUpload } from "@/lib/documents/save";
 import { validateUpload } from "@/lib/documents/upload";
 import { parseDocTitle } from "@/lib/fiber/validate";
 import { deleteConnectionTx, reopenConnectionTx, saveConnectionTx, sendConnectionTx, type SigKeys } from "@/lib/connections/save";
-import { parseConnection, type ConnectionDraft, type FieldErrors, type SignatureInput } from "@/lib/connections/validate";
+import { emptyConnection, parseConnection, type ConnectionDraft, type FieldErrors, type SignatureInput } from "@/lib/connections/validate";
 import { getStorage, newFileKey } from "@/lib/files/storage";
 
 export type ConnectionFormState = { errors?: FieldErrors; message?: string };
@@ -187,4 +187,34 @@ export async function deleteConnectionFile(connectionId: string, documentId: str
   await removeFile(r.fileKey);
   refresh();
   return { ok: true };
+}
+
+/** เริ่มใบจากไฟล์ที่บริษัทกรอกมา: สร้างใบร่าง (เขต + บริษัท + วันที่จัดทำวันนี้) พร้อมแนบไฟล์ใน transaction เดียว แล้วไปหน้าใบนั้น — รายการบริการกรอกทีหลังได้ */
+export async function startConnectionFromFile(_prev: ConnectionFormState, fd: FormData): Promise<ConnectionFormState> {
+  const actor = await actorFor("สร้างใบยืนยันการเชื่อมต่อจากไฟล์ที่บริษัทกรอกมา");
+  if (!actor) return NO_PERMISSION;
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date());
+  const r = parseConnection(
+    { ...emptyConnection(today), regionId: String(fd.get("regionId") ?? ""), customerId: String(fd.get("customerId") ?? ""), companyName: String(fd.get("companyName") ?? "") },
+    "draft",
+  );
+  if (!r.ok) return { errors: r.errors, message: "เลือกเขตและบริษัทก่อน" };
+  const prepared = await prepareFiles(fd);
+  if ("error" in prepared) return { errors: { file: prepared.error } };
+  if (!prepared.uploads.length) return { errors: { file: "กรุณาเลือกไฟล์ที่บริษัทกรอกมา" } };
+  const { uploads } = prepared;
+  const out = await auditedTransaction(actor, async (tx) => {
+    const saved = await saveConnectionTx(tx, null, r.data, { pea: undefined, company: undefined }, actor.actor);
+    if ("message" in saved) return saved;
+    const attached = await attachConnectionFilesTx(tx, saved.id, uploads, null, actor.actor);
+    return "message" in attached ? attached : saved;
+  }).catch((e: unknown) => {
+    console.error("startConnectionFromFile failed", e);
+    return null;
+  });
+  if (!out || "message" in out) {
+    await Promise.all(uploads.map((u) => removeFile(u.key)));
+    return out ? { message: out.message } : FAILED;
+  }
+  redirect(`/connections/${out.id}`);
 }

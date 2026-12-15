@@ -103,6 +103,7 @@ export function QuotationForm({
   action,
   cancelHref,
   attachFiles = false,
+  fromConnection,
 }: {
   options: ContractFormOptions;
   /** สัญญาที่เลือกแก้ไขได้ (ไม่รวมที่ยกเลิก) */
@@ -114,6 +115,8 @@ export function QuotationForm({
   cancelHref: string;
   /** แสดงช่องแนบไฟล์เอกสารที่เกี่ยวข้อง (ตอนสร้างใบเสนอ — ตอนแก้ไขแนบจากหน้ารายละเอียด) */
   attachFiles?: boolean;
+  /** สร้างจากใบยืนยันการเชื่อมต่อ — ผูกใบเมื่อบันทึก */
+  fromConnection?: string;
 }) {
   const [files, setFiles] = useState<File[]>([]);
   // ไฟล์เก็บใน state (ฟอร์มถูกรีเซ็ตเมื่อ action จบ แม้ตรวจไม่ผ่าน) แล้วเติมเข้า FormData ตอนส่ง
@@ -220,6 +223,7 @@ export function QuotationForm({
 
   return (
     <form ref={formRef} action={formAction} noValidate className="flex flex-col gap-5">
+      {fromConnection && <input type="hidden" name="fromConnection" value={fromConnection} />}
       <input type="hidden" name="payload" value={JSON.stringify(q)} />
       {state.message ? <FormMessage message={state.message} /> : null}
       {!state.message && errorCount > 0 && (

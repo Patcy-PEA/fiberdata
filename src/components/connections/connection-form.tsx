@@ -1,0 +1,390 @@
+"use client";
+
+import { Check, ChevronDown, FileDown, Plus, Printer, Send, TriangleAlert, Undo2 } from "lucide-react";
+import Link from "next/link";
+import { useActionState, useEffect, useMemo, useState } from "react";
+import { deleteConnection, reopenConnection, saveAndSendConnection, saveConnectionDraft, type ConnectionFormState } from "@/app/(app)/quotations/connections/actions";
+import { Field, FormMessage, inputCls } from "@/components/customers/form-bits";
+import { DatePicker } from "@/components/quotations/date-picker";
+import { buttonVariants } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { FormSelect } from "@/components/ui/form-select";
+import { SERVICE_TITLE } from "@/lib/connections/columns";
+import type { ConnectionOptions } from "@/lib/connections/load";
+import { emptyConnectionLine, groupByService, type ConnectionDraft, type ConnectionLineDraft } from "@/lib/connections/validate";
+import { SERVICE_TYPES } from "@/lib/contracts/labels";
+import { cn } from "@/lib/utils";
+import { ServiceTable } from "./service-table";
+import { SignatureField } from "./signature-field";
+import { StatusBadge } from "./status-badge";
+
+const field = cn(inputCls, "h-11");
+const FORMATS = [
+  { value: "pdf", label: "PDF (.pdf)" },
+  { value: "docx", label: "Word (.docx)" },
+] as const;
+
+function FileMenu({ href, label, icon }: { href: string; label: string; icon: "download" | "print" }) {
+  const Icon = icon === "print" ? Printer : FileDown;
+  return (
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger className={buttonVariants({ variant: "outline", size: "lg" })}>
+        <Icon aria-hidden="true" /> {label} <ChevronDown className="size-4" aria-hidden="true" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="w-[200px] rounded-xl p-1.5 shadow-menu ring-border">
+        {FORMATS.map((f) => (
+          <DropdownMenuItem key={f.value} render={<a href={`${href}${href.includes("?") ? "&" : "?"}format=${f.value}`} />} className="rounded-lg px-3 py-2.5 text-sm">
+            {f.label}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+const heading = "text-[17px] font-semibold text-primary";
+
+export function ConnectionForm({
+  id,
+  options,
+  initial,
+  status,
+  sentAt,
+  quotationId,
+  peaSignatureUrl,
+  companySignatureUrl,
+  canManage,
+  canMakeQuotation,
+}: {
+  id: string | null;
+  options: ConnectionOptions;
+  initial: ConnectionDraft;
+  status: "DRAFT" | "SENT" | "QUOTED";
+  sentAt: string | null;
+  quotationId: string | null;
+  peaSignatureUrl: string | null;
+  companySignatureUrl: string | null;
+  canManage: boolean;
+  canMakeQuotation: boolean;
+}) {
+  const [d, setD] = useState(initial);
+  const [state, run, pending] = useActionState((prev: ConnectionFormState, fd: FormData) => (fd.get("intent") === "send" ? saveAndSendConnection : saveConnectionDraft)(id, prev, fd), {});
+  const [reopening, setReopening] = useState(false);
+  const [reason, setReason] = useState("");
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const errors = state.errors ?? {};
+  const readOnly = !canManage || status !== "DRAFT";
+  const set = (patch: Partial<ConnectionDraft>) => setD((x) => ({ ...x, ...patch }));
+  const setLine = (i: number, patch: Partial<ConnectionLineDraft>) => set({ lines: d.lines.map((l, k) => (k === i ? { ...l, ...patch } : l)) });
+
+  // ส่งแล้วผิด → เลื่อนไปช่องแรกที่ผิด
+  const firstError = Object.keys(errors)[0];
+  useEffect(() => {
+    if (firstError) document.getElementById(firstError)?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [firstError, state]);
+
+  const provinces = useMemo(() => {
+    const own = options.provinces.filter((p) => p.regionId === d.regionId);
+    return own.length ? own : options.provinces;
+  }, [options.provinces, d.regionId]);
+  const matched = options.customers.find((c) => c.companyName === d.companyName.trim());
+  const groups = groupByService(d.lines);
+  const missing = SERVICE_TYPES.filter((s) => !groups.some((g) => g.serviceType === s.value));
+  const addTable = (t: ConnectionLineDraft["serviceType"]) => set({ lines: [...d.lines, emptyConnectionLine(t)] });
+
+  const doReopen = async () => {
+    const r = await reopenConnection(id!, reason);
+    setNote(r.message ?? null);
+    if (!r.message) setReopening(false);
+  };
+  const doDelete = async () => {
+    const r = await deleteConnection(id!);
+    if (r?.message) setNote(r.message);
+  };
+
+  return (
+    <form action={run} className="mx-auto flex max-w-[920px] flex-col gap-5" noValidate>
+      <input type="hidden" name="payload" value={JSON.stringify(d)} />
+
+      <div className="flex flex-wrap items-center gap-2">
+        <StatusBadge status={status} />
+        {sentAt && <span className="text-sm text-ink-muted">ส่งให้ กบท. เมื่อ {new Date(sentAt).toLocaleDateString("th-TH", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Bangkok" })}</span>}
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <FileMenu href="/api/connections/blank" label="พิมพ์ฟอร์มเปล่า" icon="print" />
+          {id && <FileMenu href={`/api/connections/${id}/export`} label="ส่งออก" icon="download" />}
+          {!readOnly && (
+            <>
+              <button type="submit" name="intent" value="draft" disabled={pending} className={buttonVariants({ variant: "outline", size: "lg" })}>
+                บันทึกร่าง
+              </button>
+              <button type="submit" name="intent" value="send" disabled={pending} className={buttonVariants({ size: "lg" })}>
+                <Send aria-hidden="true" /> ส่งให้ กบท.
+              </button>
+            </>
+          )}
+          {canManage && status === "SENT" && (
+            <button type="button" onClick={() => setReopening((v) => !v)} className={buttonVariants({ variant: "outline", size: "lg" })}>
+              <Undo2 aria-hidden="true" /> ถอนกลับเป็นร่าง
+            </button>
+          )}
+          {canMakeQuotation && status === "SENT" && (
+            <Link href={`/quotations/new?from=${id}`} className={buttonVariants({ size: "lg" })}>
+              <Plus aria-hidden="true" /> สร้างใบเสนอจากใบนี้
+            </Link>
+          )}
+          {status === "QUOTED" && quotationId && (
+            <Link href={`/quotations/${quotationId}`} className={buttonVariants({ variant: "outline", size: "lg" })}>
+              ดูใบเสนอที่จัดทำแล้ว
+            </Link>
+          )}
+        </div>
+      </div>
+
+      {reopening && (
+        <div className="flex flex-wrap items-end gap-3 rounded-xl border border-brand-gold/50 bg-brand-gold/10 p-4">
+          <Field id="reopen-reason" label="เหตุผลที่ถอนกลับเป็นร่าง" className="min-w-64 flex-1">
+            <input id="reopen-reason" value={reason} onChange={(e) => setReason(e.target.value)} className={field} placeholder="เช่น บริษัทขอแก้จำนวน core" />
+          </Field>
+          <button type="button" onClick={doReopen} className={buttonVariants({ size: "lg" })}>
+            ยืนยันถอนกลับ
+          </button>
+        </div>
+      )}
+      <FormMessage message={state.message ?? note ?? undefined} />
+
+      <fieldset disabled={readOnly} className="m-0 min-w-0 border-0 p-0">
+        <div className="rounded-2xl border border-divider bg-surface p-5 sm:p-9">
+          <div className="mb-7 flex flex-wrap items-start gap-4">
+            <div className="min-w-0 flex-1 basis-72 text-center sm:pl-40">
+              <p className="text-sm text-ink-muted">การไฟฟ้าส่วนภูมิภาค</p>
+              <h2 className="text-[22px] font-bold text-primary">แบบยืนยันการเชื่อมต่อระบบสื่อสาร</h2>
+            </div>
+            <div className="flex w-40 flex-col gap-1">
+              <span id="lbl-prepared" className="text-sm font-medium">
+                วันที่จัดทำ
+              </span>
+              <DatePicker value={d.preparedDate} onChange={(v) => set({ preparedDate: v })} labelledBy="lbl-prepared" disabled={readOnly} />
+              {errors.preparedDate && (
+                <p id="preparedDate" className="text-sm text-danger">
+                  {errors.preparedDate}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-8">
+            <section aria-labelledby="h1" className="flex flex-col gap-3">
+              <h3 id="h1" className={heading}>
+                1. พื้นที่ที่เข้าตรวจสอบ
+              </h3>
+              <div className="grid gap-4 sm:grid-cols-3">
+                <Field id="regionId" label="เขต กฟภ." required error={errors.regionId}>
+                  <FormSelect id="regionId" value={d.regionId} aria-invalid={!!errors.regionId} onChange={(e) => set({ regionId: e.target.value, provinceName: "" })} className={field}>
+                    <option value="">เลือกเขต</option>
+                    {options.regions.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.code}
+                      </option>
+                    ))}
+                  </FormSelect>
+                </Field>
+                <Field id="provinceName" label="จังหวัด" error={errors.provinceName}>
+                  <FormSelect id="provinceName" value={d.provinceName} aria-invalid={!!errors.provinceName} onChange={(e) => set({ provinceName: e.target.value })} className={field}>
+                    <option value="">เลือกจังหวัด</option>
+                    {provinces.map((p) => (
+                      <option key={p.name} value={p.name}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </FormSelect>
+                </Field>
+                <Field id="siteName" label="สถานที่ / สถานีไฟฟ้า" error={errors.siteName}>
+                  <input id="siteName" value={d.siteName} aria-invalid={!!errors.siteName} onChange={(e) => set({ siteName: e.target.value })} className={field} placeholder="เช่น สถานีไฟฟ้าบางพระครู" />
+                </Field>
+              </div>
+            </section>
+
+            <section aria-labelledby="h2" className="flex flex-col gap-3">
+              <h3 id="h2" className={heading}>
+                2. บริษัทที่ร่วมตรวจสอบ
+              </h3>
+              <div className="grid gap-4 sm:grid-cols-[2fr_1fr_1fr]">
+                <Field
+                  id="companyName"
+                  label="ชื่อบริษัท"
+                  required
+                  error={errors.companyName}
+                  hint={readOnly ? undefined : matched ? "เชื่อมกับบริษัทที่มีในระบบแล้ว" : d.companyName.trim() ? "ไม่พบในระบบ — จะใช้เป็นชื่อบริษัทใหม่ (เพิ่มเข้าระบบตอนทำใบเสนอ)" : "พิมพ์เพื่อค้นหาบริษัทเดิม หรือพิมพ์ชื่อบริษัทใหม่"}
+                >
+                  <input
+                    id="companyName"
+                    list="connection-customers"
+                    value={d.companyName}
+                    aria-invalid={!!errors.companyName}
+                    autoComplete="off"
+                    onChange={(e) => {
+                      const hit = options.customers.find((c) => c.companyName === e.target.value.trim());
+                      set({ companyName: e.target.value, customerId: hit?.id ?? "" });
+                    }}
+                    className={field}
+                  />
+                  <datalist id="connection-customers">
+                    {options.customers.map((c) => (
+                      <option key={c.id} value={c.companyName} />
+                    ))}
+                  </datalist>
+                </Field>
+                <Field id="repName" label="ผู้แทนบริษัท" error={errors.repName}>
+                  <input id="repName" value={d.repName} aria-invalid={!!errors.repName} onChange={(e) => set({ repName: e.target.value })} className={field} />
+                </Field>
+                <Field id="repPhone" label="โทรศัพท์" error={errors.repPhone}>
+                  <input id="repPhone" value={d.repPhone} inputMode="tel" onChange={(e) => set({ repPhone: e.target.value })} className={field} />
+                </Field>
+              </div>
+            </section>
+
+            <section aria-labelledby="h3" className="flex flex-col gap-3">
+              <h3 id="h3" className={heading}>
+                3. เข้าพื้นที่ กฟภ. เพื่อเชื่อมต่อระบบสื่อสาร
+              </h3>
+              <div className="flex max-w-56 flex-col gap-1.5">
+                <span id="lbl-visit" className="text-sm font-medium">
+                  วันที่
+                </span>
+                <DatePicker value={d.visitDate} onChange={(v) => set({ visitDate: v })} labelledBy="lbl-visit" disabled={readOnly} />
+                {errors.visitDate && (
+                  <p id="visitDate" className="text-sm text-danger">
+                    {errors.visitDate}
+                  </p>
+                )}
+              </div>
+            </section>
+
+            <section aria-labelledby="h4" className="flex flex-col gap-4">
+              <div className="flex flex-wrap items-center gap-3">
+                <h3 id="h4" className={heading}>
+                  4. รายการใช้บริการ
+                </h3>
+                {!readOnly && groups.length > 0 && missing.length > 0 && (
+                  <DropdownMenu modal={false}>
+                    <DropdownMenuTrigger className={cn(buttonVariants({ variant: "outline", size: "sm" }), "ml-auto")}>
+                      <Plus aria-hidden="true" /> เพิ่มตารางบริการ <ChevronDown className="size-4" aria-hidden="true" />
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-[220px] rounded-xl p-1.5 shadow-menu ring-border">
+                      {missing.map((s) => (
+                        <DropdownMenuItem key={s.value} onClick={() => addTable(s.value)} className="rounded-lg px-3 py-2.5 text-sm">
+                          {SERVICE_TITLE[s.value]}
+                        </DropdownMenuItem>
+                      ))}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                )}
+              </div>
+              {groups.length === 0 ? (
+                <div id="lines" className={cn("rounded-xl border border-dashed px-5 py-6", errors.lines ? "border-danger bg-danger/5" : "border-input")}>
+                  <p className="mb-3 text-sm text-ink-muted">{readOnly ? "ไม่มีรายการ" : "เลือกบริการที่บริษัทใช้ — เพิ่มได้ทีละประเภท"}</p>
+                  {!readOnly && (
+                    <div className="flex flex-wrap gap-2">
+                      {SERVICE_TYPES.map((s) => (
+                        <button key={s.value} type="button" onClick={() => addTable(s.value)} className={buttonVariants({ variant: "outline", size: "sm" })}>
+                          <Plus aria-hidden="true" /> {SERVICE_TITLE[s.value]}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {errors.lines && <p className="mt-3 text-sm text-danger">{errors.lines}</p>}
+                </div>
+              ) : (
+                groups.map((g) => (
+                  <ServiceTable
+                    key={g.serviceType}
+                    serviceType={g.serviceType}
+                    items={g.items}
+                    errors={errors}
+                    readOnly={readOnly}
+                    onChange={setLine}
+                    onAdd={() => addTable(g.serviceType)}
+                    onRemove={(i) => set({ lines: d.lines.filter((_, k) => k !== i) })}
+                    onRemoveTable={() => {
+                      const filled = g.items.some(({ line }) => [line.origin, line.destination, line.quantity, line.identifiers].some((x) => x.trim()));
+                      if (!filled || window.confirm(`ลบตาราง ${SERVICE_TITLE[g.serviceType]} และรายการในตารางนี้?`)) set({ lines: d.lines.filter((l) => l.serviceType !== g.serviceType) });
+                    }}
+                  />
+                ))
+              )}
+            </section>
+
+            <label id="certified" className={cn("flex items-start gap-3 rounded-xl border px-4 py-3.5 text-[15px]", errors.certified ? "border-danger bg-danger/5" : "border-divider bg-brand-purple-soft/40")}>
+              <input type="checkbox" checked={d.certified} onChange={(e) => set({ certified: e.target.checked })} className="mt-1 size-4 accent-[var(--fd-primary,#1f2a5c)]" />
+              <span>
+                ข้าพเจ้าขอรับรองว่ารายการข้างต้นถูกต้องและครบถ้วน
+                {errors.certified && <span className="mt-0.5 block text-sm text-danger">{errors.certified}</span>}
+              </span>
+            </label>
+
+            <section aria-labelledby="h5" className="flex flex-col gap-4">
+              <h3 id="h5" className={heading}>
+                5. ผู้ยืนยันข้อมูล
+              </h3>
+              <div className="grid gap-5 md:grid-cols-2">
+                {(
+                  [
+                    { who: "ฝั่ง กฟภ.", name: "peaSignerName", pos: "peaSignerPosition", date: "peaSignDate", sig: "peaSignature", saved: peaSignatureUrl },
+                    { who: "ฝั่งบริษัท", name: "companySignerName", pos: "companySignerPosition", date: "companySignDate", sig: "companySignature", saved: companySignatureUrl },
+                  ] as const
+                ).map((s) => (
+                  <div key={s.sig} id={s.sig} className="flex flex-col gap-3 rounded-xl border border-divider p-4">
+                    <SignatureField label={`ลายเซ็น ${s.who}`} savedUrl={s.saved} value={d[s.sig]} onChange={(v) => set({ [s.sig]: v })} disabled={readOnly} error={errors[s.sig]} />
+                    <Field id={s.name} label="ชื่อ-สกุล">
+                      <input id={s.name} value={d[s.name]} onChange={(e) => set({ [s.name]: e.target.value })} className={field} />
+                    </Field>
+                    <Field id={s.pos} label="ตำแหน่ง">
+                      <input id={s.pos} value={d[s.pos]} onChange={(e) => set({ [s.pos]: e.target.value })} className={field} />
+                    </Field>
+                    <div className="flex flex-col gap-1.5">
+                      <span id={`lbl-${s.date}`} className="text-sm font-medium">
+                        วันที่ลงนาม
+                      </span>
+                      <DatePicker value={d[s.date]} onChange={(v) => set({ [s.date]: v })} labelledBy={`lbl-${s.date}`} disabled={readOnly} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          </div>
+        </div>
+      </fieldset>
+
+      {id && status === "DRAFT" && canManage && (
+        <div className="flex items-center justify-end gap-2 text-sm">
+          {confirmDelete ? (
+            <>
+              <span className="inline-flex items-center gap-1.5 text-danger">
+                <TriangleAlert className="size-4" aria-hidden="true" /> ลบร่างนี้ถาวร?
+              </span>
+              <button type="button" onClick={doDelete} className={buttonVariants({ variant: "destructive", size: "sm" })}>
+                ลบ
+              </button>
+              <button type="button" onClick={() => setConfirmDelete(false)} className={buttonVariants({ variant: "ghost", size: "sm" })}>
+                ไม่ลบ
+              </button>
+            </>
+          ) : (
+            <button type="button" onClick={() => setConfirmDelete(true)} className="text-ink-muted underline-offset-4 hover:text-danger hover:underline">
+              ลบร่างนี้
+            </button>
+          )}
+        </div>
+      )}
+      <p className="sr-only" aria-live="polite">
+        {pending ? "กำลังบันทึก" : ""}
+      </p>
+      {status === "QUOTED" && (
+        <p className="flex items-center gap-1.5 text-sm text-ink-muted">
+          <Check className="size-4" aria-hidden="true" /> จัดทำใบเสนอจากใบนี้แล้ว
+        </p>
+      )}
+    </form>
+  );
+}

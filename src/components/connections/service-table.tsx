@@ -1,0 +1,116 @@
+"use client";
+
+import { Plus, Trash2, X } from "lucide-react";
+import { SERVICE_TINT } from "@/components/contracts/badges";
+import { CABLE_LABEL } from "@/lib/contracts/labels";
+import { SERVICE_COLUMNS, SERVICE_TITLE, type ColKey } from "@/lib/connections/columns";
+import type { ConnectionLineDraft } from "@/lib/connections/validate";
+import type { ServiceType } from "@/generated/prisma/enums";
+import { cn } from "@/lib/utils";
+
+const cell =
+  "h-10 w-full rounded-md border border-transparent bg-transparent px-2.5 text-sm text-ink outline-none placeholder:text-ink-subtle hover:border-brand-purple/30 focus-visible:border-brand-purple focus-visible:bg-surface focus-visible:ring-2 focus-visible:ring-ring/40 disabled:cursor-default disabled:hover:border-transparent aria-invalid:border-danger aria-invalid:bg-danger/5";
+const NUMERIC: ColKey[] = ["distanceKm", "quantity", "circuitCount"];
+const CABLES = ["ADSS", "FIG8", "OPGW", "SUBMARINE"] as const;
+
+/** ตารางรายการของบริการหนึ่งประเภท — เพิ่ม/ลบแถวได้ ลบทั้งตารางได้ */
+export function ServiceTable({
+  serviceType,
+  items,
+  errors,
+  readOnly,
+  onChange,
+  onAdd,
+  onRemove,
+  onRemoveTable,
+}: {
+  serviceType: ServiceType;
+  items: { line: ConnectionLineDraft; index: number }[];
+  errors: Record<string, string>;
+  readOnly: boolean;
+  onChange: (index: number, patch: Partial<ConnectionLineDraft>) => void;
+  onAdd: () => void;
+  onRemove: (index: number) => void;
+  onRemoveTable: () => void;
+}) {
+  const cols = SERVICE_COLUMNS[serviceType];
+  const min = cols.reduce((a, c) => a + Math.round(c.weight * 52), 120);
+  return (
+    <section className="rounded-xl border border-divider" aria-label={SERVICE_TITLE[serviceType]}>
+      <header className={cn("flex items-center gap-2 rounded-t-xl border-b px-4 py-2.5", SERVICE_TINT[serviceType].split(" ").filter((c) => !c.startsWith("hover:")).join(" "))}>
+        <h3 className="text-[15px] font-semibold text-primary">{SERVICE_TITLE[serviceType]}</h3>
+        <span className="rounded-full bg-surface/70 px-2 text-xs tabular-nums text-ink-muted">{items.length} รายการ</span>
+        {!readOnly && (
+          <button type="button" onClick={onRemoveTable} className="ml-auto inline-flex items-center gap-1 rounded-md px-2 py-1 text-sm text-ink-muted outline-none hover:bg-surface/70 hover:text-danger focus-visible:ring-2 focus-visible:ring-ring">
+            <Trash2 className="size-3.5" aria-hidden="true" /> ลบตารางนี้
+          </button>
+        )}
+      </header>
+      <div className="overflow-x-auto">
+        <table className="w-full table-fixed border-collapse" style={{ minWidth: min }}>
+          <thead>
+            <tr className="text-left text-xs font-medium text-ink-muted">
+              <th scope="col" className="w-10 px-2 py-2 text-center">ที่</th>
+              {cols.map((c) => (
+                <th key={c.key} scope="col" className="px-2.5 py-2" style={{ width: c.key === "cableType" ? 116 : `${c.weight * 10}%` }}>
+                  {c.label}
+                </th>
+              ))}
+              <th scope="col" className="w-10">
+                <span className="sr-only">ลบแถว</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.map(({ line, index }, n) => (
+              <tr key={index} className="border-t border-divider">
+                <td className="px-2 py-1 text-center text-sm tabular-nums text-ink-muted">{n + 1}</td>
+                {cols.map((c) => {
+                  const path = `lines.${index}.${c.key}`;
+                  const err = errors[path];
+                  const common = { id: path, disabled: readOnly, "aria-invalid": err ? true : undefined, "aria-label": `${c.label} แถวที่ ${n + 1}`, title: err };
+                  return (
+                    <td key={c.key} className="px-1 py-1">
+                      {c.key === "cableType" ? (
+                        <select {...common} value={line.cableType} onChange={(e) => onChange(index, { cableType: e.target.value as ConnectionLineDraft["cableType"] })} className={cell}>
+                          {CABLES.map((k) => (
+                            <option key={k} value={k}>
+                              {CABLE_LABEL[k]}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <input
+                          {...common}
+                          value={line[c.key]}
+                          inputMode={NUMERIC.includes(c.key) ? "decimal" : undefined}
+                          onChange={(e) => onChange(index, { [c.key]: e.target.value })}
+                          className={cn(cell, NUMERIC.includes(c.key) && "text-center tabular-nums")}
+                          placeholder={c.key === "identifiers" ? "เช่น 1-2" : undefined}
+                        />
+                      )}
+                    </td>
+                  );
+                })}
+                <td className="px-1 text-center">
+                  {!readOnly && (
+                    <button type="button" aria-label={`ลบแถวที่ ${n + 1}`} onClick={() => onRemove(index)} className="inline-flex size-8 items-center justify-center rounded-md text-ink-subtle outline-none hover:bg-danger/10 hover:text-danger focus-visible:ring-2 focus-visible:ring-ring">
+                      <X className="size-4" aria-hidden="true" />
+                    </button>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {!readOnly && (
+        <div className="border-t border-divider px-3 py-2">
+          <button type="button" onClick={onAdd} className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm font-medium text-primary outline-none hover:bg-brand-purple-soft focus-visible:ring-2 focus-visible:ring-ring">
+            <Plus className="size-4" aria-hidden="true" /> เพิ่มรายการ
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}

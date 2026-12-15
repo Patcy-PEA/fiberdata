@@ -153,3 +153,26 @@ export async function loadConnectionOptions(): Promise<ConnectionOptions> {
   ]);
   return { regions, provinces: provinces.map((p) => ({ name: p.name, regionId: p.defaultRegionId })), customers };
 }
+
+/** ข้อมูลที่ใช้ทำใบเสนอจากใบยืนยัน — เฉพาะใบที่ส่งแล้วและยังไม่ได้ทำใบเสนอ */
+export async function loadConnectionForQuote(id: string): Promise<{ customerId: string | null; companyName: string; lines: ParsedConnectionLine[] } | null> {
+  const r = await db.connectionConfirmation.findUnique({ where: { id }, include: { lines: { orderBy: { lineNo: "asc" } } } });
+  if (!r || r.status !== "SENT") return null;
+  return {
+    customerId: r.customerId,
+    companyName: r.companyName,
+    lines: r.lines.map((l) => ({
+      lineNo: l.lineNo,
+      serviceType: l.serviceType,
+      cableType: l.cableType,
+      origin: l.origin,
+      destination: l.destination,
+      quantity: num(l.quantity),
+      quantityUnit: l.quantityUnit,
+      distanceKm: l.distanceKm === null ? null : num(l.distanceKm),
+      circuitCount: l.circuitCount,
+      identifiers: l.identifiers,
+      note: l.note,
+    })),
+  };
+}

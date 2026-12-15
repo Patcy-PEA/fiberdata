@@ -925,13 +925,16 @@ model Document {
   reservationId  String?
   reservation    Reservation?      @relation(fields: [reservationId], references: [id])
 
-  lossRecords CoreLossRecord[]
+  lossRecords  CoreLossRecord[]
   /// ไฟล์รายละเอียดของหลักประกันรายการนี้ (null = ไฟล์ของฉบับ)
-  guaranteeId String?
-  guarantee   ContractGuarantee? @relation(fields: [guaranteeId], references: [id], onDelete: SetNull)
+  guaranteeId  String?
+  guarantee    ContractGuarantee?      @relation(fields: [guaranteeId], references: [id], onDelete: SetNull)
   /// ไฟล์เอกสารแนบของใบเสนอค่าบริการ (แนบได้หลายไฟล์)
-  quotationId String?
-  quotation   Quotation?         @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+  quotationId  String?
+  quotation    Quotation?              @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+  /// ไฟล์แนบของใบยืนยันการเชื่อมต่อ (เช่น ฟอร์มที่บริษัทกรอกแล้ว) — แนบได้หลายไฟล์
+  connectionId String?
+  connection   ConnectionConfirmation? @relation(fields: [connectionId], references: [id], onDelete: Cascade)
 
   @@index([contractId])
   @@index([revisionId])
@@ -942,6 +945,7 @@ model Document {
   @@index([reservationId])
   @@index([guaranteeId])
   @@index([quotationId])
+  @@index([connectionId])
 }
 
 // ───────────────────────── ใบเสนอรายละเอียดค่าบริการ (ก่อนทำสัญญา) ─────────────────────────
@@ -1082,7 +1086,9 @@ model ConnectionConfirmation {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  lines ConnectionLine[]
+  lines     ConnectionLine[]
+  /// ไฟล์แนบ (ฟอร์มที่บริษัทกรอกแล้ว ฯลฯ) — ลบใบแล้วไฟล์แถวจะถูกลบตาม
+  documents Document[]
 
   @@index([status])
   @@index([regionId])

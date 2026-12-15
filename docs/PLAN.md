@@ -423,6 +423,7 @@ design: `docs/superpowers/specs/2026-12-14-quotation-billing-sheet-design.md` ·
 | `/quotations/new?from=<id>` เติมบริษัท+รายการ, บันทึกแล้วผูก `connection.quotationId` และสถานะ `QUOTED` ใน transaction เดียวกัน | done | หมายเลข core/port ไปอยู่ในหมายเหตุแถวของใบเสนอ |
 | ผู้ใช้ role TECH (กดส./กบข.) กรอก/แก้/ส่งได้; EXEC ดูอย่างเดียว; สร้างใบเสนอจากใบเสนอได้เฉพาะ KBT | done | สิทธิ์ตาม role ไม่ดู unit (user dev TECH อยู่ unit KBK) |
 | ลายเซ็นเป็นภาพ (ไม่ใช่ e-signature ตามกฎหมาย); `/api/uploads` เป็นของ กบท. อย่างเดียว จึงส่งภาพลายเซ็นเป็น data URL ผ่าน loader | done | |
+| ไฟล์แนบของใบยืนยัน (ฟอร์มที่บริษัทกรอกแล้ว — เขตส่งฟอร์มเปล่าให้บริษัท แล้วอัปโหลดกลับ): `Document.connectionId` (migration `20261217090000_connection_attachments`, cascade ตามใบ), `lib/connections/files.ts`, actions แนบ/แก้คำอธิบาย/ลบ, ใช้ `SegmentFiles` ใต้ฟอร์ม; แนบ/แก้/ลบได้เฉพาะใบที่เป็นร่าง (ส่งแล้วดู/ดาวน์โหลดได้อย่างเดียว); ลบใบร่างแล้วลบไฟล์จริงใน storage ด้วย; ปุ่ม "ส่งออก" ซ่อนจนกว่าจะบันทึกร่าง | done | int test ผ่าน; หน้าแสดงแผงไฟล์แนบแล้ว แต่ยังไม่ได้ทดสอบอัปโหลดจริงในเบราว์เซอร์ |
 
 ## ข้อควรรู้
 - ฟอร์มแผงข้าง (`panelBody` ใน `components/fiber/side-panel.tsx`) ใช้ `*:shrink-0` — ช่องข้างในห้ามหดในกล่องเลื่อน ไม่งั้นข้อความยาวล้นทับช่องถัดไป (แก้ 2026-11-23, branch `fix/form-panel-shrink`)

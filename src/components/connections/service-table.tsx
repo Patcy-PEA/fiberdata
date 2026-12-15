@@ -1,6 +1,7 @@
 "use client";
 
 import { Plus, Trash2, X } from "lucide-react";
+import { Fragment } from "react";
 import { SERVICE_TINT } from "@/components/contracts/badges";
 import { PointInput } from "@/components/contracts/form/point-input";
 import { CABLE_LABEL } from "@/lib/contracts/labels";
@@ -42,7 +43,9 @@ export function ServiceTable({
   onRemove: (index: number) => void;
   onRemoveTable: () => void;
 }) {
-  const cols = SERVICE_COLUMNS[serviceType];
+  // หมายเหตุอยู่แถวล่างของแต่ละรายการ (เหมือนฟอร์มสัญญา) ยกเว้นสถานที่ที่ "รายละเอียดอุปกรณ์" คือคอลัมน์หลัก
+  const noteBelow = serviceType !== "SITE";
+  const cols = SERVICE_COLUMNS[serviceType].filter((c) => !(noteBelow && c.key === "note"));
   const fiber = serviceType === "DARK_FIBER" || serviceType === "SUBMARINE" || serviceType === "OPGW";
   /** เปลี่ยนต้นทาง/ปลายทาง/ชนิดสาย → เติมระยะทางจากทะเบียนให้ถ้ายังว่าง */
   const change = (index: number, line: ConnectionLineDraft, patch: Partial<ConnectionLineDraft>) => {
@@ -105,7 +108,8 @@ export function ServiceTable({
           </thead>
           <tbody>
             {items.map(({ line, index }, n) => (
-              <tr key={index} className="border-t border-divider">
+              <Fragment key={index}>
+              <tr className="border-t border-divider">
                 <td className="px-2 py-1 text-center text-sm tabular-nums text-ink-muted">{n + 1}</td>
                 {cols.map((c) => {
                   const path = `lines.${index}.${c.key}`;
@@ -159,6 +163,24 @@ export function ServiceTable({
                   )}
                 </td>
               </tr>
+              {noteBelow && (
+                <tr>
+                  <td />
+                  <td colSpan={cols.length + 1} className="px-1 pb-2">
+                    <input
+                      id={`lines.${index}.note`}
+                      disabled={readOnly}
+                      aria-label={`หมายเหตุ แถวที่ ${n + 1}`}
+                      aria-invalid={errors[`lines.${index}.note`] ? true : undefined}
+                      value={line.note}
+                      onChange={(e) => onChange(index, { note: e.target.value })}
+                      placeholder="หมายเหตุ (ถ้ามี)"
+                      className={cn(cell, "h-9 text-[13px]")}
+                    />
+                  </td>
+                </tr>
+              )}
+              </Fragment>
             ))}
           </tbody>
         </table>

@@ -11,6 +11,7 @@ import { CATEGORIES_BY_UNIT, type NotifCategory } from "@/lib/notifications/cate
 export const metadata: Metadata = { title: "ตั้งค่าการแจ้งเตือน · Fiber Data" };
 
 const HINT: Record<NotifCategory, string> = {
+  TO_QUOTE: "กดส./กบข. ส่งใบยืนยันการเชื่อมต่อระบบสื่อสาร — รอ กบท. จัดทำใบเสนอ",
   TO_LINK: "การจองที่ยืนยันแล้วหรือพบว่าใช้งานอยู่ — รอ กบท. ผูกกับสัญญา",
   TO_CONFIRM: "การจองใหม่ที่รอ กบข. ยืนยันจอง",
   RESERVATION: "การจอง/การยืนยัน/การไม่รับจอง ที่ไม่ต้องดำเนินการต่อ",

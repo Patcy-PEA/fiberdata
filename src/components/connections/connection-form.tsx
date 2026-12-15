@@ -241,31 +241,26 @@ export function ConnectionForm({
         <div className="flex flex-col gap-5">
           <FilePreviews files={files} />
           <div className="rounded-2xl border border-divider bg-surface p-5 sm:p-6">
-            <h3 className={heading}>รายละเอียดเพิ่มเติม</h3>
-            {readOnly ? (
-              <dl className="mt-4 grid gap-x-6 gap-y-3 text-[15px] sm:grid-cols-2">
-                {[
-                  ["เขต", options.regions.find((r) => r.id === d.regionId)?.code ?? ""],
-                  ["จังหวัด", d.provinceName],
-                  ["บริษัท", d.companyName],
-                  ["ผู้แทนบริษัท", d.repName],
-                  ["โทร", d.repPhone],
-                  ["เข้าพื้นที่วันที่", d.visitDate ? fmtSheetDate(d.visitDate) : ""],
-                ].map(([k, v]) => (
-                  <div key={k} className="flex gap-2">
-                    <dt className="shrink-0 text-ink-muted">{k}</dt>
-                    <dd className="font-medium text-primary">{v || "—"}</dd>
-                  </div>
-                ))}
-              </dl>
-            ) : (
-              <>
-                <p className="mt-1 mb-4 text-sm text-ink-muted">กรอกได้ตามต้องการ — ส่งให้ กบท. ได้เลยโดยไม่ต้องกรอกรายการบริการ (ไฟล์ที่แนบคือตัวเอกสาร)</p>
-                <fieldset className="m-0 min-w-0 border-0 p-0">{detailsGrid}</fieldset>
-                <Link href={`/connections/${id}?view=form`} className="mt-4 inline-block text-sm font-medium text-primary underline underline-offset-4">
-                  กรอกรายการบริการในระบบแทน
-                </Link>
-              </>
+            <h3 className={heading}>รายละเอียด</h3>
+            <dl className="mt-4 grid gap-x-6 gap-y-3 text-[15px] sm:grid-cols-2">
+              {[
+                ["เขต", options.regions.find((r) => r.id === d.regionId)?.code ?? ""],
+                ["จังหวัด", d.provinceName],
+                ["บริษัท", d.companyName],
+                ["ผู้แทนบริษัท", d.repName],
+                ["โทร", d.repPhone],
+                ["เข้าพื้นที่วันที่", d.visitDate ? fmtSheetDate(d.visitDate) : ""],
+              ].map(([k, v]) => (
+                <div key={k} className="flex gap-2">
+                  <dt className="shrink-0 text-ink-muted">{k}</dt>
+                  <dd className="font-medium text-primary">{v || "—"}</dd>
+                </div>
+              ))}
+            </dl>
+            {canManage && status === "DRAFT" && (
+              <Link href={`/connections/${id}?view=form`} className="mt-4 inline-block text-sm font-medium text-primary underline underline-offset-4">
+                กรอกรายการบริการในระบบ
+              </Link>
             )}
           </div>
           {filesBlock}

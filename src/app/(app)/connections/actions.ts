@@ -198,10 +198,24 @@ export async function startConnectionFromFile(_prev: ConnectionFormState, fd: Fo
   if (!actor) return NO_PERMISSION;
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date());
   const r = parseConnection(
-    { ...emptyConnection(today), regionId: String(fd.get("regionId") ?? ""), customerId: String(fd.get("customerId") ?? ""), companyName: String(fd.get("companyName") ?? "") },
+    {
+      ...emptyConnection(today),
+      regionId: String(fd.get("regionId") ?? ""),
+      customerId: String(fd.get("customerId") ?? ""),
+      companyName: String(fd.get("companyName") ?? ""),
+      provinceName: String(fd.get("provinceName") ?? ""),
+      repName: String(fd.get("repName") ?? ""),
+      repPhone: String(fd.get("repPhone") ?? ""),
+      visitDate: String(fd.get("visitDate") ?? ""),
+    },
     "draft",
   );
-  if (!r.ok) return { errors: r.errors, message: "เลือกเขตและบริษัทก่อน" };
+  const required: Record<string, string> = {};
+  if (!String(fd.get("provinceName") ?? "").trim()) required.provinceName = "ระบุจังหวัด";
+  if (!String(fd.get("visitDate") ?? "").trim()) required.visitDate = "ระบุวันที่เข้าพื้นที่";
+  if (!r.ok || Object.keys(required).length) {
+    return { errors: { ...(r.ok ? {} : r.errors), ...required }, message: "กรอกข้อมูลให้ครบก่อนบันทึก" };
+  }
   const prepared = await prepareFiles(fd);
   if ("error" in prepared) return { errors: { file: prepared.error } };
   if (!prepared.uploads.length) return { errors: { file: "กรุณาเลือกไฟล์ที่บริษัทกรอกมา" } };

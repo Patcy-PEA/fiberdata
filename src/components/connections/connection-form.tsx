@@ -11,6 +11,7 @@ import { DatePicker } from "@/components/quotations/date-picker";
 import { buttonVariants } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { FormSelect } from "@/components/ui/form-select";
+import { SERVICE_DOT, SERVICE_TINT } from "@/components/contracts/badges";
 import { SERVICE_TITLE } from "@/lib/connections/columns";
 import { introParts } from "@/lib/connections/document";
 import type { ConnectionOptions } from "@/lib/connections/load";
@@ -308,8 +309,9 @@ export function ConnectionForm({
                   {!readOnly && (
                     <div className="flex flex-wrap gap-2">
                       {SERVICE_TYPES.map((s) => (
-                        <button key={s.value} type="button" onClick={() => addTable(s.value)} className={buttonVariants({ variant: "outline", size: "sm" })}>
-                          <Plus aria-hidden="true" /> {SERVICE_TITLE[s.value]}
+                        <button key={s.value} type="button" onClick={() => addTable(s.value)} className={cn("inline-flex h-9 items-center gap-2 rounded-lg border px-3 text-sm font-medium text-ink outline-none focus-visible:ring-2 focus-visible:ring-ring", SERVICE_TINT[s.value])}>
+                          <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full", SERVICE_DOT[s.value])} />
+                          {SERVICE_TITLE[s.value]}
                         </button>
                       ))}
                     </div>

@@ -465,9 +465,9 @@ describe("buildBillingSheet — ช่วงวันที่ชำระค่
 });
 
 describe("รูปแบบวันที่", () => {
-  it("เป็น ค.ศ. ตัวย่อเดือนไทย", () => {
-    expect(fmtSheetDate("2026-03-23")).toBe("23 มี.ค. 2026");
-    expect(fmtSheetMonth("2027-01")).toBe("ม.ค. 2027");
+  it("เป็น พ.ศ. ตัวย่อเดือนไทย", () => {
+    expect(fmtSheetDate("2026-03-23")).toBe("23 มี.ค. 2569");
+    expect(fmtSheetMonth("2027-01")).toBe("ม.ค. 2570");
   });
 });
 

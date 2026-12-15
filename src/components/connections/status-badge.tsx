@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 export const STATUS_LABEL = { DRAFT: "ร่าง", SENT: "ส่งให้ กบท. แล้ว", QUOTED: "จัดทำใบเสนอแล้ว" } as const;
 const TONE = {
   DRAFT: "bg-ink/5 text-ink-muted",
-  SENT: "bg-brand-gold/20 text-primary",
+  SENT: "bg-pastel-green text-pastel-green-ink",
   QUOTED: "bg-brand-purple-tint text-brand-purple",
 } as const;
 

@@ -5,7 +5,7 @@
 import { CABLE_LABEL } from "@/lib/contracts/labels";
 import { SERVICE_TYPES } from "@/lib/contracts/labels";
 import type { ServiceType } from "@/generated/prisma/enums";
-import { SERVICE_COLUMNS, SERVICE_TITLE, type ColKey } from "./columns";
+import { SERVICE_COLUMNS, SERVICE_TITLE_DOC, type ColKey } from "./columns";
 import type { ParsedConnectionLine } from "./validate";
 
 export type Align = "left" | "center" | "right";
@@ -71,7 +71,7 @@ export function introParts(c: Pick<ConnectionForDoc, "regionCode" | "provinceNam
     ...(c?.siteName?.trim() ? [t(" สถานที่ "), fill(c.siteName, 0)] : []),
     t(" ตามที่ การไฟฟ้าส่วนภูมิภาค (กฟภ.) ได้ร่วมกับเจ้าหน้าที่ ตัวแทน "),
     companyPart(c?.companyName),
-    ...(c?.repName?.trim() ? [t(" โดย คุณ "), fill(c.repName, 0)] : []),
+    ...(c?.repName?.trim() ? [t(" โดย "), fill(c.repName, 0)] : []),
     ...opt(" โทร ", c?.repPhone, 10),
     t(" ได้เข้าพื้นที่ของ กฟภ. เพื่อยืนยันการเชื่อมต่อระบบสื่อสาร"),
     ...(blank || v
@@ -133,7 +133,7 @@ function tableOf(serviceType: ServiceType, lines: ParsedConnectionLine[], n: num
   const w = [NO_COL, ...widths];
   return {
     serviceType,
-    title: `${n}. ${SERVICE_TITLE[serviceType]}${serviceType === "DARK_FIBER" ? dfSuffix(lines) : ""}`,
+    title: `${n}. ${SERVICE_TITLE_DOC[serviceType]}${serviceType === "DARK_FIBER" ? dfSuffix(lines) : ""}`,
     headers: ["ลำดับ", ...cols.map((c) => c.label)],
     widths: w,
     aligns: ["center", ...cols.map((c) => ALIGN[c.key] ?? "left")],
@@ -143,7 +143,7 @@ function tableOf(serviceType: ServiceType, lines: ParsedConnectionLine[], n: num
 
 export function buildConnectionDoc(c: ConnectionForDoc | null): ConnectionDoc {
   const blank = c === null;
-  const dates = blank ? ["วันที่จัดทำ ………………………………"] : [`วันที่จัดทำ ${longDateTh(c.preparedDate)}`, ...(c.sentAt ? [`ส่งให้ กบท. เมื่อ ${longDateTh(c.sentAt)}`] : [])];
+  const dates = blank ? ["วันที่จัดทำ ………………………………"] : [`วันที่จัดทำ ${longDateTh(c.preparedDate)}`];
   // ฟอร์มเปล่าเป็นตามแบบของ กฟภ. 4 ตาราง; ใบที่กรอกแล้วแสดงเฉพาะบริการที่มีรายการ
   const types = SERVICE_TYPES.map((s) => s.value).filter((t) => !blank || BLANK_TYPES.includes(t));
   const groups = blank
@@ -163,7 +163,7 @@ export function buildConnectionDoc(c: ConnectionForDoc | null): ConnectionDoc {
     intro: introParts(c),
     tablesHeading: "รายการใช้บริการ",
     tables: groups.map((g, i) => tableOf(g.t, g.lines, i + 1)),
-    certify: { checked: !!c?.certified, text: "ข้าพเจ้าขอรับรองว่ารายการข้างต้นถูกต้องและครบถ้วน" },
+    certify: { checked: !!c?.certified, text: "ข้าพเจ้าขอรับรองการใช้บริการดังกล่าว" },
     signers: [signer("ผู้ยืนยันข้อมูล ฝั่ง กฟภ.", c?.pea, true), signer("ผู้ยืนยันข้อมูล ฝั่งบริษัท", c?.company, false)],
   };
 }

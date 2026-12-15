@@ -48,7 +48,7 @@ describe("buildConnectionDoc", () => {
   it("ย่อหน้าเปิดตามแบบฟอร์ม: ค่าที่กรอกเป็น fill, วันที่แยกวัน/เดือน/พ.ศ.", () => {
     const text = introParts(sample).map((p) => p.text).join("");
     expect(text).toContain("การไฟฟ้าส่วนภูมิภาค เขต กฟฉ.3 จังหวัด นครราชสีมา สถานที่ สถานีไฟฟ้า ตัวอย่าง");
-    expect(text).toContain("ตัวแทน บริษัท ตัวอย่าง จำกัด โดย คุณ ผู้แทน โทร 081");
+    expect(text).toContain("ตัวแทน บริษัท ตัวอย่าง จำกัด โดย ผู้แทน โทร 081");
     expect(text).toContain("วันที่ 20 เดือน ธันวาคม พ.ศ. 2569");
     expect(introParts(sample).filter((p) => p.fill).map((p) => p.text)).toContain("นครราชสีมา");
   });
@@ -70,7 +70,7 @@ describe("buildConnectionDoc", () => {
 
   it("วันที่จัดทำเสมอ วันที่ส่งเมื่อส่งแล้ว; ผู้เซ็นที่ยังไม่กรอกเป็นเส้นปะ", () => {
     expect(buildConnectionDoc(sample).dates).toEqual(["วันที่จัดทำ 15 ธันวาคม 2569"]);
-    expect(buildConnectionDoc({ ...sample, sentAt: "2026-12-16T03:00:00Z" }).dates[1]).toBe("ส่งให้ กบท. เมื่อ 16 ธันวาคม 2569");
+    expect(buildConnectionDoc({ ...sample, sentAt: "2026-12-16T03:00:00Z" }).dates).toHaveLength(1);
     const d = buildConnectionDoc(sample);
     expect(d.signers[0].name).toBe("(นาย ก)");
     expect(d.signers[1].name).toContain("…");

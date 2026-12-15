@@ -19,6 +19,7 @@ import { emptyConnectionLine, groupByService, type ConnectionDraft, type Connect
 import { SERVICE_ORDER, SERVICE_TYPES } from "@/lib/contracts/labels";
 import { cn } from "@/lib/utils";
 import { ServiceTable } from "./service-table";
+import { SentSheet } from "./sent-sheet";
 import { SignatureField } from "./signature-field";
 import { StatusBadge } from "./status-badge";
 
@@ -129,7 +130,7 @@ export function ConnectionForm({
           {id && <FileMenu href={`/api/connections/${id}/export`} label="ส่งออก" icon="download" />}
           {!readOnly && (
             <>
-              <button type="submit" name="intent" value="draft" disabled={pending} className={buttonVariants({ variant: "outline", size: "lg" })}>
+              <button type="submit" name="intent" value="draft" disabled={pending} className={buttonVariants({ variant: "outline", size: "lg", className: "border-primary font-semibold text-primary" })}>
                 บันทึกร่าง
               </button>
               <button type="submit" name="intent" value="send" disabled={pending} className={buttonVariants({ size: "lg" })}>
@@ -139,12 +140,12 @@ export function ConnectionForm({
           )}
           {canManage && status === "SENT" && (
             <button type="button" onClick={() => setReopening((v) => !v)} className={buttonVariants({ variant: "outline", size: "lg" })}>
-              <Undo2 aria-hidden="true" /> ถอนกลับเป็นร่าง
+              <Undo2 aria-hidden="true" /> ย้อนกลับเป็นร่าง
             </button>
           )}
           {canMakeQuotation && status === "SENT" && (
             <Link href={`/quotations/new?from=${id}`} className={buttonVariants({ size: "lg" })}>
-              <Plus aria-hidden="true" /> สร้างใบเสนอจากใบนี้
+              <Plus aria-hidden="true" /> สร้างใบเสนอค่าบริการ
             </Link>
           )}
           {status === "QUOTED" && quotationId && (
@@ -167,6 +168,9 @@ export function ConnectionForm({
       )}
       <FormMessage message={state.message ?? note ?? undefined} />
 
+      {status !== "DRAFT" ? (
+        <SentSheet d={d} regionCode={options.regions.find((r) => r.id === d.regionId)?.code ?? ""} groups={groups} peaSignatureUrl={peaSignatureUrl} companySignatureUrl={companySignatureUrl} />
+      ) : (
       <fieldset disabled={readOnly} className="m-0 min-w-0 border-0 p-0">
         <div className="rounded-2xl border border-divider bg-surface p-5 sm:p-9">
           <div className="mb-6 flex flex-wrap items-start gap-4">
@@ -327,7 +331,7 @@ export function ConnectionForm({
             <label id="certified" className={cn("flex items-start gap-3 rounded-xl border px-4 py-3.5 text-[15px]", errors.certified ? "border-danger bg-danger/5" : "border-divider bg-brand-purple-soft/40")}>
               <input type="checkbox" checked={d.certified} onChange={(e) => set({ certified: e.target.checked })} className="mt-1 size-4 accent-[var(--fd-primary,#1f2a5c)]" />
               <span>
-                ข้าพเจ้าขอรับรองว่ารายการข้างต้นถูกต้องและครบถ้วน
+                ข้าพเจ้าขอรับรองการใช้บริการดังกล่าว
                 {errors.certified && <span className="mt-0.5 block text-sm text-danger">{errors.certified}</span>}
               </span>
             </label>
@@ -367,6 +371,7 @@ export function ConnectionForm({
           </div>
         </div>
       </fieldset>
+      )}
 
       {id && status === "DRAFT" && canManage && (
         <div className="flex items-center justify-end gap-2 text-sm">

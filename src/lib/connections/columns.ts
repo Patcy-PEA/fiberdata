@@ -57,8 +57,19 @@ export const UNIT_OF: Record<ServiceType, QuantityUnit> = {
 /** ชนิดสายตั้งต้นของบริการที่มีคอลัมน์ชนิดสาย */
 export const DEFAULT_CABLE: Partial<Record<ServiceType, CableType>> = { DARK_FIBER: "ADSS", SUBMARINE: "SUBMARINE", OPGW: "OPGW" };
 
-/** หัวตารางตามแบบฟอร์มเปล่าของ กฟภ. */
+/** ชื่อบริการในหน้าจอ (สั้น) */
 export const SERVICE_TITLE: Record<ServiceType, string> = {
+  DARK_FIBER: "เส้นใยแก้วนำแสง",
+  SUBMARINE: "Submarine",
+  OPGW: "OPGW",
+  WAVELENGTH: "Wavelength",
+  BANDWIDTH: "Bandwidth",
+  SITE: "สถานที่",
+  CONDUIT: "ท่อร้อยสาย",
+};
+
+/** ชื่อบริการเต็มในไฟล์ PDF/Word (ตามแบบฟอร์มเปล่าของ กฟภ.) */
+export const SERVICE_TITLE_DOC: Record<ServiceType, string> = {
   DARK_FIBER: "เส้นใยแก้วนำแสง",
   SUBMARINE: "เส้นใยแก้วนำแสง (Submarine)",
   OPGW: "เส้นใยแก้วนำแสง (OPGW)",

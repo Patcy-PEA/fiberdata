@@ -58,26 +58,32 @@ const MONTHS_TH = ["มกราคม", "กุมภาพันธ์", "ม�
 
 /** ย่อหน้าเปิดตามแบบฟอร์มเปล่า — ใช้ทั้งไฟล์ส่งออกและตัวอย่างข้อความบนหน้าจอ (c = null → ฟอร์มเปล่า) */
 export function introParts(c: Pick<ConnectionForDoc, "regionCode" | "provinceName" | "siteName" | "companyName" | "repName" | "repPhone" | "visitDate"> | null): IntroPart[] {
+  const blank = c === null;
   const v = c?.visitDate ? new Date(`${c.visitDate.slice(0, 10)}T12:00:00Z`) : null;
   const fill = (s: string | undefined | null, n: number): IntroPart => (s?.trim() ? { text: s.trim(), fill: true } : { text: dots(n), blank: true });
   const t = (text: string): IntroPart => ({ text });
+  // ฟอร์มเปล่าแสดงเส้นประทุกช่อง; ใบที่กรอกแล้วตัดช่องที่ว่างออกทั้งวลี
+  const opt = (label: string, value: string | undefined | null, n: number): IntroPart[] => (blank || value?.trim() ? [t(label), fill(value, n)] : []);
   return [
-    t("แบบฟอร์มยืนยันการเชื่อมต่อระบบสื่อสารของ กฟภ. ภายในพื้นที่ การไฟฟ้าส่วนภูมิภาค เขต "),
-    fill(c?.regionCode, 6),
-    t(" จังหวัด "),
-    fill(c?.provinceName, 8),
+    t("แบบฟอร์มยืนยันการเชื่อมต่อระบบสื่อสารของ กฟภ. ภายในพื้นที่ การไฟฟ้าส่วนภูมิภาค"),
+    ...opt(" เขต ", c?.regionCode, 6),
+    ...opt(" จังหวัด ", c?.provinceName, 8),
     ...(c?.siteName?.trim() ? [t(" สถานที่ "), fill(c.siteName, 0)] : []),
     t(" ตามที่ การไฟฟ้าส่วนภูมิภาค (กฟภ.) ได้ร่วมกับเจ้าหน้าที่ ตัวแทน "),
     companyPart(c?.companyName),
     ...(c?.repName?.trim() ? [t(" โดย คุณ "), fill(c.repName, 0)] : []),
-    t(" โทร "),
-    fill(c?.repPhone, 10),
-    t(" ได้เข้าพื้นที่ของ กฟภ. เพื่อยืนยันการเชื่อมต่อระบบสื่อสาร วันที่ "),
-    fill(v ? String(v.getUTCDate()) : "", 4),
-    t(" เดือน "),
-    fill(v ? MONTHS_TH[v.getUTCMonth()] : "", 8),
-    t(" พ.ศ. "),
-    fill(v ? String(v.getUTCFullYear() + 543) : "", 6),
+    ...opt(" โทร ", c?.repPhone, 10),
+    t(" ได้เข้าพื้นที่ของ กฟภ. เพื่อยืนยันการเชื่อมต่อระบบสื่อสาร"),
+    ...(blank || v
+      ? [
+          t(" วันที่ "),
+          fill(v ? String(v.getUTCDate()) : "", 4),
+          t(" เดือน "),
+          fill(v ? MONTHS_TH[v.getUTCMonth()] : "", 8),
+          t(" พ.ศ. "),
+          fill(v ? String(v.getUTCFullYear() + 543) : "", 6),
+        ]
+      : []),
     t(" สามารถสรุปรายละเอียดการใช้บริการระบบสื่อสารของ กฟภ. ได้ดังต่อไปนี้"),
   ];
 }

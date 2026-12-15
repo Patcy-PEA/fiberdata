@@ -54,8 +54,9 @@ export function HistoryList({ items }: { items: HistoryItem[] }) {
           {h.facts && h.facts.length > 0 && (
             <p className="mt-1 text-sm break-words">{h.facts.map((f) => (f.label === "บริษัท" ? f.value : f.label === "สัญญา" ? `สัญญา ${f.value}` : `${f.label}: ${f.value}`)).join(" · ")}</p>
           )}
-          {h.diffs?.map((d) => (
-            <p key={d.label} className="mt-1 text-sm break-words">
+          {h.diffs?.map((d, i) => (
+            // ป้ายซ้ำได้ (เช่นหลายช่องที่ไม่มีป้ายไทย = "ข้อมูลอื่น") จึงใช้ลำดับร่วมด้วย
+            <p key={`${i}-${d.label}`} className="mt-1 text-sm break-words">
               <span className="text-ink-muted">{d.label}: </span>
               <span className="text-danger">{d.before}</span>
               <ArrowRight className="mx-1 inline size-3.5 align-text-bottom text-ink-muted" aria-label="เปลี่ยนเป็น" />

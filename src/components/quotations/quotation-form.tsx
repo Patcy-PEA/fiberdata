@@ -25,7 +25,6 @@ import { pendingNewRoutes } from "@/lib/contracts/new-routes";
 import { normNode } from "@/lib/contracts/routes";
 import { computePhase, emptyLine, formatDmyInput, orderLinesBySection, parseDmyBE, toDmyBE, type PhaseDraft } from "@/lib/contracts/validate";
 import { durationText } from "@/lib/quotations/billing-sheet";
-import { diffDays } from "@/lib/billing";
 import type { BaseContractInfo, ContractChoice } from "@/lib/quotations/base-contract";
 import { shareNoteLines } from "@/lib/quotations/document";
 import { summarizeGuarantee } from "@/lib/quotations/guarantee";
@@ -373,7 +372,6 @@ export function QuotationForm({
               return (
                 <p className="text-sm text-ink-muted">
                   ระยะเวลา <span className="font-semibold tabular-nums text-ink">{durationText(a, b)}</span>
-                  <span className="tabular-nums"> ({diffDays(a, b) + 1} วัน)</span>
                 </p>
               );
             })()}
@@ -462,7 +460,6 @@ export function QuotationForm({
         return (
           <p className="text-sm text-ink-muted">
             ระยะเวลารวมทั้งใบเสนอ <span className="font-semibold tabular-nums text-ink">{durationText(a, b)}</span>
-            <span className="tabular-nums"> ({diffDays(a, b) + 1} วัน)</span>
           </p>
         );
       })()}

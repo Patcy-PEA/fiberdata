@@ -30,7 +30,7 @@ export function connectionPdf(doc: ConnectionDoc): Promise<Buffer> {
   const content: Content[] = [
     { text: doc.title, bold: true, fontSize: 20, alignment: "center", margin: [0, 0, 0, 6] },
     ...doc.dates.map((d): Content => ({ text: d, alignment: "right" })),
-    { text: doc.intro.map((p) => ({ text: p.blank ? p.text : wrap(p.text), decoration: p.fill ? "underline" : undefined })), leadingIndent: 36, margin: [0, 8, 0, 6] } as Content,
+    { text: doc.intro.map((p) => ({ text: p.blank ? p.text : wrap(p.text) })), leadingIndent: 36, margin: [0, 8, 0, 6] } as Content,
     { text: doc.tablesHeading, bold: true, margin: [0, 6, 0, 0] },
   ];
   for (const t of doc.tables) {

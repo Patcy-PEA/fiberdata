@@ -74,7 +74,7 @@ export async function connectionDocx(doc: ConnectionDoc): Promise<Buffer> {
   const children: (Paragraph | Table)[] = [
     para([run(doc.title, { bold: true, size: 40 })], { alignment: AlignmentType.CENTER, spacing: { after: 120 } }),
     ...doc.dates.map((d) => para([run(d)], { alignment: AlignmentType.RIGHT })),
-    para(doc.intro.map((p) => run(p.blank ? p.text : thaiBreaks(p.text), { underline: p.fill })), { indent: { firstLine: 720 }, spacing: { before: 160, after: 120 } }),
+    para(doc.intro.map((p) => run(p.blank ? p.text : thaiBreaks(p.text))), { indent: { firstLine: 720 }, spacing: { before: 160, after: 120 } }),
     para([run(doc.tablesHeading, { bold: true })], { spacing: { before: 120 }, keepNext: true }),
   ];
   for (const t of doc.tables) children.push(para([run(t.title, { bold: true })], { spacing: { before: 100, after: 60 }, keepNext: true }), table(t));

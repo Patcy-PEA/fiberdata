@@ -293,7 +293,7 @@ export function ConnectionForm({
                 {!readOnly && groups.length > 0 && missing.length > 0 && (
                   <DropdownMenu modal={false}>
                     <DropdownMenuTrigger className={cn(buttonVariants({ variant: "outline", size: "sm" }), "ml-auto")}>
-                      <Plus aria-hidden="true" /> เพิ่มตารางบริการ <ChevronDown className="size-4" aria-hidden="true" />
+                      <Plus aria-hidden="true" /> เพิ่มรายการใช้บริการ <ChevronDown className="size-4" aria-hidden="true" />
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="w-[220px] rounded-xl p-1.5 shadow-menu ring-border">
                       {missing.map((s) => (

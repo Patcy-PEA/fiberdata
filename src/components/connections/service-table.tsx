@@ -36,7 +36,8 @@ export function ServiceTable({
   onRemoveTable: () => void;
 }) {
   const cols = SERVICE_COLUMNS[serviceType];
-  const min = cols.reduce((a, c) => a + Math.round(c.weight * 52), 120);
+  // ความกว้างคอลัมน์เป็นสัดส่วนของพื้นที่ตาราง (ไม่บังคับความกว้างขั้นต่ำ) ให้ทั้งตารางพอดีจอ ไม่ต้องเลื่อนขวา
+  const total = cols.filter((c) => c.key !== "cableType").reduce((a, c) => a + c.weight, 0);
   return (
     <section className="rounded-xl border border-divider" aria-label={SERVICE_TITLE[serviceType]}>
       <header className={cn("flex items-center gap-2 rounded-t-xl border-b px-4 py-2.5", SERVICE_TINT[serviceType].split(" ").filter((c) => !c.startsWith("hover:")).join(" "))}>
@@ -49,12 +50,12 @@ export function ServiceTable({
         )}
       </header>
       <div className="overflow-x-auto">
-        <table className="w-full table-fixed border-collapse" style={{ minWidth: min }}>
+        <table className="w-full table-fixed border-collapse">
           <thead>
             <tr className="text-left text-xs font-medium text-ink-muted">
               <th scope="col" className="w-10 px-2 py-2 text-center">ที่</th>
               {cols.map((c) => (
-                <th key={c.key} scope="col" className="px-2.5 py-2" style={{ width: c.key === "cableType" ? 116 : `${c.weight * 10}%` }}>
+                <th key={c.key} scope="col" className="px-2.5 py-2" style={{ width: c.key === "cableType" ? 116 : `calc((100% - ${cols.some((x) => x.key === "cableType") ? 116 : 0}px) * ${c.weight / total})` }}>
                   {c.label}
                 </th>
               ))}

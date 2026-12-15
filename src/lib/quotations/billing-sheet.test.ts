@@ -401,8 +401,16 @@ describe("buildBillingSheet — ช่วงวันที่ชำระค่
     expect(row(x, "2027-01").due).toBe("84080.16");
   });
 
-  it("แก้ไข: มี paidTo แล้ว billingStart ที่เก็บไว้ไม่มีผล (ใช้เดือนถัดจาก paidTo)", () => {
+  it("แก้ไข: เลือกเดือนเริ่มเรียกเก็บเองได้ (ใช้แทนค่าอัตโนมัติเดือนถัดจาก paidTo)", () => {
     const x = ok(buildBillingSheet({ ...AMEND, billingStart: "2027-05" }));
+    expect(x.summary.firstDueMonth).toBe("2027-05");
+    // เดือน ม.ค.–เม.ย. 2027 ไม่มียอดชำระไว้ (หลัง paidTo) → ส่วนต่างเต็มยอดใหม่ ทบเข้าเดือน พ.ค.
+    expect(row(x, "2027-01").paid).toBeNull();
+    expect(row(x, "2027-01").diff).toBe(row(x, "2027-01").charge);
+  });
+
+  it("แก้ไข: ไม่เลือกเอง (billingStart ว่าง) ใช้เดือนถัดจาก paidTo", () => {
+    const x = ok(buildBillingSheet({ ...AMEND, billingStart: null }));
     expect(x.summary.firstDueMonth).toBe("2027-01");
   });
 
@@ -413,6 +421,7 @@ describe("buildBillingSheet — ช่วงวันที่ชำระค่
   it("resolveBillingStart: แก้ไข = เดือนถัดจาก paidTo, สัญญาใหม่ = billingStart", () => {
     expect(resolveBillingStart({ ...AMEND, billingStart: null, paidTo: "2026-12-31" })).toBe("2027-01");
     expect(resolveBillingStart({ ...AMEND, billingStart: null, paidTo: "2026-12-01" })).toBe("2027-01");
+    expect(resolveBillingStart({ ...AMEND, billingStart: "2027-05", paidTo: "2026-12-31" })).toBe("2027-05");
     expect(resolveBillingStart({ ...ORIGINAL, paidTo: "2026-12-31" })).toBe("2027-01");
     expect(resolveBillingStart({ ...ORIGINAL, billingStart: null })).toBeNull();
   });

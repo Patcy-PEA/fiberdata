@@ -1,6 +1,6 @@
 /**
  * PDF ตารางคำนวณค่าบริการ (pdfmake ฝั่งเซิร์ฟเวอร์) — A4 แนวตั้ง ฟอนต์ Anuphan (เหมือนหน้าจอ)
- * หน้า 1 = ตารางรายเดือนย่อให้พอดีหน้าเดียวตามจำนวนแถว (สัญญายาวมากจนตัวอักษรเล็กเกินอ่านจึงจะขึ้นหน้าที่ 2)
+ * ตารางรายเดือน: หน้าละไม่เกิน 4 ปีปฏิทิน (จบที่เดือน ธ.ค.) ตัวอักษรคงที่; หลายระยะคั่นด้วยแถวบอกระยะ
  *   คอลัมน์เหมือนหน้าจอ: … ชำระไว้ · ส่วนต่าง (ก่อนเดือน B และยอดรวมในแถว B) · ที่ต้องชำระ (แถว B + วงเล็บที่มา, หลัง B = ยอดปกติ)
  * หน้าสุดท้าย (หน้าใหม่) = สรุป: กล่อง "ที่ต้องชำระ" นำก่อน → ภาพรวมสัญญา → ค่าบริการเดิม/ตามเอกสารแยกระยะ
  * ฟอนต์ฝังจาก src/lib/quotations/fonts (Anuphan, OFL) — ตั้งซ้ำที่นี่เพื่อไม่แตะ quotationPdf
@@ -27,9 +27,7 @@ const HEAD = "#f7f4fc";
 const CREAM = "#fdf1c9";
 const CREAM_EDGE = "#e8cf7a";
 
-const ASC = 1.38; // ความสูงบรรทัดจริงของ Anuphan ใน pdfmake ต่อ em (วัดจากการ render) — ใช้คำนวณ lineHeight ให้แถวตารางพอดีหน้า
 const MARGIN = 24;
-const PAGE_H = 842;
 const BODY_W = 595 - MARGIN * 2;
 
 export function billingSheetPdf(meta: { companyName: string; docLabel: string }, sheet: Extract<SheetResult, { ok: true }>): Promise<Buffer> {
@@ -41,21 +39,25 @@ export function billingSheetPdf(meta: { companyName: string; docLabel: string },
   const baht = (v: string | number) => formatBaht(v);
 
   // ───────── หน้า 1: ตารางรายเดือน (ย่อให้พอดีหน้า) ─────────
-  const n = rows.length;
-  const hasCaption = bMonth !== null && !!summary.arrearsFrom;
-  const avail = PAGE_H - MARGIN * 2 - 44 /* หัวเรื่อง */ - 20 /* หัวตาราง */ - (hasCaption ? 10 : 0);
-  const rowH = avail / n;
-  const fs = Math.min(11, Math.max(6.5, rowH * 0.72));
-  const roomy = fs >= 11;
-  const pad = roomy ? 2.6 : 0.5;
-  const lh = roomy ? 1 : Math.max(0.6, (rowH - pad * 2) / (fs * ASC));
+  // แบ่งหน้าตามปีปฏิทิน ≤ 4 ปี/หน้า (จบหน้าที่เดือน ธ.ค. เว้นแต่หมดสัญญา)
+  const PAGE_YEARS = 4;
+  const years = [...new Set(rows.map((r) => r.month.slice(0, 4)))];
+  const groups: number[][] = [];
+  rows.forEach((r, i) => (groups[Math.floor(years.indexOf(r.month.slice(0, 4)) / PAGE_YEARS)] ??= []).push(i));
+  // ขนาดตัวอักษรคงที่ตามจำนวนคอลัมน์ แล้วย่อเท่าที่จำเป็นให้หน้าที่ยาวที่สุด (แถวเดือน + แถวบอกระยะ) พอดีหน้า A4
+  const nStar = columns.length + (hasPaid ? 1 : 0);
+  const baseFs = nStar >= 5 ? 8 : nStar >= 4 ? 9 : 9.5;
+  const phaseAt = (from: string) => Math.max(0, phases.findIndex((p) => from >= p.start && from <= p.end));
+  const maxLines = Math.max(...groups.map((g) => g.length + (phases.length > 1 ? 1 + g.filter((idx, k) => k > 0 && phaseAt(rows[idx].from) !== phaseAt(rows[g[k - 1]].from)).length : 0)));
+  const pad = 1.6;
+  const fs = Math.min(baseFs, Math.max(6.5, ((842 - MARGIN * 2 - 42 - 20) / maxLines - pad * 2) / 1.38));
+  const lh = 1;
 
   const th = (text: string): TableCell => ({ text, alignment: "center", bold: true, fontSize: Math.min(9, fs + 1), lineHeight: 1, fillColor: HEAD }) as TableCell;
   const phaseOf = (from: string) => Math.max(0, phases.findIndex((p) => from >= p.start && from <= p.end));
   const phaseIdx = rows.map((r) => phaseOf(r.from));
-  const multiPhase = phases.length > 1; // มีระยะเดียวไม่ต้องมีคอลัมน์ "ระยะที่ n"
+  const multiPhase = phases.length > 1; // มีหลายระยะ → คั่นด้วยแถวบอกระยะ
   const head: TableCell[] = [
-    ...(multiPhase ? [th("")] : []),
     th("วันเริ่มต้น"),
     th("วันสิ้นสุด"),
     th("วัน"),
@@ -65,10 +67,10 @@ export function billingSheetPdf(meta: { companyName: string; docLabel: string },
     th(isAmend ? "ส่วนต่าง" : "ทบเข้าเดือนแรก"),
     th("ที่ต้องชำระ"),
   ];
-  const body: TableCell[][] = rows.map((r, i) => {
+  const body: TableCell[][] = rows.map((r) => {
     const isB = r.month === bMonth;
     const mark = isB ? { bold: true, fillColor: CREAM } : {};
-    const cell = (text: string, alignment: "left" | "center" | "right" = "right"): TableCell => ({ text, alignment, ...mark }) as TableCell;
+    const cell = (text: string, alignment: "left" | "center" | "right" = "right"): TableCell => ({ text, alignment, noWrap: true, ...mark }) as TableCell;
     const dueText = r.due === null ? "" : r.note ? `ยกเว้น${r.note === "OFFSET" ? " (หักลบ)" : ""}` : baht(r.due);
     // ช่องส่วนต่าง: ก่อน B = ส่วนต่างของเดือน, แถว B = ผลรวมส่วนต่างข้างบน, หลัง B = ว่าง (ตรงกับหน้าจอ)
     const diffText = isB ? (summary.arrearsFrom ? baht(summary.arrears) : "") : bMonth !== null && r.month < bMonth && r.diff !== null ? baht(r.diff) : "";
@@ -78,7 +80,6 @@ export function billingSheetPdf(meta: { companyName: string; docLabel: string },
         ? ({ stack: [{ text: dueText, bold: true }, { text: `(${baht(summary.arrears)} + ${baht(summary.firstMonthCharge)})`, fontSize: Math.max(4.8, fs - 2.4), color: MUTED, bold: false, noWrap: true }], alignment: "right", fillColor: CREAM } as TableCell)
         : cell(bMonth !== null && r.month < bMonth ? "" : dueText);
     return [
-      ...(multiPhase ? [{ text: i === 0 || phaseIdx[i] !== phaseIdx[i - 1] ? `ระยะที่ ${phaseIdx[i] + 1}` : "", color: MUTED, fontSize: Math.max(5.5, fs - 1), ...(isB ? { fillColor: CREAM } : {}) } as TableCell] : []),
       cell(fmtSheetDate(r.from), "center"),
       cell(fmtSheetDate(r.to), "center"),
       cell(String(r.days), "center"),
@@ -89,22 +90,37 @@ export function billingSheetPdf(meta: { companyName: string; docLabel: string },
       dueCell,
     ] as TableCell[];
   });
-  const widths = [...(multiPhase ? [26] : []), 46, 46, 20, 42, ...columns.map(() => "*"), ...(hasPaid ? ["*"] : []), 68, 74];
-  const thick = (i: number) => i === 1 || (i >= 2 && i <= rows.length && phaseIdx[i - 1] !== phaseIdx[i - 2]);
-  const table: Content = {
-    table: { headerRows: 1, dontBreakRows: true, widths, body: [head, ...body] },
-    layout: {
-      hLineWidth: (i: number) => (thick(i) ? 0.9 : 0.3),
-      vLineWidth: () => 0,
-      hLineColor: (i: number) => (thick(i) ? INK : LINE),
-      paddingLeft: () => 2.5,
-      paddingRight: () => 2.5,
-      paddingTop: (i: number) => (i === 0 ? 3 : pad),
-      paddingBottom: (i: number) => (i === 0 ? 3 : pad),
-    },
-    fontSize: fs,
-    lineHeight: lh,
+  const widths = [62, 62, 20, 44, ...columns.map(() => "*"), ...(hasPaid ? ["*"] : []), 62, 66];
+  const cols = head.length;
+  const band = (idx: number, first: boolean): TableCell[] => {
+    const ph = phases[phaseIdx[idx]];
+    const cont = first && idx > 0 && phaseIdx[idx] === phaseIdx[idx - 1] ? " (ต่อ)" : "";
+    return [
+      { text: `ระยะที่ ${phaseIdx[idx] + 1}${cont}  ตั้งแต่ ${fmtSheetDate(ph.start)} ถึง ${fmtSheetDate(ph.end)}  ·  ${baht(ph.monthlyTotal)} บาท/เดือน`, colSpan: cols, bold: true, alignment: "left", fillColor: HEAD } as TableCell,
+      ...Array.from({ length: cols - 1 }, () => ({}) as TableCell),
+    ];
   };
+  const tablePages: Content[] = groups.flatMap((g, gi): Content[] => {
+    const bodyRows = g.flatMap((idx, k) => (multiPhase && (k === 0 || phaseIdx[idx] !== phaseIdx[idx - 1]) ? [band(idx, k === 0), body[idx]] : [body[idx]]));
+    return [
+      { text: gi === 0 ? "ตารางแสดงการคำนวณค่าบริการ" : "ตารางแสดงการคำนวณค่าบริการ (ต่อ)", bold: true, fontSize: gi === 0 ? 15 : 12, ...(gi ? { pageBreak: "before" as const } : {}) } as Content,
+      { text: wrap(`${meta.companyName} · ${meta.docLabel}`), color: MUTED, fontSize: 9, margin: [0, 1, 0, 6] } as Content,
+      {
+        table: { headerRows: 1, dontBreakRows: true, widths, body: [structuredClone(head), ...bodyRows] },
+        layout: {
+          hLineWidth: (i: number) => (i === 1 ? 0.9 : 0.3),
+          vLineWidth: () => 0,
+          hLineColor: (i: number) => (i === 1 ? INK : LINE),
+          paddingLeft: () => 2.5,
+          paddingRight: () => 2.5,
+          paddingTop: (i: number) => (i === 0 ? 3 : pad),
+          paddingBottom: (i: number) => (i === 0 ? 3 : pad),
+        },
+        fontSize: fs,
+        lineHeight: lh,
+      } as Content,
+    ];
+  });
 
   // ───────── หน้าสรุป ─────────
   const W = BODY_W - 40; // เนื้อหาหน้าสรุปเว้นขอบเพิ่มข้างละ 20
@@ -227,9 +243,7 @@ export function billingSheetPdf(meta: { companyName: string; docLabel: string },
   });
 
   const content: Content[] = [
-    { text: "ตารางแสดงการคำนวณค่าบริการ", bold: true, fontSize: 15 },
-    { text: wrap(`${meta.companyName} · ${meta.docLabel}`), color: MUTED, fontSize: 9, margin: [0, 1, 0, 6] },
-    table,
+    ...tablePages,
     {
       pageBreak: "before",
       margin: [20, 0, 20, 0],

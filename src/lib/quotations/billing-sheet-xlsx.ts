@@ -39,6 +39,9 @@ export async function billingSheetXlsx(
   const dueI = (paidI ?? chargeI) + 1;
   const noteI = dueI + 1;
   const carryI = noteI + 1;
+  const multiPhase = phases.length > 1;
+  const phaseI = carryI + 1; // คอลัมน์ 'ระยะ' ต่อท้าย (เฉพาะหลายระยะ) — ไม่กระทบตำแหน่งคอลัมน์ที่สูตรอ้างอิง
+  const phaseOf = (from: string) => Math.max(0, phases.findIndex((ph) => from >= ph.start && from <= ph.end));
   const L = (i: number) => ws.getColumn(i).letter;
   const first = 8;
   const last = first + rows.length - 1;
@@ -73,6 +76,15 @@ export async function billingSheetXlsx(
     c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: HEAD_FILL } };
     c.border = { bottom: { style: "thin" } };
   });
+
+  if (multiPhase) {
+    const c = ws.getRow(7).getCell(phaseI);
+    c.value = "ระยะ";
+    c.font = { name: FONT, size: 14, bold: true };
+    c.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
+    c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: HEAD_FILL } };
+    c.border = { bottom: { style: "thin" } };
+  }
 
   // ───── ค่าที่คำนวณไว้ล่วงหน้า (ไว้เป็นผลลัพธ์ของสูตร) ─────
   const upToB = rows.filter((r) => r.month <= months.billingStart);
@@ -117,6 +129,15 @@ export async function billingSheetXlsx(
     row.getCell(noteI).value = { formula: noteF, result: r.note === "EXEMPT" ? "ยกเว้น" : r.note === "OFFSET" ? "หักลบยอดชำระเกิน" : "" };
 
     for (let i = chargeI; i <= carryI; i++) if (i !== noteI) row.getCell(i).numFmt = MONEY;
+    if (multiPhase) {
+      const pi = phaseOf(r.from);
+      row.getCell(phaseI).value = `ระยะที่ ${pi + 1}`;
+      row.getCell(phaseI).alignment = { horizontal: "center" };
+      // เริ่มระยะใหม่ → เส้นคั่นหนาด้านบน
+      if (k > 0 && pi !== phaseOf(rows[k - 1].from)) for (let i = 1; i <= phaseI; i++) row.getCell(i).border = { top: { style: "medium" } };
+    }
+    // หน้าพิมพ์ละไม่เกิน 4 ปีปฏิทิน จบที่เดือน ธ.ค. (ตรงกับ PDF)
+    if (k < rows.length - 1 && r.month.slice(5, 7) === "12" && (Number(r.month.slice(0, 4)) - Number(rows[0].month.slice(0, 4)) + 1) % 4 === 0) row.addPageBreak();
     row.eachCell((c) => {
       c.font = { name: FONT, size: 14, bold: isB, color: Number(c.col) === carryI ? { argb: GREY } : undefined };
       if (isB) c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: B_FILL } };
@@ -270,6 +291,8 @@ export async function billingSheetXlsx(
   ws.getColumn(3).width = 12;
   ws.getColumn(4).width = 14;
   for (let i = 5; i <= carryI; i++) ws.getColumn(i).width = i === noteI ? 24 : 16;
+  if (multiPhase) ws.getColumn(phaseI).width = 14;
+  ws.pageSetup = { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: "7:7" };
   ws.getRow(7).height = 36;
 
   return Buffer.from(await wb.xlsx.writeBuffer());

@@ -156,9 +156,10 @@ export function clipSegments(segments: RateSegment[], from: ISODate, to: ISODate
     .filter((sg) => sg.start <= sg.end);
 }
 
-/** เดือนเริ่มเรียกเก็บ: แก้ไข/แนบท้ายที่มี paidTo = เดือนถัดจากเดือนของ paidTo; นอกนั้นใช้ billingStart */
+/** เดือนเริ่มเรียกเก็บ: ผู้ใช้เลือกเอง (billingStart) ใช้ก่อน; ไม่ได้เลือก + แก้ไข/แนบท้ายที่มี paidTo = เดือนถัดจากเดือนของ paidTo */
 export function resolveBillingStart(input: Pick<SheetInput, "revisionType" | "billingStart" | "paidTo">): YearMonth | null {
-  return input.revisionType !== "ORIGINAL" && input.paidTo ? nextMonth(yearMonthOf(input.paidTo)) : input.billingStart;
+  if (input.billingStart) return input.billingStart;
+  return input.revisionType !== "ORIGINAL" && input.paidTo ? nextMonth(yearMonthOf(input.paidTo)) : null;
 }
 
 export function buildBillingSheet(input: SheetInput): SheetResult {

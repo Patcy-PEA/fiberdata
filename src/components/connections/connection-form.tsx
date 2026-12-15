@@ -352,8 +352,8 @@ export function ConnectionForm({
               <div className="grid gap-5 md:grid-cols-2">
                 {(
                   [
-                    { who: "ฝั่ง กฟภ.", name: "peaSignerName", pos: "peaSignerPosition", div: "peaSignerDivision", date: "peaSignDate", sig: "peaSignature", saved: peaSignatureUrl },
-                    { who: "ฝั่งบริษัท", name: "companySignerName", pos: "companySignerPosition", div: "companySignerDivision", date: "companySignDate", sig: "companySignature", saved: companySignatureUrl },
+                    { who: "ฝั่ง กฟภ.", name: "peaSignerName", pos: "peaSignerPosition", div: "peaSignerDivision", divLabel: "ชื่อกอง", date: "peaSignDate", sig: "peaSignature", saved: peaSignatureUrl },
+                    { who: "ฝั่งบริษัท", name: "companySignerName", pos: "companySignerPosition", div: "companySignerDivision", divLabel: "ชื่อบริษัท", date: "companySignDate", sig: "companySignature", saved: companySignatureUrl },
                   ] as const
                 ).map((s) => (
                   <div key={s.sig} id={s.sig} className="flex flex-col gap-3 rounded-xl border border-divider p-4">
@@ -364,7 +364,7 @@ export function ConnectionForm({
                     <Field id={s.pos} label="ตำแหน่ง">
                       <input id={s.pos} value={d[s.pos]} onChange={(e) => set({ [s.pos]: e.target.value })} className={field} />
                     </Field>
-                    <Field id={s.div} label="ชื่อกอง">
+                    <Field id={s.div} label={s.divLabel}>
                       <input id={s.div} value={d[s.div]} onChange={(e) => set({ [s.div]: e.target.value })} className={field} />
                     </Field>
                     <div className="flex flex-col gap-1.5">

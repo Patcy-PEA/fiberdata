@@ -149,11 +149,11 @@ export function buildConnectionDoc(c: ConnectionForDoc | null): ConnectionDoc {
   const groups = blank
     ? types.map((t) => ({ t, lines: [] as ParsedConnectionLine[] }))
     : types.map((t) => ({ t, lines: c.lines.filter((l) => l.serviceType === t) })).filter((g) => g.lines.length);
-  // ตำแหน่งแสดงเฉพาะฝั่ง กฟภ.; ฝั่งบริษัทไม่มีบรรทัดตำแหน่ง
+  // ฝั่ง กฟภ.: บรรทัดเดียวเป็น "ตำแหน่ง กอง" (เช่น ชผ.สย. กดส.ก1); ฝั่งบริษัทไม่มีบรรทัดนี้
   const signer = (role: string, s: ConnectionForDoc["pea"] | undefined, withPosition: boolean) => ({
     role,
     name: s?.name ? `(${s.name})` : "(………………………………………)",
-    position: withPosition ? (s?.position ? `ตำแหน่ง ${s.position}` : "ตำแหน่ง ………………………………") : null,
+    position: withPosition ? [s?.position, s?.division].filter((x) => x?.trim()).join(" ") || "…………………………………………" : null,
     date: s?.date ? `วันที่ ${longDateTh(s.date)}` : "วันที่ ………………………………",
     signature: s?.signature ?? null,
   });

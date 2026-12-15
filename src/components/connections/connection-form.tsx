@@ -215,9 +215,6 @@ export function ConnectionForm({
                     ))}
                   </FormSelect>
                 </Field>
-                <Field id="siteName" label="สถานที่ / สถานีไฟฟ้า" error={errors.siteName} className="sm:col-span-2">
-                  <input id="siteName" value={d.siteName} aria-invalid={!!errors.siteName} onChange={(e) => set({ siteName: e.target.value })} className={field} placeholder="เช่น สถานีไฟฟ้าบางพระครู" />
-                </Field>
                 <Field
                   id="companyName"
                   label="ตัวแทน บริษัท"

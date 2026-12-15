@@ -167,6 +167,7 @@ model Region {
   contracts         Contract[]
   customers         Customer[]
   sites             Site[]
+  connections       ConnectionConfirmation[]
 }
 
 /// จังหวัด → เขตปริยาย; ถ้าบางอำเภออยู่คนละเขต ใช้ DistrictRegionOverride
@@ -234,6 +235,7 @@ model Customer {
   bandwidthPorts    BandwidthPort[]
   reservations      Reservation[]
   quotations        Quotation[]
+  connections       ConnectionConfirmation[]
 }
 
 model CustomerContact {
@@ -286,9 +288,9 @@ model Contract {
   documents      Document[]
   bandwidthPorts BandwidthPort[]
   reservations   Reservation[]
-  quotations     Quotation[] @relation("QuotationCreatedContract")
+  quotations     Quotation[]        @relation("QuotationCreatedContract")
   /// ใบเสนอที่เสนอแก้ไขสัญญานี้ (ข้อตกลงแก้ไข/เอกสารแนบท้าย)
-  baseQuotations Quotation[] @relation("QuotationBaseContract")
+  baseQuotations Quotation[]        @relation("QuotationBaseContract")
 
   @@index([customerId])
   @@index([status, endDate])
@@ -786,38 +788,38 @@ enum ReservationStatus {
 
 /// การจอง core (Fiber) หรือ port (Bandwidth) ให้ผู้ขอก่อนมีสัญญา — ผูกสัญญาภายหลัง
 model Reservation {
-  id            String             @id @default(cuid())
-  kind          ReservationKind
-  requesterName String
-  phone         String?
-  orgKind       ReservationOrgKind
-  orgName       String
-  customerId    String?
-  customer      Customer?          @relation(fields: [customerId], references: [id], onDelete: SetNull)
-  reason        String
+  id               String             @id @default(cuid())
+  kind             ReservationKind
+  requesterName    String
+  phone            String?
+  orgKind          ReservationOrgKind
+  orgName          String
+  customerId       String?
+  customer         Customer?          @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  reason           String
   /// คำนวณจากรายการ core/port ที่ผูกอยู่และ contractId — OPEN = ยังไม่ผูกสัญญา, LINKED = ผูกสัญญาแล้ว, CANCELLED = ยกเลิก (ไม่มีรายการเหลือ)
-  status        ReservationStatus  @default(OPEN)
-  contractId    String?
-  contract      Contract?          @relation(fields: [contractId], references: [id], onDelete: SetNull)
+  status           ReservationStatus  @default(OPEN)
+  contractId       String?
+  contract         Contract?          @relation(fields: [contractId], references: [id], onDelete: SetNull)
   /// กบข./กดส. ยืนยันการจองเมื่อ (ว่าง = รอยืนยัน)
-  confirmedAt   DateTime?
-  confirmedBy   String?
+  confirmedAt      DateTime?
+  confirmedBy      String?
   /// วันที่แผนเชื่อมต่อใช้งานจริง ที่ กบข./กดส. ระบุตอนยืนยันการจอง (ว่าง = ใบเก่าที่ยืนยันก่อนมีช่องนี้)
-  connectDate   DateTime?          @db.Date
+  connectDate      DateTime?          @db.Date
   /// วันที่เชื่อมต่อใช้งานจริง ที่ กบข./กดส. บันทึกตอนกด "เชื่อมต่อใช้งาน" (ว่าง = ยังไม่ได้เชื่อมต่อ) — คู่กับ observed = true
-  connectedAt   DateTime?          @db.Date
+  connectedAt      DateTime?          @db.Date
   /// วันที่บริษัทเริ่มใช้งาน ที่ผู้บันทึกระบุตอนบันทึกว่า "บริษัทใช้งานอยู่แล้ว" (observed) — ใบที่ผ่านการจอง→เชื่อมต่อใช้ connectedAt แทน
-  usedSince     DateTime?          @db.Date
+  usedSince        DateTime?          @db.Date
   /// เหตุผลที่ กบข. ไม่รับการจอง
-  decisionNote  String?
+  decisionNote     String?
   /// พบว่าหน่วยงานภายนอกใช้อยู่แล้ว (ยังไม่มีสัญญา) — บันทึกเป็นใบที่ยืนยันแล้วทันที ไม่ใช่การจองล่วงหน้า
-  observed      Boolean            @default(false)
+  observed         Boolean            @default(false)
   /// บริษัทใช้ core/port นี้โดยไม่อยู่ในกลุ่มที่ต้องทำสัญญา — ไม่ต้องรอผูกสัญญา (ยกเลิกการยกเว้นได้) ใช้กับใบภายนอกที่ยืนยันแล้ว
-  noContract       Boolean         @default(false)
+  noContract       Boolean            @default(false)
   noContractReason String?
-  createdBy     String
-  createdAt     DateTime           @default(now())
-  updatedAt     DateTime           @updatedAt
+  createdBy        String
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
 
   cores     CoreAssignment[]
   ports     BandwidthPort[]
@@ -924,6 +926,12 @@ model Document {
   reservation    Reservation?      @relation(fields: [reservationId], references: [id])
 
   lossRecords CoreLossRecord[]
+  /// ไฟล์รายละเอียดของหลักประกันรายการนี้ (null = ไฟล์ของฉบับ)
+  guaranteeId String?
+  guarantee   ContractGuarantee? @relation(fields: [guaranteeId], references: [id], onDelete: SetNull)
+  /// ไฟล์เอกสารแนบของใบเสนอค่าบริการ (แนบได้หลายไฟล์)
+  quotationId String?
+  quotation   Quotation?         @relation(fields: [quotationId], references: [id], onDelete: Cascade)
 
   @@index([contractId])
   @@index([revisionId])
@@ -932,13 +940,7 @@ model Document {
   @@index([siteId])
   @@index([siteAssetId])
   @@index([reservationId])
-  /// ไฟล์รายละเอียดของหลักประกันรายการนี้ (null = ไฟล์ของฉบับ)
-  guaranteeId String?
-  guarantee   ContractGuarantee? @relation(fields: [guaranteeId], references: [id], onDelete: SetNull)
   @@index([guaranteeId])
-  /// ไฟล์เอกสารแนบของใบเสนอค่าบริการ (แนบได้หลายไฟล์)
-  quotationId String?
-  quotation   Quotation? @relation(fields: [quotationId], references: [id], onDelete: Cascade)
   @@index([quotationId])
 }
 
@@ -947,38 +949,39 @@ model Document {
 /// ใบเสนอค่าบริการที่ กบท. ส่งให้บริษัทพร้อมหนังสือ (มท.) — ยังไม่ใช่สัญญา ไม่จอง core/ท่อ/port
 /// ระยะ/รายการมีรูปเดียวกับ RevisionPhase/ServiceLineItem เพื่อนำเข้าฟอร์มสัญญาได้ตรง ๆ (src/lib/quotations/to-contract.ts)
 model Quotation {
-  id          String    @id @default(cuid())
-  customerId  String
-  customer    Customer  @relation(fields: [customerId], references: [id])
+  id                String       @id @default(cuid())
+  customerId        String
+  customer          Customer     @relation(fields: [customerId], references: [id])
   /// เลขที่หนังสือ มท. ที่ส่งใบเสนอ
-  letterNo    String?
-  letterDate  DateTime? @db.Date
+  letterNo          String?
+  letterDate        DateTime?    @db.Date
   /// "สิ่งที่ส่งมาด้วย N." บนหัวเอกสาร
-  enclosureNo Int       @default(1)
-  note        String?
+  enclosureNo       Int          @default(1)
+  note              String?
   /// สัญญาที่สร้างจากใบเสนอนี้ (null = ยังไม่ได้ทำสัญญา)
-  contractId  String?
-  contract    Contract? @relation("QuotationCreatedContract", fields: [contractId], references: [id], onDelete: SetNull)
+  contractId        String?
+  contract          Contract?    @relation("QuotationCreatedContract", fields: [contractId], references: [id], onDelete: SetNull)
   /// ใบเสนอนี้เสนอเพื่ออะไร: ORIGINAL = สัญญาใหม่ · AMENDMENT = ข้อตกลงแก้ไข (ลงนาม) · ATTACHMENT_CHANGE = เอกสารแนบท้าย (ไม่ลงนาม)
-  revisionType RevisionType @default(ORIGINAL)
+  revisionType      RevisionType @default(ORIGINAL)
   /// สัญญาเดิมที่เสนอแก้ไข (เฉพาะ AMENDMENT / ATTACHMENT_CHANGE) — ครั้งที่ของเอกสารใหม่ = ครั้งล่าสุดของสัญญา + 1 (นับต่อเนื่องข้ามประเภท)
-  baseContractId String?
-  baseContract   Contract? @relation("QuotationBaseContract", fields: [baseContractId], references: [id], onDelete: SetNull)
+  baseContractId    String?
+  baseContract      Contract?    @relation("QuotationBaseContract", fields: [baseContractId], references: [id], onDelete: SetNull)
   /// วันสิ้นสุดสัญญา (เฉพาะสัญญาใหม่ — ใช้คำนวณมูลค่าทั้งสัญญาและหลักประกัน; แก้ไขสัญญาเดิมใช้วันสิ้นสุดของสัญญานั้น)
-  contractEnd DateTime? @db.Date
+  contractEnd       DateTime?    @db.Date
   /// ตารางคำนวณค่าบริการ: เดือนที่คาดว่าจะเริ่มเรียกเก็บ (ประมาณการ — เก็บได้จริงเมื่อบริษัทส่งหนังสือยืนยันการใช้บริการ) เก็บเป็นวันที่ 1 ของเดือน
-  billingStartMonth DateTime? @db.Date
+  billingStartMonth DateTime?    @db.Date
   /// ตารางคำนวณค่าบริการ (เฉพาะแก้ไข/เอกสารแนบท้าย): ค่าบริการเดิมที่ชำระไว้นับตั้งแต่วันนี้ — ว่าง = วันเริ่มของเอกสารนี้
-  paidFromDate DateTime? @db.Date
+  paidFromDate      DateTime?    @db.Date
   /// ... ถึงวันนี้ — เดือนเริ่มเรียกเก็บ = เดือนถัดจากเดือนของวันนี้ (ว่าง = สิ้นเดือนก่อนเดือนเริ่มเรียกเก็บ)
-  paidToDate DateTime? @db.Date
+  paidToDate        DateTime?    @db.Date
   /// ตารางคำนวณค่าบริการ: ค่าบริการเดิม/เดือนที่ผู้ใช้แก้เอง (ใช้แทนค่าจากสัญญาเดิมในช่วง paidFrom–paidTo; ว่าง = ใช้ค่าจากสัญญา)
-  paidMonthlyFee Decimal? @db.Decimal(14, 2)
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  paidMonthlyFee    Decimal?     @db.Decimal(14, 2)
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
 
-  phases QuotationPhase[]
-  documents Document[]
+  phases     QuotationPhase[]
+  connection ConnectionConfirmation?
+  documents  Document[]
 
   @@index([customerId])
   @@index([contractId])
@@ -1027,4 +1030,80 @@ model QuotationLine {
   note             String?
 
   @@unique([phaseId, lineNo])
+}
+
+// ───────────────────────── ใบยืนยันการเชื่อมต่อระบบสื่อสาร (กดส. ตรวจหน้างาน ก่อนทำใบเสนอ) ─────────────────────────
+
+enum ConnectionStatus {
+  DRAFT // ร่าง — แก้ไขได้
+  SENT // ส่งให้ กบท. แล้ว — ล็อก (ถอนกลับเป็นร่างได้พร้อมเหตุผล)
+  QUOTED // จัดทำใบเสนอแล้ว
+}
+
+/// ใบยืนยันที่ กดส.เขต/กบท. กรอกหน้างานร่วมกับบริษัท — ไม่มีราคา ไม่จอง core/port; ส่งต่อเป็นต้นร่างใบเสนอได้
+model ConnectionConfirmation {
+  id           String           @id @default(cuid())
+  regionId     String
+  region       Region           @relation(fields: [regionId], references: [id])
+  provinceName String
+  /// สถานที่/สถานีไฟฟ้าที่เข้าตรวจ
+  siteName     String
+  /// ผูกลูกค้าเดิมเมื่อเลือกจากรายการ — ว่าง = พิมพ์ชื่อบริษัทใหม่
+  customerId   String?
+  customer     Customer?        @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  companyName  String
+  repName      String
+  repPhone     String
+  /// วันเข้าพื้นที่เชื่อมต่อระบบสื่อสาร
+  visitDate    DateTime?        @db.Date
+  /// วันที่จัดทำเอกสาร (กรอกเองได้ ค่าเริ่มต้นวันที่สร้าง)
+  preparedDate DateTime         @db.Date
+  /// ติ๊กรับรองว่าถูกต้องครบถ้วน
+  certified    Boolean          @default(false)
+  status       ConnectionStatus @default(DRAFT)
+  /// วันที่ส่งให้ กบท. — ระบบลงให้ตอนกดส่ง
+  sentAt       DateTime?
+  quotationId  String?          @unique
+  quotation    Quotation?       @relation(fields: [quotationId], references: [id], onDelete: SetNull)
+
+  peaSignerName         String    @default("")
+  peaSignerPosition     String    @default("")
+  peaSignDate           DateTime? @db.Date
+  /// ภาพลายเซ็นใน storage (ไม่ใช่ลายเซ็นอิเล็กทรอนิกส์ตามกฎหมาย)
+  peaSignatureKey       String?
+  companySignerName     String    @default("")
+  companySignerPosition String    @default("")
+  companySignDate       DateTime? @db.Date
+  companySignatureKey   String?
+
+  createdBy String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  lines ConnectionLine[]
+
+  @@index([status])
+  @@index([regionId])
+  @@index([customerId])
+}
+
+/// รายการใช้บริการ 1 แถว — จัดกลุ่มเป็นตารางตาม serviceType
+model ConnectionLine {
+  id             String                 @id @default(cuid())
+  confirmationId String
+  confirmation   ConnectionConfirmation @relation(fields: [confirmationId], references: [id], onDelete: Cascade)
+  lineNo         Int
+  serviceType    ServiceType
+  cableType      CableType?
+  origin         String
+  destination    String?
+  quantity       Decimal                @db.Decimal(10, 2)
+  quantityUnit   QuantityUnit
+  distanceKm     Decimal?               @db.Decimal(10, 3)
+  circuitCount   Int?
+  /// หมายเลข core / port / ความยาวคลื่น (ข้อความอิสระ)
+  identifiers    String                 @default("")
+  note           String?
+
+  @@unique([confirmationId, lineNo])
 }

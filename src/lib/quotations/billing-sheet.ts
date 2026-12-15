@@ -130,7 +130,7 @@ export function prevMonth(ym: YearMonth): YearMonth {
 }
 
 /** ระยะเวลา [start, end] นับรวมวันสิ้นสุด เป็น ปี/เดือน/วัน (ตัดส่วนที่เป็นศูนย์) */
-function durationText(start: ISODate, end: ISODate): string {
+export function durationText(start: ISODate, end: ISODate): string {
   const stop = addDays(end, 1);
   const [y1, m1, d1] = start.split("-").map(Number);
   const [y2, m2, d2] = stop.split("-").map(Number);

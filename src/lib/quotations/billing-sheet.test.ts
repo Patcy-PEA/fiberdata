@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { serviceRateText } from "./document";
-import { buildBillingSheet, fmtSheetDate, fmtSheetMonth, resolveBillingStart, type SheetInput, type SheetResult } from "./billing-sheet";
+import { buildBillingSheet, durationText, fmtSheetDate, fmtSheetMonth, resolveBillingStart, type SheetInput, type SheetResult } from "./billing-sheet";
 
 type Ok = Extract<SheetResult, { ok: true }>;
 const ok = (r: SheetResult): Ok => {
@@ -442,4 +442,10 @@ describe("serviceRateText — อัตราต่อหน่วยของ�
     expect(serviceRateText("SITE", [])).toBe("—");
     expect(serviceRateText("ADJUST", [])).toBe("ผลต่างระหว่างยอดรวมของระยะกับผลรวมรายการ");
   });
+});
+
+describe("durationText — ระยะเวลานับรวมวันสุดท้าย", () => {
+  it("ครบ 1 ปีพอดี", () => expect(durationText("2026-01-01", "2026-12-31")).toBe("1 ปี"));
+  it("1 เดือนพอดี", () => expect(durationText("2026-01-01", "2026-01-31")).toBe("1 เดือน"));
+  it("ข้ามปี ตกกลางเดือน", () => expect(durationText("2026-03-23", "2031-12-31")).toBe("5 ปี 9 เดือน 9 วัน"));
 });

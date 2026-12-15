@@ -1,4 +1,6 @@
 import "server-only";
+import type { ServiceType } from "@/generated/prisma/enums";
+import { SERVICE_TYPES } from "@/lib/contracts/labels";
 import { db } from "@/lib/db";
 import { getStorage } from "@/lib/files/storage";
 import type { ConnectionForDoc, Sig } from "./document";
@@ -12,18 +14,21 @@ export type ConnectionRow = {
   regionCode: string;
   provinceName: string;
   siteName: string;
+  repName: string;
   status: "DRAFT" | "SENT" | "QUOTED";
   visitDate: string | null;
   preparedDate: string;
   sentAt: string | null;
   lineCount: number;
+  /** ประเภทบริการที่มีในใบ เรียงตามลำดับของระบบ */
+  services: ServiceType[];
   quotationId: string | null;
 };
 
 export async function loadConnections(): Promise<ConnectionRow[]> {
   const rows = await db.connectionConfirmation.findMany({
     orderBy: [{ preparedDate: "desc" }, { createdAt: "desc" }],
-    include: { region: { select: { code: true } }, _count: { select: { lines: true } } },
+    include: { region: { select: { code: true } }, lines: { select: { serviceType: true } } },
   });
   return rows.map((r) => ({
     id: r.id,
@@ -31,11 +36,13 @@ export async function loadConnections(): Promise<ConnectionRow[]> {
     regionCode: r.region.code,
     provinceName: r.provinceName,
     siteName: r.siteName,
+    repName: r.repName,
     status: r.status,
     visitDate: r.visitDate ? iso(r.visitDate) : null,
     preparedDate: iso(r.preparedDate),
     sentAt: r.sentAt?.toISOString() ?? null,
-    lineCount: r._count.lines,
+    lineCount: r.lines.length,
+    services: SERVICE_TYPES.map((s) => s.value).filter((v) => r.lines.some((l) => l.serviceType === v)),
     quotationId: r.quotationId,
   }));
 }

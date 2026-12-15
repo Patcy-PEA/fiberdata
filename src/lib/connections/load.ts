@@ -3,6 +3,9 @@ import type { ServiceType } from "@/generated/prisma/enums";
 import { SERVICE_TYPES } from "@/lib/contracts/labels";
 import { loadLocationOptions, type LocationOptions } from "@/lib/customers/load";
 import { db } from "@/lib/db";
+import type { SegmentLite } from "@/lib/contracts/routes";
+import { loadRouteLites } from "@/lib/ducts/load";
+import type { RouteLite } from "@/lib/ducts/compute";
 import { getStorage } from "@/lib/files/storage";
 import type { ConnectionForDoc, Sig } from "./document";
 import { emptyConnection, NO_SIGNATURE, type ConnectionDraft, type ParsedConnectionLine } from "./validate";
@@ -154,15 +157,56 @@ export type ConnectionOptions = {
   provinces: { name: string; regionId: string }[];
   customers: { id: string; companyName: string }[];
   locations: LocationOptions;
+  /** จุดที่มีในทะเบียน (เส้นทาง Fiber, ท่อร้อยสาย, สถานที่ติดตั้งอุปกรณ์ Bandwidth) — ใช้เสนอชื่อต้นทาง/ปลายทาง */
+  points: string[];
+  /** เส้นทาง Fiber พร้อมเลข core ที่ว่างตอนนี้ — ใช้เติมระยะทางและให้กดเลือก core */
+  segments: RegistrySegment[];
+  ductRoutes: RouteLite[];
+  /** อุปกรณ์ Bandwidth พร้อมเลข port ที่ว่าง (ไม่มีแถวใช้งาน/จอง/ชำรุด) */
+  devices: RegistryDevice[];
 };
 
+export type RegistrySegment = SegmentLite & { totalCores: number; freeCores: number[] };
+export type RegistryDevice = { id: string; name: string; siteNames: string[]; portCount: number; freePorts: number[] };
+
 export async function loadConnectionOptions(): Promise<ConnectionOptions> {
-  const [regions, provinces, customers] = await Promise.all([
+  const [regions, provinces, customers, segmentRows, ductRoutes, deviceRows] = await Promise.all([
     db.region.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, code: true } }),
     db.province.findMany({ orderBy: { name: "asc" }, select: { name: true, defaultRegionId: true } }),
     db.customer.findMany({ orderBy: { companyName: "asc" }, select: { id: true, companyName: true } }),
+    db.fiberSegment.findMany({
+      where: { deletedAt: null },
+      orderBy: [{ nodeA: "asc" }, { nodeB: "asc" }],
+      include: { coreAssignments: { where: { status: "FREE" }, select: { coreNumber: true } } },
+    }),
+    loadRouteLites(),
+    db.bandwidthDevice.findMany({ orderBy: { name: "asc" }, include: { site: { select: { name: true, aliases: { select: { name: true } } } }, ports: { select: { portNo: true } } } }),
   ]);
-  return { regions, provinces: provinces.map((p) => ({ name: p.name, regionId: p.defaultRegionId })), customers, locations: await loadLocationOptions() };
+  const segments: RegistrySegment[] = segmentRows.map((s) => ({
+    id: s.id,
+    nodeA: s.nodeA,
+    nodeB: s.nodeB,
+    cableType: s.cableType,
+    distanceKm: s.distanceKm.toString(),
+    totalCores: s.totalCores,
+    freeCores: s.coreAssignments.flatMap((c) => (c.coreNumber == null ? [] : [c.coreNumber])).sort((a, b) => a - b),
+  }));
+  const devices: RegistryDevice[] = deviceRows.map((d) => {
+    const used = new Set(d.ports.map((p) => p.portNo));
+    return { id: d.id, name: d.name, siteNames: [d.site.name, ...d.site.aliases.map((a) => a.name)], portCount: d.portCount, freePorts: Array.from({ length: d.portCount }, (_, i) => i + 1).filter((n) => !used.has(n)) };
+  });
+  const points = new Set<string>();
+  for (const t of [...segments.flatMap((s) => [s.nodeA, s.nodeB]), ...ductRoutes.flatMap((r) => [r.origin, r.destination]), ...devices.flatMap((d) => d.siteNames)]) if (t?.trim()) points.add(t.trim());
+  return {
+    regions,
+    provinces: provinces.map((p) => ({ name: p.name, regionId: p.defaultRegionId })),
+    customers,
+    locations: await loadLocationOptions(),
+    points: [...points].sort((a, b) => a.localeCompare(b, "th")),
+    segments,
+    ductRoutes,
+    devices,
+  };
 }
 
 /** ข้อมูลที่ใช้ทำใบเสนอจากใบยืนยัน — เฉพาะใบที่ส่งแล้วและยังไม่ได้ทำใบเสนอ */

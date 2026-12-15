@@ -290,27 +290,31 @@ export function ConnectionForm({
                 <h3 id="h4" className={heading}>
                   รายการใช้บริการ
                 </h3>
-                {!readOnly && groups.length > 0 && missing.length > 0 && (
-                  <DropdownMenu modal={false}>
-                    <DropdownMenuTrigger className={cn(buttonVariants({ variant: "outline", size: "sm" }), "ml-auto")}>
-                      <Plus aria-hidden="true" /> เพิ่มรายการใช้บริการ <ChevronDown className="size-4" aria-hidden="true" />
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-[220px] rounded-xl p-1.5 shadow-menu ring-border">
-                      {missing.map((s) => (
-                        <DropdownMenuItem key={s.value} onClick={() => addTable(s.value)} className="rounded-lg px-3 py-2.5 text-sm">
-                          {SERVICE_TITLE[s.value]}
-                        </DropdownMenuItem>
-                      ))}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                )}
               </div>
-              {groups.length === 0 ? (
-                <div id="lines" className={cn("rounded-xl border border-dashed px-5 py-6", errors.lines ? "border-danger bg-danger/5" : "border-input")}>
-                  <p className="mb-3 text-sm text-ink-muted">{readOnly ? "ไม่มีรายการ" : "เลือกบริการที่บริษัทใช้ — เพิ่มได้ทีละประเภท"}</p>
+              {groups.map((g, gi) => (
+                <ServiceTable
+                  key={g.serviceType}
+                  no={gi + 1}
+                  serviceType={g.serviceType}
+                  items={g.items}
+                  errors={errors}
+                  readOnly={readOnly}
+                  registry={options}
+                  onChange={setLine}
+                  onAdd={() => addTable(g.serviceType)}
+                  onRemove={(i) => set({ lines: d.lines.filter((_, k) => k !== i) })}
+                  onRemoveTable={() => {
+                    const filled = g.items.some(({ line }) => [line.origin, line.destination, line.quantity, line.identifiers].some((x) => x.trim()));
+                    if (!filled || window.confirm(`ลบตาราง ${SERVICE_TITLE[g.serviceType]} และรายการในตารางนี้?`)) set({ lines: d.lines.filter((l) => l.serviceType !== g.serviceType) });
+                  }}
+                />
+              ))}
+              {(groups.length === 0 || (!readOnly && missing.length > 0)) && (
+                <div id="lines" className={cn("rounded-xl border border-dashed px-5 py-4", errors.lines ? "border-danger bg-danger/5" : "border-input")}>
+                  <p className="mb-3 text-sm text-ink-muted">{readOnly ? "ไม่มีรายการ" : groups.length === 0 ? "เลือกบริการที่บริษัทใช้ — เพิ่มได้ทีละประเภท" : "เพิ่มรายการใช้บริการประเภทอื่น"}</p>
                   {!readOnly && (
                     <div className="flex flex-wrap gap-2">
-                      {SERVICE_TYPES.map((s) => (
+                      {missing.map((s) => (
                         <button key={s.value} type="button" onClick={() => addTable(s.value)} className={cn("inline-flex h-9 items-center gap-2 rounded-lg border px-3 text-sm font-medium text-ink outline-none focus-visible:ring-2 focus-visible:ring-ring", SERVICE_TINT[s.value])}>
                           <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full", SERVICE_DOT[s.value])} />
                           {SERVICE_TITLE[s.value]}
@@ -320,24 +324,6 @@ export function ConnectionForm({
                   )}
                   {errors.lines && <p className="mt-3 text-sm text-danger">{errors.lines}</p>}
                 </div>
-              ) : (
-                groups.map((g, gi) => (
-                  <ServiceTable
-                    key={g.serviceType}
-                    no={gi + 1}
-                    serviceType={g.serviceType}
-                    items={g.items}
-                    errors={errors}
-                    readOnly={readOnly}
-                    onChange={setLine}
-                    onAdd={() => addTable(g.serviceType)}
-                    onRemove={(i) => set({ lines: d.lines.filter((_, k) => k !== i) })}
-                    onRemoveTable={() => {
-                      const filled = g.items.some(({ line }) => [line.origin, line.destination, line.quantity, line.identifiers].some((x) => x.trim()));
-                      if (!filled || window.confirm(`ลบตาราง ${SERVICE_TITLE[g.serviceType]} และรายการในตารางนี้?`)) set({ lines: d.lines.filter((l) => l.serviceType !== g.serviceType) });
-                    }}
-                  />
-                ))
               )}
             </section>
 

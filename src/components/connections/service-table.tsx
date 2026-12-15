@@ -2,7 +2,12 @@
 
 import { Plus, Trash2, X } from "lucide-react";
 import { SERVICE_TINT } from "@/components/contracts/badges";
+import { PointInput } from "@/components/contracts/form/point-input";
 import { CABLE_LABEL } from "@/lib/contracts/labels";
+import { findSegment, pairedEnds } from "@/lib/contracts/routes";
+import { findDuctRoute } from "@/lib/ducts/compute";
+import type { ConnectionOptions } from "@/lib/connections/load";
+import { IdentifierPicker } from "./identifier-picker";
 import { SERVICE_COLUMNS, SERVICE_TITLE, type ColKey } from "@/lib/connections/columns";
 import type { ConnectionLineDraft } from "@/lib/connections/validate";
 import type { ServiceType } from "@/generated/prisma/enums";
@@ -20,6 +25,7 @@ export function ServiceTable({
   items,
   errors,
   readOnly,
+  registry,
   onChange,
   onAdd,
   onRemove,
@@ -30,12 +36,30 @@ export function ServiceTable({
   items: { line: ConnectionLineDraft; index: number }[];
   errors: Record<string, string>;
   readOnly: boolean;
+  registry: Pick<ConnectionOptions, "points" | "segments" | "ductRoutes" | "devices">;
   onChange: (index: number, patch: Partial<ConnectionLineDraft>) => void;
   onAdd: () => void;
   onRemove: (index: number) => void;
   onRemoveTable: () => void;
 }) {
   const cols = SERVICE_COLUMNS[serviceType];
+  const fiber = serviceType === "DARK_FIBER" || serviceType === "SUBMARINE" || serviceType === "OPGW";
+  /** เปลี่ยนต้นทาง/ปลายทาง/ชนิดสาย → เติมระยะทางจากทะเบียนให้ถ้ายังว่าง */
+  const change = (index: number, line: ConnectionLineDraft, patch: Partial<ConnectionLineDraft>) => {
+    const next = { ...line, ...patch };
+    const auto: Partial<ConnectionLineDraft> = {};
+    if (!next.distanceKm.trim() && next.origin.trim() && ("origin" in patch || "destination" in patch || "cableType" in patch)) {
+      const hit = fiber
+        ? next.destination.trim() ? findSegment(registry.segments, serviceType, next.cableType || null, next.origin, next.destination) : null
+        : serviceType === "CONDUIT" ? findDuctRoute(registry.ductRoutes, next.origin, next.destination.trim() || null) : null;
+      if (hit) auto.distanceKm = hit.distanceKm;
+    }
+    onChange(index, { ...patch, ...auto });
+  };
+  const suggest = (line: ConnectionLineDraft) =>
+    fiber
+      ? pairedEnds(registry.segments, serviceType, line.cableType || null, line.origin).map((x) => ({ name: x.name, hint: `มีในระบบ · ${x.distanceKm} กม.` }))
+      : undefined;
   // ความกว้างคอลัมน์เป็นสัดส่วนของพื้นที่ตาราง (ไม่บังคับความกว้างขั้นต่ำ) ให้ทั้งตารางพอดีจอ ไม่ต้องเลื่อนขวา
   const total = cols.filter((c) => c.key !== "cableType").reduce((a, c) => a + c.weight, 0);
   return (
@@ -82,7 +106,20 @@ export function ServiceTable({
                             </option>
                           ))}
                         </select>
+                      ) : c.key === "origin" || c.key === "destination" ? (
+                        <PointInput
+                          id={path}
+                          label={common["aria-label"]}
+                          value={line[c.key]}
+                          onChange={(v) => change(index, line, { [c.key]: v })}
+                          points={registry.points}
+                          suggested={c.key === "destination" ? suggest(line) : undefined}
+                          invalid={!!err}
+                          disabled={readOnly}
+                          inputClassName={cell}
+                        />
                       ) : (
+                        <div className="flex items-center gap-0.5">
                         <input
                           {...common}
                           value={line[c.key]}
@@ -91,6 +128,10 @@ export function ServiceTable({
                           className={cn(cell, NUMERIC.includes(c.key) && "text-center tabular-nums")}
                           placeholder={c.key === "identifiers" ? "เช่น 1-2" : undefined}
                         />
+                        {c.key === "identifiers" && !readOnly && (
+                          <IdentifierPicker line={line} segments={registry.segments} devices={registry.devices} label={`เลือก core/port ที่ว่าง แถวที่ ${n + 1}`} onPick={(p) => onChange(index, p)} />
+                        )}
+                        </div>
                       )}
                     </td>
                   );

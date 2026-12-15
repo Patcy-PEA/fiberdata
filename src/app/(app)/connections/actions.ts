@@ -212,7 +212,6 @@ export async function startConnectionFromFile(_prev: ConnectionFormState, fd: Fo
   );
   const required: Record<string, string> = {};
   if (!String(fd.get("provinceName") ?? "").trim()) required.provinceName = "ระบุจังหวัด";
-  if (!String(fd.get("repName") ?? "").trim()) required.repName = "ระบุผู้แทนบริษัท";
   if (!String(fd.get("visitDate") ?? "").trim()) required.visitDate = "ระบุวันที่เข้าพื้นที่";
   if (!r.ok || Object.keys(required).length) {
     return { errors: { ...(r.ok ? {} : r.errors), ...required }, message: "กรอกข้อมูลให้ครบก่อนบันทึก" };

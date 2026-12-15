@@ -83,7 +83,7 @@ export function FileStart({ options }: { options: ConnectionOptions }) {
             }}
           />
         </Field>
-        <Field id="repName" label="ผู้แทนบริษัท" required error={errors.repName}>
+        <Field id="repName" label="ผู้แทนบริษัท" error={errors.repName}>
           <input id="repName" name="repName" className={field} aria-invalid={!!errors.repName} />
         </Field>
         <Field id="repPhone" label="โทร" error={errors.repPhone}>

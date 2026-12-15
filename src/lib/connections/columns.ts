@@ -6,45 +6,45 @@ export type ColKey = "cableType" | "origin" | "destination" | "distanceKm" | "qu
 export type Column = { key: ColKey; label: string; weight: number };
 
 const route = (origin: string, destination: string): Column[] => [
-  { key: "origin", label: origin, weight: 3 },
-  { key: "destination", label: destination, weight: 3 },
+  { key: "origin", label: origin, weight: 2.5 },
+  { key: "destination", label: destination, weight: 2.5 },
 ];
 
 export const SERVICE_COLUMNS: Record<ServiceType, Column[]> = {
   DARK_FIBER: [
-    { key: "cableType", label: "ชนิดสาย", weight: 1.4 },
+    { key: "cableType", label: "ชนิดสาย", weight: 1.2 },
     ...route("ต้นทาง", "ปลายทาง"),
-    { key: "distanceKm", label: "ระยะทาง (กม.)", weight: 1.5 },
-    { key: "quantity", label: "จำนวน (core)", weight: 1.4 },
-    { key: "identifiers", label: "หมายเลข core", weight: 2 },
-    { key: "note", label: "หมายเหตุ", weight: 2 },
+    { key: "distanceKm", label: "ระยะทาง (กม.)", weight: 2.1 },
+    { key: "quantity", label: "จำนวน (core)", weight: 1.8 },
+    { key: "identifiers", label: "หมายเลข core", weight: 1.9 },
+    { key: "note", label: "หมายเหตุ", weight: 1.6 },
   ],
   SUBMARINE: [
-    { key: "cableType", label: "ชนิดสาย", weight: 1.4 },
+    { key: "cableType", label: "ชนิดสาย", weight: 1.2 },
     ...route("ต้นทาง", "ปลายทาง"),
-    { key: "distanceKm", label: "ระยะทาง (กม.)", weight: 1.5 },
-    { key: "quantity", label: "จำนวน (core)", weight: 1.4 },
-    { key: "identifiers", label: "หมายเลข core", weight: 2 },
-    { key: "note", label: "หมายเหตุ", weight: 2 },
+    { key: "distanceKm", label: "ระยะทาง (กม.)", weight: 2.1 },
+    { key: "quantity", label: "จำนวน (core)", weight: 1.8 },
+    { key: "identifiers", label: "หมายเลข core", weight: 1.9 },
+    { key: "note", label: "หมายเหตุ", weight: 1.6 },
   ],
   OPGW: [
-    { key: "cableType", label: "ชนิดสาย", weight: 1.4 },
+    { key: "cableType", label: "ชนิดสาย", weight: 1.2 },
     ...route("ต้นทาง", "ปลายทาง"),
-    { key: "distanceKm", label: "ระยะทาง (กม.)", weight: 1.5 },
-    { key: "quantity", label: "จำนวน (core)", weight: 1.4 },
-    { key: "identifiers", label: "หมายเลข core", weight: 2 },
-    { key: "note", label: "หมายเหตุ", weight: 2 },
+    { key: "distanceKm", label: "ระยะทาง (กม.)", weight: 2.1 },
+    { key: "quantity", label: "จำนวน (core)", weight: 1.8 },
+    { key: "identifiers", label: "หมายเลข core", weight: 1.9 },
+    { key: "note", label: "หมายเหตุ", weight: 1.6 },
   ],
-  WAVELENGTH: [...route("ต้นทาง", "ปลายทาง"), { key: "quantity", label: "จำนวน (ความยาวคลื่น)", weight: 2 }, { key: "identifiers", label: "หมายเลข / ความยาวคลื่น", weight: 2.5 }, { key: "note", label: "หมายเหตุ", weight: 2 }],
+  WAVELENGTH: [...route("ต้นทาง", "ปลายทาง"), { key: "quantity", label: "จำนวน (ความยาวคลื่น)", weight: 2 }, { key: "identifiers", label: "หมายเลข / ความยาวคลื่น", weight: 2.5 }, { key: "note", label: "หมายเหตุ", weight: 1.6 }],
   BANDWIDTH: [
     ...route("ต้นทาง", "ปลายทาง"),
-    { key: "quantity", label: "ความเร็ว (Mbps)", weight: 1.8 },
-    { key: "circuitCount", label: "จำนวนวงจร", weight: 1.4 },
+    { key: "quantity", label: "ความเร็ว (Mbps)", weight: 2 },
+    { key: "circuitCount", label: "จำนวนวงจร", weight: 1.7 },
     { key: "identifiers", label: "อุปกรณ์ / หมายเลข port", weight: 2.6 },
-    { key: "note", label: "หมายเหตุ", weight: 2 },
+    { key: "note", label: "หมายเหตุ", weight: 1.6 },
   ],
   SITE: [{ key: "origin", label: "สถานที่", weight: 4 }, { key: "quantity", label: "จำนวน (ตู้)", weight: 1.6 }, { key: "note", label: "รายละเอียดอุปกรณ์ / หมายเหตุ", weight: 4 }],
-  CONDUIT: [...route("ต้นทาง", "ปลายทาง"), { key: "distanceKm", label: "ระยะทาง (กม.)", weight: 1.5 }, { key: "quantity", label: "จำนวน (ท่อย่อย)", weight: 1.6 }, { key: "note", label: "หมายเหตุ", weight: 2.5 }],
+  CONDUIT: [...route("ต้นทาง", "ปลายทาง"), { key: "distanceKm", label: "ระยะทาง (กม.)", weight: 2.1 }, { key: "quantity", label: "จำนวน (ท่อย่อย)", weight: 1.6 }, { key: "note", label: "หมายเหตุ", weight: 2.5 }],
 };
 
 export const UNIT_OF: Record<ServiceType, QuantityUnit> = {

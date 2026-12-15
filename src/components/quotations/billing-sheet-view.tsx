@@ -1,17 +1,16 @@
 "use client";
 
-import { AlertTriangle, CalendarDays, ChevronDown, FileDown, Info } from "lucide-react";
+import { AlertTriangle, ChevronDown, FileDown, Info } from "lucide-react";
 import Link from "next/link";
 import { Fragment, useMemo, useState, useTransition } from "react";
 import { buttonVariants, Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { buildTimeline, D, formatBaht, lastDayOf, nextMonth, yearMonthOf } from "@/lib/billing";
-import { buildBillingSheet, clipSegments, fmtSheetDate, fmtSheetMonth, prevMonth, resolveBillingStart } from "@/lib/quotations/billing-sheet";
+import { buildTimeline, formatBaht, lastDayOf, nextMonth, yearMonthOf } from "@/lib/billing";
+import { buildBillingSheet, clipSegments, fmtSheetDate, fmtSheetMonth, prevMonth } from "@/lib/quotations/billing-sheet";
 import { serviceRateText } from "@/lib/quotations/document";
 import type { SheetPageData } from "@/lib/quotations/load-sheet";
 import { cn } from "@/lib/utils";
 import { SERVICE_DOT } from "@/components/contracts/badges";
-import { DatePicker } from "./date-picker";
 import { MonthPicker } from "./month-picker";
 import { saveBillingMonths } from "@/app/(app)/quotations/actions";
 
@@ -33,31 +32,18 @@ export function BillingSheetView({ data }: { data: SheetPageData }) {
   const { input, quotationId, canEdit } = data;
   const isAmend = input.revisionType !== "ORIGINAL";
   const docStart = input.phases.reduce<string | null>((m, p) => (p.start && (!m || p.start < m) ? p.start : m), null);
-  const docEnd = input.phases.reduce<string | null>((m, p) => ((p.end ?? input.fallbackEnd) && (!m || (p.end ?? input.fallbackEnd)! > m) ? (p.end ?? input.fallbackEnd) : m), null);
-  // ระยะของใบเสนอเรียงตามวันเริ่ม (วันสิ้นสุดที่ว่าง = ใช้วันสิ้นสุดรวมของเอกสาร)
-  const phaseRanges = input.phases
-    .filter((p) => p.start && (p.end ?? input.fallbackEnd))
-    .map((p) => ({ start: p.start!, end: (p.end ?? input.fallbackEnd)! }))
-    .sort((a, b) => a.start.localeCompare(b.start));
-  // เดือนเริ่มเรียกเก็บ: ค่าอัตโนมัติ = เดือนถัดจากวันสิ้นสุดค่าบริการเดิม; เก็บใน state เฉพาะที่ผู้ใช้เลือกเอง ("" = อัตโนมัติ)
-  const autoMonthOf = (pt: string | null) => (isAmend && pt ? nextMonth(yearMonthOf(pt)) : "");
-  const [billingStart, setBillingStart] = useState(isAmend && input.billingStart === autoMonthOf(input.paidTo) ? "" : (input.billingStart ?? ""));
+  // เดือนเริ่มเรียกเก็บ: ผู้ใช้เลือก (= เดือนที่ลูกค้ามาจ่ายตามอัตราใหม่); ค่าบริการเดิมนับจากวันแรกของใบเสนอถึงสิ้นเดือนก่อนหน้า (lib คำนวณเอง)
+  const [billingStart, setBillingStart] = useState(input.billingStart ?? (isAmend && input.paidTo ? nextMonth(yearMonthOf(input.paidTo)) : ""));
   const paidFrom = docStart ?? ""; // บังคับนับจากวันแรกของใบเสนอ
-  const [paidTo, setPaidTo] = useState(input.paidTo ?? "");
-  const [paidMonthly, setPaidMonthly] = useState(input.paidMonthly ?? ""); // แก้ค่าบริการเดิม/เดือนเอง ("" = ใช้ค่าจากสัญญา)
-  const [editingFee, setEditingFee] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
-  const paidFromValue = null as string | null; // บังคับ = วันเริ่มเอกสาร ไม่ต้องเก็บ
-  const effective = resolveBillingStart({ revisionType: input.revisionType, billingStart: billingStart || null, paidTo: paidTo || null }) ?? "";
-  const paidMonthlyValue = /^\d{1,12}(\.\d{1,2})?$/.test(paidMonthly) && Number(paidMonthly) > 0 ? paidMonthly : null;
-  const dirty =
-    effective !== (input.billingStart ?? "") ||
-    (isAmend && (paidFromValue !== input.paidFrom || (paidTo || null) !== input.paidTo || paidMonthlyValue !== (input.paidMonthly ?? null)));
+  const effective = billingStart;
+  // ข้อมูลเก่าที่เคยเก็บช่วงวันที่/ค่าบริการที่แก้เอง ถือว่ายังไม่บันทึก จนกว่าจะบันทึกทับเป็นแบบอัตโนมัติ
+  const dirty = effective !== (input.billingStart ?? "") || (isAmend && (input.paidFrom != null || input.paidTo != null || input.paidMonthly != null));
   const sheet = useMemo(
-    () => buildBillingSheet({ ...input, billingStart: billingStart || null, paidFrom: paidFromValue, paidTo: paidTo || null, paidMonthly: paidMonthlyValue }),
-    [input, billingStart, paidFromValue, paidTo, paidMonthlyValue],
+    () => buildBillingSheet({ ...input, billingStart: billingStart || null, paidFrom: null, paidTo: null, paidMonthly: null }),
+    [input, billingStart],
   );
   const exportable = sheet.ok && !!input.billingStart && !dirty;
   const multiPhase = sheet.ok && sheet.phases.length > 1;
@@ -66,24 +52,24 @@ export function BillingSheetView({ data }: { data: SheetPageData }) {
 
   // ค่าบริการเดิมที่นับว่าชำระ = เส้นเวลาของสัญญาเดิมตัดตามช่วงวันที่ที่เลือก
   const oldFee = useMemo(() => {
-    if (!isAmend || (!input.baseRevisions?.length && !paidMonthlyValue) || !paidFrom) return [];
-    const end = paidTo || (effective ? lastDayOf(prevMonth(effective)) : docEnd);
-    if (paidMonthlyValue) return end && end >= paidFrom ? [{ start: paidFrom, end, monthly: D(paidMonthlyValue) }] : [];
+    if (!isAmend || !input.baseRevisions?.length || !paidFrom || !effective) return [];
+    const end = lastDayOf(prevMonth(effective));
+    if (end < paidFrom) return [];
     try {
-      return clipSegments(buildTimeline(input.baseRevisions!).segments, paidFrom, end);
+      return clipSegments(buildTimeline(input.baseRevisions).segments, paidFrom, end);
     } catch {
       return [];
     }
-  }, [isAmend, input.baseRevisions, paidFrom, paidTo, effective, docEnd, paidMonthlyValue]);
+  }, [isAmend, input.baseRevisions, paidFrom, effective]);
 
   function save() {
     setMessage(null);
     startTransition(async () => {
       const r = await saveBillingMonths(quotationId, {
         billingStart: effective || null,
-        paidFrom: isAmend ? paidFromValue : null,
-        paidTo: isAmend ? paidTo || null : null,
-        paidMonthly: isAmend ? paidMonthlyValue : null,
+        paidFrom: null,
+        paidTo: null,
+        paidMonthly: null,
       });
       if (r.message) setMessage(r.message);
     });
@@ -102,47 +88,7 @@ export function BillingSheetView({ data }: { data: SheetPageData }) {
         {isAmend ? (
           <>
             <div className="mt-4 rounded-lg border border-divider bg-surface px-4 py-3 text-sm">
-              <div className="flex items-center justify-between gap-3">
-                <p className="font-medium">
-                  ค่าบริการเดิม ({paidMonthlyValue ? "แก้ไขเอง" : `จากสัญญา ${data.contractNo ?? "เดิม"}`}, ไม่รวม VAT)
-                </p>
-                {canEdit && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      if (!editingFee && !paidMonthly && oldFee.length === 1) setPaidMonthly(D(oldFee[0].monthly).toFixed(2));
-                      setEditingFee((v) => !v);
-                    }}
-                  >
-                    {editingFee ? "เสร็จ" : "แก้ไข"}
-                  </Button>
-                )}
-              </div>
-              {editingFee && (
-                <div className="mt-2 flex flex-wrap items-center gap-2">
-                  <label htmlFor="calc-old-fee" className="text-ink-muted">
-                    ค่าบริการเดิม/เดือน
-                  </label>
-                  <input
-                    id="calc-old-fee"
-                    inputMode="decimal"
-                    value={paidMonthly}
-                    onChange={(e) => setPaidMonthly(e.target.value.replace(/,/g, "").trim())}
-                    placeholder="เช่น 32345.00"
-                    aria-invalid={paidMonthly !== "" && !paidMonthlyValue}
-                    className="h-9 w-40 rounded-lg border border-border bg-card px-3 text-right text-sm tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring aria-invalid:border-destructive"
-                  />
-                  <span className="text-ink-muted">บาท (ใช้กับทั้งช่วงที่เลือก)</span>
-                  {paidMonthly && (
-                    <button type="button" onClick={() => setPaidMonthly("")} className="text-sm underline underline-offset-2">
-                      ใช้ค่าตามสัญญา
-                    </button>
-                  )}
-                  {paidMonthly !== "" && !paidMonthlyValue && <span className="w-full text-sm text-destructive">กรอกตัวเลขมากกว่า 0 (ทศนิยมไม่เกิน 2 ตำแหน่ง)</span>}
-                </div>
-              )}
+              <p className="font-medium">ค่าบริการเดิม (จากสัญญา {data.contractNo ?? "เดิม"}, ไม่รวม VAT)</p>
               {oldFee.length ? (
                 <ul className="mt-1.5 divide-y divide-divider">
                   {oldFee.map((s) => (
@@ -157,79 +103,16 @@ export function BillingSheetView({ data }: { data: SheetPageData }) {
                   ))}
                 </ul>
               ) : (
-                <p className="mt-1 text-ink-muted">{input.baseRevisions?.length ? "เลือกวันที่ด้านล่าง แล้วจะแสดงค่าบริการเดิมในช่วงนั้น" : "ไม่พบค่าบริการเดิมของสัญญานี้ในระบบ — ยอดชำระไว้ถือเป็น 0"}</p>
+                <p className="mt-1 text-ink-muted">{input.baseRevisions?.length ? "เลือกเดือนที่เริ่มเรียกเก็บด้านล่าง แล้วจะแสดงค่าบริการเดิมที่ชำระไว้ก่อนหน้านั้น" : "ไม่พบค่าบริการเดิมของสัญญานี้ในระบบ — ยอดชำระไว้ถือเป็น 0"}</p>
               )}
             </div>
-            <div className="mt-4 grid gap-4 sm:grid-cols-2">
-              <div>
-                <span id="calc-from-label" className="mb-1.5 block text-sm font-medium">
-                  เริ่มนับตั้งแต่วันที่
-                </span>
-                <div aria-labelledby="calc-from-label" className="flex h-11 items-center gap-2 rounded-lg border border-border bg-surface px-3 text-base tabular-nums text-ink-muted">
-                  <CalendarDays className="size-4" aria-hidden="true" />
-                  {docStart ? fmtSheetDate(docStart) : "—"}
-                </div>
-              </div>
-              <div>
-                <span id="calc-to-label" className="mb-1.5 block text-sm font-medium">
-                  ถึงวันที่
-                </span>
-                <DatePicker
-                  value={paidTo}
-                  onChange={setPaidTo}
-                  labelledBy="calc-to-label"
-                  disabled={!canEdit}
-                  placeholder="เลือกวันสิ้นสุด"
-                  min={paidFrom || undefined}
-                  max={docEnd || undefined}
-                  startMonth={paidFrom ? yearMonthOf(paidFrom) : undefined}
-                />
-              </div>
-            </div>
-            {docStart && docEnd && (
-              <p className="mt-2 text-xs text-ink-muted">
-                นับตั้งแต่วันแรกของใบเสนอราคา (กำหนดตามใบเสนอ แก้ไม่ได้) ถึงวันที่ไม่เกินวันสิ้นสุดของระยะสุดท้าย
-              </p>
-            )}
-            {canEdit && phaseRanges.length > 1 && (
-              <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
-                <span className="text-ink-muted">เลือกวันสิ้นสุดตามระยะในใบเสนอ:</span>
-                {phaseRanges.map((r, i) => {
-                  const active = paidTo === r.end;
-                  return (
-                    <button
-                      key={r.start}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => {
-                        setPaidTo(r.end);
-                      }}
-                      className={cn("rounded-full border px-3 py-1 tabular-nums transition-colors", active ? "border-secondary bg-pastel-yellow text-primary" : "border-border bg-card hover:bg-surface")}
-                    >
-                      นับถึงสิ้นระยะที่ {i + 1} · {fmtSheetDate(r.end)}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
               <div>
                 <span id="calc-start-label" className="mb-1.5 block text-sm font-medium">
                   เดือนที่เริ่มเรียกเก็บ
                 </span>
                 <MonthPicker value={effective} onChange={setBillingStart} labelledBy="calc-start-label" disabled={!canEdit} defaultYear={Number(docStart?.slice(0, 4)) || undefined} />
-                <p className="mt-1.5 text-xs text-ink-muted">
-                  {billingStart && billingStart !== autoMonthOf(paidTo || null) ? (
-                    <>
-                      เลือกเอง ·{" "}
-                      <button type="button" className="underline underline-offset-2" onClick={() => setBillingStart("")}>
-                        ใช้เดือนถัดจากวันสิ้นสุดอัตโนมัติ{paidTo ? ` (${fmtSheetMonth(autoMonthOf(paidTo))})` : ""}
-                      </button>
-                    </>
-                  ) : (
-                    "ค่าเริ่มต้นเป็นเดือนถัดจากวันสิ้นสุดค่าบริการเดิม — เลือกเดือน/ปีใหม่ได้"
-                  )}
-                </p>
+                <p className="mt-1.5 text-xs text-ink-muted">เลือกเดือนที่ลูกค้าเริ่มชำระตามอัตราใหม่ — ค่าบริการเดิมนับตั้งแต่วันแรกของใบเสนอถึงสิ้นเดือนก่อนหน้า</p>
               </div>
             </div>
           </>
@@ -264,7 +147,7 @@ export function BillingSheetView({ data }: { data: SheetPageData }) {
             </DropdownMenu>
           ) : (
             <span className="text-sm text-ink-muted">
-              {!effective ? (isAmend ? "เลือกวันสิ้นสุดของค่าบริการเดิม" : "เลือกเดือน/ปี ที่บริษัทเริ่มชำระค่าบริการ") : !sheet.ok ? "ส่งออกไม่ได้จนกว่าจะแก้ข้อมูลตามข้อความด้านล่าง" : dirty ? "กรอกรายละเอียดให้ครบก่อนบันทึก" : "เลือกเดือนแล้วกดบันทึกเพื่อส่งออก"}
+              {!effective ? ("เลือกเดือน/ปี ที่บริษัทเริ่มชำระค่าบริการ") : !sheet.ok ? "ส่งออกไม่ได้จนกว่าจะแก้ข้อมูลตามข้อความด้านล่าง" : dirty ? "กรอกรายละเอียดให้ครบก่อนบันทึก" : "เลือกเดือนแล้วกดบันทึกเพื่อส่งออก"}
             </span>
           )}
           {!canEdit && <span className="text-sm text-ink-muted">สิทธิ์ของคุณดูข้อมูลได้อย่างเดียว — บันทึกเดือนได้เฉพาะ กบท.</span>}

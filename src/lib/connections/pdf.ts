@@ -17,8 +17,8 @@ const LINE = 1.04;
 
 function table(t: ConnTable): Content {
   const body: TableCell[][] = [
-    t.headers.map((h) => ({ text: wrap(h), alignment: "center", bold: true, verticalAlignment: "middle" }) as TableCell),
-    ...t.rows.map((r) => r.map((x, i) => ({ text: wrap(x), alignment: t.aligns[i] }) as TableCell)),
+    t.headers.map((h) => ({ text: wrap(h), alignment: "center", bold: true, fontSize: 14, verticalAlignment: "middle" }) as TableCell),
+    ...t.rows.map((r) => r.map((x, i) => ({ text: wrap(x), alignment: t.aligns[i], fontSize: 14 }) as TableCell)),
   ];
   return {
     table: { headerRows: 1, dontBreakRows: true, widths: t.widths.map((x) => pt(x) - 2 * 5.4 - 0.5), body },
@@ -28,17 +28,13 @@ function table(t: ConnTable): Content {
 
 export function connectionPdf(doc: ConnectionDoc): Promise<Buffer> {
   const content: Content[] = [
-    { text: doc.org, bold: true, alignment: "center" },
-    { text: doc.title, bold: true, alignment: "center", margin: [0, 0, 0, 6] },
+    { text: doc.title, bold: true, fontSize: 20, alignment: "center", margin: [0, 0, 0, 6] },
     ...doc.dates.map((d): Content => ({ text: d, alignment: "right" })),
+    { text: doc.intro.map((p) => ({ text: p.blank ? p.text : wrap(p.text), decoration: p.fill ? "underline" : undefined })), leadingIndent: 36, margin: [0, 8, 0, 6] } as Content,
+    { text: doc.tablesHeading, bold: true, margin: [0, 6, 0, 0] },
   ];
-  for (const s of doc.sections) {
-    content.push({ text: s.heading, bold: true, margin: [0, 6, 0, 0] });
-    for (const r of s.rows) content.push({ text: `${r.label} ${wrap(r.value)}`, margin: [pt(425), 0, 0, 0] });
-  }
-  content.push({ text: doc.tablesHeading, bold: true, margin: [0, 6, 0, 0] });
   for (const t of doc.tables) {
-    const title: Content = { text: t.title, bold: true, margin: [pt(425), 4, 0, 3] };
+    const title: Content = { text: t.title, bold: true, margin: [0, 5, 0, 3] };
     // ตารางสั้นอยู่ก้อนเดียวกับหัวตาราง ไม่ให้หัวค้างท้ายหน้า; ตารางยาวปล่อยข้ามหน้า (หัวคอลัมน์ซ้ำเอง)
     if (t.rows.length <= 8) content.push({ unbreakable: true, stack: [title, table(t)] });
     else content.push(title, table(t));

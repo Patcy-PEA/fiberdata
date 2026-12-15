@@ -49,9 +49,10 @@ describe("ส่งออกใบยืนยันการเชื่อม�
   it("Word: เป็น zip ที่มีข้อความหัวเรื่อง ชื่อบริษัท และรูปลายเซ็น", async () => {
     const buf = await connectionDocx(buildConnectionDoc(sample));
     const zip = await JSZip.loadAsync(buf);
-    const xml = await zip.file("word/document.xml")!.async("string");
-    expect(xml).toContain("แบบยืนยันการเชื่อมต่อระบบสื่อสาร");
+    const xml = (await zip.file("word/document.xml")!.async("string")).replace(/\u200b/g, "");
+    expect(xml).toContain("แบบฟอร์มยืนยันการเชื่อมต่อระบบสื่อสารของ กฟภ.");
     expect(xml).toContain("บริษัท ตัวอย่าง จำกัด");
+    expect(xml).toContain("1. เส้นใยแก้วนำแสง");
     expect(Object.keys(zip.files).some((f) => f.startsWith("word/media/"))).toBe(true);
     expect((await connectionDocx(buildConnectionDoc(null))).subarray(0, 2).toString()).toBe("PK");
   });

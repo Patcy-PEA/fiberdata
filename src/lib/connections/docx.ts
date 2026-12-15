@@ -40,7 +40,7 @@ function cell(text: string, width: number, align: Align, bold = false) {
   return new TableCell({
     width: { size: width, type: WidthType.DXA },
     verticalAlign: VerticalAlign.CENTER,
-    children: [new Paragraph({ alignment: JC[align], children: [new TextRun({ text: thaiBreaks(text), bold, boldComplexScript: bold, size: BODY, sizeComplexScript: BODY })] })],
+    children: [new Paragraph({ alignment: JC[align], children: [new TextRun({ text: thaiBreaks(text), bold, boldComplexScript: bold, size: SMALL, sizeComplexScript: SMALL })] })],
   });
 }
 
@@ -72,16 +72,12 @@ function signerCell(s: ConnectionDoc["signers"][number]) {
 
 export async function connectionDocx(doc: ConnectionDoc): Promise<Buffer> {
   const children: (Paragraph | Table)[] = [
-    para([run(doc.org, { bold: true })], { alignment: AlignmentType.CENTER }),
-    para([run(doc.title, { bold: true })], { alignment: AlignmentType.CENTER, spacing: { after: 120 } }),
+    para([run(doc.title, { bold: true, size: 40 })], { alignment: AlignmentType.CENTER, spacing: { after: 120 } }),
     ...doc.dates.map((d) => para([run(d)], { alignment: AlignmentType.RIGHT })),
+    para(doc.intro.map((p) => run(p.blank ? p.text : thaiBreaks(p.text), { underline: p.fill })), { indent: { firstLine: 720 }, spacing: { before: 160, after: 120 } }),
+    para([run(doc.tablesHeading, { bold: true })], { spacing: { before: 120 }, keepNext: true }),
   ];
-  for (const s of doc.sections) {
-    children.push(para([run(s.heading, { bold: true })], { spacing: { before: 120 }, keepNext: true }));
-    for (const r of s.rows) children.push(para([run(`${r.label} `), run(r.value, { underline: false })], { indent: { left: 425 } }));
-  }
-  children.push(para([run(doc.tablesHeading, { bold: true })], { spacing: { before: 120 }, keepNext: true }));
-  for (const t of doc.tables) children.push(para([run(t.title, { bold: true })], { indent: { left: 425 }, spacing: { before: 80, after: 60 }, keepNext: true }), table(t));
+  for (const t of doc.tables) children.push(para([run(t.title, { bold: true })], { spacing: { before: 100, after: 60 }, keepNext: true }), table(t));
   children.push(
     para([run(`${doc.certify.checked ? "[ x ]" : "[    ]"} ${doc.certify.text}`)], { spacing: { before: 200, after: 120 }, keepNext: true }),
     new Table({
@@ -92,7 +88,6 @@ export async function connectionDocx(doc: ConnectionDoc): Promise<Buffer> {
       rows: [new TableRow({ cantSplit: true, children: doc.signers.map(signerCell) })],
     }),
   );
-  void SMALL;
 
   const file = new Document({
     styles: { default: { document: { run: { font: { ascii: FONT, hAnsi: FONT, cs: FONT, eastAsia: FONT }, size: BODY, sizeComplexScript: BODY }, paragraph: { spacing: { after: 0, line: 240 } } } } },

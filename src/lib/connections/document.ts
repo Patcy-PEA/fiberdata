@@ -28,11 +28,12 @@ export type ConnectionForDoc = {
 };
 
 export type ConnTable = { serviceType: ServiceType; title: string; headers: string[]; widths: number[]; aligns: Align[]; rows: string[][] };
+/** ข้อความย่อหน้าเปิดของแบบฟอร์ม — fill = ค่าที่กรอก (ขีดเส้นใต้) หรือจุดไข่ปลาถ้ายังว่าง */
+export type IntroPart = { text: string; fill?: boolean; blank?: boolean };
 export type ConnectionDoc = {
   title: string;
-  org: string;
   dates: string[];
-  sections: { heading: string; rows: { label: string; value: string }[] }[];
+  intro: IntroPart[];
   tablesHeading: string;
   tables: ConnTable[];
   certify: { checked: boolean; text: string };
@@ -40,9 +41,39 @@ export type ConnectionDoc = {
 };
 
 export const TABLE_WIDTH = 9067;
-const NO_COL = 520;
+const NO_COL = 760;
 export const BLANK_ROWS = 2;
-const DOTS = "………………………………………";
+const BLANK_TYPES: ServiceType[] = ["DARK_FIBER", "BANDWIDTH", "SITE", "CONDUIT"];
+
+const dots = (n: number) => "…".repeat(n);
+
+const MONTHS_TH = ["มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน", "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"];
+
+/** ย่อหน้าเปิดตามแบบฟอร์มเปล่า — ใช้ทั้งไฟล์ส่งออกและตัวอย่างข้อความบนหน้าจอ (c = null → ฟอร์มเปล่า) */
+export function introParts(c: Pick<ConnectionForDoc, "regionCode" | "provinceName" | "siteName" | "companyName" | "repName" | "repPhone" | "visitDate"> | null): IntroPart[] {
+  const v = c?.visitDate ? new Date(`${c.visitDate.slice(0, 10)}T12:00:00Z`) : null;
+  const fill = (s: string | undefined | null, n: number): IntroPart => (s?.trim() ? { text: s.trim(), fill: true } : { text: dots(n), blank: true });
+  const t = (text: string): IntroPart => ({ text });
+  return [
+    t("แบบฟอร์มยืนยันการเชื่อมต่อระบบสื่อสารของ กฟภ. ภายในพื้นที่ การไฟฟ้าส่วนภูมิภาค เขต "),
+    fill(c?.regionCode, 6),
+    t(" จังหวัด "),
+    fill(c?.provinceName, 8),
+    ...(c?.siteName?.trim() ? [t(" สถานที่ "), fill(c.siteName, 0)] : []),
+    t(" ตามที่ การไฟฟ้าส่วนภูมิภาค (กฟภ.) ได้ร่วมกับเจ้าหน้าที่ ตัวแทน บริษัท "),
+    fill(c?.companyName, 14),
+    ...(c?.repName?.trim() ? [t(" ("), fill(c.repName, 0), t(")")] : []),
+    t(" โทร "),
+    fill(c?.repPhone, 10),
+    t(" ได้เข้าพื้นที่ของ กฟภ. เพื่อยืนยันการเชื่อมต่อระบบสื่อสาร วันที่ "),
+    fill(v ? String(v.getUTCDate()) : "", 4),
+    t(" เดือน "),
+    fill(v ? MONTHS_TH[v.getUTCMonth()] : "", 8),
+    t(" พ.ศ. "),
+    fill(v ? String(v.getUTCFullYear() + 543) : "", 6),
+    t(" สามารถสรุปรายละเอียดการใช้บริการระบบสื่อสารของ กฟภ. ได้ดังต่อไปนี้"),
+  ];
+}
 
 export function longDateTh(iso: string | null): string {
   if (!iso) return "";
@@ -75,7 +106,7 @@ function cellOf(l: ParsedConnectionLine, key: ColKey): string {
 }
 
 function tableOf(serviceType: ServiceType, lines: ParsedConnectionLine[], n: number): ConnTable {
-  const cols = SERVICE_COLUMNS[serviceType];
+  const cols = SERVICE_COLUMNS[serviceType].filter((c) => !c.optional || lines.some((l) => cellOf(l, c.key)));
   const totalW = cols.reduce((a, c) => a + c.weight, 0);
   const avail = TABLE_WIDTH - NO_COL;
   const widths = cols.map((c) => Math.round((c.weight / totalW) * avail));
@@ -83,8 +114,8 @@ function tableOf(serviceType: ServiceType, lines: ParsedConnectionLine[], n: num
   const w = [NO_COL, ...widths];
   return {
     serviceType,
-    title: `4.${n} ${SERVICE_TITLE[serviceType]}`,
-    headers: ["ที่", ...cols.map((c) => c.label)],
+    title: `${n}. ${SERVICE_TITLE[serviceType]}`,
+    headers: ["ลำดับ", ...cols.map((c) => c.label)],
     widths: w,
     aligns: ["center", ...cols.map((c) => ALIGN[c.key] ?? "left")],
     rows: (lines.length ? lines : Array.from({ length: BLANK_ROWS }, () => null)).map((l, i) => [String(i + 1), ...cols.map((c) => (l ? cellOf(l, c.key) : ""))]),
@@ -93,9 +124,9 @@ function tableOf(serviceType: ServiceType, lines: ParsedConnectionLine[], n: num
 
 export function buildConnectionDoc(c: ConnectionForDoc | null): ConnectionDoc {
   const blank = c === null;
-  const val = (s: string | undefined | null) => s || DOTS;
   const dates = blank ? ["วันที่จัดทำ ………………………………"] : [`วันที่จัดทำ ${longDateTh(c.preparedDate)}`, ...(c.sentAt ? [`ส่งให้ กบท. เมื่อ ${longDateTh(c.sentAt)}`] : [])];
-  const types = SERVICE_TYPES.map((s) => s.value);
+  // ฟอร์มเปล่าเป็นตามแบบของ กฟภ. 4 ตาราง; ใบที่กรอกแล้วแสดงเฉพาะบริการที่มีรายการ
+  const types = SERVICE_TYPES.map((s) => s.value).filter((t) => !blank || BLANK_TYPES.includes(t));
   const groups = blank
     ? types.map((t) => ({ t, lines: [] as ParsedConnectionLine[] }))
     : types.map((t) => ({ t, lines: c.lines.filter((l) => l.serviceType === t) })).filter((g) => g.lines.length);
@@ -107,15 +138,10 @@ export function buildConnectionDoc(c: ConnectionForDoc | null): ConnectionDoc {
     signature: s?.signature ?? null,
   });
   return {
-    title: "แบบยืนยันการเชื่อมต่อระบบสื่อสาร",
-    org: "การไฟฟ้าส่วนภูมิภาค",
+    title: "แบบฟอร์มยืนยันการเชื่อมต่อระบบสื่อสารของ กฟภ.",
     dates,
-    sections: [
-      { heading: "1. พื้นที่ที่เข้าตรวจสอบ", rows: [{ label: "เขต กฟภ.", value: val(c?.regionCode) }, { label: "จังหวัด", value: val(c?.provinceName) }, { label: "สถานที่", value: val(c?.siteName) }] },
-      { heading: "2. บริษัทที่ร่วมตรวจสอบ", rows: [{ label: "ชื่อบริษัท", value: val(c?.companyName) }, { label: "ผู้แทนบริษัท", value: val(c?.repName) }, { label: "โทรศัพท์", value: val(c?.repPhone) }] },
-      { heading: "3. เข้าพื้นที่ กฟภ. เพื่อเชื่อมต่อระบบสื่อสาร", rows: [{ label: "วันที่", value: c?.visitDate ? longDateTh(c.visitDate) : DOTS }] },
-    ],
-    tablesHeading: "4. รายการใช้บริการ",
+    intro: introParts(c),
+    tablesHeading: "รายการใช้บริการ",
     tables: groups.map((g, i) => tableOf(g.t, g.lines, i + 1)),
     certify: { checked: !!c?.certified, text: "ข้าพเจ้าขอรับรองว่ารายการข้างต้นถูกต้องและครบถ้วน" },
     signers: [signer("ผู้ยืนยันข้อมูล ฝั่ง กฟภ.", c?.pea), signer("ผู้ยืนยันข้อมูล ฝั่งบริษัท", c?.company)],

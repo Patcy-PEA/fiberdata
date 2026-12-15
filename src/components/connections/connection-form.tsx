@@ -10,6 +10,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { FormSelect } from "@/components/ui/form-select";
 import { SERVICE_TITLE } from "@/lib/connections/columns";
+import { introParts } from "@/lib/connections/document";
 import type { ConnectionOptions } from "@/lib/connections/load";
 import { emptyConnectionLine, groupByService, type ConnectionDraft, type ConnectionLineDraft } from "@/lib/connections/validate";
 import { SERVICE_ORDER, SERVICE_TYPES } from "@/lib/contracts/labels";
@@ -157,8 +158,7 @@ export function ConnectionForm({
         <div className="rounded-2xl border border-divider bg-surface p-5 sm:p-9">
           <div className="mb-6 flex flex-wrap items-start gap-4">
             <div className="min-w-0 flex-1 basis-72 text-center sm:pl-[200px]">
-              <p className="text-sm text-ink-muted">การไฟฟ้าส่วนภูมิภาค</p>
-              <h2 className="text-[22px] font-bold text-primary">แบบยืนยันการเชื่อมต่อระบบสื่อสาร</h2>
+              <h2 className="text-[22px] font-bold text-primary">แบบฟอร์มยืนยันการเชื่อมต่อระบบสื่อสารของ กฟภ.</h2>
             </div>
             <div className="flex w-[200px] flex-col gap-1">
               <span id="lbl-prepared" className="text-sm font-medium">
@@ -179,10 +179,10 @@ export function ConnectionForm({
                 <h3 id="h1" className={heading}>
                   ข้อมูลการเข้าตรวจสอบ
                 </h3>
-                <p className="mt-1 text-sm leading-relaxed text-ink-muted">กฟภ. ร่วมกับตัวแทนบริษัทเข้าพื้นที่เพื่อยืนยันการเชื่อมต่อระบบสื่อสาร และสรุปรายละเอียดการใช้บริการดังนี้</p>
+                <p className="mt-1 text-sm text-ink-muted">กรอกช่องด้านล่าง — ข้อความในเอกสารจะเรียงให้อัตโนมัติ</p>
               </div>
               <div className="grid gap-4 rounded-xl border border-divider bg-brand-purple-soft/25 p-4 sm:grid-cols-6">
-                <Field id="regionId" label="พื้นที่ การไฟฟ้าส่วนภูมิภาค เขต" required error={errors.regionId} className="sm:col-span-2">
+                <Field id="regionId" label="การไฟฟ้าส่วนภูมิภาค เขต" required error={errors.regionId} className="sm:col-span-2">
                   <FormSelect id="regionId" value={d.regionId} aria-invalid={!!errors.regionId} onChange={(e) => set({ regionId: e.target.value, provinceName: "" })} className={field}>
                     <option value="">เลือกเขต</option>
                     {options.regions.map((r) => (
@@ -239,7 +239,7 @@ export function ConnectionForm({
                 </Field>
                 <div className="flex flex-col gap-1.5 sm:col-span-2">
                   <span id="lbl-visit" className="text-sm font-medium">
-                    เข้าพื้นที่ กฟภ. วันที่
+                    เข้าพื้นที่ของ กฟภ. วันที่
                   </span>
                   <DatePicker value={d.visitDate} onChange={(v) => set({ visitDate: v })} labelledBy="lbl-visit" disabled={readOnly} />
                   {errors.visitDate && (
@@ -250,6 +250,30 @@ export function ConnectionForm({
                 </div>
               </div>
             </section>
+
+            <p className="rounded-xl border border-divider bg-surface px-5 py-4 text-[15px] leading-8 [text-indent:2rem]" aria-label="ข้อความในเอกสาร">
+              {introParts({
+                regionCode: options.regions.find((r) => r.id === d.regionId)?.code ?? "",
+                provinceName: d.provinceName,
+                siteName: d.siteName,
+                companyName: d.companyName,
+                repName: d.repName,
+                repPhone: d.repPhone,
+                visitDate: d.visitDate || null,
+              }).map((p, i) =>
+                p.fill ? (
+                  <span key={i} className="font-medium text-primary underline decoration-primary/40 underline-offset-4">
+                    {p.text}
+                  </span>
+                ) : p.blank ? (
+                  <span key={i} className="text-ink-subtle">
+                    {p.text}
+                  </span>
+                ) : (
+                  <span key={i}>{p.text}</span>
+                ),
+              )}
+            </p>
 
             <section aria-labelledby="h4" className="flex flex-col gap-4">
               <div className="flex flex-wrap items-center gap-3">
@@ -326,7 +350,7 @@ export function ConnectionForm({
                   ] as const
                 ).map((s) => (
                   <div key={s.sig} id={s.sig} className="flex flex-col gap-3 rounded-xl border border-divider p-4">
-                    <SignatureField label={`ลายเซ็น ${s.who}`} savedUrl={s.saved} value={d[s.sig]} onChange={(v) => set({ [s.sig]: v })} disabled={readOnly} error={errors[s.sig]} />
+                    <SignatureField label={`ลงชื่อ — ผู้ยืนยันข้อมูล ${s.who}`} savedUrl={s.saved} value={d[s.sig]} onChange={(v) => set({ [s.sig]: v })} disabled={readOnly} error={errors[s.sig]} />
                     <Field id={s.name} label="ชื่อ-สกุล">
                       <input id={s.name} value={d[s.name]} onChange={(e) => set({ [s.name]: e.target.value })} className={field} />
                     </Field>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildConnectionDoc, TABLE_WIDTH, longDateTh, type ConnectionForDoc } from "./document";
+import { buildConnectionDoc, introParts, TABLE_WIDTH, longDateTh, type ConnectionForDoc } from "./document";
 
 const sample: ConnectionForDoc = {
   regionCode: "กฟฉ.3",
@@ -21,20 +21,36 @@ const sample: ConnectionForDoc = {
 };
 
 describe("buildConnectionDoc", () => {
-  it("ฟอร์มเปล่า: ทุกบริการมีตารางประเภทละ 2 แถวว่าง และช่องกรอกเป็นเส้นปะ", () => {
+  it("ฟอร์มเปล่า: 4 ตารางตามแบบ กฟภ. ประเภทละ 2 แถวว่าง และช่องกรอกเป็นเส้นปะ", () => {
     const d = buildConnectionDoc(null);
-    expect(d.tables).toHaveLength(7);
+    expect(d.tables.map((t) => t.serviceType)).toEqual(["DARK_FIBER", "BANDWIDTH", "SITE", "CONDUIT"]);
     expect(d.tables.every((t) => t.rows.length === 2 && t.rows.every((r) => r.slice(1).every((x) => x === "")))).toBe(true);
-    expect(d.sections[0].rows[0].value).toContain("…");
+    expect(d.intro.filter((p) => p.blank).length).toBeGreaterThanOrEqual(7);
+    expect(d.tablesHeading).toBe("รายการใช้บริการ");
     expect(d.certify.checked).toBe(false);
   });
 
   it("ใบจริง: มีเฉพาะบริการที่ใช้ เรียงมาตรฐาน (Dark Fiber ก่อน Bandwidth) และตัดเลขท้ายศูนย์", () => {
     const d = buildConnectionDoc(sample);
     expect(d.tables.map((t) => t.serviceType)).toEqual(["DARK_FIBER", "BANDWIDTH"]);
-    expect(d.tables[0].title).toBe("4.1 Dark Fiber");
-    expect(d.tables[0].rows[0]).toEqual(["1", "ADSS", "ก", "ข", "12.5", "2", "1-2", ""]);
+    expect(d.tables[0].title).toBe("1. เส้นใยแก้วนำแสง");
+    expect(d.tables[0].headers).toEqual(["ลำดับ", "ชนิดสาย", "ต้นทาง", "ปลายทาง", "จำนวน (core)", "ระยะทาง (กม.)", "หมายเลข core"]);
+    expect(d.tables[0].rows[0]).toEqual(["1", "ADSS", "ก", "ข", "2", "12.5", "1-2"]);
     expect(d.tables[1].rows[0].slice(0, 3)).toEqual(["1", "A", "B"]);
+  });
+
+  it("คอลัมน์หมายเหตุแสดงเมื่อมีแถวที่กรอกหมายเหตุเท่านั้น", () => {
+    const withNote = { ...sample, lines: sample.lines.map((l) => (l.serviceType === "DARK_FIBER" ? { ...l, note: "ต่อสำรอง" } : l)) };
+    expect(buildConnectionDoc(withNote).tables[0].headers.at(-1)).toBe("หมายเหตุ");
+    expect(buildConnectionDoc(sample).tables[0].headers).not.toContain("หมายเหตุ");
+  });
+
+  it("ย่อหน้าเปิดตามแบบฟอร์ม: ค่าที่กรอกเป็น fill, วันที่แยกวัน/เดือน/พ.ศ.", () => {
+    const text = introParts(sample).map((p) => p.text).join("");
+    expect(text).toContain("การไฟฟ้าส่วนภูมิภาค เขต กฟฉ.3 จังหวัด นครราชสีมา สถานที่ สถานีไฟฟ้า ตัวอย่าง");
+    expect(text).toContain("ตัวแทน บริษัท บริษัท ตัวอย่าง จำกัด (ผู้แทน) โทร 081");
+    expect(text).toContain("วันที่ 20 เดือน ธันวาคม พ.ศ. 2569");
+    expect(introParts(sample).filter((p) => p.fill).map((p) => p.text)).toContain("นครราชสีมา");
   });
 
   it("ความกว้างคอลัมน์รวมเท่าตาราง และจำนวนเซลล์ตรงกับหัวตาราง", () => {

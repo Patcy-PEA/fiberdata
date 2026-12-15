@@ -163,6 +163,38 @@ export function ServiceTable({
                   )}
                 </td>
               </tr>
+              {fiber && line.origin.trim() && !line.destination.trim() && (() => {
+                const pairs = pairedEnds(registry.segments, serviceType, line.cableType || null, line.origin);
+                if (pairs.length === 0) return null;
+                return (
+                  <tr>
+                    <td />
+                    <td colSpan={cols.length + 1} className="px-1 pb-2">
+                      <div role="group" aria-label={`ปลายทางที่มีในระบบ แถวที่ ${n + 1}`} className="overflow-hidden rounded-control border border-input bg-surface">
+                        <p className="flex items-center gap-3 border-b border-divider bg-brand-purple-soft/50 px-3 py-1.5 text-xs font-medium text-ink-muted">
+                          <span className="min-w-0 flex-1">ปลายทาง</span>
+                          <span className="shrink-0">ระยะทาง</span>
+                        </p>
+                        <ul className="divide-y divide-divider">
+                          {pairs.slice(0, 5).map((x) => (
+                            <li key={x.name}>
+                              <button
+                                type="button"
+                                onClick={() => change(index, line, { destination: x.name })}
+                                className="flex min-h-9 w-full items-center gap-3 px-3 text-left text-sm text-ink outline-none hover:bg-brand-purple-soft focus-visible:bg-brand-purple-soft focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                              >
+                                <span className="min-w-0 flex-1 truncate" title={x.name}>{x.name}</span>
+                                <span className="shrink-0 whitespace-nowrap tabular-nums text-ink-muted">{Number(x.distanceKm)} km</span>
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                        {pairs.length > 5 && <p className="border-t border-divider px-3 py-1.5 text-xs text-ink-muted">และอีก {pairs.length - 5} เส้นทาง · พิมพ์ในช่องปลายทางเพื่อค้นหา</p>}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })()}
               {noteBelow && (
                 <tr>
                   <td />

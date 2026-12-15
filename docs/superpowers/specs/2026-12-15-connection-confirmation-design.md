@@ -23,9 +23,10 @@
 - พื้นที่: `regionId` (Region), `provinceName`, `siteName` (สถานที่/สถานีไฟฟ้าที่เข้าตรวจ)
 - บริษัท: `customerId?` (ผูกลูกค้าเดิมเมื่อเลือกจากรายการ), `companyName` (ข้อความเสมอ — พิมพ์ชื่อใหม่ได้), `repName`, `repPhone`
 - `visitDate` (วันเข้าพื้นที่เชื่อมต่อ)
+- `preparedDate` (วันที่จัดทำ — กรอกเองได้ ค่าเริ่มต้น = วันที่สร้าง พิมพ์บนหัวฟอร์ม) และ `sentAt` (วันที่ส่งให้ กบท. — ระบบลงให้ตอนกดส่ง แก้ไม่ได้ แสดงในหน้าจอ รายการ และไฟล์ส่งออกหลังส่งแล้ว; ก่อนส่งช่องนี้ว่าง)
 - `certified` (ติ๊ก "รับรองว่าถูกต้องครบถ้วน" — ต้องติ๊กก่อนส่งให้ กบท.)
 - ผู้ยืนยันสองฝั่ง: `peaSignerName/Position/SignDate/SignatureKey?` และ `companySignerName/Position/SignDate/SignatureKey?`
-- `status`: DRAFT → SENT (ส่งให้ กบท. แล้ว) → QUOTED (จัดทำใบเสนอแล้ว), `sentAt`, `quotationId?`
+- `status`: DRAFT → SENT (ส่งให้ กบท. แล้ว) → QUOTED (จัดทำใบเสนอแล้ว), `quotationId?`
 - `createdBy`, `createdAt`, `updatedAt`
 
 `ConnectionConfirmationLine` (หนึ่งแถว = หนึ่งรายการใช้บริการ)

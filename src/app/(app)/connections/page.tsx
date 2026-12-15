@@ -4,6 +4,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { ConnectionList } from "@/components/connections/connection-list";
+import { FileMenu } from "@/components/connections/file-menu";
 import { ContractListSkeleton } from "@/components/contracts/skeleton";
 import { navItem } from "@/components/shell/nav";
 import { PageHeader } from "@/components/shell/page-header";
@@ -28,9 +29,13 @@ async function AddButton() {
   const user = await getCurrentUser();
   if (!canManageConnection(user)) return null;
   return (
-    <Link href="/connections/new" className={buttonVariants({ size: "lg" })}>
-      <Plus aria-hidden="true" /> เพิ่มใบยืนยัน
-    </Link>
+    <div className="flex flex-wrap items-center gap-2">
+      {/* ฟอร์มเปล่าสำหรับพิมพ์ให้บริษัทไปกรอก — อยู่หน้าแรกก่อนเริ่มสร้างใบ */}
+      <FileMenu href="/api/connections/blank" label="พิมพ์ฟอร์มเปล่า" icon="print" />
+      <Link href="/connections/new" className={buttonVariants({ size: "lg" })}>
+        <Plus aria-hidden="true" /> เพิ่มใบยืนยัน
+      </Link>
+    </div>
   );
 }
 

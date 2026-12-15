@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronDown, FileDown, Plus, Printer, Send, TriangleAlert, Undo2 } from "lucide-react";
+import { Check, Plus, Send, TriangleAlert, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { useActionState, useEffect, useMemo, useState } from "react";
 import { deleteConnection, reopenConnection, saveAndSendConnection, saveConnectionDraft, type ConnectionFormState } from "@/app/(app)/connections/actions";
@@ -9,7 +9,6 @@ import { CustomerCombobox } from "@/components/contracts/form/customer-combobox"
 import { QuickCustomerSheet } from "@/components/contracts/form/quick-customer-sheet";
 import { DatePicker } from "@/components/quotations/date-picker";
 import { buttonVariants } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { FormSelect } from "@/components/ui/form-select";
 import { SERVICE_DOT, SERVICE_TINT } from "@/components/contracts/badges";
 import { SERVICE_TITLE } from "@/lib/connections/columns";
@@ -18,35 +17,13 @@ import type { ConnectionOptions } from "@/lib/connections/load";
 import { emptyConnectionLine, groupByService, type ConnectionDraft, type ConnectionLineDraft } from "@/lib/connections/validate";
 import { SERVICE_ORDER, SERVICE_TYPES } from "@/lib/contracts/labels";
 import { cn } from "@/lib/utils";
+import { FileMenu } from "./file-menu";
 import { ServiceTable } from "./service-table";
 import { SentSheet } from "./sent-sheet";
 import { SignatureField } from "./signature-field";
 import { StatusBadge } from "./status-badge";
 
 const field = cn(inputCls, "h-11");
-const FORMATS = [
-  { value: "pdf", label: "PDF (.pdf)" },
-  { value: "docx", label: "Word (.docx)" },
-] as const;
-
-function FileMenu({ href, label, icon }: { href: string; label: string; icon: "download" | "print" }) {
-  const Icon = icon === "print" ? Printer : FileDown;
-  return (
-    <DropdownMenu modal={false}>
-      <DropdownMenuTrigger className={buttonVariants({ variant: "outline", size: "lg" })}>
-        <Icon aria-hidden="true" /> {label} <ChevronDown className="size-4" aria-hidden="true" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-[200px] rounded-xl p-1.5 shadow-menu ring-border">
-        {FORMATS.map((f) => (
-          <DropdownMenuItem key={f.value} render={<a href={`${href}${href.includes("?") ? "&" : "?"}format=${f.value}`} />} className="rounded-lg px-3 py-2.5 text-sm">
-            {f.label}
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
 const heading = "text-[17px] font-semibold text-primary";
 
 export function ConnectionForm({
@@ -129,7 +106,6 @@ export function ConnectionForm({
         <StatusBadge status={status} />
         {sentAt && <span className="text-sm text-ink-muted">ส่งให้ กบท. เมื่อ {new Date(sentAt).toLocaleDateString("th-TH", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Bangkok" })}</span>}
         <div className="ml-auto flex flex-wrap items-center gap-2">
-          <FileMenu href="/api/connections/blank" label="พิมพ์ฟอร์มเปล่า" icon="print" />
           {id && !dirty && <FileMenu href={`/api/connections/${id}/export`} label="ส่งออก" icon="download" />}
           {id && dirty && !readOnly && <span className="text-sm text-ink-muted">บันทึกร่างก่อน จึงจะส่งออกได้</span>}
           {!readOnly && (

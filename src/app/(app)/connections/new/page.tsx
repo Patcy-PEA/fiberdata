@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "เพิ่มใบยืนยั
 async function New() {
   await connection();
   const user = await getCurrentUser();
-  if (!canManageConnection(user)) return <ReadOnly backHref="/quotations/connections" message="การบันทึกใบยืนยันการเชื่อมต่อทำได้เฉพาะ กดส. และ กบท." />;
+  if (!canManageConnection(user)) return <ReadOnly backHref="/connections" message="การบันทึกใบยืนยันการเชื่อมต่อทำได้เฉพาะ กดส. และ กบท." />;
   const options = await loadConnectionOptions();
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date());
   return <ConnectionForm id={null} options={options} initial={emptyConnection(today)} status="DRAFT" sentAt={null} quotationId={null} peaSignatureUrl={null} companySignatureUrl={null} canManage canMakeQuotation={canMakeQuotation(user)} />;

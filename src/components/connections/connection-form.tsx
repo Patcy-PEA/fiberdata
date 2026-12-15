@@ -3,7 +3,7 @@
 import { Check, ChevronDown, FileDown, Plus, Printer, Send, TriangleAlert, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { useActionState, useEffect, useMemo, useState } from "react";
-import { deleteConnection, reopenConnection, saveAndSendConnection, saveConnectionDraft, type ConnectionFormState } from "@/app/(app)/quotations/connections/actions";
+import { deleteConnection, reopenConnection, saveAndSendConnection, saveConnectionDraft, type ConnectionFormState } from "@/app/(app)/connections/actions";
 import { Field, FormMessage, inputCls } from "@/components/customers/form-bits";
 import { DatePicker } from "@/components/quotations/date-picker";
 import { buttonVariants } from "@/components/ui/button";

@@ -30,7 +30,7 @@ export function ConnectionList({ items }: { items: ConnectionRow[] }) {
         {items.map((c) => (
           <li key={c.id}>
             <Link
-              href={`/quotations/connections/${c.id}`}
+              href={`/connections/${c.id}`}
               className={`group relative flex flex-col gap-1.5 px-5 py-4 outline-none transition-colors hover:bg-brand-purple-soft focus-visible:bg-brand-purple-soft focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset ${COLS}`}
             >
               <p className="min-w-0 pr-8 font-semibold text-primary lg:pr-0">

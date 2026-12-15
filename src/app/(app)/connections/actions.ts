@@ -75,7 +75,7 @@ async function save(id: string | null, intent: "draft" | "send", fd: FormData): 
     return out ? { message: out.message } : FAILED;
   }
   await Promise.all(out.replaced.map(removeFile));
-  redirect(`/quotations/connections/${out.id}`);
+  redirect(`/connections/${out.id}`);
 }
 
 /** id ว่าง = สร้างใหม่ */
@@ -111,5 +111,5 @@ export async function deleteConnection(id: string): Promise<{ message?: string }
   });
   if ("message" in r && r.message) return { message: r.message };
   if ("keys" in r) await Promise.all(r.keys.map(removeFile));
-  redirect("/quotations/connections");
+  redirect("/connections");
 }

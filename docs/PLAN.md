@@ -418,7 +418,7 @@ design: `docs/superpowers/specs/2026-12-14-quotation-billing-sheet-design.md` ·
 | โมเดล `ConnectionConfirmation`/`ConnectionLine` + migration `20261215090000_connection_confirmation` | done | ใช้ `migrate deploy` เท่านั้น (ห้าม `migrate dev` — checksum ของ init ไม่ตรง) |
 | logic บริสุทธิ์ `lib/connections`: คอลัมน์ต่อบริการ, validate (ร่าง/ส่ง), แปลงเป็นต้นร่างใบเสนอ, สิทธิ์ | done | 18 test |
 | ส่งออก PDF/Word (TH Sarabun New, A4, ขอบ 1 นิ้ว) + ฟอร์มเปล่าสำหรับพิมพ์ไปกรอกมือ | done | ฟอร์มเปล่า ~3 หน้า (7 ตารางบริการ แถวว่าง 2 แถว) |
-| หน้า `/quotations/connections` (รายการ + แท็บสลับกับใบเสนอ), `/new`, `/[id]`: ตารางแยกบริการเพิ่ม/ลดได้, ลายเซ็น วาด/อัปโหลดรูป, วันที่จัดทำ/ส่ง | done | ตรวจในเบราว์เซอร์: สร้าง → ส่ง → ถอนกลับ → ลบ → ทำใบเสนอจากใบนี้ |
+| หน้า `/connections` (รายการ + เมนูแยกเหนือใบเสนอ), `/new`, `/[id]`: ตารางแยกบริการเพิ่ม/ลดได้, ลายเซ็น วาด/อัปโหลดรูป, วันที่จัดทำ/ส่ง | done | ตรวจในเบราว์เซอร์: สร้าง → ส่ง → ถอนกลับ → ลบ → ทำใบเสนอจากใบนี้ |
 | ส่งแล้ว: แจ้ง กบท. (หมวดใหม่ "รอทำใบเสนอ" `TO_QUOTE`, type `CONNECTION_SENT`); ล็อกแก้ไข; กดส./กบท. ถอนกลับเป็นร่างได้ (ต้องมีเหตุผล) | done | |
 | `/quotations/new?from=<id>` เติมบริษัท+รายการ, บันทึกแล้วผูก `connection.quotationId` และสถานะ `QUOTED` ใน transaction เดียวกัน | done | หมายเลข core/port ไปอยู่ในหมายเหตุแถวของใบเสนอ |
 | ผู้ใช้ role TECH (กดส./กบข.) กรอก/แก้/ส่งได้; EXEC ดูอย่างเดียว; สร้างใบเสนอจากใบเสนอได้เฉพาะ KBT | done | สิทธิ์ตาม role ไม่ดู unit (user dev TECH อยู่ unit KBK) |

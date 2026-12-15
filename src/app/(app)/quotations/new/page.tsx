@@ -31,7 +31,7 @@ async function NewQuotation({ searchParams }: PageProps<"/quotations/new">) {
     return (
       <>
         {!cid && <p role="status" className="mb-4 rounded-control border border-brand-gold/50 bg-brand-gold/10 px-4 py-3 text-sm">บริษัท “{conn.companyName}” ยังไม่มีในระบบ — พิมพ์ชื่อในช่องบริษัทแล้วเลือก “เพิ่มบริษัทใหม่” ก่อนบันทึก</p>}
-        <QuotationForm options={options} contracts={contracts} initial={toQuotationDraft({ customerId: cid, lines: conn.lines })} action={saveQuotation.bind(null, null)} cancelHref={`/quotations/connections/${fromId}`} attachFiles fromConnection={fromId} />
+        <QuotationForm options={options} contracts={contracts} initial={toQuotationDraft({ customerId: cid, lines: conn.lines })} action={saveQuotation.bind(null, null)} cancelHref={`/connections/${fromId}`} attachFiles fromConnection={fromId} />
       </>
     );
   }

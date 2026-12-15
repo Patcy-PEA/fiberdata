@@ -5,7 +5,7 @@
 **Goal:** ฟอร์มที่ กดส./กบท. กรอกหน้างานร่วมกับบริษัท → ส่งให้ กบท. → ส่งต่อไปเป็นต้นร่างใบเสนอ; ส่งออก PDF/Word; พิมพ์ฟอร์มเปล่า
 
 **Architecture:** ตารางใหม่ `ConnectionConfirmation` + `ConnectionLine`; logic บริสุทธิ์ใน `src/lib/connections/` (คอลัมน์ต่อบริการ, validate, แปลงเป็นใบเสนอ, โมเดลเอกสาร);
-ส่งออกด้วย docx + pdfmake (ฟอนต์ TH Sarabun New เดิม); UI เป็นหน้าใหม่ใต้ `/quotations/connections`
+ส่งออกด้วย docx + pdfmake (ฟอนต์ TH Sarabun New เดิม); UI เป็นหน้าใหม่ใต้ `/connections`
 
 **Tech Stack:** Next.js App Router, Prisma/PostgreSQL, docx, pdfmake, vitest
 
@@ -69,7 +69,7 @@ toQuotationDraft รวมหมายเลข core ในหมายเหต
 
 ### Task 4: server — loader, actions, notification, export route
 
-**Files:** Create `src/lib/connections/{load,save}.ts`, `src/app/(app)/quotations/connections/actions.ts`, `src/app/api/connections/[id]/export/route.ts`, `src/app/api/connections/blank/route.ts`; Modify `src/lib/notifications/{rules,categories}.ts`, `src/app/(app)/quotations/actions.ts`
+**Files:** Create `src/lib/connections/{load,save}.ts`, `src/app/(app)/connections/actions.ts`, `src/app/api/connections/[id]/export/route.ts`, `src/app/api/connections/blank/route.ts`; Modify `src/lib/notifications/{rules,categories}.ts`, `src/app/(app)/quotations/actions.ts`
 
 **Interfaces — Produces:** `saveConnection(id|null, prev, fd)`, `sendConnection(id)`, `reopenConnection(id, reason)`, `deleteConnection(id)` (เฉพาะร่าง);
 `loadConnections()`, `loadConnection(id)` (ลายเซ็นเป็น data URL); แจ้งเตือน type `CONNECTION_SENT` หมวด `TO_QUOTE` "รอทำใบเสนอ" ในแท็บ KBT;
@@ -81,7 +81,7 @@ toQuotationDraft รวมหมายเลข core ในหมายเหต
 
 ### Task 5: UI
 
-**Files:** Create under `src/components/connections/` (`connection-form.tsx`, `service-table.tsx`, `signature-field.tsx`, `connection-list.tsx`, `views-tabs.tsx`) และหน้า `src/app/(app)/quotations/connections/{page,new/page,[id]/page}.tsx`; Modify `src/app/(app)/quotations/{page.tsx,new/page.tsx}` (แท็บ + `?from=`)
+**Files:** Create under `src/components/connections/` (`connection-form.tsx`, `service-table.tsx`, `signature-field.tsx`, `connection-list.tsx`, `views-tabs.tsx`) และหน้า `src/app/(app)/connections/{page,new/page,[id]/page}.tsx`; Modify `src/app/(app)/quotations/{page.tsx,new/page.tsx}` (แท็บ + `?from=`)
 
 - [ ] หน้าแผ่นกระดาษ 5 หัวข้อตามภาพร่าง; ตารางต่อบริการ + ปุ่ม "เพิ่มตารางบริการ"; ติ๊กรับรอง; ลายเซ็นวาด/อัปโหลด; วันที่จัดทำเติมวันนี้ แก้ได้; วันที่ส่งอัตโนมัติ
 - [ ] หัวหน้า: สถานะ, ปุ่ม พิมพ์ฟอร์มเปล่า / ส่งออก / บันทึกร่าง / ส่งให้ กบท. / ถอนกลับ / สร้างใบเสนอจากใบนี้

@@ -21,6 +21,16 @@ const filled = (over: Partial<ConnectionDraft> = {}): ConnectionDraft => ({
 });
 
 describe("parseConnection", () => {
+  it("แนบไฟล์แล้วส่งได้โดยไม่ต้องมีรายการบริการ/จังหวัด/ผู้แทน/ติ๊กรับรอง — แต่ต้องมีเขตและบริษัท", () => {
+    const bare: ConnectionDraft = { ...emptyConnection("2026-12-15"), regionId: "r1", companyName: "บริษัททดสอบ จำกัด" };
+    expect(parseConnection(bare, "send").ok).toBe(false);
+    const withFile = parseConnection(bare, "send", { hasFile: true });
+    expect(withFile.ok).toBe(true);
+    if (withFile.ok) expect(withFile.data.lines).toEqual([]);
+    const noCompany = parseConnection({ ...bare, companyName: "" }, "send", { hasFile: true });
+    expect(noCompany.ok).toBe(false);
+  });
+
   it("ส่งให้ กบท. ได้เมื่อกรอกครบ", () => {
     const r = parseConnection(filled(), "send");
     expect(r.ok).toBe(true);

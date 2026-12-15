@@ -4,6 +4,7 @@ import { SERVICE_TYPES } from "@/lib/contracts/labels";
 import { loadLocationOptions, type LocationOptions } from "@/lib/customers/load";
 import { db } from "@/lib/db";
 import type { SegmentLite } from "@/lib/contracts/routes";
+import type { SegmentFile } from "@/lib/fiber/load";
 import { loadRouteLites } from "@/lib/ducts/load";
 import type { RouteLite } from "@/lib/ducts/compute";
 import { getStorage } from "@/lib/files/storage";
@@ -27,12 +28,14 @@ export type ConnectionRow = {
   /** ประเภทบริการที่มีในใบ เรียงตามลำดับของระบบ */
   services: ServiceType[];
   quotationId: string | null;
+  /** ประเภทการเพิ่ม: มีไฟล์แนบ = "FILE" (บริษัทกรอกมา), ไม่มี = "FORM" (กรอกในระบบ) */
+  source: "FORM" | "FILE";
 };
 
 export async function loadConnections(): Promise<ConnectionRow[]> {
   const rows = await db.connectionConfirmation.findMany({
     orderBy: [{ preparedDate: "desc" }, { createdAt: "desc" }],
-    include: { region: { select: { code: true } }, lines: { select: { serviceType: true } } },
+    include: { region: { select: { code: true } }, lines: { select: { serviceType: true } }, _count: { select: { documents: true } } },
   });
   return rows.map((r) => ({
     id: r.id,
@@ -48,6 +51,7 @@ export async function loadConnections(): Promise<ConnectionRow[]> {
     lineCount: r.lines.length,
     services: SERVICE_TYPES.map((s) => s.value).filter((v) => r.lines.some((l) => l.serviceType === v)),
     quotationId: r.quotationId,
+    source: r._count.documents > 0 ? "FILE" : "FORM",
   }));
 }
 
@@ -69,12 +73,14 @@ export type ConnectionView = {
   /** ลายเซ็นที่บันทึกไว้ (data URL — /api/uploads เป็นของ กบท. เท่านั้น) */
   peaSignatureUrl: string | null;
   companySignatureUrl: string | null;
+  /** ไฟล์แนบ (ฟอร์มที่บริษัทกรอกแล้ว ฯลฯ) */
+  files: SegmentFile[];
 };
 
 const num = (s: { toString(): string } | null) => (s === null ? "" : String(Number(s.toString())));
 
 export async function loadConnection(id: string): Promise<ConnectionView | null> {
-  const r = await db.connectionConfirmation.findUnique({ where: { id }, include: { lines: { orderBy: { lineNo: "asc" } } } });
+  const r = await db.connectionConfirmation.findUnique({ where: { id }, include: { lines: { orderBy: { lineNo: "asc" } }, documents: { orderBy: { uploadedAt: "asc" }, select: { id: true, title: true, fileName: true, mimeType: true, sizeBytes: true, uploadedAt: true } } } });
   if (!r) return null;
   const [pea, company] = await Promise.all([signature(r.peaSignatureKey), signature(r.companySignatureKey)]);
   const draft: ConnectionDraft = {
@@ -111,7 +117,7 @@ export async function loadConnection(id: string): Promise<ConnectionView | null>
       note: l.note ?? "",
     })),
   };
-  return { id: r.id, status: r.status, sentAt: r.sentAt?.toISOString() ?? null, quotationId: r.quotationId, draft, peaSignatureUrl: pea?.dataUrl ?? null, companySignatureUrl: company?.dataUrl ?? null };
+  return { id: r.id, status: r.status, sentAt: r.sentAt?.toISOString() ?? null, quotationId: r.quotationId, draft, peaSignatureUrl: pea?.dataUrl ?? null, companySignatureUrl: company?.dataUrl ?? null, files: r.documents };
 }
 
 export async function loadConnectionDoc(id: string): Promise<{ doc: ConnectionForDoc; fileName: string } | null> {

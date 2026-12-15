@@ -65,7 +65,7 @@ export async function sendConnectionTx(tx: TX, id: string, summary: { companyNam
     type: "CONNECTION_SENT",
     sendEmail: false,
     dedupeKey: `${sentKey(id)}${now.toISOString()}`,
-    payload: { text: `${summary.companyName} — ใบยืนยันการเชื่อมต่อ ${summary.regionCode} ${summary.provinceName} (${summary.lineCount} รายการ) รอทำใบเสนอ`, todo: true, href: `/connections/${id}` },
+    payload: { text: `${summary.companyName} — ใบยืนยันการเชื่อมต่อ ${summary.regionCode} ${summary.provinceName} (${summary.lineCount ? `${summary.lineCount} รายการ` : "แนบไฟล์"}) รอทำใบเสนอ`, todo: true, href: `/connections/${id}` },
   };
   const [kept] = dropMuted([draft], await loadMuted(tx));
   if (kept) await tx.notification.create({ data: { recipientUnit: kept.recipientUnit, type: kept.type, payload: kept.payload as Prisma.InputJsonObject, sendEmail: false, dedupeKey: kept.dedupeKey } });
@@ -95,7 +95,9 @@ export async function deleteConnectionTx(tx: TX, id: string): Promise<{ keys: st
   const row = await tx.connectionConfirmation.findUnique({ where: { id }, select: { status: true, peaSignatureKey: true, companySignatureKey: true } });
   if (!row) return { message: "ไม่พบใบยืนยันนี้" };
   if (row.status !== "DRAFT") return { message: "ลบได้เฉพาะใบที่ยังเป็นร่าง" };
+  // ไฟล์แนบ: แถว Document ถูกลบตามใบ (cascade) แต่ไฟล์จริงใน storage ต้องให้ผู้เรียกลบหลัง commit
+  const files = await tx.document.findMany({ where: { connectionId: id }, select: { fileKey: true } });
   await tx.connectionLine.deleteMany({ where: { confirmationId: id } });
   await tx.connectionConfirmation.delete({ where: { id } });
-  return { keys: [row.peaSignatureKey, row.companySignatureKey].filter((k): k is string => !!k) };
+  return { keys: [row.peaSignatureKey, row.companySignatureKey, ...files.map((f) => f.fileKey)].filter((k): k is string => !!k) };
 }

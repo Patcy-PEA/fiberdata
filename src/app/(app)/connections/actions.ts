@@ -4,9 +4,14 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { auditedTransaction } from "@/lib/audit";
 import { getCurrentUser } from "@/lib/auth";
+import { db } from "@/lib/db";
 import { canManageConnection } from "@/lib/connections/permissions";
+import { attachConnectionFilesTx, deleteConnectionFileTx, updateConnectionFileTx } from "@/lib/connections/files";
+import type { PendingUpload } from "@/lib/documents/save";
+import { validateUpload } from "@/lib/documents/upload";
+import { parseDocTitle } from "@/lib/fiber/validate";
 import { deleteConnectionTx, reopenConnectionTx, saveConnectionTx, sendConnectionTx, type SigKeys } from "@/lib/connections/save";
-import { parseConnection, type ConnectionDraft, type FieldErrors, type SignatureInput } from "@/lib/connections/validate";
+import { emptyConnection, parseConnection, type ConnectionDraft, type FieldErrors, type SignatureInput } from "@/lib/connections/validate";
 import { getStorage, newFileKey } from "@/lib/files/storage";
 
 export type ConnectionFormState = { errors?: FieldErrors; message?: string };
@@ -48,7 +53,9 @@ async function save(id: string | null, intent: "draft" | "send", fd: FormData): 
   if (!actor) return NO_PERMISSION;
   const d = draftOf(fd);
   if (!d) return FAILED;
-  const r = parseConnection(d, intent);
+  // แนบไฟล์ที่บริษัทกรอกมาแล้ว = ส่งได้โดยไม่ต้องกรอกรายการบริการ (ไฟล์คือตัวเอกสาร)
+  const hasFile = id ? (await db.document.count({ where: { connectionId: id } })) > 0 : false;
+  const r = parseConnection(d, intent, { hasFile });
   if (!r.ok) return { errors: r.errors, message: "กรอกข้อมูลให้ครบก่อน — ดูช่องที่ขึ้นสีแดง" };
   const [pea, company] = await Promise.all([storeSignature(r.data.peaSignature), storeSignature(r.data.companySignature)]).catch((e: unknown) => {
     console.error("storeSignature failed", e);
@@ -112,4 +119,105 @@ export async function deleteConnection(id: string): Promise<{ message?: string }
   if ("message" in r && r.message) return { message: r.message };
   if ("keys" in r) await Promise.all(r.keys.map(removeFile));
   redirect("/connections");
+}
+
+// ───────── ไฟล์แนบ (ฟอร์มที่บริษัทกรอกแล้ว — แนบได้หลายไฟล์ เฉพาะใบที่ยังเป็นร่าง) ─────────
+
+export type FileFormState = { ok?: boolean; errors?: Partial<Record<string, string>>; message?: string };
+
+/** ตรวจไฟล์ครบทุกไฟล์ก่อนเก็บ (ไม่ผ่านสักไฟล์ = ไม่แนบเลย) แล้วเก็บลง storage — ผู้เรียกต้องลบไฟล์เองถ้า transaction ล้ม */
+async function prepareFiles(fd: FormData): Promise<{ uploads: PendingUpload[] } | { error: string }> {
+  const files = fd.getAll("file").filter((f): f is File => f instanceof File && f.size > 0);
+  const checks = files.map((f) => ({ f, c: validateUpload({ name: f.name, type: f.type, size: f.size }) }));
+  const bad = checks.find((x) => !x.c.ok);
+  if (bad && !bad.c.ok) return { error: `${bad.f.name}: ${bad.c.message}` };
+  const uploads: PendingUpload[] = [];
+  try {
+    for (const { f, c } of checks) {
+      if (!c.ok) continue;
+      const key = newFileKey(c.ext);
+      await getStorage().put(key, new Uint8Array(await f.arrayBuffer()), f.type);
+      uploads.push({ key, fileName: f.name, mimeType: f.type, sizeBytes: f.size });
+    }
+  } catch (e) {
+    console.error("prepareFiles failed", e);
+    await Promise.all(uploads.map((u) => removeFile(u.key)));
+    return { error: "อัปโหลดไฟล์ไม่สำเร็จ — ลองใหม่อีกครั้ง" };
+  }
+  return { uploads };
+}
+
+export async function attachConnectionFiles(connectionId: string, _prev: FileFormState, fd: FormData): Promise<FileFormState> {
+  const actor = await actorFor("แนบไฟล์ใบยืนยันการเชื่อมต่อ");
+  if (!actor) return NO_PERMISSION;
+  const parsed = parseDocTitle(fd);
+  if (!parsed.ok) return { errors: parsed.errors };
+  const prepared = await prepareFiles(fd);
+  if ("error" in prepared) return { errors: { file: prepared.error } };
+  if (!prepared.uploads.length) return { errors: { file: "กรุณาเลือกไฟล์" } };
+  const { uploads } = prepared;
+  const title = uploads.length === 1 ? parsed.data.title : null;
+  const r = await auditedTransaction(actor, (tx) => attachConnectionFilesTx(tx, connectionId, uploads, title, actor.actor)).catch((e: unknown) => {
+    console.error("attachConnectionFiles failed", connectionId, e);
+    return null;
+  });
+  if (!r || !("ok" in r)) {
+    await Promise.all(uploads.map((u) => removeFile(u.key)));
+    return r ? { message: r.message } : FAILED;
+  }
+  refresh();
+  return { ok: true };
+}
+
+export async function updateConnectionFile(connectionId: string, documentId: string, _prev: FileFormState, fd: FormData): Promise<FileFormState> {
+  const actor = await actorFor("แก้คำอธิบายไฟล์แนบของใบยืนยันการเชื่อมต่อ");
+  if (!actor) return NO_PERMISSION;
+  const parsed = parseDocTitle(fd);
+  if (!parsed.ok) return { errors: parsed.errors };
+  const r = await auditedTransaction(actor, (tx) => updateConnectionFileTx(tx, connectionId, documentId, parsed.data.title)).catch(() => null);
+  if (!r) return FAILED;
+  if (!("ok" in r)) return { message: r.message };
+  refresh();
+  return { ok: true };
+}
+
+export async function deleteConnectionFile(connectionId: string, documentId: string): Promise<FileFormState> {
+  const actor = await actorFor("ลบไฟล์แนบของใบยืนยันการเชื่อมต่อ");
+  if (!actor) return NO_PERMISSION;
+  const r = await auditedTransaction(actor, (tx) => deleteConnectionFileTx(tx, connectionId, documentId)).catch(() => null);
+  if (!r) return FAILED;
+  if (!("ok" in r)) return { message: r.message };
+  await removeFile(r.fileKey);
+  refresh();
+  return { ok: true };
+}
+
+/** เริ่มใบจากไฟล์ที่บริษัทกรอกมา: สร้างใบร่าง (เขต + บริษัท + วันที่จัดทำวันนี้) พร้อมแนบไฟล์ใน transaction เดียว แล้วไปหน้าใบนั้น — รายการบริการกรอกทีหลังได้ */
+export async function startConnectionFromFile(_prev: ConnectionFormState, fd: FormData): Promise<ConnectionFormState> {
+  const actor = await actorFor("สร้างใบยืนยันการเชื่อมต่อจากไฟล์ที่บริษัทกรอกมา");
+  if (!actor) return NO_PERMISSION;
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date());
+  const r = parseConnection(
+    { ...emptyConnection(today), regionId: String(fd.get("regionId") ?? ""), customerId: String(fd.get("customerId") ?? ""), companyName: String(fd.get("companyName") ?? "") },
+    "draft",
+  );
+  if (!r.ok) return { errors: r.errors, message: "เลือกเขตและบริษัทก่อน" };
+  const prepared = await prepareFiles(fd);
+  if ("error" in prepared) return { errors: { file: prepared.error } };
+  if (!prepared.uploads.length) return { errors: { file: "กรุณาเลือกไฟล์ที่บริษัทกรอกมา" } };
+  const { uploads } = prepared;
+  const out = await auditedTransaction(actor, async (tx) => {
+    const saved = await saveConnectionTx(tx, null, r.data, { pea: undefined, company: undefined }, actor.actor);
+    if ("message" in saved) return saved;
+    const attached = await attachConnectionFilesTx(tx, saved.id, uploads, null, actor.actor);
+    return "message" in attached ? attached : saved;
+  }).catch((e: unknown) => {
+    console.error("startConnectionFromFile failed", e);
+    return null;
+  });
+  if (!out || "message" in out) {
+    await Promise.all(uploads.map((u) => removeFile(u.key)));
+    return out ? { message: out.message } : FAILED;
+  }
+  redirect(`/connections/${out.id}`);
 }

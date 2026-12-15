@@ -43,7 +43,13 @@ async function New({ searchParams }: { searchParams: Promise<{ mode?: string }> 
   const options = await loadConnectionOptions();
   if (mode === "file") return <FileStart options={options} />;
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date());
-  return <ConnectionForm id={null} options={options} initial={emptyConnection(today)} status="DRAFT" sentAt={null} quotationId={null} peaSignatureUrl={null} companySignatureUrl={null} canManage canMakeQuotation={canMakeQuotation(user)} />;
+  // ยังไม่มีใบในระบบ → แนบไฟล์ได้หลังบันทึกร่างครั้งแรก (แผงไฟล์แนบผูกกับใบที่มี id แล้ว)
+  const filesPanel = (
+    <div className="rounded-xl border border-dashed border-input px-5 py-4 text-sm text-ink-muted">
+      บันทึกร่างก่อน แล้วจะแนบไฟล์ได้ — รูป (JPG, PNG) หรือ PDF ไม่เกิน 25 MB
+    </div>
+  );
+  return <ConnectionForm id={null} options={options} initial={emptyConnection(today)} status="DRAFT" sentAt={null} quotationId={null} peaSignatureUrl={null} companySignatureUrl={null} canManage canMakeQuotation={canMakeQuotation(user)} filesPanel={filesPanel} />;
 }
 
 export default function NewConnectionPage(props: { searchParams: Promise<{ mode?: string }> }) {

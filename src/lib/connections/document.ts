@@ -37,7 +37,7 @@ export type ConnectionDoc = {
   tablesHeading: string;
   tables: ConnTable[];
   certify: { checked: boolean; text: string };
-  signers: { role: string; name: string; date: string; signature: Sig }[];
+  signers: { role: string; name: string; position: string | null; date: string; signature: Sig }[];
 };
 
 export const TABLE_WIDTH = 9067;
@@ -149,9 +149,11 @@ export function buildConnectionDoc(c: ConnectionForDoc | null): ConnectionDoc {
   const groups = blank
     ? types.map((t) => ({ t, lines: [] as ParsedConnectionLine[] }))
     : types.map((t) => ({ t, lines: c.lines.filter((l) => l.serviceType === t) })).filter((g) => g.lines.length);
-  const signer = (role: string, s: ConnectionForDoc["pea"] | undefined) => ({
+  // ตำแหน่งแสดงเฉพาะฝั่ง กฟภ.; ฝั่งบริษัทไม่มีบรรทัดตำแหน่ง
+  const signer = (role: string, s: ConnectionForDoc["pea"] | undefined, withPosition: boolean) => ({
     role,
-    name: s?.name ? `โดย คุณ ${s.name}` : "(………………………………………)",
+    name: s?.name ? `(โดย คุณ ${s.name})` : "(………………………………………)",
+    position: withPosition ? (s?.position ? `ตำแหน่ง ${s.position}` : "ตำแหน่ง ………………………………") : null,
     date: s?.date ? `วันที่ ${longDateTh(s.date)}` : "วันที่ ………………………………",
     signature: s?.signature ?? null,
   });
@@ -162,6 +164,6 @@ export function buildConnectionDoc(c: ConnectionForDoc | null): ConnectionDoc {
     tablesHeading: "รายการใช้บริการ",
     tables: groups.map((g, i) => tableOf(g.t, g.lines, i + 1)),
     certify: { checked: !!c?.certified, text: "ข้าพเจ้าขอรับรองว่ารายการข้างต้นถูกต้องและครบถ้วน" },
-    signers: [signer("ผู้ยืนยันข้อมูล ฝั่ง กฟภ.", c?.pea), signer("ผู้ยืนยันข้อมูล ฝั่งบริษัท", c?.company)],
+    signers: [signer("ผู้ยืนยันข้อมูล ฝั่ง กฟภ.", c?.pea, true), signer("ผู้ยืนยันข้อมูล ฝั่งบริษัท", c?.company, false)],
   };
 }

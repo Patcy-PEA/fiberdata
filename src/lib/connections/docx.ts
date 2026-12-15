@@ -66,7 +66,7 @@ function signerCell(s: ConnectionDoc["signers"][number]) {
   return new TableCell({
     width: { size: w, type: WidthType.DXA },
     borders: noBorders,
-    children: [center(s.role), sig, center("ลงชื่อ ………………………………………"), center(s.name), center(s.date, false)],
+    children: [center(s.role), sig, center("ลงชื่อ ………………………………………"), center(s.name), ...(s.position ? [center(s.position)] : []), center(s.date, false)],
   });
 }
 

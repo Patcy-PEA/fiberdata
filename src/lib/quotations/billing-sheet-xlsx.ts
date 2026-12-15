@@ -194,7 +194,8 @@ export async function billingSheetXlsx(
     r += 1;
   };
   kv("ระยะเวลา", `${fmtSheetDate(summary.start)} – ${fmtSheetDate(summary.end)} (${summary.durationText})`);
-  kv("ค่าบริการต่อเดือน (ไม่รวม VAT)", Number(summary.monthlyTotal), MONEY, summary.percentText);
+  if (phases.length > 1) phases.forEach((p, i) => kv(`ค่าบริการต่อเดือน ระยะที่ ${i + 1} (ไม่รวม VAT)`, Number(p.monthlyTotal), MONEY, p.percentText));
+  else kv("ค่าบริการต่อเดือน (ไม่รวม VAT)", Number(summary.monthlyTotal), MONEY, summary.percentText);
   kv("ค่าบริการทั้งสัญญา (ไม่รวม VAT)", { formula: totalRef, result: total }, MONEY);
   kv("หลักประกัน e-LG (10%)", { formula: `ROUNDUP(${totalRef}*0.1,0)`, result: Number(summary.guarantee) }, MONEY);
 

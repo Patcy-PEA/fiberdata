@@ -237,12 +237,21 @@ export function BillingSheetView({ data }: { data: SheetPageData }) {
               <Row label="ระยะเวลา">
                 {fmtSheetDate(sheet.summary.start)} – {fmtSheetDate(sheet.summary.end)} ({sheet.summary.durationText})
               </Row>
-              <Row label="ค่าบริการต่อเดือน (ไม่รวม VAT)">
-                <span className="font-semibold text-primary">{formatBaht(sheet.summary.monthlyTotal)}</span> บาท
-                <span className="block text-sm text-ink-muted">
-                  {sheet.summary.percentText}
-                </span>
-              </Row>
+              {multiPhase ? (
+                sheet.phases.map((ph, i) => (
+                  <Row key={ph.start} label={`ค่าบริการต่อเดือน ระยะที่ ${i + 1} (ไม่รวม VAT)`}>
+                    <span className="font-semibold text-primary">{formatBaht(ph.monthlyTotal)}</span> บาท
+                    <span className="block text-sm text-ink-muted">
+                      {fmtSheetDate(ph.start)} – {fmtSheetDate(ph.end)} · {ph.percentText}
+                    </span>
+                  </Row>
+                ))
+              ) : (
+                <Row label="ค่าบริการต่อเดือน (ไม่รวม VAT)">
+                  <span className="font-semibold text-primary">{formatBaht(sheet.summary.monthlyTotal)}</span> บาท
+                  <span className="block text-sm text-ink-muted">{sheet.summary.percentText}</span>
+                </Row>
+              )}
               <Row label="ค่าบริการทั้งสัญญา">
                 <span className="font-semibold">{formatBaht(sheet.summary.contractTotal)}</span> บาท
               </Row>

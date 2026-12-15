@@ -127,6 +127,7 @@ describe("buildBillingSheet — ระยะของเอกสารใหม
         start: "2026-03-23",
         end: "2029-12-31",
         monthlyTotal: "36460.00",
+        percentText: "Bandwidth 45.15% · สถานที่ 54.85%",
         byService: [
           { key: "BANDWIDTH", label: "Bandwidth", amount: "16460.00", rates: [] },
           { key: "SITE", label: "สถานที่", amount: "20000.00", rates: [] },
@@ -257,6 +258,22 @@ describe("buildBillingSheet — แบ่งยอดเดือนแรกต
       ["DARK_FIBER", "75.00"],
       ["SITE", "25.00"],
     ]);
+  });
+
+  it("หลายระยะ: แต่ละระยะมีข้อความสัดส่วนของตัวเอง (percentText) ใช้แสดงแถวค่าบริการต่อเดือนทุกระยะ", () => {
+    const x = ok(
+      buildBillingSheet({
+        ...AMEND,
+        phases: [
+          { start: "2026-01-01", end: "2027-12-31", monthlyTotal: "2100", byService: { DARK_FIBER: "1100", SITE: "1000" } },
+          { start: "2028-01-01", end: "2029-12-31", monthlyTotal: "4000", byService: { DARK_FIBER: "3000", SITE: "1000" } },
+        ],
+        baseRevisions: [{ revisionNo: 1, phases: [{ phaseNo: 1, effectiveStart: "2026-01-01", effectiveEnd: "2027-12-31", monthlyTotal: "1000" }] }],
+        billingStart: "2027-01",
+        paidTo: "2026-12-31",
+      }),
+    );
+    expect(x.phases.map((p) => p.percentText)).toEqual(["Dark Fiber 52.38% · สถานที่ 47.62%", "Dark Fiber 75.00% · สถานที่ 25.00%"]);
   });
 
   it("เดือนแรกถูกยกเว้น (ยอด 0) → ทุกประเภท 0.00", () => {

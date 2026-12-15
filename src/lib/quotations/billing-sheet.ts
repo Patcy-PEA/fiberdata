@@ -82,7 +82,7 @@ export type SheetSummary = {
   firstDueByService: { key: string; label: string; percent: string; amount: string }[];
 };
 /** ระยะของเอกสารนี้ พร้อมยอดต่อเดือนแยกประเภท (ใช้ในหน้า 2 ของ PDF) */
-export type SheetPhase = { start: ISODate; end: ISODate; monthlyTotal: string; byService: { key: string; label: string; amount: string; /** อัตราต่อหน่วยที่ไม่ซ้ำ เรียงน้อย→มาก (ว่าง = ไม่มี/ไม่ใช่รายการที่มีอัตรา เช่น ส่วนปรับยอด) */ rates: string[] }[] };
+export type SheetPhase = { start: ISODate; end: ISODate; monthlyTotal: string; /** สัดส่วนประเภทบริการของระยะนี้ เช่น "Dark Fiber 80.71% · สถานที่ 9.51%" */ percentText: string; byService: { key: string; label: string; amount: string; /** อัตราต่อหน่วยที่ไม่ซ้ำ เรียงน้อย→มาก (ว่าง = ไม่มี/ไม่ใช่รายการที่มีอัตรา เช่น ส่วนปรับยอด) */ rates: string[] }[] };
 /** ค่าบริการเดิมที่มีผลตามเส้นเวลาของสัญญาเดิม (หรือค่าที่ผู้ใช้แก้เอง) — สัญญาใหม่ = ว่าง */
 export type OldPhase = { start: ISODate; end: ISODate; monthly: string };
 export type SheetResult =
@@ -291,6 +291,10 @@ export function buildBillingSheet(input: SheetInput): SheetResult {
       start: p.start,
       end: p.end,
       monthlyTotal: money(D(p.monthlyTotal)),
+      percentText: keys
+        .filter((k) => k !== "ADJUST" || !monthlyOf(p, k).isZero())
+        .map((k) => `${SERVICE_LABEL[k] ?? k} ${D(p.monthlyTotal).isZero() ? "0.00" : round2(monthlyOf(p, k).dividedBy(D(p.monthlyTotal)).times(100)).toFixed(2)}%`)
+        .join(" · "),
       byService: keys.map((k) => ({ key: k, label: SERVICE_LABEL[k] ?? k, amount: money(monthlyOf(p, k)), rates: distinctRates(p.rates?.[k]) })),
     })),
     oldPhases,

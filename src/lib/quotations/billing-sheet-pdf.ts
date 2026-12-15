@@ -146,7 +146,7 @@ export function billingSheetPdf(meta: { companyName: string; docLabel: string; o
       body: [
         [
           {
-            margin: [18, 8, 18, 8],
+            margin: [18, 5, 18, 5],
             stack: [
               ...(summary.arrearsFrom && summary.arrearsTo
                 ? [
@@ -190,7 +190,7 @@ export function billingSheetPdf(meta: { companyName: string; docLabel: string; o
                           { text: "บาท/เดือน", color: MUTED, fontSize: 9.5, margin: [4, 2, 0, 0] },
                         ]) as TableCell[][],
                       },
-                      layout: { hLineWidth: (i: number, node: { table: { body: unknown[] } }) => (i > 0 && i < node.table.body.length ? 0.5 : 0), vLineWidth: () => 0, hLineColor: () => CREAM_EDGE, paddingLeft: () => 0, paddingRight: () => 0, paddingTop: () => 2, paddingBottom: () => 2 },
+                      layout: { hLineWidth: (i: number, node: { table: { body: unknown[] } }) => (i > 0 && i < node.table.body.length ? 0.5 : 0), vLineWidth: () => 0, hLineColor: () => CREAM_EDGE, paddingLeft: () => 0, paddingRight: () => 0, paddingTop: () => 1, paddingBottom: () => 1 },
                       margin: [0, 4, 0, 0],
                     } as Content,
                   ]
@@ -213,7 +213,7 @@ export function billingSheetPdf(meta: { companyName: string; docLabel: string; o
         ...bodyRows.map((r) => r.map((c, i) => ({ text: c, alignment: i === 0 ? "left" : "right", bold: i === 1, noWrap: i === 0 }) as TableCell)),
       ],
     },
-    layout: { hLineWidth: () => 0.5, vLineWidth: () => 0, hLineColor: () => LINE, paddingLeft: () => 6, paddingRight: () => 6, paddingTop: () => 3, paddingBottom: () => 3 },
+    layout: { hLineWidth: () => 0.5, vLineWidth: () => 0, hLineColor: () => LINE, paddingLeft: () => 6, paddingRight: () => 6, paddingTop: () => 2, paddingBottom: () => 2 },
     fontSize: 10,
   });
 
@@ -248,19 +248,21 @@ export function billingSheetPdf(meta: { companyName: string; docLabel: string; o
       margin: [20, 0, 20, 0],
       fontSize: 9.5,
       stack: [
-        { text: "สรุป", bold: true, fontSize: 18 },
+        { text: "สรุป", bold: true, fontSize: 16 },
         { text: wrap(`${meta.companyName} · ${meta.docLabel}`), color: MUTED, fontSize: 10, margin: [0, 2, 0, 4] },
         h2("ภาพรวมสัญญา"),
         list([
           [{ text: `ระยะเวลา (${summary.durationText})` }, { text: span(summary.start, summary.end), bold: true, alignment: "right", colSpan: 2, noWrap: true }, {}] as TableCell[],
-          row("ค่าบริการต่อเดือน (ไม่รวม VAT)", baht(summary.monthlyTotal), { sub: summary.percentText }),
+          ...(multi
+            ? phases.map((p, i) => row(`ค่าบริการต่อเดือน ระยะที่ ${i + 1} (ไม่รวม VAT)`, baht(p.monthlyTotal), { sub: `${p.percentText}` }))
+            : [row("ค่าบริการต่อเดือน (ไม่รวม VAT)", baht(summary.monthlyTotal), { sub: summary.percentText })]),
           row("ค่าบริการทั้งสัญญา (ไม่รวม VAT)", baht(summary.contractTotal)),
           row("หลักประกัน e-LG (10%)", baht(summary.guarantee)),
         ]),
         ...(oldPhases.length ? [h2(meta.oldFeeLabel ? `ค่าบริการเดิม (${meta.oldFeeLabel})` : "ค่าบริการเดิม"), mini(["ช่วงวันที่", "ค่าบริการรายเดือน"], oldPhases.map((o) => [span(o.start, o.end), baht(o.monthly)]))] : []),
         multi ? ({ text: "ค่าบริการตามเอกสารนี้ (แยกระยะ)", bold: true, fontSize: 13, margin: [0, 8, 0, 2] } as Content) : h2("ค่าบริการตามเอกสารนี้"),
         ...(multi
-          ? phases.flatMap((p, i): Content[] => [...(i ? [{ text: "", margin: [0, 3, 0, 0] } as Content] : []), phaseBlock(p)])
+          ? phases.flatMap((p, i): Content[] => [...(i ? [{ text: "", margin: [0, 1, 0, 0] } as Content] : []), phaseBlock(p)])
           : [
               mini(
                 ["ช่วงวันที่", "ค่าบริการรายเดือน", ...phases[0].byService.map((x) => x.label)],

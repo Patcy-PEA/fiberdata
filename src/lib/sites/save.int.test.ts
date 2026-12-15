@@ -15,7 +15,6 @@ import {
   deleteSiteFileTx,
   markDistinctTx,
   mergeSitesTx,
-  siteCustomerIds,
   siteForLineTx,
   updateAssetTx,
   updateMaintenanceTx,
@@ -75,18 +74,12 @@ describe.skipIf(!reachable)("sites save (DB)", () => {
     });
   });
 
-  it("ทรัพย์สิน: เจ้าของบริษัทต้องใช้สถานที่นี้; แนบไฟล์ตอนเพิ่ม; แก้ไข; ลบพร้อมไฟล์คืน fileKey", async () => {
+  it("ทรัพย์สิน: แนบไฟล์ตอนเพิ่ม; แก้ไข; ลบพร้อมไฟล์คืน fileKey", async () => {
     const site = await db.site.findFirst({ where: { lineItems: { some: {} } }, select: { id: true } });
     if (!site) return;
-    const owners = await siteCustomerIds(db, site.id);
-    const outsider = await db.customer.findFirst({ where: { id: { notIn: owners } }, select: { id: true } });
+    const owner = await db.customer.findFirst({ select: { id: true } });
     await rolledBack(async (tx) => {
-      if (outsider) {
-        expect(await addAssetTx(tx, site.id, { name: "อุปกรณ์ทดสอบ", detail: null, ownerType: "CUSTOMER", ownerCustomerId: outsider.id, ownerName: null, installedAt: "2026-11-01" }, [], "test-tech")).toMatchObject({
-          errors: { ownerCustomerId: expect.any(String) },
-        });
-      }
-      const r = await addAssetTx(tx, site.id, { name: "อุปกรณ์ทดสอบ", detail: "ตัวอย่าง", ownerType: owners.length ? "CUSTOMER" : "PEA", ownerCustomerId: owners[0] ?? null, ownerName: null, installedAt: "2026-11-01" }, [upload(1), upload(2)], "test-tech");
+      const r = await addAssetTx(tx, site.id, { name: "อุปกรณ์ทดสอบ", detail: "ตัวอย่าง", ownerType: owner ? "CUSTOMER" : "PEA", ownerCustomerId: owner?.id ?? null, ownerName: null, installedAt: "2026-11-01" }, [upload(1), upload(2)], "test-tech");
       if (!("ok" in r)) throw new Error("เพิ่มไม่สำเร็จ");
       const docs = await tx.document.findMany({ where: { siteAssetId: r.id } });
       expect(docs).toHaveLength(2);

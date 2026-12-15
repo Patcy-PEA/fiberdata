@@ -11,6 +11,7 @@ import { keepValues, panelBody, panelFooter, SidePanel } from "@/components/fibe
 import { buttonVariants } from "@/components/ui/button";
 import { SheetClose } from "@/components/ui/sheet";
 import type { AssetOwnerType } from "@/generated/prisma/enums";
+import type { ChangeEvent } from "react";
 import { toDmyBE } from "@/lib/contracts/validate";
 import { formatDmyBE } from "@/lib/format";
 import type { SiteAssetRow, SiteDetail } from "@/lib/sites/load";
@@ -234,7 +235,7 @@ function AssetForm({ siteId, owners, asset, onDone }: { siteId: string; owners: 
     if (state.ok) onDone();
   }, [state, onDone]);
 
-  const customerHint = owners.length ? "เลือกจากบริษัทที่ใช้สถานที่นี้ — ไม่มีในรายการให้เลือก “อื่น ๆ” แล้วพิมพ์ชื่อเอง" : "ยังไม่มีสัญญาที่ใช้สถานที่นี้ — เลือก “อื่น ๆ” แล้วพิมพ์ชื่อเจ้าของ";
+  const customerHint = "เลือกจากรายชื่อบริษัท — หน่วยงานหรือเจ้าของที่ไม่ได้อยู่ในรายการ เลือก “อื่น ๆ” แล้วพิมพ์ชื่อเอง";
 
   return (
     <form onSubmit={keepValues(formAction)} noValidate className="flex min-h-0 flex-1 flex-col">
@@ -244,7 +245,7 @@ function AssetForm({ siteId, owners, asset, onDone }: { siteId: string; owners: 
           <input {...fieldProps("name", e.name)} defaultValue={asset?.name ?? ""} required maxLength={200} placeholder="เช่น ตู้ Rack 42U, ODF 24 core, UPS 3 kVA" className={cn(inputCls, "h-11")} />
         </Field>
         <Field id="installedAt" label="วันที่ติดตั้งอุปกรณ์" required hint="วว/ดด/ปปปป (พ.ศ.)" error={e.installedAt}>
-          <input {...fieldProps("installedAt", e.installedAt, "วว/ดด/ปปปป (พ.ศ.)")} defaultValue={asset ? toDmyBE(asset.installedAt) : ""} required inputMode="numeric" maxLength={10} placeholder="11/02/2569" className={cn(inputCls, "h-11 tabular-nums")} />
+          <input {...fieldProps("installedAt", e.installedAt, "วว/ดด/ปปปป (พ.ศ.)")} defaultValue={asset ? toDmyBE(asset.installedAt) : ""} onChange={formatDmyInput} required inputMode="numeric" maxLength={10} placeholder="11/02/2569" className={cn(inputCls, "h-11 tabular-nums")} />
         </Field>
         <Field id="detail" label="รายละเอียด / ตำแหน่ง" error={e.detail}>
           <textarea {...fieldProps("detail", e.detail)} defaultValue={asset?.detail ?? ""} rows={3} maxLength={1000} placeholder="เช่น ยี่ห้อ รุ่น หมายเลขเครื่อง ตำแหน่งในตู้" className={cn(inputCls, "min-h-20 py-2.5 leading-relaxed")} />
@@ -323,4 +324,10 @@ function AssetForm({ siteId, owners, asset, onDone }: { siteId: string; owners: 
       </div>
     </form>
   );
+}
+
+/** พิมพ์ตัวเลขล้วน → ใส่ "/" ให้เอง (วว/ดด/ปปปป) */
+function formatDmyInput(e: ChangeEvent<HTMLInputElement>) {
+  const d = e.target.value.replace(/\D/g, "").slice(0, 8);
+  e.target.value = d.length > 4 ? `${d.slice(0, 2)}/${d.slice(2, 4)}/${d.slice(4)}` : d.length > 2 ? `${d.slice(0, 2)}/${d.slice(2)}` : d;
 }

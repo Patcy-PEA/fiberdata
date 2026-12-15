@@ -5,7 +5,6 @@ import { effectivePhaseIndex } from "@/lib/contracts/cores";
 import type { RegionRef } from "@/lib/customers/compute";
 import { db } from "@/lib/db";
 import { loadProvinceRules, type SegmentFormOptions } from "@/lib/fiber/load";
-import { siteCustomerIds } from "./save";
 import { pairKey, similarSites, siteKey } from "./validate";
 
 /** สถานที่ที่แสดง/นับในหน้าสถานที่: ไม่ซ่อน และไม่ใช่ชื่อบริษัท (ขึ้นต้น "บริษัท" — ลูกค้าไม่ใช่สถานีไฟฟ้า) */
@@ -260,8 +259,8 @@ export async function getSite(id: string): Promise<SiteDetail | null> {
   const { similar, all } = await loadSimilarity();
   const contracts = contractsOf(s.lineItems, todayBangkok());
 
-  const ownerIds = await siteCustomerIds(db, s.id);
-  const owners = (await db.customer.findMany({ where: { id: { in: ownerIds } }, select: { id: true, companyName: true } }))
+  // เจ้าของทรัพย์สินเลือกได้ทุกบริษัท (ไม่ต้องมีสัญญาที่สถานที่นี้); ที่ใช้สถานที่นี้แสดงเลขสัญญาให้
+  const owners = (await db.customer.findMany({ select: { id: true, companyName: true } }))
     .map((c) => ({
       ...c,
       contractNos: [...new Set(s.lineItems.filter((l) => l.phase.revision.contract.customer.id === c.id).map((l) => l.phase.revision.contract.contractNo))].sort(byThai),

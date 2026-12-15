@@ -132,6 +132,12 @@ export async function loadHistory(where: Prisma.AuditLogWhereInput, take: number
 
   // core หลายแกนที่กดบันทึกพร้อมกัน = แถวจาก transaction เดียวกัน (at เท่ากัน) ของเส้นทางเดียวกัน และการแก้แบบเดียวกัน → รวมเป็นรายการเดียว
   const asRec = (v: unknown) => (typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Rec) : null);
+  // ทรัพย์สินที่เพิ่ม: ต้องบอกว่าอยู่สถานที่ไหน และเจ้าของเป็นใคร (ชื่อจากบันทึก หรือจากตารางถ้ายังมีอยู่)
+  // ทรัพย์สินที่เพิ่ม/ลบ: ใช้ค่าใหม่ตอนเพิ่ม และค่าเดิมตอนลบ (ข้อมูลทั้งรายการ)
+  const assetSnap = (a: (typeof audits)[number]) => asRec(a.oldValue === null ? a.newValue : a.oldValue);
+  const assetAdds = audits.filter((a) => a.entity === "SiteAsset" && !a.field).map(assetSnap).filter((r): r is Rec => !!r);
+  const siteNameOf = new Map((await db.site.findMany({ where: { id: { in: [...new Set(assetAdds.map((r) => String(r.siteId)))] } }, select: { id: true, name: true } })).map((s) => [s.id, s.name] as const));
+  const custNameOf = new Map((await db.customer.findMany({ where: { id: { in: [...new Set(assetAdds.map((r) => String(r.ownerCustomerId)))] } }, select: { id: true, companyName: true } })).map((c) => [c.id, c.companyName] as const));
   const batches: (typeof audits)[] = [];
   const open = new Map<string, (typeof audits)[number][]>();
   for (const a of audits) {
@@ -211,6 +217,12 @@ export async function loadHistory(where: Prisma.AuditLogWhereInput, take: number
       const val = (v: unknown, label: string) => (typeof v === "string" && v ? [{ label, value: v }] : []);
       const reserved = reservedOf(a.entityId);
       facts = [...val(route, "เส้นทาง"), ...reserved, ...val(r?.requesterName, "ผู้ขอ"), ...val(r?.reason, "เหตุผล")];
+    }
+    if (a.entity === "SiteAsset" && !a.field && (t.action === "เพิ่ม" || t.action === "ลบ")) {
+      const r = assetSnap(a);
+      const site = siteNameOf.get(String(r?.siteId));
+      const owner = r?.ownerType === "CUSTOMER" ? custNameOf.get(String(r.ownerCustomerId)) : r?.ownerType === "PEA" ? `กฟภ. ${r.ownerName ?? ""}`.trim() : r?.ownerName;
+      facts = [...(site ? [{ label: "สถานที่", value: site }] : []), ...(typeof owner === "string" && owner ? [{ label: "เจ้าของ", value: owner }] : [])];
     }
     if (fieldGroups.has(batch)) {
       // หลายช่องของรายการเดียว → หัวบอกว่า "ของอะไร" แล้วไล่ทีละช่อง เดิม → ใหม่ (ข้ามช่องที่ค่าไม่เปลี่ยน)

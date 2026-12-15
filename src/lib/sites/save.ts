@@ -250,21 +250,6 @@ export async function siteForLineTx(tx: TX, origin: string, regionId: string | n
 
 // ───────────── ทรัพย์สิน ─────────────
 
-/** บริษัทที่มีรายการบริการในสถานที่นี้ (ทุกฉบับแก้ไข) — ตัวเลือกเจ้าของทรัพย์สิน */
-export const siteCustomerIds = async (tx: Pick<TX, "customer">, siteId: string): Promise<string[]> =>
-  (
-    await tx.customer.findMany({
-      where: { contracts: { some: { revisions: { some: { phases: { some: { lineItems: { some: { siteId } } } } } } } } },
-      select: { id: true },
-    })
-  ).map((c) => c.id);
-
-async function checkOwner(tx: TX, siteId: string, d: AssetInput): Promise<FieldErrors | null> {
-  if (d.ownerType !== "CUSTOMER" || !d.ownerCustomerId) return null;
-  const ids = await siteCustomerIds(tx, siteId);
-  return ids.includes(d.ownerCustomerId) ? null : { ownerCustomerId: "เลือกได้เฉพาะบริษัทที่ใช้สถานที่นี้" };
-}
-
 const assetData = (d: AssetInput) => ({ name: d.name, detail: d.detail, ownerType: d.ownerType, ownerCustomerId: d.ownerCustomerId, ownerName: d.ownerName, installedAt: new Date(d.installedAt) });
 
 const docData = (siteId: string, assetId: string | null, f: PendingUpload, title: string | null, uploadedBy: string) => ({
@@ -282,8 +267,6 @@ const docData = (siteId: string, assetId: string | null, f: PendingUpload, title
 /** เพิ่มทรัพย์สิน 1 รายการ พร้อมไฟล์แนบ (ไม่บังคับ) */
 export async function addAssetTx(tx: TX, siteId: string, d: AssetInput, files: PendingUpload[], actor: string): Promise<Saved<{ id: string }>> {
   if (!(await exists(tx, siteId))) return MISSING;
-  const bad = await checkOwner(tx, siteId, d);
-  if (bad) return { errors: bad };
   const a = await tx.siteAsset.create({ data: { ...assetData(d), siteId, createdBy: actor }, select: { id: true } });
   for (const f of files) await tx.document.create({ data: docData(siteId, a.id, f, null, actor) });
   return { ok: true, id: a.id };
@@ -293,8 +276,6 @@ const assetOf = (tx: TX, siteId: string, assetId: string) => tx.siteAsset.findFi
 
 export async function updateAssetTx(tx: TX, siteId: string, assetId: string, d: AssetInput): Promise<Saved> {
   if (!(await assetOf(tx, siteId, assetId))) return ASSET_MISSING;
-  const bad = await checkOwner(tx, siteId, d);
-  if (bad) return { errors: bad };
   await tx.siteAsset.update({ where: { id: assetId }, data: assetData(d) });
   return { ok: true };
 }

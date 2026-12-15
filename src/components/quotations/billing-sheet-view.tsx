@@ -371,7 +371,7 @@ export function BillingSheetView({ data }: { data: SheetPageData }) {
 
           <section aria-labelledby="calc-table" className="rounded-card border border-border bg-card px-3 py-4 shadow-card sm:px-4">
             <h2 id="calc-table" className="px-2 text-lg font-semibold sm:px-2">
-              ตารางรายเดือน
+              ค่าบริการรายเดือนย้อนหลัง
             </h2>
             {sheet.summary.arrearsFrom && (
               <p className="mt-1 px-2 text-sm text-ink-muted">

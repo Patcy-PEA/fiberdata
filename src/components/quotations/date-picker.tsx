@@ -11,7 +11,7 @@ const WEEKDAYS = ["อา", "จ", "อ", "พ", "พฤ", "ศ", "ส"];
 const arrow =
   "inline-flex size-9 items-center justify-center rounded-lg text-ink-muted outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary/30";
 
-/** เลือกวันที่ (ค.ศ. ตามเอกสารจริง) — value เป็น "YYYY-MM-DD" หรือ "" */
+/** เลือกวันที่ (แสดงเป็น พ.ศ.) — value เป็น "YYYY-MM-DD" หรือ "" */
 export function DatePicker({
   value,
   onChange,
@@ -70,7 +70,7 @@ export function DatePicker({
             <ChevronLeft className="size-4" aria-hidden="true" />
           </button>
           <span className="text-base font-semibold tabular-nums" aria-live="polite">
-            {MONTH_TH[m - 1]} {y}
+            {MONTH_TH[m - 1]} {y + 543}
           </span>
           <button type="button" className={arrow} onClick={() => shift(1)} aria-label="เดือนถัดไป">
             <ChevronRight className="size-4" aria-hidden="true" />

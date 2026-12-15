@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 const arrow =
   "inline-flex size-9 items-center justify-center rounded-lg text-ink-muted outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary/30";
 
-/** เลือกเดือน/ปี (ค.ศ. ตามเอกสารจริง) — value เป็น "YYYY-MM" หรือ "" */
+/** เลือกเดือน/ปี (แสดงเป็น พ.ศ.) — value เป็น "YYYY-MM" หรือ "" */
 export function MonthPicker({
   value,
   onChange,
@@ -61,7 +61,7 @@ export function MonthPicker({
             <ChevronLeft className="size-4" aria-hidden="true" />
           </button>
           <span className="text-base font-semibold tabular-nums" aria-live="polite">
-            {year}
+            {year + 543}
           </span>
           <button type="button" className={arrow} onClick={() => setYear((y) => y + 1)} aria-label="ปีถัดไป">
             <ChevronRight className="size-4" aria-hidden="true" />

@@ -107,8 +107,8 @@ export const SERVICE_LABEL: Record<string, string> = {
 };
 
 export const MONTH_TH = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
-/** ปีเป็น ค.ศ. ตามตัวอย่างเอกสารจริง */
-export const fmtSheetMonth = (ym: YearMonth) => `${MONTH_TH[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`;
+/** ปีแสดงเป็น พ.ศ. (ค่าที่เก็บยังเป็น ค.ศ.) */
+export const fmtSheetMonth = (ym: YearMonth) => `${MONTH_TH[Number(ym.slice(5, 7)) - 1]} ${Number(ym.slice(0, 4)) + 543}`;
 export const fmtSheetDate = (iso: ISODate) => `${Number(iso.slice(8, 10))} ${fmtSheetMonth(yearMonthOf(iso))}`;
 
 /** แบ่งยอดตามน้ำหนัก ปัดเป็นสตางค์ — เศษที่เหลือให้ส่วนที่มีเศษทศนิยมมากสุด เพื่อให้รวมได้เท่ายอดเป๊ะ */

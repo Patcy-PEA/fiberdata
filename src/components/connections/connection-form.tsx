@@ -12,7 +12,7 @@ import { FormSelect } from "@/components/ui/form-select";
 import { SERVICE_TITLE } from "@/lib/connections/columns";
 import type { ConnectionOptions } from "@/lib/connections/load";
 import { emptyConnectionLine, groupByService, type ConnectionDraft, type ConnectionLineDraft } from "@/lib/connections/validate";
-import { SERVICE_TYPES } from "@/lib/contracts/labels";
+import { SERVICE_ORDER, SERVICE_TYPES } from "@/lib/contracts/labels";
 import { cn } from "@/lib/utils";
 import { ServiceTable } from "./service-table";
 import { SignatureField } from "./signature-field";
@@ -89,7 +89,7 @@ export function ConnectionForm({
     return own.length ? own : options.provinces;
   }, [options.provinces, d.regionId]);
   const matched = options.customers.find((c) => c.companyName === d.companyName.trim());
-  const groups = groupByService(d.lines);
+  const groups = groupByService(d.lines).sort((x, y) => SERVICE_ORDER[x.serviceType] - SERVICE_ORDER[y.serviceType]);
   const missing = SERVICE_TYPES.filter((s) => !groups.some((g) => g.serviceType === s.value));
   const addTable = (t: ConnectionLineDraft["serviceType"]) => set({ lines: [...d.lines, emptyConnectionLine(t)] });
 
@@ -155,12 +155,12 @@ export function ConnectionForm({
 
       <fieldset disabled={readOnly} className="m-0 min-w-0 border-0 p-0">
         <div className="rounded-2xl border border-divider bg-surface p-5 sm:p-9">
-          <div className="mb-7 flex flex-wrap items-start gap-4">
-            <div className="min-w-0 flex-1 basis-72 text-center sm:pl-40">
+          <div className="mb-6 flex flex-wrap items-start gap-4">
+            <div className="min-w-0 flex-1 basis-72 text-center sm:pl-[200px]">
               <p className="text-sm text-ink-muted">การไฟฟ้าส่วนภูมิภาค</p>
               <h2 className="text-[22px] font-bold text-primary">แบบยืนยันการเชื่อมต่อระบบสื่อสาร</h2>
             </div>
-            <div className="flex w-40 flex-col gap-1">
+            <div className="flex w-[200px] flex-col gap-1">
               <span id="lbl-prepared" className="text-sm font-medium">
                 วันที่จัดทำ
               </span>
@@ -174,12 +174,15 @@ export function ConnectionForm({
           </div>
 
           <div className="flex flex-col gap-8">
-            <section aria-labelledby="h1" className="flex flex-col gap-3">
-              <h3 id="h1" className={heading}>
-                1. พื้นที่ที่เข้าตรวจสอบ
-              </h3>
-              <div className="grid gap-4 sm:grid-cols-3">
-                <Field id="regionId" label="เขต กฟภ." required error={errors.regionId}>
+            <section aria-labelledby="h1" className="flex flex-col gap-4">
+              <div>
+                <h3 id="h1" className={heading}>
+                  ข้อมูลการเข้าตรวจสอบ
+                </h3>
+                <p className="mt-1 text-sm leading-relaxed text-ink-muted">กฟภ. ร่วมกับตัวแทนบริษัทเข้าพื้นที่เพื่อยืนยันการเชื่อมต่อระบบสื่อสาร และสรุปรายละเอียดการใช้บริการดังนี้</p>
+              </div>
+              <div className="grid gap-4 rounded-xl border border-divider bg-brand-purple-soft/25 p-4 sm:grid-cols-6">
+                <Field id="regionId" label="พื้นที่ การไฟฟ้าส่วนภูมิภาค เขต" required error={errors.regionId} className="sm:col-span-2">
                   <FormSelect id="regionId" value={d.regionId} aria-invalid={!!errors.regionId} onChange={(e) => set({ regionId: e.target.value, provinceName: "" })} className={field}>
                     <option value="">เลือกเขต</option>
                     {options.regions.map((r) => (
@@ -189,7 +192,7 @@ export function ConnectionForm({
                     ))}
                   </FormSelect>
                 </Field>
-                <Field id="provinceName" label="จังหวัด" error={errors.provinceName}>
+                <Field id="provinceName" label="จังหวัด" error={errors.provinceName} className="sm:col-span-2">
                   <FormSelect id="provinceName" value={d.provinceName} aria-invalid={!!errors.provinceName} onChange={(e) => set({ provinceName: e.target.value })} className={field}>
                     <option value="">เลือกจังหวัด</option>
                     {provinces.map((p) => (
@@ -199,22 +202,15 @@ export function ConnectionForm({
                     ))}
                   </FormSelect>
                 </Field>
-                <Field id="siteName" label="สถานที่ / สถานีไฟฟ้า" error={errors.siteName}>
+                <Field id="siteName" label="สถานที่ / สถานีไฟฟ้า" error={errors.siteName} className="sm:col-span-2">
                   <input id="siteName" value={d.siteName} aria-invalid={!!errors.siteName} onChange={(e) => set({ siteName: e.target.value })} className={field} placeholder="เช่น สถานีไฟฟ้าบางพระครู" />
                 </Field>
-              </div>
-            </section>
-
-            <section aria-labelledby="h2" className="flex flex-col gap-3">
-              <h3 id="h2" className={heading}>
-                2. บริษัทที่ร่วมตรวจสอบ
-              </h3>
-              <div className="grid gap-4 sm:grid-cols-[2fr_1fr_1fr]">
                 <Field
                   id="companyName"
-                  label="ชื่อบริษัท"
+                  label="ตัวแทน บริษัท"
                   required
                   error={errors.companyName}
+                  className="sm:col-span-3"
                   hint={readOnly ? undefined : matched ? "เชื่อมกับบริษัทที่มีในระบบแล้ว" : d.companyName.trim() ? "ไม่พบในระบบ — จะใช้เป็นชื่อบริษัทใหม่ (เพิ่มเข้าระบบตอนทำใบเสนอ)" : "พิมพ์เพื่อค้นหาบริษัทเดิม หรือพิมพ์ชื่อบริษัทใหม่"}
                 >
                   <input
@@ -235,36 +231,30 @@ export function ConnectionForm({
                     ))}
                   </datalist>
                 </Field>
-                <Field id="repName" label="ผู้แทนบริษัท" error={errors.repName}>
+                <Field id="repName" label="ผู้แทนบริษัท" error={errors.repName} className="sm:col-span-2">
                   <input id="repName" value={d.repName} aria-invalid={!!errors.repName} onChange={(e) => set({ repName: e.target.value })} className={field} />
                 </Field>
-                <Field id="repPhone" label="โทรศัพท์" error={errors.repPhone}>
+                <Field id="repPhone" label="โทร" error={errors.repPhone} className="sm:col-span-1">
                   <input id="repPhone" value={d.repPhone} inputMode="tel" onChange={(e) => set({ repPhone: e.target.value })} className={field} />
                 </Field>
-              </div>
-            </section>
-
-            <section aria-labelledby="h3" className="flex flex-col gap-3">
-              <h3 id="h3" className={heading}>
-                3. เข้าพื้นที่ กฟภ. เพื่อเชื่อมต่อระบบสื่อสาร
-              </h3>
-              <div className="flex max-w-56 flex-col gap-1.5">
-                <span id="lbl-visit" className="text-sm font-medium">
-                  วันที่
-                </span>
-                <DatePicker value={d.visitDate} onChange={(v) => set({ visitDate: v })} labelledBy="lbl-visit" disabled={readOnly} />
-                {errors.visitDate && (
-                  <p id="visitDate" className="text-sm text-danger">
-                    {errors.visitDate}
-                  </p>
-                )}
+                <div className="flex flex-col gap-1.5 sm:col-span-2">
+                  <span id="lbl-visit" className="text-sm font-medium">
+                    เข้าพื้นที่ กฟภ. วันที่
+                  </span>
+                  <DatePicker value={d.visitDate} onChange={(v) => set({ visitDate: v })} labelledBy="lbl-visit" disabled={readOnly} />
+                  {errors.visitDate && (
+                    <p id="visitDate" className="text-sm text-danger">
+                      {errors.visitDate}
+                    </p>
+                  )}
+                </div>
               </div>
             </section>
 
             <section aria-labelledby="h4" className="flex flex-col gap-4">
               <div className="flex flex-wrap items-center gap-3">
                 <h3 id="h4" className={heading}>
-                  4. รายการใช้บริการ
+                  รายการใช้บริการ
                 </h3>
                 {!readOnly && groups.length > 0 && missing.length > 0 && (
                   <DropdownMenu modal={false}>
@@ -296,9 +286,10 @@ export function ConnectionForm({
                   {errors.lines && <p className="mt-3 text-sm text-danger">{errors.lines}</p>}
                 </div>
               ) : (
-                groups.map((g) => (
+                groups.map((g, gi) => (
                   <ServiceTable
                     key={g.serviceType}
+                    no={gi + 1}
                     serviceType={g.serviceType}
                     items={g.items}
                     errors={errors}
@@ -325,7 +316,7 @@ export function ConnectionForm({
 
             <section aria-labelledby="h5" className="flex flex-col gap-4">
               <h3 id="h5" className={heading}>
-                5. ผู้ยืนยันข้อมูล
+                ผู้ยืนยันข้อมูล
               </h3>
               <div className="grid gap-5 md:grid-cols-2">
                 {(

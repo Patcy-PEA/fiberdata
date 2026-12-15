@@ -16,6 +16,7 @@ const CABLES = ["ADSS", "FIG8", "OPGW", "SUBMARINE"] as const;
 /** ตารางรายการของบริการหนึ่งประเภท — เพิ่ม/ลบแถวได้ ลบทั้งตารางได้ */
 export function ServiceTable({
   serviceType,
+  no,
   items,
   errors,
   readOnly,
@@ -25,6 +26,7 @@ export function ServiceTable({
   onRemoveTable,
 }: {
   serviceType: ServiceType;
+  no: number;
   items: { line: ConnectionLineDraft; index: number }[];
   errors: Record<string, string>;
   readOnly: boolean;
@@ -38,7 +40,7 @@ export function ServiceTable({
   return (
     <section className="rounded-xl border border-divider" aria-label={SERVICE_TITLE[serviceType]}>
       <header className={cn("flex items-center gap-2 rounded-t-xl border-b px-4 py-2.5", SERVICE_TINT[serviceType].split(" ").filter((c) => !c.startsWith("hover:")).join(" "))}>
-        <h3 className="text-[15px] font-semibold text-primary">{SERVICE_TITLE[serviceType]}</h3>
+        <h3 className="text-[15px] font-semibold text-primary">{no}. {SERVICE_TITLE[serviceType]}</h3>
         <span className="rounded-full bg-surface/70 px-2 text-xs tabular-nums text-ink-muted">{items.length} รายการ</span>
         {!readOnly && (
           <button type="button" onClick={onRemoveTable} className="ml-auto inline-flex items-center gap-1 rounded-md px-2 py-1 text-sm text-ink-muted outline-none hover:bg-surface/70 hover:text-danger focus-visible:ring-2 focus-visible:ring-ring">

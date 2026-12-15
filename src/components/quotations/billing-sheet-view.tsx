@@ -250,7 +250,7 @@ export function BillingSheetView({ data }: { data: SheetPageData }) {
                 <span className="font-semibold">{formatBaht(sheet.summary.guarantee)}</span> บาท
               </Row>
             </dl>
-            <div className="mt-3 rounded-card border border-secondary/40 bg-pastel-yellow/35 px-5 py-4 text-primary">
+            <div className="mt-3 rounded-card border border-secondary/40 bg-pastel-yellow/60 px-5 py-4 text-primary">
               {sheet.summary.arrearsFrom && sheet.summary.arrearsTo && (
                 <div className="mt-3 rounded-lg bg-card/70 px-4 py-3 text-sm tabular-nums">
                   <p className="text-xs text-ink-muted">สรุปการชำระค่าบริการ</p>

@@ -39,7 +39,7 @@ function Cell({ l }: { l: DiffLine | null }) {
 }
 
 /** สรุปสิ่งที่เปลี่ยนจากบริการปัจจุบันของสัญญาเดิม → รายการในใบเสนอ (ไว้ตรวจกับหนังสือ มท.) */
-export function ChangeSummary({ rows, contractNo, contractId, baseLabel }: { rows: { title: string | null; diff: ServiceDiff }[]; contractNo: string; contractId: string; baseLabel: string }) {
+export function ChangeSummary({ rows, contractNo, contractId, baseLabel }: { rows: { title: string | null; against: string | null; diff: ServiceDiff }[]; contractNo: string; contractId: string; baseLabel: string }) {
   return (
     <section aria-labelledby="q-change" className="rounded-card border border-border bg-card px-5 py-4 shadow-card sm:px-6">
       <h2 id="q-change" className="flex items-center gap-2 text-lg font-semibold">
@@ -53,18 +53,18 @@ export function ChangeSummary({ rows, contractNo, contractId, baseLabel }: { row
       </p>
 
       <div className="mt-4 flex flex-col gap-6">
-        {rows.map(({ title, diff }, i) => {
+        {rows.map(({ title, against, diff }, i) => {
           const delta = D(diff.delta);
           const list = rowsOf(diff);
           const adj = D(diff.adjustment);
           return (
             <div key={i} className="flex flex-col gap-3">
-              {title && <h3 className="font-semibold">{title}</h3>}
+              {title && <h3 className="font-semibold">{title}{against ? <span className="font-normal text-ink-muted"> · เทียบกับ{against}</span> : null}</h3>}
 
               {/* ยอดรวมต่อเดือน เดิม → ใหม่ */}
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl bg-[color-mix(in_oklch,var(--color-ink),white_96%)] px-4 py-3">
                 <div>
-                  <p className="text-xs text-ink-muted">ค่าบริการต่อเดือนเดิม</p>
+                  <p className="text-xs text-ink-muted">{against ? `ค่าบริการต่อเดือนของ${against}` : "ค่าบริการต่อเดือนเดิม"}</p>
                   <p className="tabular-nums text-lg">{formatBaht(diff.beforeTotal)}</p>
                 </div>
                 <ArrowRight className="size-5 text-ink-subtle" aria-hidden="true" />

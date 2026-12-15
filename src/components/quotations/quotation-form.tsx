@@ -442,6 +442,19 @@ export function QuotationForm({
         </section>
       ))}
 
+      <button
+        type="button"
+        onClick={() => {
+          const last = q.phases.at(-1);
+          const start = nextDayDmy(last?.effectiveEnd ?? "");
+          if (start) autoStart.current.set(q.phases.length, start);
+          setQ({ ...q, phases: [...q.phases, { effectiveStart: start, effectiveEnd: "", lines: last ? last.lines.map((l) => ({ ...l })) : [], sectionNotes: { ...last?.sectionNotes } }] });
+        }}
+        className={cn(buttonVariants({ variant: "outline", size: "lg" }), "self-start")}
+      >
+        <Plus aria-hidden="true" /> เพิ่มระยะ
+      </button>
+
       {(isNew || base) && <GuaranteeCard summary={guarantee} base={!isNew && base ? { contractNo: base.contractNo, nextRevisionNo: base.nextRevisionNo } : null} />}
 
       {attachFiles && (
@@ -493,19 +506,7 @@ export function QuotationForm({
         </section>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <button
-          type="button"
-          onClick={() => {
-            const last = q.phases.at(-1);
-            const start = nextDayDmy(last?.effectiveEnd ?? "");
-            if (start) autoStart.current.set(q.phases.length, start);
-            setQ({ ...q, phases: [...q.phases, { effectiveStart: start, effectiveEnd: "", lines: last ? last.lines.map((l) => ({ ...l })) : [], sectionNotes: { ...last?.sectionNotes } }] });
-          }}
-          className={buttonVariants({ variant: "outline", size: "lg" })}
-        >
-          <Plus aria-hidden="true" /> เพิ่มระยะ
-        </button>
+      <div className="flex flex-wrap items-center justify-end gap-3">
         <div className="flex flex-wrap justify-end gap-2">
           <CancelButton href={cancelHref} isDirty={() => JSON.stringify(q) !== initialJson.current} />
           <button

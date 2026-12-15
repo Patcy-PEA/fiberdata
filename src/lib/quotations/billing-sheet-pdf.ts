@@ -53,8 +53,9 @@ export function billingSheetPdf(meta: { companyName: string; docLabel: string },
   const th = (text: string): TableCell => ({ text, alignment: "center", bold: true, fontSize: Math.min(9, fs + 1), lineHeight: 1, fillColor: HEAD }) as TableCell;
   const phaseOf = (from: string) => Math.max(0, phases.findIndex((p) => from >= p.start && from <= p.end));
   const phaseIdx = rows.map((r) => phaseOf(r.from));
+  const multiPhase = phases.length > 1; // มีระยะเดียวไม่ต้องมีคอลัมน์ "ระยะที่ n"
   const head: TableCell[] = [
-    th(""),
+    ...(multiPhase ? [th("")] : []),
     th("วันเริ่มต้น"),
     th("วันสิ้นสุด"),
     th("วัน"),
@@ -77,7 +78,7 @@ export function billingSheetPdf(meta: { companyName: string; docLabel: string },
         ? ({ stack: [{ text: dueText, bold: true }, { text: `(${baht(summary.arrears)} + ${baht(summary.firstMonthCharge)})`, fontSize: Math.max(4.8, fs - 2.4), color: MUTED, bold: false, noWrap: true }], alignment: "right", fillColor: CREAM } as TableCell)
         : cell(bMonth !== null && r.month < bMonth ? "" : dueText);
     return [
-      { text: i === 0 || phaseIdx[i] !== phaseIdx[i - 1] ? `ระยะที่ ${phaseIdx[i] + 1}` : "", color: MUTED, fontSize: Math.max(5.5, fs - 1), ...(isB ? { fillColor: CREAM } : {}) } as TableCell,
+      ...(multiPhase ? [{ text: i === 0 || phaseIdx[i] !== phaseIdx[i - 1] ? `ระยะที่ ${phaseIdx[i] + 1}` : "", color: MUTED, fontSize: Math.max(5.5, fs - 1), ...(isB ? { fillColor: CREAM } : {}) } as TableCell] : []),
       cell(fmtSheetDate(r.from), "center"),
       cell(fmtSheetDate(r.to), "center"),
       cell(String(r.days), "center"),
@@ -88,7 +89,7 @@ export function billingSheetPdf(meta: { companyName: string; docLabel: string },
       dueCell,
     ] as TableCell[];
   });
-  const widths = [26, 46, 46, 20, 42, ...columns.map(() => "*"), ...(hasPaid ? ["*"] : []), 68, 74];
+  const widths = [...(multiPhase ? [26] : []), 46, 46, 20, 42, ...columns.map(() => "*"), ...(hasPaid ? ["*"] : []), 68, 74];
   const thick = (i: number) => i === 1 || (i >= 2 && i <= rows.length && phaseIdx[i - 1] !== phaseIdx[i - 2]);
   const table: Content = {
     table: { headerRows: 1, dontBreakRows: true, widths, body: [head, ...body] },

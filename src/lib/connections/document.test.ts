@@ -48,7 +48,7 @@ describe("buildConnectionDoc", () => {
   it("ย่อหน้าเปิดตามแบบฟอร์ม: ค่าที่กรอกเป็น fill, วันที่แยกวัน/เดือน/พ.ศ.", () => {
     const text = introParts(sample).map((p) => p.text).join("");
     expect(text).toContain("การไฟฟ้าส่วนภูมิภาค เขต กฟฉ.3 จังหวัด นครราชสีมา สถานที่ สถานีไฟฟ้า ตัวอย่าง");
-    expect(text).toContain("ตัวแทน บริษัท บริษัท ตัวอย่าง จำกัด (ผู้แทน) โทร 081");
+    expect(text).toContain("ตัวแทน บริษัท ตัวอย่าง จำกัด โดย คุณ ผู้แทน โทร 081");
     expect(text).toContain("วันที่ 20 เดือน ธันวาคม พ.ศ. 2569");
     expect(introParts(sample).filter((p) => p.fill).map((p) => p.text)).toContain("นครราชสีมา");
   });

@@ -241,7 +241,7 @@ describe("buildBillingSheet — แบ่งยอดเดือนแรกต
     expect(x.summary.firstDue).toBe("502630.81");
   });
 
-  it("หลายระยะ: สัดส่วนการชำระใช้อัตราของระยะล่าสุด แม้เดือนเริ่มเรียกเก็บอยู่ในระยะแรก", () => {
+  it("หลายระยะ: สัดส่วนการชำระใช้อัตราของระยะที่เดือนเริ่มเรียกเก็บตกอยู่ (และบอกเลขระยะ)", () => {
     const x = ok(
       buildBillingSheet({
         ...AMEND,
@@ -255,9 +255,10 @@ describe("buildBillingSheet — แบ่งยอดเดือนแรกต
       }),
     );
     expect(x.summary.firstDueByService.map((s) => [s.key, s.percent])).toEqual([
-      ["DARK_FIBER", "75.00"],
-      ["SITE", "25.00"],
+      ["DARK_FIBER", "52.38"],
+      ["SITE", "47.62"],
     ]);
+    expect(x.summary.firstDuePhaseNo).toBe(1);
   });
 
   it("หลายระยะ: แต่ละระยะมีข้อความสัดส่วนของตัวเอง (percentText) ใช้แสดงแถวค่าบริการต่อเดือนทุกระยะ", () => {

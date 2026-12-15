@@ -272,7 +272,7 @@ export async function billingSheetXlsx(
     boxLine(`ค่าบริการเดือน ${fmtSheetMonth(months.billingStart)}`, Number(summary.firstMonthCharge));
   }
   if (summary.firstDueByService.length > 1) {
-    put(`A${r}`, "แบ่งยอดนี้ตามสัดส่วนค่าบริการแต่ละประเภทของใบเสนอ", { size: 12, color: GREY });
+    put(`A${r}`, phases.length > 1 ? `แบ่งยอดนี้ตามสัดส่วนค่าบริการของระยะที่ ${summary.firstDuePhaseNo} (ระยะที่เดือน ${fmtSheetMonth(summary.firstDueMonth!)} ตกอยู่)` : "แบ่งยอดนี้ตามสัดส่วนค่าบริการแต่ละประเภทของใบเสนอ", { size: 12, color: GREY });
     r += 1;
     for (const x of summary.firstDueByService) boxLine(`  ${x.label} · ${x.percent}%`, Number(x.amount));
   }

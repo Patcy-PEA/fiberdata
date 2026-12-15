@@ -161,7 +161,7 @@ export function billingSheetPdf(meta: { companyName: string; docLabel: string; o
                 : []),
               ...(split.length > 1
                 ? [
-                    { text: "แบ่งยอดนี้ตามสัดส่วนค่าบริการแต่ละประเภท", fontSize: 9.5, color: MUTED, margin: [0, 6, 0, 3] } as Content,
+                    { text: multi ? `แบ่งยอดนี้ตามสัดส่วนค่าบริการของระยะที่ ${summary.firstDuePhaseNo} (ระยะที่เดือน ${fmtSheetMonth(bMonth!)} ตกอยู่)` : "แบ่งยอดนี้ตามสัดส่วนค่าบริการแต่ละประเภท", fontSize: 9.5, color: MUTED, margin: [0, 6, 0, 3] } as Content,
                     {
                       columns: split.map((x) => ({ width: "*", stack: [{ text: `${x.label} · ${x.percent}%`, fontSize: 9.5, color: MUTED }, { text: `${baht(x.amount)} บาท`, bold: true, margin: [0, 1, 0, 0] }] })),
                     } as Content,

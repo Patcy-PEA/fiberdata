@@ -282,7 +282,9 @@ export function BillingSheetView({ data }: { data: SheetPageData }) {
                   </div>
                 </div>
               )}
-              <p className="mt-3 text-xs text-ink-muted">แบ่งยอดนี้ตามสัดส่วนค่าบริการแต่ละประเภทของใบเสนอ</p>
+              <p className="mt-3 text-xs text-ink-muted">
+                {multiPhase ? `แบ่งยอดนี้ตามสัดส่วนค่าบริการของระยะที่ ${sheet.summary.firstDuePhaseNo} (ระยะที่เดือน ${fmtSheetMonth(sheet.summary.firstDueMonth!)} ตกอยู่)` : "แบ่งยอดนี้ตามสัดส่วนค่าบริการแต่ละประเภทของใบเสนอ"}
+              </p>
               <ul className="mt-1.5 grid gap-2 sm:grid-cols-3">
                 {sheet.summary.firstDueByService.map((s) => (
                   <li key={s.key} className="rounded-lg border border-secondary/40 bg-card/70 px-3 py-2 tabular-nums">

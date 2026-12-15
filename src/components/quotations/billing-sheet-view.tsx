@@ -2,16 +2,15 @@
 
 import { AlertTriangle, ChevronDown, FileDown, Info } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useState, useTransition } from "react";
+import { Fragment, useMemo, useState, useTransition } from "react";
 import { buttonVariants, Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { buildTimeline, D, formatBaht, lastDayOf, yearMonthOf } from "@/lib/billing";
-import { buildBillingSheet, clipSegments, fmtSheetDate, fmtSheetMonth, prevMonth, resolveBillingStart } from "@/lib/quotations/billing-sheet";
+import { buildTimeline, D, formatBaht, lastDayOf, nextMonth, yearMonthOf } from "@/lib/billing";
+import { buildBillingSheet, clipSegments, fmtSheetDate, fmtSheetMonth, prevMonth } from "@/lib/quotations/billing-sheet";
 import { serviceRateText } from "@/lib/quotations/document";
 import type { SheetPageData } from "@/lib/quotations/load-sheet";
 import { cn } from "@/lib/utils";
 import { SERVICE_DOT } from "@/components/contracts/badges";
-import { DatePicker } from "./date-picker";
 import { MonthPicker } from "./month-picker";
 import { saveBillingMonths } from "@/app/(app)/quotations/actions";
 
@@ -33,51 +32,47 @@ export function BillingSheetView({ data }: { data: SheetPageData }) {
   const { input, quotationId, canEdit } = data;
   const isAmend = input.revisionType !== "ORIGINAL";
   const docStart = input.phases.reduce<string | null>((m, p) => (p.start && (!m || p.start < m) ? p.start : m), null);
-  const docEnd = input.phases.reduce<string | null>((m, p) => ((p.end ?? input.fallbackEnd) && (!m || (p.end ?? input.fallbackEnd)! > m) ? (p.end ?? input.fallbackEnd) : m), null);
-  // ระยะของใบเสนอเรียงตามวันเริ่ม (วันสิ้นสุดที่ว่าง = ใช้วันสิ้นสุดรวมของเอกสาร)
-  const phaseRanges = input.phases
-    .filter((p) => p.start && (p.end ?? input.fallbackEnd))
-    .map((p) => ({ start: p.start!, end: (p.end ?? input.fallbackEnd)! }))
-    .sort((a, b) => a.start.localeCompare(b.start));
-  const [billingStart, setBillingStart] = useState(input.billingStart ?? "");
-  const [paidFrom, setPaidFrom] = useState(input.paidFrom ?? docStart ?? "");
-  const [paidTo, setPaidTo] = useState(input.paidTo ?? "");
-  const [paidMonthly, setPaidMonthly] = useState(input.paidMonthly ?? ""); // แก้ค่าบริการเดิม/เดือนเอง ("" = ใช้ค่าจากสัญญา)
-  const [editingFee, setEditingFee] = useState(false);
+  // เดือนเริ่มเรียกเก็บ: ผู้ใช้เลือก (= เดือนที่ลูกค้ามาจ่ายตามอัตราใหม่); ค่าบริการเดิมนับจากวันแรกของใบเสนอถึงสิ้นเดือนก่อนหน้า (lib คำนวณเอง)
+  const [billingStart, setBillingStart] = useState(input.billingStart ?? (isAmend && input.paidTo ? nextMonth(yearMonthOf(input.paidTo)) : ""));
+  const paidFrom = docStart ?? ""; // บังคับนับจากวันแรกของใบเสนอ
   const [message, setMessage] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
-  const paidFromValue = paidFrom && paidFrom !== docStart ? paidFrom : null; // เท่าวันเริ่มเอกสาร = ค่าตั้งต้น ไม่ต้องเก็บ
-  const effective = resolveBillingStart({ revisionType: input.revisionType, billingStart: billingStart || null, paidTo: paidTo || null }) ?? "";
+  const [paidMonthly, setPaidMonthly] = useState(input.paidMonthly ?? ""); // แก้ค่าบริการเดิม/เดือนเอง ("" = ใช้ค่าจากสัญญา)
+  const [editingFee, setEditingFee] = useState(false);
   const paidMonthlyValue = /^\d{1,12}(\.\d{1,2})?$/.test(paidMonthly) && Number(paidMonthly) > 0 ? paidMonthly : null;
-  const dirty =
-    effective !== (input.billingStart ?? "") ||
-    (isAmend && (paidFromValue !== input.paidFrom || (paidTo || null) !== input.paidTo || paidMonthlyValue !== (input.paidMonthly ?? null)));
+  const effective = billingStart;
+  // ข้อมูลเก่าที่เคยเก็บช่วงวันที่/ค่าบริการที่แก้เอง ถือว่ายังไม่บันทึก จนกว่าจะบันทึกทับเป็นแบบอัตโนมัติ
+  const dirty = effective !== (input.billingStart ?? "") || (isAmend && (input.paidFrom != null || input.paidTo != null || paidMonthlyValue !== (input.paidMonthly ?? null)));
   const sheet = useMemo(
-    () => buildBillingSheet({ ...input, billingStart: billingStart || null, paidFrom: paidFromValue, paidTo: paidTo || null, paidMonthly: paidMonthlyValue }),
-    [input, billingStart, paidFromValue, paidTo, paidMonthlyValue],
+    () => buildBillingSheet({ ...input, billingStart: billingStart || null, paidFrom: null, paidTo: null, paidMonthly: paidMonthlyValue }),
+    [input, billingStart, paidMonthlyValue],
   );
   const exportable = sheet.ok && !!input.billingStart && !dirty;
+  const multiPhase = sheet.ok && sheet.phases.length > 1;
+  const phaseIdxOf = (from: string) => (sheet.ok ? Math.max(0, sheet.phases.findIndex((ph) => from >= ph.start && from <= ph.end)) : 0);
+  const tableCols = sheet.ok ? 4 + sheet.columns.length + (isAmend ? 1 : 0) + 2 : 0;
 
   // ค่าบริการเดิมที่นับว่าชำระ = เส้นเวลาของสัญญาเดิมตัดตามช่วงวันที่ที่เลือก
   const oldFee = useMemo(() => {
-    if (!isAmend || (!input.baseRevisions?.length && !paidMonthlyValue) || !paidFrom) return [];
-    const end = paidTo || (effective ? lastDayOf(prevMonth(effective)) : docEnd);
-    if (paidMonthlyValue) return end && end >= paidFrom ? [{ start: paidFrom, end, monthly: D(paidMonthlyValue) }] : [];
+    if (!isAmend || (!input.baseRevisions?.length && !paidMonthlyValue) || !paidFrom || !effective) return [];
+    const end = lastDayOf(prevMonth(effective));
+    if (end < paidFrom) return [];
+    if (paidMonthlyValue) return [{ start: paidFrom, end, monthly: D(paidMonthlyValue) }];
     try {
       return clipSegments(buildTimeline(input.baseRevisions!).segments, paidFrom, end);
     } catch {
       return [];
     }
-  }, [isAmend, input.baseRevisions, paidFrom, paidTo, effective, docEnd, paidMonthlyValue]);
+  }, [isAmend, input.baseRevisions, paidFrom, effective, paidMonthlyValue]);
 
   function save() {
     setMessage(null);
     startTransition(async () => {
       const r = await saveBillingMonths(quotationId, {
         billingStart: effective || null,
-        paidFrom: isAmend ? paidFromValue : null,
-        paidTo: isAmend ? paidTo || null : null,
+        paidFrom: null,
+        paidTo: null,
         paidMonthly: isAmend ? paidMonthlyValue : null,
       });
       if (r.message) setMessage(r.message);
@@ -152,63 +147,23 @@ export function BillingSheetView({ data }: { data: SheetPageData }) {
                   ))}
                 </ul>
               ) : (
-                <p className="mt-1 text-ink-muted">{input.baseRevisions?.length ? "เลือกวันที่ด้านล่าง แล้วจะแสดงค่าบริการเดิมในช่วงนั้น" : "ไม่พบค่าบริการเดิมของสัญญานี้ในระบบ — ยอดชำระไว้ถือเป็น 0"}</p>
+                <p className="mt-1 text-ink-muted">{input.baseRevisions?.length || paidMonthlyValue ? "เลือกเดือนที่เริ่มเรียกเก็บด้านล่าง แล้วจะแสดงค่าบริการเดิมที่ชำระไว้ก่อนหน้านั้น" : "ไม่พบค่าบริการเดิมของสัญญานี้ในระบบ — ยอดชำระไว้ถือเป็น 0"}</p>
+              )}
+              {data.baseLatestLabel && (
+                <p className="mt-2 text-xs text-ink-muted">
+                  อัตราเดิมอ้างอิงสัญญา {data.contractNo ?? "เดิม"} — {data.baseLatestLabel} (ฉบับล่าสุด){paidMonthlyValue ? " · ยอดด้านบนระบุเอง" : ""}
+                </p>
               )}
             </div>
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
               <div>
-                <span id="calc-from-label" className="mb-1.5 block text-sm font-medium">
-                  เริ่มนับตั้งแต่วันที่
+                <span id="calc-start-label" className="mb-1.5 block text-sm font-medium">
+                  เดือนที่เริ่มเรียกเก็บ
                 </span>
-                <DatePicker value={paidFrom} onChange={setPaidFrom} labelledBy="calc-from-label" disabled={!canEdit} min={docStart || undefined} max={paidTo || docEnd || undefined} startMonth={docStart ? yearMonthOf(docStart) : undefined} />
-              </div>
-              <div>
-                <span id="calc-to-label" className="mb-1.5 block text-sm font-medium">
-                  ถึงวันที่
-                </span>
-                <DatePicker
-                  value={paidTo}
-                  onChange={setPaidTo}
-                  labelledBy="calc-to-label"
-                  disabled={!canEdit}
-                  placeholder="เลือกวันสิ้นสุด"
-                  min={paidFrom || undefined}
-                  max={docEnd || undefined}
-                  startMonth={paidFrom ? yearMonthOf(paidFrom) : undefined}
-                />
+                <MonthPicker value={effective} onChange={setBillingStart} labelledBy="calc-start-label" disabled={!canEdit} defaultYear={Number(docStart?.slice(0, 4)) || undefined} />
+                <p className="mt-1.5 text-xs text-ink-muted">เลือกเดือนที่ลูกค้าเริ่มชำระตามอัตราใหม่ — ค่าบริการเดิมนับตั้งแต่วันแรกของใบเสนอถึงสิ้นเดือนก่อนหน้า</p>
               </div>
             </div>
-            {docStart && docEnd && (
-              <p className="mt-2 text-xs text-ink-muted">
-                นับตั้งแต่วันที่เริ่มใช้บริการตามใบเสนอราคา
-              </p>
-            )}
-            {canEdit && phaseRanges.length > 1 && (
-              <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
-                <span className="text-ink-muted">เลือกตามระยะในใบเสนอ:</span>
-                {phaseRanges.map((r, i) => {
-                  const active = paidFrom === r.start && paidTo === r.end;
-                  return (
-                    <button
-                      key={r.start}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => {
-                        setPaidFrom(r.start);
-                        setPaidTo(r.end);
-                      }}
-                      className={cn("rounded-full border px-3 py-1 tabular-nums transition-colors", active ? "border-secondary bg-pastel-yellow text-primary" : "border-border bg-card hover:bg-surface")}
-                    >
-                      ระยะที่ {i + 1} · {fmtSheetDate(r.start)} – {fmtSheetDate(r.end)}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-            <p className="mt-3 text-sm">
-              <span className="text-ink-muted">เดือนที่เริ่มเรียกเก็บ (คำนวณอัตโนมัติ เป็นเดือนถัดจากวันสิ้นสุด): </span>
-              <span className="font-semibold tabular-nums">{effective ? fmtSheetMonth(effective) : "—"}</span>
-            </p>
           </>
         ) : (
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -241,7 +196,7 @@ export function BillingSheetView({ data }: { data: SheetPageData }) {
             </DropdownMenu>
           ) : (
             <span className="text-sm text-ink-muted">
-              {!effective ? (isAmend ? "เลือกวันสิ้นสุดของค่าบริการเดิม" : "เลือกเดือน/ปี ที่บริษัทเริ่มชำระค่าบริการ") : !sheet.ok ? "ส่งออกไม่ได้จนกว่าจะแก้ข้อมูลตามข้อความด้านล่าง" : dirty ? "กรอกรายละเอียดให้ครบก่อนบันทึก" : "เลือกเดือนแล้วกดบันทึกเพื่อส่งออก"}
+              {!effective ? ("เลือกเดือน/ปี ที่บริษัทเริ่มชำระค่าบริการ") : !sheet.ok ? "ส่งออกไม่ได้จนกว่าจะแก้ข้อมูลตามข้อความด้านล่าง" : dirty ? "กรอกรายละเอียดให้ครบก่อนบันทึก" : "เลือกเดือนแล้วกดบันทึกเพื่อส่งออก"}
             </span>
           )}
           {!canEdit && <span className="text-sm text-ink-muted">สิทธิ์ของคุณดูข้อมูลได้อย่างเดียว — บันทึกเดือนได้เฉพาะ กบท.</span>}
@@ -282,12 +237,21 @@ export function BillingSheetView({ data }: { data: SheetPageData }) {
               <Row label="ระยะเวลา">
                 {fmtSheetDate(sheet.summary.start)} – {fmtSheetDate(sheet.summary.end)} ({sheet.summary.durationText})
               </Row>
-              <Row label="ค่าบริการต่อเดือน (ไม่รวม VAT)">
-                <span className="font-semibold text-primary">{formatBaht(sheet.summary.monthlyTotal)}</span> บาท
-                <span className="block text-sm text-ink-muted">
-                  {sheet.summary.percentText}
-                </span>
-              </Row>
+              {multiPhase ? (
+                sheet.phases.map((ph, i) => (
+                  <Row key={ph.start} label={`ค่าบริการต่อเดือน ระยะที่ ${i + 1} (ไม่รวม VAT)`}>
+                    <span className="font-semibold text-primary">{formatBaht(ph.monthlyTotal)}</span> บาท
+                    <span className="block text-sm text-ink-muted">
+                      {fmtSheetDate(ph.start)} – {fmtSheetDate(ph.end)} · {ph.percentText}
+                    </span>
+                  </Row>
+                ))
+              ) : (
+                <Row label="ค่าบริการต่อเดือน (ไม่รวม VAT)">
+                  <span className="font-semibold text-primary">{formatBaht(sheet.summary.monthlyTotal)}</span> บาท
+                  <span className="block text-sm text-ink-muted">{sheet.summary.percentText}</span>
+                </Row>
+              )}
               <Row label="ค่าบริการทั้งสัญญา">
                 <span className="font-semibold">{formatBaht(sheet.summary.contractTotal)}</span> บาท
               </Row>
@@ -295,7 +259,7 @@ export function BillingSheetView({ data }: { data: SheetPageData }) {
                 <span className="font-semibold">{formatBaht(sheet.summary.guarantee)}</span> บาท
               </Row>
             </dl>
-            <div className="mt-3 rounded-card border border-secondary/60 bg-pastel-yellow px-5 py-4 text-primary">
+            <div className="mt-3 rounded-card border border-secondary/40 bg-pastel-yellow/60 px-5 py-4 text-primary">
               {sheet.summary.arrearsFrom && sheet.summary.arrearsTo && (
                 <div className="mt-3 rounded-lg bg-card/70 px-4 py-3 text-sm tabular-nums">
                   <p className="text-xs text-ink-muted">สรุปการชำระค่าบริการ</p>
@@ -318,7 +282,9 @@ export function BillingSheetView({ data }: { data: SheetPageData }) {
                   </div>
                 </div>
               )}
-              <p className="mt-3 text-xs text-ink-muted">แบ่งยอดนี้ตามสัดส่วนค่าบริการแต่ละประเภทของใบเสนอ</p>
+              <p className="mt-3 text-xs text-ink-muted">
+                {multiPhase ? `แบ่งยอดนี้ตามสัดส่วนค่าบริการของระยะที่ ${sheet.summary.firstDuePhaseNo} (ระยะที่เดือน ${fmtSheetMonth(sheet.summary.firstDueMonth!)} ตกอยู่)` : "แบ่งยอดนี้ตามสัดส่วนค่าบริการแต่ละประเภทของใบเสนอ"}
+              </p>
               <ul className="mt-1.5 grid gap-2 sm:grid-cols-3">
                 {sheet.summary.firstDueByService.map((s) => (
                   <li key={s.key} className="rounded-lg border border-secondary/40 bg-card/70 px-3 py-2 tabular-nums">
@@ -367,9 +333,8 @@ export function BillingSheetView({ data }: { data: SheetPageData }) {
           {sheet.phases.length > 1 && (
             <section aria-labelledby="calc-phases" className="rounded-card border border-border bg-card px-5 py-4 shadow-card sm:px-6">
               <h2 id="calc-phases" className="text-lg font-semibold">
-                ค่าบริการแยกตามระยะ
+                รายละเอียดอัตราค่าบริการรายเดือน
               </h2>
-              <p className="mt-1 text-sm text-ink-muted">อัตราและยอดของแต่ละระยะดึงจากรายละเอียดที่กรอกในใบเสนอ</p>
               <div className="mt-3 space-y-3">
                 {sheet.phases.map((p, i) => (
                   <div key={p.start} className="overflow-hidden rounded-lg border border-divider">
@@ -440,8 +405,23 @@ export function BillingSheetView({ data }: { data: SheetPageData }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {sheet.rows.map((r) => (
-                    <tr key={r.month} className={cn("border-b border-divider last:border-0", r.month === sheet.summary.firstDueMonth && "bg-pastel-yellow font-semibold text-primary")}>
+                  {sheet.rows.map((r, ri) => {
+                    const pIdx = multiPhase ? phaseIdxOf(r.from) : 0;
+                    const newPhase = multiPhase && (ri === 0 || pIdx !== phaseIdxOf(sheet.rows[ri - 1].from));
+                    const ph = sheet.phases[pIdx];
+                    return (
+                    <Fragment key={r.month}>
+                    {newPhase && (
+                      <tr className="border-t-2 border-ink-subtle/40">
+                        <td colSpan={tableCols} className="px-2 py-2 font-semibold">
+                          ระยะที่ {pIdx + 1}{" "}
+                          <span className="font-normal text-ink-muted">
+                            ตั้งแต่ {fmtSheetDate(ph.start)} ถึง {fmtSheetDate(ph.end)} · {formatBaht(ph.monthlyTotal)} บาท/เดือน
+                          </span>
+                        </td>
+                      </tr>
+                    )}
+                    <tr className={cn("border-b border-divider last:border-0", r.month === sheet.summary.firstDueMonth && "bg-pastel-yellow font-semibold text-primary")}>
                       <td className="px-2 py-1.5">{fmtSheetDate(r.from)}</td>
                       <td className="px-2 py-1.5">{fmtSheetDate(r.to)}</td>
                       <td className="px-2 py-1.5 text-right">{r.days}</td>
@@ -464,7 +444,9 @@ export function BillingSheetView({ data }: { data: SheetPageData }) {
                         )}
                       </td>
                     </tr>
-                  ))}
+                    </Fragment>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

@@ -51,14 +51,19 @@ async function Detail({ params }: PageProps<"/quotations/[id]">) {
   });
   const changes =
     base?.current && q.phases.length
-      ? q.phases.map((p, i) => ({
-          title: q.phases.length > 1 ? `ระยะที่ ${i + 1}` : null,
-          diff: diffServices(
-            base.current!.phase.lines.map((l) => ({ serviceType: l.serviceType, origin: l.origin, destination: l.destination, quantity: l.quantity, amount: (lineAmount(l) ?? 0).toString() })),
-            p.lines.map((l) => ({ serviceType: l.serviceType, origin: l.origin, destination: l.destination ?? "", quantity: String(l.quantity), amount: String(l.monthlyAmount) })),
-            { before: computePhase(base.current!.phase.lines).total.toString(), after: String(p.monthlyTotal) },
-          ),
-        }))
+      ? q.phases.map((p, i) => {
+          // ระยะแรกเทียบกับสัญญาเดิม; ระยะถัดไปเทียบกับระยะก่อนหน้าของใบเสนอนี้
+          const prev = i > 0 ? q.phases[i - 1] : null;
+          const toLine = (l: (typeof p.lines)[number]) => ({ serviceType: l.serviceType, origin: l.origin, destination: l.destination ?? "", quantity: String(l.quantity), amount: String(l.monthlyAmount) });
+          const before = prev
+            ? { lines: prev.lines.map(toLine), total: String(prev.monthlyTotal) }
+            : { lines: base.current!.phase.lines.map((l) => ({ serviceType: l.serviceType, origin: l.origin, destination: l.destination, quantity: l.quantity, amount: (lineAmount(l) ?? 0).toString() })), total: computePhase(base.current!.phase.lines).total.toString() };
+          return {
+            title: q.phases.length > 1 ? `ระยะที่ ${i + 1}` : null,
+            against: prev ? `ระยะที่ ${i}` : null,
+            diff: diffServices(before.lines, p.lines.map(toLine), { before: before.total, after: String(p.monthlyTotal) }),
+          };
+        })
       : null;
 
   return (

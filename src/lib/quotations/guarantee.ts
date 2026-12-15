@@ -32,7 +32,15 @@ export function summarizeGuarantee(input: { phases: GuaranteePhase[]; contractEn
     revisionNo: input.nextRevisionNo,
     phases: phases.map((p, i) => ({ phaseNo: i + 1, effectiveStart: p.start, effectiveEnd: p.end ?? fallbackEnd, monthlyTotal: p.monthlyTotal })),
   };
-  const { segments } = buildTimeline(base ? [...base.revisions, quoted] : [quoted]);
+  // ระยะที่เริ่มหลังวันสิ้นสุด (เช่น กดเพิ่มระยะขณะระยะก่อนหน้าครอบคลุมถึงสิ้นสัญญา) ให้ขึ้นเป็นคำแนะนำ ไม่ใช่ error ทั้งฟอร์ม
+  const bad = quoted.phases.findIndex((p) => p.effectiveStart && p.effectiveEnd && p.effectiveStart > p.effectiveEnd);
+  if (bad >= 0) return { ok: false, reason: `ระยะที่ ${bad + 1}: วันเริ่มอยู่หลังวันสิ้นสุด — ปรับวันสิ้นสุดของระยะก่อนหน้าให้ก่อนวันเริ่มของระยะนี้` };
+  let segments;
+  try {
+    ({ segments } = buildTimeline(base ? [...base.revisions, quoted] : [quoted]));
+  } catch (e) {
+    return { ok: false, reason: e instanceof Error ? e.message : "คำนวณไม่ได้" };
+  }
   const total = totalContractValue(segments);
   const required = guaranteeAmount(total);
   const existing = base?.guaranteeAmount ?? null;

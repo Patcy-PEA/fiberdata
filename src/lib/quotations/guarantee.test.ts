@@ -38,4 +38,16 @@ describe("summarizeGuarantee", () => {
     // 6 × 100,000 + 6 × 150,000 = 1,500,000 → 150,000
     expect(r).toEqual({ ok: true, totalValue: "1500000.00", required: "150000.00", existing: "120000.00", diff: "30000.00" });
   });
+it("ระยะที่เริ่มหลังวันสิ้นสุดของสัญญา (กดเพิ่มระยะ) → ไม่โยน error ขอให้ระบุวัน", () => {
+    const r = summarizeGuarantee({
+      phases: [
+        { start: "2026-06-25", end: "2031-12-31", monthlyTotal: "194011.60" },
+        { start: "2032-01-01", end: null, monthlyTotal: "105512.00" },
+      ],
+      contractEnd: "2031-12-31",
+      base: null,
+      nextRevisionNo: 1,
+    });
+    expect(r.ok).toBe(false);
+  });
 });

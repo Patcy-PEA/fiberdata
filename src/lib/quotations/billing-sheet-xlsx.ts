@@ -24,7 +24,7 @@ const LINE = "FFE5E7EB";
 const utc = (iso: string) => new Date(`${iso}T00:00:00Z`);
 
 export async function billingSheetXlsx(
-  meta: { companyName: string; docLabel: string; isAmendment: boolean },
+  meta: { companyName: string; docLabel: string; isAmendment: boolean; oldFeeLabel?: string },
   sheet: Extract<SheetResult, { ok: true }>,
   months: { billingStart: YearMonth; paidTo: ISODate | null },
 ): Promise<Buffer> {
@@ -39,6 +39,9 @@ export async function billingSheetXlsx(
   const dueI = (paidI ?? chargeI) + 1;
   const noteI = dueI + 1;
   const carryI = noteI + 1;
+  const multiPhase = phases.length > 1;
+  const phaseI = carryI + 1; // คอลัมน์ 'ระยะ' ต่อท้าย (เฉพาะหลายระยะ) — ไม่กระทบตำแหน่งคอลัมน์ที่สูตรอ้างอิง
+  const phaseOf = (from: string) => Math.max(0, phases.findIndex((ph) => from >= ph.start && from <= ph.end));
   const L = (i: number) => ws.getColumn(i).letter;
   const first = 8;
   const last = first + rows.length - 1;
@@ -73,6 +76,15 @@ export async function billingSheetXlsx(
     c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: HEAD_FILL } };
     c.border = { bottom: { style: "thin" } };
   });
+
+  if (multiPhase) {
+    const c = ws.getRow(7).getCell(phaseI);
+    c.value = "ระยะ";
+    c.font = { name: FONT, size: 14, bold: true };
+    c.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
+    c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: HEAD_FILL } };
+    c.border = { bottom: { style: "thin" } };
+  }
 
   // ───── ค่าที่คำนวณไว้ล่วงหน้า (ไว้เป็นผลลัพธ์ของสูตร) ─────
   const upToB = rows.filter((r) => r.month <= months.billingStart);
@@ -117,6 +129,15 @@ export async function billingSheetXlsx(
     row.getCell(noteI).value = { formula: noteF, result: r.note === "EXEMPT" ? "ยกเว้น" : r.note === "OFFSET" ? "หักลบยอดชำระเกิน" : "" };
 
     for (let i = chargeI; i <= carryI; i++) if (i !== noteI) row.getCell(i).numFmt = MONEY;
+    if (multiPhase) {
+      const pi = phaseOf(r.from);
+      row.getCell(phaseI).value = `ระยะที่ ${pi + 1}`;
+      row.getCell(phaseI).alignment = { horizontal: "center" };
+      // เริ่มระยะใหม่ → เส้นคั่นหนาด้านบน
+      if (k > 0 && pi !== phaseOf(rows[k - 1].from)) for (let i = 1; i <= phaseI; i++) row.getCell(i).border = { top: { style: "medium" } };
+    }
+    // หน้าพิมพ์ละไม่เกิน 4 ปีปฏิทิน จบที่เดือน ธ.ค. (ตรงกับ PDF)
+    if (k < rows.length - 1 && r.month.slice(5, 7) === "12" && (Number(r.month.slice(0, 4)) - Number(rows[0].month.slice(0, 4)) + 1) % 4 === 0) row.addPageBreak();
     row.eachCell((c) => {
       c.font = { name: FONT, size: 14, bold: isB, color: Number(c.col) === carryI ? { argb: GREY } : undefined };
       if (isB) c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: B_FILL } };
@@ -173,7 +194,8 @@ export async function billingSheetXlsx(
     r += 1;
   };
   kv("ระยะเวลา", `${fmtSheetDate(summary.start)} – ${fmtSheetDate(summary.end)} (${summary.durationText})`);
-  kv("ค่าบริการต่อเดือน (ไม่รวม VAT)", Number(summary.monthlyTotal), MONEY, summary.percentText);
+  if (phases.length > 1) phases.forEach((p, i) => kv(`ค่าบริการต่อเดือน ระยะที่ ${i + 1} (ไม่รวม VAT)`, Number(p.monthlyTotal), MONEY, p.percentText));
+  else kv("ค่าบริการต่อเดือน (ไม่รวม VAT)", Number(summary.monthlyTotal), MONEY, summary.percentText);
   kv("ค่าบริการทั้งสัญญา (ไม่รวม VAT)", { formula: totalRef, result: total }, MONEY);
   kv("หลักประกัน e-LG (10%)", { formula: `ROUNDUP(${totalRef}*0.1,0)`, result: Number(summary.guarantee) }, MONEY);
 
@@ -205,7 +227,7 @@ export async function billingSheetXlsx(
   };
   const span = (a: string, b: string) => `${fmtSheetDate(a)} – ${fmtSheetDate(b)}`;
   if (oldPhases.length) {
-    heading("ค่าบริการเดิม");
+    heading(meta.oldFeeLabel ? `ค่าบริการเดิม (${meta.oldFeeLabel})` : "ค่าบริการเดิม");
     tableRows(["ช่วงวันที่", "ค่าบริการรายเดือน"], oldPhases.map((o) => [span(o.start, o.end), Number(o.monthly)]));
   }
   heading(phases.length > 1 ? "ค่าบริการตามเอกสารนี้ (แยกระยะ)" : "ค่าบริการตามเอกสารนี้");
@@ -234,7 +256,7 @@ export async function billingSheetXlsx(
 
   // กรอบสรุปการชำระ (เหลืองอ่อนเหมือนหน้าจอ)
   r += 1;
-  const boxStart = r;
+  
   put(`A${r}`, "สรุปการชำระค่าบริการ", { size: 13, color: GREY });
   r += 1;
   const boxLine = (label: string, value: ExcelJS.CellValue, o: { note?: string; bold?: boolean; size?: number } = {}) => {
@@ -250,7 +272,7 @@ export async function billingSheetXlsx(
     boxLine(`ค่าบริการเดือน ${fmtSheetMonth(months.billingStart)}`, Number(summary.firstMonthCharge));
   }
   if (summary.firstDueByService.length > 1) {
-    put(`A${r}`, "แบ่งยอดนี้ตามสัดส่วนค่าบริการแต่ละประเภทของใบเสนอ", { size: 12, color: GREY });
+    put(`A${r}`, phases.length > 1 ? `แบ่งยอดนี้ตามสัดส่วนค่าบริการของระยะที่ ${summary.firstDuePhaseNo} (ระยะที่เดือน ${fmtSheetMonth(summary.firstDueMonth!)} ตกอยู่)` : "แบ่งยอดนี้ตามสัดส่วนค่าบริการแต่ละประเภทของใบเสนอ", { size: 12, color: GREY });
     r += 1;
     for (const x of summary.firstDueByService) boxLine(`  ${x.label} · ${x.percent}%`, Number(x.amount));
   }
@@ -260,7 +282,6 @@ export async function billingSheetXlsx(
     r += 1;
     summary.normalByService.forEach((x, i) => boxLine(`  ${i + 1}. ${x.label}`, Number(x.amount), { note: "บาท/เดือน" }));
   }
-  for (let rr = boxStart; rr < r; rr++) for (let i = 1; i <= lastCol; i++) ss.getRow(rr).getCell(i).fill = { type: "pattern", pattern: "solid", fgColor: { argb: B_FILL } };
   put(`A${r + 1}`, "เดือนเริ่มเรียกเก็บเป็นประมาณการ เก็บค่าบริการได้จริงเมื่อบริษัทส่งหนังสือยืนยันการใช้บริการ", { size: 12, color: GREY });
 
   // ───── ฟอนต์/ความกว้าง ─────
@@ -270,6 +291,8 @@ export async function billingSheetXlsx(
   ws.getColumn(3).width = 12;
   ws.getColumn(4).width = 14;
   for (let i = 5; i <= carryI; i++) ws.getColumn(i).width = i === noteI ? 24 : 16;
+  if (multiPhase) ws.getColumn(phaseI).width = 14;
+  ws.pageSetup = { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: "7:7" };
   ws.getRow(7).height = 36;
 
   return Buffer.from(await wb.xlsx.writeBuffer());

@@ -52,18 +52,18 @@ export function DocPreview({ doc }: { doc: QuotationDoc }) {
           )}
           <section
             aria-label={p.heading?.label ?? "รายการค่าบริการ"}
-            className="rounded-card border border-border bg-card px-5 py-5 shadow-card sm:px-6"
+            className="rounded-card border border-border bg-card px-4 py-3.5 shadow-card sm:px-5"
           >
             {p.heading && (
-              <h2 className="mb-1 text-lg font-semibold text-primary">
+              <h2 className="mb-0.5 text-base font-semibold text-primary">
                 {p.heading.label}
                 <span className="font-normal text-ink">{p.heading.rest}</span>
               </h2>
             )}
             {p.totalText && (
-              <p className="mb-4 text-ink-muted">{p.totalText}</p>
+              <p className="mb-3 text-sm text-ink-muted">{p.totalText}</p>
             )}
-            <div className="flex flex-col gap-6">
+            <div className="flex flex-col gap-4">
               {p.sections.map((s) => {
                 const units = s.headers.map((h, i) =>
                   unitOf(h, i === s.headers.length - 1),
@@ -72,12 +72,12 @@ export function DocPreview({ doc }: { doc: QuotationDoc }) {
                   <div
                     key={s.title}
                     className={cn(
-                      "rounded-control border-l-4 p-4",
+                      "rounded-control border-l-4 p-3",
                       TINT[s.serviceType],
                     )}
                   >
-                    <h3 className="font-semibold">{s.title}</h3>
-                    <p className="mb-2 text-sm text-ink-muted">{s.rateText}</p>
+                    <h3 className="text-sm font-semibold">{s.title}</h3>
+                    <p className="mb-1.5 text-xs text-ink-muted">{s.rateText}</p>
                     <div className="overflow-x-auto overflow-y-hidden rounded-lg border border-ink-subtle/35">
                       <table className="-m-px w-[calc(100%+1px)] min-w-[640px] border-collapse text-sm">
                         <thead>
@@ -86,7 +86,7 @@ export function DocPreview({ doc }: { doc: QuotationDoc }) {
                               <th
                                 key={h}
                                 scope="col"
-                                className="border border-ink-subtle/35 px-2.5 py-2 text-center font-semibold whitespace-pre-line text-ink"
+                                className="border border-ink-subtle/35 px-2 py-1 text-center text-xs font-semibold whitespace-pre-line text-ink"
                               >
                                 {h}
                               </th>
@@ -100,7 +100,7 @@ export function DocPreview({ doc }: { doc: QuotationDoc }) {
                                 <td
                                   key={ci}
                                   className={cn(
-                                    "border border-ink-subtle/35 px-2.5 py-2 align-top",
+                                    "border border-ink-subtle/35 px-2 py-1.5 align-top",
                                     ALIGN[s.aligns[ci]],
                                     ci === 0 && "font-semibold",
                                     isName(s, ci) &&

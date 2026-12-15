@@ -24,6 +24,8 @@ import { NewRouteDialog } from "@/components/contracts/form/new-route-dialog";
 import { pendingNewRoutes } from "@/lib/contracts/new-routes";
 import { normNode } from "@/lib/contracts/routes";
 import { computePhase, emptyLine, formatDmyInput, orderLinesBySection, parseDmyBE, toDmyBE, type PhaseDraft } from "@/lib/contracts/validate";
+import { durationText } from "@/lib/quotations/billing-sheet";
+import { diffDays } from "@/lib/billing";
 import type { BaseContractInfo, ContractChoice } from "@/lib/quotations/base-contract";
 import { shareNoteLines } from "@/lib/quotations/document";
 import { summarizeGuarantee } from "@/lib/quotations/guarantee";
@@ -364,6 +366,17 @@ export function QuotationForm({
                 <input {...fp(`phases.${pi}.effectiveEnd`, errors)} value={p.effectiveEnd} onChange={(e) => setEnd(pi, formatDmyInput(e.target.value))} placeholder="วว/ดด/ปปปป" className={cn(smallInput, "tabular-nums")} />
               </Field>
             </div>
+            {(() => {
+              const a = parseDmyBE(p.effectiveStart);
+              const b = parseDmyBE(p.effectiveEnd);
+              if (!a || !b || b < a) return null;
+              return (
+                <p className="text-sm text-ink-muted">
+                  ระยะเวลา <span className="font-semibold tabular-nums text-ink">{durationText(a, b)}</span>
+                  <span className="tabular-nums"> ({diffDays(a, b) + 1} วัน)</span>
+                </p>
+              );
+            })()}
           </div>
           <div className="flex flex-col gap-3 px-5 py-4 sm:px-6">
             {/* เตือนไม่บล็อกการกรอก: วันที่ใช้บริการควรกรอกก่อนรายการค่าบริการด้านล่าง */}
@@ -442,6 +455,30 @@ export function QuotationForm({
         </section>
       ))}
 
+      {q.phases.length > 1 && (() => {
+        const a = parseDmyBE(q.phases[0].effectiveStart);
+        const b = parseDmyBE(q.phases.at(-1)!.effectiveEnd);
+        if (!a || !b || b < a) return null;
+        return (
+          <p className="text-sm text-ink-muted">
+            ระยะเวลารวมทั้งใบเสนอ <span className="font-semibold tabular-nums text-ink">{durationText(a, b)}</span>
+            <span className="tabular-nums"> ({diffDays(a, b) + 1} วัน)</span>
+          </p>
+        );
+      })()}
+      <button
+        type="button"
+        onClick={() => {
+          const last = q.phases.at(-1);
+          const start = nextDayDmy(last?.effectiveEnd ?? "");
+          if (start) autoStart.current.set(q.phases.length, start);
+          setQ({ ...q, phases: [...q.phases, { effectiveStart: start, effectiveEnd: "", lines: last ? last.lines.map((l) => ({ ...l })) : [], sectionNotes: { ...last?.sectionNotes } }] });
+        }}
+        className={cn(buttonVariants({ variant: "outline", size: "lg" }), "self-start")}
+      >
+        <Plus aria-hidden="true" /> เพิ่มระยะ
+      </button>
+
       {(isNew || base) && <GuaranteeCard summary={guarantee} base={!isNew && base ? { contractNo: base.contractNo, nextRevisionNo: base.nextRevisionNo } : null} />}
 
       {attachFiles && (
@@ -493,19 +530,7 @@ export function QuotationForm({
         </section>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <button
-          type="button"
-          onClick={() => {
-            const last = q.phases.at(-1);
-            const start = nextDayDmy(last?.effectiveEnd ?? "");
-            if (start) autoStart.current.set(q.phases.length, start);
-            setQ({ ...q, phases: [...q.phases, { effectiveStart: start, effectiveEnd: "", lines: last ? last.lines.map((l) => ({ ...l })) : [], sectionNotes: { ...last?.sectionNotes } }] });
-          }}
-          className={buttonVariants({ variant: "outline", size: "lg" })}
-        >
-          <Plus aria-hidden="true" /> เพิ่มระยะ
-        </button>
+      <div className="flex flex-wrap items-center justify-end gap-3">
         <div className="flex flex-wrap justify-end gap-2">
           <CancelButton href={cancelHref} isDirty={() => JSON.stringify(q) !== initialJson.current} />
           <button

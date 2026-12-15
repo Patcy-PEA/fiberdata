@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { serviceRateText } from "./document";
-import { buildBillingSheet, fmtSheetDate, fmtSheetMonth, resolveBillingStart, type SheetInput, type SheetResult } from "./billing-sheet";
+import { buildBillingSheet, durationText, fmtSheetDate, fmtSheetMonth, resolveBillingStart, type SheetInput, type SheetResult } from "./billing-sheet";
 
 type Ok = Extract<SheetResult, { ok: true }>;
 const ok = (r: SheetResult): Ok => {
@@ -127,6 +127,7 @@ describe("buildBillingSheet — ระยะของเอกสารใหม
         start: "2026-03-23",
         end: "2029-12-31",
         monthlyTotal: "36460.00",
+        percentText: "Bandwidth 45.15% · สถานที่ 54.85%",
         byService: [
           { key: "BANDWIDTH", label: "Bandwidth", amount: "16460.00", rates: [] },
           { key: "SITE", label: "สถานที่", amount: "20000.00", rates: [] },
@@ -238,6 +239,42 @@ describe("buildBillingSheet — แบ่งยอดเดือนแรกต
     const x = ok(buildBillingSheet(ORIGINAL));
     expect(x.summary.firstDueByService.map((s) => s.amount)).toEqual(["254479.68", "42344.68", "205806.45"]);
     expect(x.summary.firstDue).toBe("502630.81");
+  });
+
+  it("หลายระยะ: สัดส่วนการชำระใช้อัตราของระยะที่เดือนเริ่มเรียกเก็บตกอยู่ (และบอกเลขระยะ)", () => {
+    const x = ok(
+      buildBillingSheet({
+        ...AMEND,
+        phases: [
+          { start: "2026-01-01", end: "2027-12-31", monthlyTotal: "2100", byService: { DARK_FIBER: "1100", SITE: "1000" } },
+          { start: "2028-01-01", end: "2029-12-31", monthlyTotal: "4000", byService: { DARK_FIBER: "3000", SITE: "1000" } },
+        ],
+        baseRevisions: [{ revisionNo: 1, phases: [{ phaseNo: 1, effectiveStart: "2026-01-01", effectiveEnd: "2027-12-31", monthlyTotal: "1000" }] }],
+        billingStart: "2027-01",
+        paidTo: "2026-12-31",
+      }),
+    );
+    expect(x.summary.firstDueByService.map((s) => [s.key, s.percent])).toEqual([
+      ["DARK_FIBER", "52.38"],
+      ["SITE", "47.62"],
+    ]);
+    expect(x.summary.firstDuePhaseNo).toBe(1);
+  });
+
+  it("หลายระยะ: แต่ละระยะมีข้อความสัดส่วนของตัวเอง (percentText) ใช้แสดงแถวค่าบริการต่อเดือนทุกระยะ", () => {
+    const x = ok(
+      buildBillingSheet({
+        ...AMEND,
+        phases: [
+          { start: "2026-01-01", end: "2027-12-31", monthlyTotal: "2100", byService: { DARK_FIBER: "1100", SITE: "1000" } },
+          { start: "2028-01-01", end: "2029-12-31", monthlyTotal: "4000", byService: { DARK_FIBER: "3000", SITE: "1000" } },
+        ],
+        baseRevisions: [{ revisionNo: 1, phases: [{ phaseNo: 1, effectiveStart: "2026-01-01", effectiveEnd: "2027-12-31", monthlyTotal: "1000" }] }],
+        billingStart: "2027-01",
+        paidTo: "2026-12-31",
+      }),
+    );
+    expect(x.phases.map((p) => p.percentText)).toEqual(["Dark Fiber 52.38% · สถานที่ 47.62%", "Dark Fiber 75.00% · สถานที่ 25.00%"]);
   });
 
   it("เดือนแรกถูกยกเว้น (ยอด 0) → ทุกประเภท 0.00", () => {
@@ -401,8 +438,16 @@ describe("buildBillingSheet — ช่วงวันที่ชำระค่
     expect(row(x, "2027-01").due).toBe("84080.16");
   });
 
-  it("แก้ไข: มี paidTo แล้ว billingStart ที่เก็บไว้ไม่มีผล (ใช้เดือนถัดจาก paidTo)", () => {
+  it("แก้ไข: เลือกเดือนเริ่มเรียกเก็บเองได้ (ใช้แทนค่าอัตโนมัติเดือนถัดจาก paidTo)", () => {
     const x = ok(buildBillingSheet({ ...AMEND, billingStart: "2027-05" }));
+    expect(x.summary.firstDueMonth).toBe("2027-05");
+    // เดือน ม.ค.–เม.ย. 2027 ไม่มียอดชำระไว้ (หลัง paidTo) → ส่วนต่างเต็มยอดใหม่ ทบเข้าเดือน พ.ค.
+    expect(row(x, "2027-01").paid).toBeNull();
+    expect(row(x, "2027-01").diff).toBe(row(x, "2027-01").charge);
+  });
+
+  it("แก้ไข: ไม่เลือกเอง (billingStart ว่าง) ใช้เดือนถัดจาก paidTo", () => {
+    const x = ok(buildBillingSheet({ ...AMEND, billingStart: null }));
     expect(x.summary.firstDueMonth).toBe("2027-01");
   });
 
@@ -413,6 +458,7 @@ describe("buildBillingSheet — ช่วงวันที่ชำระค่
   it("resolveBillingStart: แก้ไข = เดือนถัดจาก paidTo, สัญญาใหม่ = billingStart", () => {
     expect(resolveBillingStart({ ...AMEND, billingStart: null, paidTo: "2026-12-31" })).toBe("2027-01");
     expect(resolveBillingStart({ ...AMEND, billingStart: null, paidTo: "2026-12-01" })).toBe("2027-01");
+    expect(resolveBillingStart({ ...AMEND, billingStart: "2027-05", paidTo: "2026-12-31" })).toBe("2027-05");
     expect(resolveBillingStart({ ...ORIGINAL, paidTo: "2026-12-31" })).toBe("2027-01");
     expect(resolveBillingStart({ ...ORIGINAL, billingStart: null })).toBeNull();
   });
@@ -433,4 +479,10 @@ describe("serviceRateText — อัตราต่อหน่วยของ�
     expect(serviceRateText("SITE", [])).toBe("—");
     expect(serviceRateText("ADJUST", [])).toBe("ผลต่างระหว่างยอดรวมของระยะกับผลรวมรายการ");
   });
+});
+
+describe("durationText — ระยะเวลานับรวมวันสุดท้าย", () => {
+  it("ครบ 1 ปีพอดี", () => expect(durationText("2026-01-01", "2026-12-31")).toBe("1 ปี"));
+  it("1 เดือนพอดี", () => expect(durationText("2026-01-01", "2026-01-31")).toBe("1 เดือน"));
+  it("ข้ามปี ตกกลางเดือน", () => expect(durationText("2026-03-23", "2031-12-31")).toBe("5 ปี 9 เดือน 9 วัน"));
 });

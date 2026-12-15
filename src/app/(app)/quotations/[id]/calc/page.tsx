@@ -6,7 +6,6 @@ import { Suspense } from "react";
 import { BillingSheetView } from "@/components/quotations/billing-sheet-view";
 import { PageHeader } from "@/components/shell/page-header";
 import { buttonVariants } from "@/components/ui/button";
-import { REVISION_TYPE_LABEL } from "@/lib/contracts/labels";
 import { loadSheetData } from "@/lib/quotations/load-sheet";
 
 export const metadata: Metadata = { title: "ตารางคำนวณค่าบริการ · Fiber Data" };
@@ -22,7 +21,7 @@ async function Sheet({ params }: PageProps<"/quotations/[id]/calc">) {
         title="ตารางคำนวณค่าบริการ"
         description={
           <>
-            {data.companyName} · {data.revisionType === "ORIGINAL" ? "สัญญาใหม่" : `${REVISION_TYPE_LABEL[data.revisionType]} ของสัญญา ${data.contractNo ?? "—"}`}
+            {data.companyName} · {data.docLabel}
             {data.letterNo ? ` · หนังสือ ${data.letterNo}` : ""}
           </>
         }

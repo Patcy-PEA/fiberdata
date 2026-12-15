@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useActionState, useEffect, useMemo, useState } from "react";
 import { deleteConnection, reopenConnection, saveAndSendConnection, saveConnectionDraft, type ConnectionFormState } from "@/app/(app)/connections/actions";
 import { Field, FormMessage, inputCls } from "@/components/customers/form-bits";
+import { CustomerCombobox } from "@/components/contracts/form/customer-combobox";
+import { QuickCustomerSheet } from "@/components/contracts/form/quick-customer-sheet";
 import { DatePicker } from "@/components/quotations/date-picker";
 import { buttonVariants } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -74,6 +76,9 @@ export function ConnectionForm({
   const [reason, setReason] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  const [customers, setCustomers] = useState(options.customers);
+  const [quickOpen, setQuickOpen] = useState(false);
+  const [quickName, setQuickName] = useState("");
   const errors = state.errors ?? {};
   const readOnly = !canManage || status !== "DRAFT";
   const set = (patch: Partial<ConnectionDraft>) => setD((x) => ({ ...x, ...patch }));
@@ -89,10 +94,15 @@ export function ConnectionForm({
     const own = options.provinces.filter((p) => p.regionId === d.regionId);
     return own.length ? own : options.provinces;
   }, [options.provinces, d.regionId]);
-  const matched = options.customers.find((c) => c.companyName === d.companyName.trim());
   const groups = groupByService(d.lines).sort((x, y) => SERVICE_ORDER[x.serviceType] - SERVICE_ORDER[y.serviceType]);
   const missing = SERVICE_TYPES.filter((s) => !groups.some((g) => g.serviceType === s.value));
   const addTable = (t: ConnectionLineDraft["serviceType"]) => set({ lines: [...d.lines, emptyConnectionLine(t)] });
+
+  const onQuickCreated = (c: { id: string; companyName: string }) => {
+    setCustomers((cs) => [...cs.filter((x) => x.id !== c.id), c].sort((a, b) => a.companyName.localeCompare(b.companyName, "th")));
+    set({ customerId: c.id, companyName: c.companyName });
+    setQuickOpen(false);
+  };
 
   const doReopen = async () => {
     const r = await reopenConnection(id!, reason);
@@ -211,25 +221,22 @@ export function ConnectionForm({
                   required
                   error={errors.companyName}
                   className="sm:col-span-3"
-                  hint={readOnly ? undefined : matched ? "เชื่อมกับบริษัทที่มีในระบบแล้ว" : d.companyName.trim() ? "ไม่พบในระบบ — จะใช้เป็นชื่อบริษัทใหม่ (เพิ่มเข้าระบบตอนทำใบเสนอ)" : "พิมพ์เพื่อค้นหาบริษัทเดิม หรือพิมพ์ชื่อบริษัทใหม่"}
+                  hint={readOnly ? undefined : "พิมพ์ชื่อเพื่อค้นหาบริษัทในระบบ หรือเลือก “+ เพิ่มบริษัทใหม่”"}
                 >
-                  <input
+                  <CustomerCombobox
                     id="companyName"
-                    list="connection-customers"
-                    value={d.companyName}
-                    aria-invalid={!!errors.companyName}
-                    autoComplete="off"
-                    onChange={(e) => {
-                      const hit = options.customers.find((c) => c.companyName === e.target.value.trim());
-                      set({ companyName: e.target.value, customerId: hit?.id ?? "" });
+                    customers={customers}
+                    value={d.customerId}
+                    invalid={!!errors.companyName}
+                    onChange={(customerId) => {
+                      const c = customers.find((x) => x.id === customerId);
+                      set({ customerId, companyName: c?.companyName ?? "" });
                     }}
-                    className={field}
+                    onCreate={(name) => {
+                      setQuickName(name);
+                      setQuickOpen(true);
+                    }}
                   />
-                  <datalist id="connection-customers">
-                    {options.customers.map((c) => (
-                      <option key={c.id} value={c.companyName} />
-                    ))}
-                  </datalist>
                 </Field>
                 <Field id="repName" label="ผู้แทนบริษัท" error={errors.repName} className="sm:col-span-2">
                   <input id="repName" value={d.repName} aria-invalid={!!errors.repName} onChange={(e) => set({ repName: e.target.value })} className={field} />
@@ -345,8 +352,8 @@ export function ConnectionForm({
               <div className="grid gap-5 md:grid-cols-2">
                 {(
                   [
-                    { who: "ฝั่ง กฟภ.", name: "peaSignerName", pos: "peaSignerPosition", date: "peaSignDate", sig: "peaSignature", saved: peaSignatureUrl },
-                    { who: "ฝั่งบริษัท", name: "companySignerName", pos: "companySignerPosition", date: "companySignDate", sig: "companySignature", saved: companySignatureUrl },
+                    { who: "ฝั่ง กฟภ.", name: "peaSignerName", pos: "peaSignerPosition", div: "peaSignerDivision", date: "peaSignDate", sig: "peaSignature", saved: peaSignatureUrl },
+                    { who: "ฝั่งบริษัท", name: "companySignerName", pos: "companySignerPosition", div: "companySignerDivision", date: "companySignDate", sig: "companySignature", saved: companySignatureUrl },
                   ] as const
                 ).map((s) => (
                   <div key={s.sig} id={s.sig} className="flex flex-col gap-3 rounded-xl border border-divider p-4">
@@ -356,6 +363,9 @@ export function ConnectionForm({
                     </Field>
                     <Field id={s.pos} label="ตำแหน่ง">
                       <input id={s.pos} value={d[s.pos]} onChange={(e) => set({ [s.pos]: e.target.value })} className={field} />
+                    </Field>
+                    <Field id={s.div} label="ชื่อกอง">
+                      <input id={s.div} value={d[s.div]} onChange={(e) => set({ [s.div]: e.target.value })} className={field} />
                     </Field>
                     <div className="flex flex-col gap-1.5">
                       <span id={`lbl-${s.date}`} className="text-sm font-medium">
@@ -392,6 +402,7 @@ export function ConnectionForm({
           )}
         </div>
       )}
+      <QuickCustomerSheet open={quickOpen} initialName={quickName} customers={customers} locations={options.locations} onClose={() => setQuickOpen(false)} onCreated={onQuickCreated} />
       <p className="sr-only" aria-live="polite">
         {pending ? "กำลังบันทึก" : ""}
       </p>

@@ -23,8 +23,8 @@ export type ConnectionForDoc = {
   sentAt: string | null;
   certified: boolean;
   lines: ParsedConnectionLine[];
-  pea: { name: string; position: string; date: string | null; signature: Sig };
-  company: { name: string; position: string; date: string | null; signature: Sig };
+  pea: { name: string; position: string; division: string; date: string | null; signature: Sig };
+  company: { name: string; position: string; division: string; date: string | null; signature: Sig };
 };
 
 export type ConnTable = { serviceType: ServiceType; title: string; headers: string[]; widths: number[]; aligns: Align[]; rows: string[][] };
@@ -37,7 +37,7 @@ export type ConnectionDoc = {
   tablesHeading: string;
   tables: ConnTable[];
   certify: { checked: boolean; text: string };
-  signers: { role: string; name: string; position: string; date: string; signature: Sig }[];
+  signers: { role: string; name: string; position: string; division: string; date: string; signature: Sig }[];
 };
 
 export const TABLE_WIDTH = 9067;
@@ -134,6 +134,7 @@ export function buildConnectionDoc(c: ConnectionForDoc | null): ConnectionDoc {
     role,
     name: s?.name ? `(${s.name})` : "(………………………………………)",
     position: s?.position ? `ตำแหน่ง ${s.position}` : "ตำแหน่ง ………………………………",
+    division: s?.division ? `ชื่อกอง ${s.division}` : "ชื่อกอง ………………………………",
     date: s?.date ? `วันที่ ${longDateTh(s.date)}` : "วันที่ ………………………………",
     signature: s?.signature ?? null,
   });

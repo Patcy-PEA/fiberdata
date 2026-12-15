@@ -34,8 +34,8 @@ const sample: ConnectionForDoc = {
   sentAt: "2026-12-16T03:00:00Z",
   certified: true,
   lines,
-  pea: { name: "นาย ก", position: "วิศวกร", date: "2026-12-15", signature: { data: PNG, type: "png" } },
-  company: { name: "นาย ข", position: "ผู้จัดการ", date: null, signature: null },
+  pea: { name: "นาย ก", position: "วิศวกร", division: "", date: "2026-12-15", signature: { data: PNG, type: "png" } },
+  company: { name: "นาย ข", position: "ผู้จัดการ", division: "", date: null, signature: null },
 };
 
 describe("ส่งออกใบยืนยันการเชื่อมต่อ", () => {

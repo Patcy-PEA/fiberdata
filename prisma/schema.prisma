@@ -1068,11 +1068,13 @@ model ConnectionConfirmation {
 
   peaSignerName         String    @default("")
   peaSignerPosition     String    @default("")
+  peaSignerDivision     String    @default("")
   peaSignDate           DateTime? @db.Date
   /// ภาพลายเซ็นใน storage (ไม่ใช่ลายเซ็นอิเล็กทรอนิกส์ตามกฎหมาย)
   peaSignatureKey       String?
   companySignerName     String    @default("")
   companySignerPosition String    @default("")
+  companySignerDivision String    @default("")
   companySignDate       DateTime? @db.Date
   companySignatureKey   String?
 

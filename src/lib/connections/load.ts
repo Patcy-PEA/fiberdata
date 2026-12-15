@@ -1,6 +1,7 @@
 import "server-only";
 import type { ServiceType } from "@/generated/prisma/enums";
 import { SERVICE_TYPES } from "@/lib/contracts/labels";
+import { loadLocationOptions, type LocationOptions } from "@/lib/customers/load";
 import { db } from "@/lib/db";
 import { getStorage } from "@/lib/files/storage";
 import type { ConnectionForDoc, Sig } from "./document";
@@ -87,10 +88,12 @@ export async function loadConnection(id: string): Promise<ConnectionView | null>
     certified: r.certified,
     peaSignerName: r.peaSignerName,
     peaSignerPosition: r.peaSignerPosition,
+    peaSignerDivision: r.peaSignerDivision,
     peaSignDate: iso(r.peaSignDate),
     peaSignature: NO_SIGNATURE,
     companySignerName: r.companySignerName,
     companySignerPosition: r.companySignerPosition,
+    companySignerDivision: r.companySignerDivision,
     companySignDate: iso(r.companySignDate),
     companySignature: NO_SIGNATURE,
     lines: r.lines.map((l) => ({
@@ -140,8 +143,8 @@ export async function loadConnectionDoc(id: string): Promise<{ doc: ConnectionFo
       sentAt: r.sentAt?.toISOString() ?? null,
       certified: r.certified,
       lines,
-      pea: { name: r.peaSignerName, position: r.peaSignerPosition, date: r.peaSignDate ? iso(r.peaSignDate) : null, signature: sig(pea) },
-      company: { name: r.companySignerName, position: r.companySignerPosition, date: r.companySignDate ? iso(r.companySignDate) : null, signature: sig(company) },
+      pea: { name: r.peaSignerName, position: r.peaSignerPosition, division: r.peaSignerDivision, date: r.peaSignDate ? iso(r.peaSignDate) : null, signature: sig(pea) },
+      company: { name: r.companySignerName, position: r.companySignerPosition, division: r.companySignerDivision, date: r.companySignDate ? iso(r.companySignDate) : null, signature: sig(company) },
     },
   };
 }
@@ -150,6 +153,7 @@ export type ConnectionOptions = {
   regions: { id: string; code: string }[];
   provinces: { name: string; regionId: string }[];
   customers: { id: string; companyName: string }[];
+  locations: LocationOptions;
 };
 
 export async function loadConnectionOptions(): Promise<ConnectionOptions> {
@@ -158,7 +162,7 @@ export async function loadConnectionOptions(): Promise<ConnectionOptions> {
     db.province.findMany({ orderBy: { name: "asc" }, select: { name: true, defaultRegionId: true } }),
     db.customer.findMany({ orderBy: { companyName: "asc" }, select: { id: true, companyName: true } }),
   ]);
-  return { regions, provinces: provinces.map((p) => ({ name: p.name, regionId: p.defaultRegionId })), customers };
+  return { regions, provinces: provinces.map((p) => ({ name: p.name, regionId: p.defaultRegionId })), customers, locations: await loadLocationOptions() };
 }
 
 /** ข้อมูลที่ใช้ทำใบเสนอจากใบยืนยัน — เฉพาะใบที่ส่งแล้วและยังไม่ได้ทำใบเสนอ */

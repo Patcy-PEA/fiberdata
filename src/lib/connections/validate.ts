@@ -40,10 +40,12 @@ export type ConnectionDraft = {
   certified: boolean;
   peaSignerName: string;
   peaSignerPosition: string;
+  peaSignerDivision: string;
   peaSignDate: string;
   peaSignature: SignatureInput;
   companySignerName: string;
   companySignerPosition: string;
+  companySignerDivision: string;
   companySignDate: string;
   companySignature: SignatureInput;
   lines: ConnectionLineDraft[];
@@ -76,10 +78,12 @@ export type ParsedConnection = {
   certified: boolean;
   peaSignerName: string;
   peaSignerPosition: string;
+  peaSignerDivision: string;
   peaSignDate: string | null;
   peaSignature: SignatureInput;
   companySignerName: string;
   companySignerPosition: string;
+  companySignerDivision: string;
   companySignDate: string | null;
   companySignature: SignatureInput;
   lines: ParsedConnectionLine[];
@@ -110,10 +114,12 @@ export const emptyConnection = (today: string): ConnectionDraft => ({
   certified: false,
   peaSignerName: "",
   peaSignerPosition: "",
+  peaSignerDivision: "",
   peaSignDate: today,
   peaSignature: NO_SIGNATURE,
   companySignerName: "",
   companySignerPosition: "",
+  companySignerDivision: "",
   companySignDate: "",
   companySignature: NO_SIGNATURE,
   lines: [],
@@ -210,10 +216,12 @@ export function parseConnection(d: ConnectionDraft, mode: "draft" | "send"): { o
       certified: d.certified,
       peaSignerName: txt(d.peaSignerName),
       peaSignerPosition: txt(d.peaSignerPosition),
+      peaSignerDivision: txt(d.peaSignerDivision),
       peaSignDate: orNull(d.peaSignDate),
       peaSignature: d.peaSignature,
       companySignerName: txt(d.companySignerName),
       companySignerPosition: txt(d.companySignerPosition),
+      companySignerDivision: txt(d.companySignerDivision),
       companySignDate: orNull(d.companySignDate),
       companySignature: d.companySignature,
       lines,

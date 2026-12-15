@@ -50,6 +50,7 @@ export function connectionPdf(doc: ConnectionDoc): Promise<Buffer> {
       { text: "ลงชื่อ ………………………………………", alignment: "center" },
       { text: wrap(s.name), alignment: "center" },
       { text: wrap(s.position), alignment: "center" },
+      { text: wrap(s.division), alignment: "center" },
       { text: wrap(s.date), alignment: "center" },
     ],
   });

@@ -16,8 +16,8 @@ const sample: ConnectionForDoc = {
     { lineNo: 1, serviceType: "BANDWIDTH", cableType: null, origin: "A", destination: "B", quantity: "100.00", quantityUnit: "MBPS", distanceKm: null, circuitCount: 2, identifiers: "Gi0/1", note: null },
     { lineNo: 2, serviceType: "DARK_FIBER", cableType: "ADSS", origin: "ก", destination: "ข", quantity: "2.00", quantityUnit: "CORE", distanceKm: "12.500", circuitCount: null, identifiers: "1-2", note: null },
   ],
-  pea: { name: "นาย ก", position: "วิศวกร", date: "2026-12-15", signature: null },
-  company: { name: "", position: "", date: null, signature: null },
+  pea: { name: "นาย ก", position: "วิศวกร", division: "", date: "2026-12-15", signature: null },
+  company: { name: "", position: "", division: "", date: null, signature: null },
 };
 
 describe("buildConnectionDoc", () => {

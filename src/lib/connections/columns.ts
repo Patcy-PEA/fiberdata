@@ -11,7 +11,6 @@ const route: Column[] = [
 ];
 const note: Column = { key: "note", label: "หมายเหตุ", weight: 14, optional: true };
 const fiber: Column[] = [
-  { key: "cableType", label: "ชนิดสาย", weight: 10 },
   ...route,
   { key: "quantity", label: "จำนวน (core)", weight: 13 },
   { key: "distanceKm", label: "ระยะทาง (กม.)", weight: 11 },

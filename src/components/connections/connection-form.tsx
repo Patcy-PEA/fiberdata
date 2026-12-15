@@ -301,7 +301,7 @@ export function ConnectionForm({
                   readOnly={readOnly}
                   registry={options}
                   onChange={setLine}
-                  onAdd={() => addTable(g.serviceType)}
+                  onAdd={() => set({ lines: [...d.lines, { ...emptyConnectionLine(g.serviceType), cableType: g.items[0]?.line.cableType ?? emptyConnectionLine(g.serviceType).cableType }] })}
                   onRemove={(i) => set({ lines: d.lines.filter((_, k) => k !== i) })}
                   onRemoveTable={() => {
                     const filled = g.items.some(({ line }) => [line.origin, line.destination, line.quantity, line.identifiers].some((x) => x.trim()));

@@ -105,6 +105,12 @@ function cellOf(l: ParsedConnectionLine, key: ColKey): string {
   }
 }
 
+/** Dark Fiber: บอกชนิดสายที่หัวตาราง (ADSS / Fig-8) แทนคอลัมน์ชนิดสาย */
+const dfSuffix = (lines: ParsedConnectionLine[]) => {
+  const kinds = [...new Set(lines.map((l) => l.cableType).filter((c): c is NonNullable<typeof c> => !!c))].map((c) => CABLE_LABEL[c]);
+  return kinds.length ? ` (${kinds.join(", ")})` : "";
+};
+
 function tableOf(serviceType: ServiceType, lines: ParsedConnectionLine[], n: number): ConnTable {
   const cols = SERVICE_COLUMNS[serviceType].filter((c) => !c.optional || lines.some((l) => cellOf(l, c.key)));
   const totalW = cols.reduce((a, c) => a + c.weight, 0);
@@ -114,7 +120,7 @@ function tableOf(serviceType: ServiceType, lines: ParsedConnectionLine[], n: num
   const w = [NO_COL, ...widths];
   return {
     serviceType,
-    title: `${n}. ${SERVICE_TITLE[serviceType]}`,
+    title: `${n}. ${SERVICE_TITLE[serviceType]}${serviceType === "DARK_FIBER" ? dfSuffix(lines) : ""}`,
     headers: ["ลำดับ", ...cols.map((c) => c.label)],
     widths: w,
     aligns: ["center", ...cols.map((c) => ALIGN[c.key] ?? "left")],

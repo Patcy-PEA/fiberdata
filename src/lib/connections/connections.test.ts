@@ -84,7 +84,7 @@ describe("คอลัมน์ต่อบริการ", () => {
       expect(keys).toContain("origin");
       expect(keys).toContain("quantity");
     }
-    expect(SERVICE_COLUMNS.DARK_FIBER.map((c) => c.key)).toEqual(expect.arrayContaining(["distanceKm", "identifiers", "cableType"]));
+    expect(SERVICE_COLUMNS.DARK_FIBER.map((c) => c.key)).toEqual(expect.arrayContaining(["distanceKm", "identifiers"]));
     expect(SERVICE_COLUMNS.BANDWIDTH.map((c) => c.key)).toEqual(expect.arrayContaining(["circuitCount", "identifiers"]));
   });
 });

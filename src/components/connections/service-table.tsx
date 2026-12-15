@@ -66,6 +66,21 @@ export function ServiceTable({
     <section className="rounded-xl border border-divider" aria-label={SERVICE_TITLE[serviceType]}>
       <header className={cn("flex items-center gap-2 rounded-t-xl border-b px-4 py-2.5", SERVICE_TINT[serviceType].split(" ").filter((c) => !c.startsWith("hover:")).join(" "))}>
         <h3 className="text-[15px] font-semibold text-primary">{no}. {SERVICE_TITLE[serviceType]}</h3>
+        {serviceType === "DARK_FIBER" && (
+          <select
+            aria-label="ชนิดสาย"
+            disabled={readOnly}
+            value={items[0]?.line.cableType ?? "ADSS"}
+            onChange={(e) => items.forEach(({ index }) => onChange(index, { cableType: e.target.value as ConnectionLineDraft["cableType"] }))}
+            className="h-7 rounded-md border border-black/10 bg-surface/70 px-2 text-sm font-medium text-primary outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {(["ADSS", "FIG8"] as const).map((k) => (
+              <option key={k} value={k}>
+                {CABLE_LABEL[k]}
+              </option>
+            ))}
+          </select>
+        )}
         <span className="rounded-full bg-surface/70 px-2 text-xs tabular-nums text-ink-muted">{items.length} รายการ</span>
         {!readOnly && (
           <button type="button" onClick={onRemoveTable} className="ml-auto inline-flex items-center gap-1 rounded-md px-2 py-1 text-sm text-ink-muted outline-none hover:bg-surface/70 hover:text-danger focus-visible:ring-2 focus-visible:ring-ring">

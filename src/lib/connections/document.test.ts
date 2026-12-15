@@ -33,9 +33,9 @@ describe("buildConnectionDoc", () => {
   it("ใบจริง: มีเฉพาะบริการที่ใช้ เรียงมาตรฐาน (Dark Fiber ก่อน Bandwidth) และตัดเลขท้ายศูนย์", () => {
     const d = buildConnectionDoc(sample);
     expect(d.tables.map((t) => t.serviceType)).toEqual(["DARK_FIBER", "BANDWIDTH"]);
-    expect(d.tables[0].title).toBe("1. เส้นใยแก้วนำแสง");
-    expect(d.tables[0].headers).toEqual(["ลำดับ", "ชนิดสาย", "ต้นทาง", "ปลายทาง", "จำนวน (core)", "ระยะทาง (กม.)", "หมายเลข core"]);
-    expect(d.tables[0].rows[0]).toEqual(["1", "ADSS", "ก", "ข", "2", "12.5", "1-2"]);
+    expect(d.tables[0].title).toBe("1. เส้นใยแก้วนำแสง (ADSS)");
+    expect(d.tables[0].headers).toEqual(["ลำดับ", "ต้นทาง", "ปลายทาง", "จำนวน (core)", "ระยะทาง (กม.)", "หมายเลข core"]);
+    expect(d.tables[0].rows[0]).toEqual(["1", "ก", "ข", "2", "12.5", "1-2"]);
     expect(d.tables[1].rows[0].slice(0, 3)).toEqual(["1", "A", "B"]);
   });
 

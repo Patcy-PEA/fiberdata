@@ -24,7 +24,7 @@ const LINE = "FFE5E7EB";
 const utc = (iso: string) => new Date(`${iso}T00:00:00Z`);
 
 export async function billingSheetXlsx(
-  meta: { companyName: string; docLabel: string; isAmendment: boolean },
+  meta: { companyName: string; docLabel: string; isAmendment: boolean; oldFeeLabel?: string },
   sheet: Extract<SheetResult, { ok: true }>,
   months: { billingStart: YearMonth; paidTo: ISODate | null },
 ): Promise<Buffer> {
@@ -226,7 +226,7 @@ export async function billingSheetXlsx(
   };
   const span = (a: string, b: string) => `${fmtSheetDate(a)} – ${fmtSheetDate(b)}`;
   if (oldPhases.length) {
-    heading("ค่าบริการเดิม");
+    heading(meta.oldFeeLabel ? `ค่าบริการเดิม (${meta.oldFeeLabel})` : "ค่าบริการเดิม");
     tableRows(["ช่วงวันที่", "ค่าบริการรายเดือน"], oldPhases.map((o) => [span(o.start, o.end), Number(o.monthly)]));
   }
   heading(phases.length > 1 ? "ค่าบริการตามเอกสารนี้ (แยกระยะ)" : "ค่าบริการตามเอกสารนี้");
@@ -255,7 +255,7 @@ export async function billingSheetXlsx(
 
   // กรอบสรุปการชำระ (เหลืองอ่อนเหมือนหน้าจอ)
   r += 1;
-  const boxStart = r;
+  
   put(`A${r}`, "สรุปการชำระค่าบริการ", { size: 13, color: GREY });
   r += 1;
   const boxLine = (label: string, value: ExcelJS.CellValue, o: { note?: string; bold?: boolean; size?: number } = {}) => {
@@ -281,7 +281,6 @@ export async function billingSheetXlsx(
     r += 1;
     summary.normalByService.forEach((x, i) => boxLine(`  ${i + 1}. ${x.label}`, Number(x.amount), { note: "บาท/เดือน" }));
   }
-  for (let rr = boxStart; rr < r; rr++) for (let i = 1; i <= lastCol; i++) ss.getRow(rr).getCell(i).fill = { type: "pattern", pattern: "solid", fgColor: { argb: B_FILL } };
   put(`A${r + 1}`, "เดือนเริ่มเรียกเก็บเป็นประมาณการ เก็บค่าบริการได้จริงเมื่อบริษัทส่งหนังสือยืนยันการใช้บริการ", { size: 12, color: GREY });
 
   // ───── ฟอนต์/ความกว้าง ─────

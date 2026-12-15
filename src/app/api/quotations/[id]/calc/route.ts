@@ -19,10 +19,11 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   if (!sheet.ok) return Response.json({ message: sheet.reason }, { status: 400 });
 
   const docLabel = data.revisionType === "ORIGINAL" ? "สัญญาใหม่" : `${REVISION_TYPE_LABEL[data.revisionType]} ของสัญญา ${data.contractNo ?? "—"}`;
+  const oldFeeLabel = data.revisionType === "ORIGINAL" ? undefined : data.input.paidMonthly ? "ระบุเอง" : `ตามสัญญา ${data.contractNo ?? "เดิม"}`;
   const body =
     format === "pdf"
-      ? await billingSheetPdf({ companyName: data.companyName, docLabel }, sheet)
-      : await billingSheetXlsx({ companyName: data.companyName, docLabel, isAmendment: data.revisionType !== "ORIGINAL" }, sheet, {
+      ? await billingSheetPdf({ companyName: data.companyName, docLabel, oldFeeLabel }, sheet)
+      : await billingSheetXlsx({ companyName: data.companyName, docLabel, isAmendment: data.revisionType !== "ORIGINAL", oldFeeLabel }, sheet, {
           billingStart: data.input.billingStart,
           paidTo: data.input.paidTo,
         });

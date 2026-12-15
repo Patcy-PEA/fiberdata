@@ -53,6 +53,17 @@ describe("ส่งออก PDF ตารางคำนวณค่าบร�
     expect(buf.byteLength).toBeGreaterThan(5_000);
   });
 
+  it("Excel สรุป: หัวค่าบริการเดิมบอกที่มา (ตามสัญญา/ระบุเอง) เมื่อส่ง oldFeeLabel", async () => {
+    const input: SheetInput = { ...ORIGINAL, revisionType: "AMENDMENT", paidTo: "2026-12-31", paidMonthly: "200000.00", billingStart: "2027-01", baseRevisions: null };
+    const sheet = ok(buildBillingSheet(input));
+    const buf = await billingSheetXlsx({ ...META, isAmendment: true, oldFeeLabel: "ตามสัญญา บ.15/2569" }, sheet, { billingStart: "2027-01", paidTo: "2026-12-31" });
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(buf as unknown as ArrayBuffer);
+    const text: string[] = [];
+    wb.worksheets[1].eachRow((r) => r.eachCell((c) => text.push(String(c.value))));
+    expect(text).toContain("ค่าบริการเดิม (ตามสัญญา บ.15/2569)");
+  });
+
   it("Excel สรุป: ใบเสนอหลายระยะแจกแจงอัตราของแต่ละระยะ (ดึงจากรายการในใบเสนอ)", async () => {
     const input: SheetInput = {
       ...ORIGINAL,

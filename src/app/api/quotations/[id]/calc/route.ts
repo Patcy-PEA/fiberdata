@@ -1,5 +1,4 @@
 import { getCurrentUser } from "@/lib/auth";
-import { REVISION_TYPE_LABEL } from "@/lib/contracts/labels";
 import { contentDisposition } from "@/lib/files/storage";
 import { buildBillingSheet } from "@/lib/quotations/billing-sheet";
 import { billingSheetPdf } from "@/lib/quotations/billing-sheet-pdf";
@@ -18,8 +17,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const sheet = buildBillingSheet(data.input);
   if (!sheet.ok) return Response.json({ message: sheet.reason }, { status: 400 });
 
-  const docLabel = data.revisionType === "ORIGINAL" ? "สัญญาใหม่" : `${REVISION_TYPE_LABEL[data.revisionType]} ของสัญญา ${data.contractNo ?? "—"}`;
-  const oldFeeLabel = data.revisionType === "ORIGINAL" ? undefined : data.input.paidMonthly ? "ระบุเอง" : `ตามสัญญา ${data.contractNo ?? "เดิม"}`;
+  const docLabel = data.docLabel;
+  const oldFeeLabel = data.revisionType === "ORIGINAL" ? undefined : data.input.paidMonthly ? "ระบุเอง" : `ตามสัญญา ${data.contractNo ?? "เดิม"}${data.baseLatestLabel ? ` — ${data.baseLatestLabel} (ฉบับล่าสุด)` : ""}`;
   const body =
     format === "pdf"
       ? await billingSheetPdf({ companyName: data.companyName, docLabel, oldFeeLabel }, sheet)

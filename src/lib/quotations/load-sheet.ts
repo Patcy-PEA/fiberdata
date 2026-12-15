@@ -3,6 +3,7 @@ import type { RevisionType } from "@/generated/prisma/enums";
 import { getCurrentUser } from "@/lib/auth";
 import { D, sum } from "@/lib/billing";
 import { db } from "@/lib/db";
+import { REVISION_TYPE_LABEL } from "@/lib/contracts/labels";
 import { loadBaseContract } from "./base-contract";
 import type { SheetInput } from "./billing-sheet";
 import { loadQuotation } from "./load";
@@ -13,6 +14,10 @@ export type SheetPageData = {
   contractNo: string | null;
   revisionType: RevisionType;
   letterNo: string | null;
+  /** ชื่อเอกสารที่จัดทำ เช่น "ข้อตกลงแก้ไขเพิ่มเติม ครั้งที่ 3 ของสัญญา บ.15/2569" / "สัญญาใหม่" */
+  docLabel: string;
+  /** ฉบับล่าสุดของสัญญาเดิมที่ใช้เป็นอัตราเดิม เช่น "ข้อตกลงแก้ไขเพิ่มเติม ครั้งที่ 2" (เฉพาะแก้ไข/แนบท้าย) */
+  baseLatestLabel: string | null;
   /** billingStart = ค่าที่เก็บไว้ (YYYY-MM); paidFrom/paidTo = ช่วงค่าบริการเดิมที่ชำระไว้ (YYYY-MM-DD) หรือ null */
   input: SheetInput;
   canEdit: boolean;
@@ -35,12 +40,18 @@ export async function loadSheetData(id: string): Promise<SheetPageData | null> {
 
   // "ฉบับก่อนหน้า" = เฉพาะฉบับที่ทำก่อนใบเสนอนี้ (ถ้าทำฉบับนี้ไปแล้ว ต้องไม่นับตัวมันเอง) — ใช้เกณฑ์เดียวกับรายการใบเสนอ
   let baseRevisions = base?.revisions ?? null;
+  let no = 0;
   if (base) {
     const created = await db.contractRevision.findMany({ where: { contractId: base.id }, select: { revisionNo: true, createdAt: true } });
     const before = created.filter((r) => r.createdAt <= stored.createdAt).map((r) => r.revisionNo);
-    const no = before.length ? Math.max(...before) + 1 : 1;
+    no = before.length ? Math.max(...before) + 1 : 1;
     baseRevisions = base.revisions.filter((r) => r.revisionNo < no);
   }
+
+  const lastNo = baseRevisions?.length ? Math.max(...baseRevisions.map((r) => r.revisionNo)) : null;
+  const baseLatestLabel = !base || lastNo == null ? null : lastNo === 0 ? "สัญญาต้นฉบับ" : lastNo === base.latestRevisionNo ? base.latestLabel : `ครั้งที่ ${lastNo}`;
+  const contractNo = isNew ? q.contractNo : q.baseContractNo;
+  const docLabel = isNew ? "สัญญาใหม่" : `${REVISION_TYPE_LABEL[q.revisionType]} ครั้งที่ ${no} ของสัญญา ${contractNo ?? "—"}`;
 
   const input: SheetInput = {
     revisionType: q.revisionType,
@@ -62,9 +73,11 @@ export async function loadSheetData(id: string): Promise<SheetPageData | null> {
   return {
     quotationId: q.id,
     companyName: q.companyName,
-    contractNo: isNew ? q.contractNo : q.baseContractNo,
+    contractNo,
     revisionType: q.revisionType,
     letterNo: q.letterNo,
+    docLabel,
+    baseLatestLabel,
     input,
     canEdit: user.role === "KBT",
   };

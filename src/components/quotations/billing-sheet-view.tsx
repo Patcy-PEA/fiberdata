@@ -149,6 +149,11 @@ export function BillingSheetView({ data }: { data: SheetPageData }) {
               ) : (
                 <p className="mt-1 text-ink-muted">{input.baseRevisions?.length || paidMonthlyValue ? "เลือกเดือนที่เริ่มเรียกเก็บด้านล่าง แล้วจะแสดงค่าบริการเดิมที่ชำระไว้ก่อนหน้านั้น" : "ไม่พบค่าบริการเดิมของสัญญานี้ในระบบ — ยอดชำระไว้ถือเป็น 0"}</p>
               )}
+              {data.baseLatestLabel && (
+                <p className="mt-2 text-xs text-ink-muted">
+                  อัตราเดิมอ้างอิงสัญญา {data.contractNo ?? "เดิม"} — {data.baseLatestLabel} (ฉบับล่าสุด){paidMonthlyValue ? " · ยอดด้านบนระบุเอง" : ""}
+                </p>
+              )}
             </div>
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
               <div>
@@ -245,7 +250,7 @@ export function BillingSheetView({ data }: { data: SheetPageData }) {
                 <span className="font-semibold">{formatBaht(sheet.summary.guarantee)}</span> บาท
               </Row>
             </dl>
-            <div className="mt-3 rounded-card border border-secondary/60 bg-pastel-yellow px-5 py-4 text-primary">
+            <div className="mt-3 rounded-card border border-secondary/40 bg-pastel-yellow/35 px-5 py-4 text-primary">
               {sheet.summary.arrearsFrom && sheet.summary.arrearsTo && (
                 <div className="mt-3 rounded-lg bg-card/70 px-4 py-3 text-sm tabular-nums">
                   <p className="text-xs text-ink-muted">สรุปการชำระค่าบริการ</p>
@@ -396,7 +401,7 @@ export function BillingSheetView({ data }: { data: SheetPageData }) {
                     return (
                     <Fragment key={r.month}>
                     {newPhase && (
-                      <tr className="border-t-2 border-ink-subtle/40 bg-surface">
+                      <tr className="border-t-2 border-ink-subtle/40">
                         <td colSpan={tableCols} className="px-2 py-2 font-semibold">
                           ระยะที่ {pIdx + 1}{" "}
                           <span className="font-normal text-ink-muted">

@@ -409,6 +409,21 @@ design: `docs/superpowers/specs/2026-12-14-quotation-billing-sheet-design.md` ·
 
 ข้อควรรู้: หลักประกันในตารางคิดจากค่าบริการ**ของเอกสารฉบับนี้**เท่านั้น (ตามตัวอย่างจริง) จึงต่างจากการ์ดสรุปหลักประกันในหน้าใบเสนอที่คิดทุกฉบับของสัญญา · ผู้ใช้เลือก "คำนวณใหม่ทับได้ ไม่เก็บหลายฉบับ" — ฉบับที่ส่งไปแล้วเก็บเป็น PDF แนบกับใบเสนอด้วยระบบแนบไฟล์เดิม · Google Sheet: อัปโหลด .xlsx ขึ้น Drive (ไม่ได้ต่อ Google API)
 
+## L18. ใบเสนอ: ใบยืนยันการเชื่อมต่อระบบสื่อสาร (กดส. → กบท.) — branch `feat/quotations-connection-confirmation`
+
+ออกแบบ: `docs/superpowers/specs/2026-12-15-connection-confirmation-design.md` · แผน: `docs/superpowers/plans/2026-12-15-connection-confirmation.md`
+
+| งาน | สถานะ | หมายเหตุ |
+|---|---|---|
+| โมเดล `ConnectionConfirmation`/`ConnectionLine` + migration `20261215090000_connection_confirmation` | done | ใช้ `migrate deploy` เท่านั้น (ห้าม `migrate dev` — checksum ของ init ไม่ตรง) |
+| logic บริสุทธิ์ `lib/connections`: คอลัมน์ต่อบริการ, validate (ร่าง/ส่ง), แปลงเป็นต้นร่างใบเสนอ, สิทธิ์ | done | 18 test |
+| ส่งออก PDF/Word (TH Sarabun New, A4, ขอบ 1 นิ้ว) + ฟอร์มเปล่าสำหรับพิมพ์ไปกรอกมือ | done | ฟอร์มเปล่า ~3 หน้า (7 ตารางบริการ แถวว่าง 2 แถว) |
+| หน้า `/connections` (รายการ + เมนูแยกเหนือใบเสนอ), `/new`, `/[id]`: ตารางแยกบริการเพิ่ม/ลดได้, ลายเซ็น วาด/อัปโหลดรูป, วันที่จัดทำ/ส่ง | done | ตรวจในเบราว์เซอร์: สร้าง → ส่ง → ถอนกลับ → ลบ → ทำใบเสนอจากใบนี้ |
+| ส่งแล้ว: แจ้ง กบท. (หมวดใหม่ "รอทำใบเสนอ" `TO_QUOTE`, type `CONNECTION_SENT`); ล็อกแก้ไข; กดส./กบท. ถอนกลับเป็นร่างได้ (ต้องมีเหตุผล) | done | |
+| `/quotations/new?from=<id>` เติมบริษัท+รายการ, บันทึกแล้วผูก `connection.quotationId` และสถานะ `QUOTED` ใน transaction เดียวกัน | done | หมายเลข core/port ไปอยู่ในหมายเหตุแถวของใบเสนอ |
+| ผู้ใช้ role TECH (กดส./กบข.) กรอก/แก้/ส่งได้; EXEC ดูอย่างเดียว; สร้างใบเสนอจากใบเสนอได้เฉพาะ KBT | done | สิทธิ์ตาม role ไม่ดู unit (user dev TECH อยู่ unit KBK) |
+| ลายเซ็นเป็นภาพ (ไม่ใช่ e-signature ตามกฎหมาย); `/api/uploads` เป็นของ กบท. อย่างเดียว จึงส่งภาพลายเซ็นเป็น data URL ผ่าน loader | done | |
+
 ## ข้อควรรู้
 - ฟอร์มแผงข้าง (`panelBody` ใน `components/fiber/side-panel.tsx`) ใช้ `*:shrink-0` — ช่องข้างในห้ามหดในกล่องเลื่อน ไม่งั้นข้อความยาวล้นทับช่องถัดไป (แก้ 2026-11-23, branch `fix/form-panel-shrink`)
 - dev server :3000 ต้อง restart หลัง migrate/generate; ตรวจในเบราว์เซอร์ด้วย prod build `fiberdata-prod` (:3005)

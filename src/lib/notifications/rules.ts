@@ -41,7 +41,8 @@ export type NotificationType =
   | "ASSET_CHANGED"
   | "FAULT"
   | "CONTRACT_CREATED"
-  | "DOCUMENT_ADDED";
+  | "DOCUMENT_ADDED"
+  | "CONNECTION_SENT";
 
 export const RATE_NOTICE_DAYS = 30;
 export const EXPIRY_THRESHOLDS = [90, 60] as const;

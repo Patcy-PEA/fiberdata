@@ -26,12 +26,14 @@ describe("categoryOf", () => {
     expect(categoryOf("DOCUMENT_ADDED", "KDS")).toBe("DOCUMENT");
     expect(categoryOf("OTDR_DUE", "KBT")).toBe("DUE");
     expect(categoryOf("ROUTE_CHANGED", "KBK")).toBe("OTHER"); // ประเภทเดิมที่เลิกสร้างแล้ว
+    expect(categoryOf("CONNECTION_SENT", "KBT", { todo: true })).toBe("TO_QUOTE");
+    expect(categoryOf("CONNECTION_SENT", "KBT", { todo: true })).toBe("TO_QUOTE");
   });
 });
 
 describe("tabsFor", () => {
   it("แท็บตามหน่วยงาน; 'อื่น ๆ' ต่อท้ายเมื่อมีรายการ", () => {
-    expect(tabsFor("KBT", new Set())).toEqual(["TO_LINK", "RESERVATION", "CHANGE", "DUE"]);
+    expect(tabsFor("KBT", new Set())).toEqual(["TO_QUOTE", "TO_LINK", "RESERVATION", "CHANGE", "DUE"]);
     expect(tabsFor("KBK", new Set())).toEqual(["TO_CONFIRM", "FAULT", "CONTRACT", "DOCUMENT"]);
     expect(tabsFor("KDS", new Set(["OTHER"]))).toEqual(["FAULT", "CONTRACT", "DOCUMENT", "OTHER"]);
   });

@@ -61,7 +61,7 @@ export function DatePicker({
         )}
       >
         <CalendarDays className="size-4 shrink-0 text-ink-muted" aria-hidden="true" />
-        <span className={cn("flex-1 tabular-nums", !value && "text-ink-muted")}>{value ? fmtSheetDate(value) : placeholder}</span>
+        <span className={cn("flex-1 whitespace-nowrap tabular-nums", !value && "text-ink-muted")}>{value ? fmtSheetDate(value) : placeholder}</span>
         <ChevronDown className="size-4 shrink-0 text-ink-muted" aria-hidden="true" />
       </PopoverTrigger>
       <PopoverContent align="start" sideOffset={6} className="w-[300px] gap-2 rounded-xl bg-card p-3 shadow-menu ring-border">

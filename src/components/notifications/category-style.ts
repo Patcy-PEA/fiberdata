@@ -3,6 +3,7 @@ import type { NotifCategory } from "@/lib/notifications/categories";
 
 /** ไอคอน + สีวงกลมของแต่ละหมวด (ใช้เฉพาะสีใน token) — ใช้ได้ทั้ง server และ client component */
 export const CATEGORY_STYLE: Record<NotifCategory, { icon: LucideIcon; tone: string }> = {
+  TO_QUOTE: { icon: FileText, tone: "bg-brand-gold/15 text-primary" },
   TO_LINK: { icon: FilePen, tone: "bg-brand-gold/15 text-primary" },
   TO_CONFIRM: { icon: ClipboardCheck, tone: "bg-brand-gold/15 text-primary" },
   RESERVATION: { icon: CalendarClock, tone: "bg-brand-purple-tint text-brand-purple" },

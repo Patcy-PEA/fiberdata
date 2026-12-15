@@ -152,7 +152,7 @@ export function buildConnectionDoc(c: ConnectionForDoc | null): ConnectionDoc {
   // ตำแหน่งแสดงเฉพาะฝั่ง กฟภ.; ฝั่งบริษัทไม่มีบรรทัดตำแหน่ง
   const signer = (role: string, s: ConnectionForDoc["pea"] | undefined, withPosition: boolean) => ({
     role,
-    name: s?.name ? `(โดย คุณ ${s.name})` : "(………………………………………)",
+    name: s?.name ? `(${s.name})` : "(………………………………………)",
     position: withPosition ? (s?.position ? `ตำแหน่ง ${s.position}` : "ตำแหน่ง ………………………………") : null,
     date: s?.date ? `วันที่ ${longDateTh(s.date)}` : "วันที่ ………………………………",
     signature: s?.signature ?? null,

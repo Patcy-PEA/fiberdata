@@ -72,7 +72,7 @@ describe("buildConnectionDoc", () => {
     expect(buildConnectionDoc(sample).dates).toEqual(["วันที่จัดทำ 15 ธันวาคม 2569"]);
     expect(buildConnectionDoc({ ...sample, sentAt: "2026-12-16T03:00:00Z" }).dates[1]).toBe("ส่งให้ กบท. เมื่อ 16 ธันวาคม 2569");
     const d = buildConnectionDoc(sample);
-    expect(d.signers[0].name).toBe("(โดย คุณ นาย ก)");
+    expect(d.signers[0].name).toBe("(นาย ก)");
     expect(d.signers[1].name).toContain("…");
     expect(longDateTh(null)).toBe("");
   });

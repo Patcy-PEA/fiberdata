@@ -11,6 +11,10 @@ import { D, lastDayOf, sum, type ISODate, type Money, type YearMonth } from "@/l
 import { fmtSheetDate, fmtSheetMonth, prevMonth, type SheetResult } from "./billing-sheet";
 import { serviceRateText } from "./document";
 
+/** รูปแบบวันที่ปฏิทินพุทธ (พ.ศ.) ของ Excel ภาษาไทย — `E` ท้าย LCID = ใช้ปฏิทินพุทธศักราช */
+const BE_DATE = "[$-107041E]d mmm yyyy";
+const BE_MONTH = "[$-107041E]mmm yyyy";
+
 const FONT = "TH Sarabun New";
 const MONEY = "#,##0.00";
 const GREY = "FF6B7280";
@@ -54,11 +58,11 @@ export async function billingSheetXlsx(
   ws.getCell("A2").value = `${meta.companyName} · ${meta.docLabel}`;
   ws.getCell("A3").value = "เดือนเริ่มเรียกเก็บ (B)";
   ws.getCell("C3").value = utc(`${months.billingStart}-01`);
-  ws.getCell("C3").numFmt = "mmm yyyy";
+  ws.getCell("C3").numFmt = BE_MONTH;
   if (meta.isAmendment) {
     ws.getCell("A4").value = "ชำระเดิมไว้ถึงวันที่ (P)";
     ws.getCell("C4").value = utc(months.paidTo ?? lastDayOf(prevMonth(months.billingStart)));
-    ws.getCell("C4").numFmt = "d mmm yyyy";
+    ws.getCell("C4").numFmt = BE_DATE;
   }
   for (const a of ["C3", "C4"]) ws.getCell(a).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFF3C4" } };
   ws.getCell("A5").value = "ผลต่างสะสมถึง B";
@@ -106,7 +110,7 @@ export async function billingSheetXlsx(
 
     row.getCell(1).value = utc(r.from);
     row.getCell(2).value = utc(r.to);
-    row.getCell(1).numFmt = row.getCell(2).numFmt = "d mmm yyyy";
+    row.getCell(1).numFmt = row.getCell(2).numFmt = BE_DATE;
     row.getCell(3).value = r.days;
     row.getCell(4).value = r.daysInMonth;
     columns.forEach((c, i) => {

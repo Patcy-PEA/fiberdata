@@ -132,23 +132,40 @@ export function prevMonth(ym: YearMonth): YearMonth {
 }
 
 /** ระยะเวลา [start, end] นับรวมวันสิ้นสุด เป็น ปี/เดือน/วัน (ตัดส่วนที่เป็นศูนย์) */
+/**
+ * ระยะเวลาแบบเดียวกับตารางรายเดือน: เดือนแรกที่ไม่ได้เริ่มวันที่ 1 นับเป็นวัน (ถึงสิ้นเดือน), เดือนเต็มนับเป็นเดือน,
+ * เดือนสุดท้ายที่ไม่จบสิ้นเดือนนับเป็นวัน — วันทั้งสองปลายนับรวม
+ */
 export function durationText(start: ISODate, end: ISODate): string {
-  const stop = addDays(end, 1);
-  const [y1, m1, d1] = start.split("-").map(Number);
-  const [y2, m2, d2] = stop.split("-").map(Number);
-  let total = (y2 - y1) * 12 + (m2 - m1);
-  if (d2 < d1) total--;
-  // วันที่ครบ total เดือน (ถ้าเดือนปลายทางสั้นกว่า ใช้วันสุดท้ายของเดือนนั้น)
-  const idx = y1 * 12 + (m1 - 1) + total;
-  const ym = `${Math.floor(idx / 12)}-${String((idx % 12) + 1).padStart(2, "0")}`;
-  const anchor = `${ym}-${String(Math.min(d1, daysInMonth(ym))).padStart(2, "0")}`;
-  const days = diffDays(anchor, stop);
-  const parts = [
-    [Math.floor(total / 12), "ปี"],
-    [total % 12, "เดือน"],
-    [days, "วัน"],
-  ].filter(([n]) => n !== 0);
-  return parts.length ? parts.map(([n, u]) => `${n} ${u}`).join(" ") : "0 วัน";
+  const ymOf = (iso: ISODate) => iso.slice(0, 7);
+  const nextYm = (ym: string) => {
+    const [y, m] = ym.split("-").map(Number);
+    return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`;
+  };
+  const monthEnd = (ym: string) => `${ym}-${String(daysInMonth(ym)).padStart(2, "0")}`;
+  const firstOf = (ym: string) => `${ym}-01`;
+  const fmt = (months: number, days: number) => {
+    const parts = [
+      [Math.floor(months / 12), "ปี"],
+      [months % 12, "เดือน"],
+      [days, "วัน"],
+    ].filter(([n]) => n !== 0);
+    return parts.length ? parts.map(([n, u]) => `${n} ${u}`).join(" ") : "0 วัน";
+  };
+  let months = 0;
+  let days = 0;
+  let cur = start;
+  if (!start.endsWith("-01")) {
+    if (end <= monthEnd(ymOf(start))) return fmt(0, diffDays(start, end) + 1);
+    days += diffDays(start, monthEnd(ymOf(start))) + 1;
+    cur = firstOf(nextYm(ymOf(start)));
+  }
+  while (monthEnd(ymOf(cur)) <= end) {
+    months++;
+    cur = firstOf(nextYm(ymOf(cur)));
+  }
+  if (cur <= end) days += diffDays(cur, end) + 1;
+  return fmt(months, days);
 }
 
 /** ตัดเส้นเวลาอัตราให้อยู่ใน [from, to] (to = null → ไม่จำกัดปลาย) */

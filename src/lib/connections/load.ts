@@ -28,12 +28,14 @@ export type ConnectionRow = {
   /** ประเภทบริการที่มีในใบ เรียงตามลำดับของระบบ */
   services: ServiceType[];
   quotationId: string | null;
+  /** ประเภทการเพิ่ม: มีไฟล์แนบ = "FILE" (บริษัทกรอกมา), ไม่มี = "FORM" (กรอกในระบบ) */
+  source: "FORM" | "FILE";
 };
 
 export async function loadConnections(): Promise<ConnectionRow[]> {
   const rows = await db.connectionConfirmation.findMany({
     orderBy: [{ preparedDate: "desc" }, { createdAt: "desc" }],
-    include: { region: { select: { code: true } }, lines: { select: { serviceType: true } } },
+    include: { region: { select: { code: true } }, lines: { select: { serviceType: true } }, _count: { select: { documents: true } } },
   });
   return rows.map((r) => ({
     id: r.id,
@@ -49,6 +51,7 @@ export async function loadConnections(): Promise<ConnectionRow[]> {
     lineCount: r.lines.length,
     services: SERVICE_TYPES.map((s) => s.value).filter((v) => r.lines.some((l) => l.serviceType === v)),
     quotationId: r.quotationId,
+    source: r._count.documents > 0 ? "FILE" : "FORM",
   }));
 }
 

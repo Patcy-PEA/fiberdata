@@ -6,7 +6,7 @@ import { formatDmyBE } from "@/lib/format";
 import type { ConnectionRow } from "@/lib/connections/load";
 import { StatusBadge } from "./status-badge";
 
-const COLS = "lg:grid lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1.3fr)_minmax(0,1.2fr)_108px_108px_150px_16px] lg:items-center lg:gap-3";
+const COLS = "lg:grid lg:grid-cols-[minmax(0,1.3fr)_96px_minmax(0,1.3fr)_minmax(0,1.2fr)_108px_108px_150px_16px] lg:items-center lg:gap-3";
 const d = (iso: string | null) => (iso ? formatDmyBE(iso.slice(0, 10)) : "—");
 
 export function ConnectionList({ items }: { items: ConnectionRow[] }) {
@@ -21,6 +21,7 @@ export function ConnectionList({ items }: { items: ConnectionRow[] }) {
     <section aria-label="รายการใบยืนยันการเชื่อมต่อ" className="overflow-hidden rounded-card border border-border bg-card shadow-card">
       <div className={`hidden border-b border-divider bg-[color-mix(in_oklch,var(--color-ink),white_95%)] px-5 py-3 text-[15px] font-medium text-ink-muted ${COLS}`}>
         <span>บริษัท</span>
+        <span>ประเภท</span>
         <span>พื้นที่ (เขต · จังหวัด · สถานที่)</span>
         <span>รายการใช้บริการ</span>
         <span>วันที่เข้าพื้นที่</span>
@@ -41,6 +42,11 @@ export function ConnectionList({ items }: { items: ConnectionRow[] }) {
                 </p>
                 {c.repName && <p className="truncate text-sm text-ink-muted">ผู้แทน {c.repName}</p>}
               </div>
+              <p className="text-sm">
+                <span className={c.source === "FILE" ? "inline-flex h-6 items-center rounded-full bg-brand-purple-soft px-2.5 text-xs font-medium text-primary" : "inline-flex h-6 items-center rounded-full bg-ink/5 px-2.5 text-xs font-medium text-ink-muted"}>
+                  {c.source === "FILE" ? "แนบไฟล์" : "กรอกในระบบ"}
+                </span>
+              </p>
               <p className="min-w-0 text-sm">
                 {c.regionCode} · {c.provinceName || "—"}
                 {c.siteName && <span className="block truncate text-ink-muted">{c.siteName}</span>}

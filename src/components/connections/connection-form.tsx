@@ -73,6 +73,9 @@ export function ConnectionForm({
   canMakeQuotation: boolean;
 }) {
   const [d, setD] = useState(initial);
+  // ค่าที่บันทึกล่าสุด (ตอน mount; การบันทึกสำเร็จจะ redirect มาหน้านี้ใหม่) — ใช้เช็กว่ามีการแก้ไขที่ยังไม่บันทึก
+  const [savedJson] = useState(() => JSON.stringify(initial));
+  const dirty = JSON.stringify(d) !== savedJson;
   const [state, run, pending] = useActionState((prev: ConnectionFormState, fd: FormData) => (fd.get("intent") === "send" ? saveAndSendConnection : saveConnectionDraft)(id, prev, fd), {});
   const [reopening, setReopening] = useState(false);
   const [reason, setReason] = useState("");
@@ -127,13 +130,14 @@ export function ConnectionForm({
         {sentAt && <span className="text-sm text-ink-muted">ส่งให้ กบท. เมื่อ {new Date(sentAt).toLocaleDateString("th-TH", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Bangkok" })}</span>}
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <FileMenu href="/api/connections/blank" label="พิมพ์ฟอร์มเปล่า" icon="print" />
-          {id && <FileMenu href={`/api/connections/${id}/export`} label="ส่งออก" icon="download" />}
+          {id && !dirty && <FileMenu href={`/api/connections/${id}/export`} label="ส่งออก" icon="download" />}
+          {id && dirty && !readOnly && <span className="text-sm text-ink-muted">บันทึกร่างก่อน จึงจะส่งออกได้</span>}
           {!readOnly && (
             <>
-              <button type="submit" name="intent" value="draft" disabled={pending} className={buttonVariants({ variant: "outline", size: "lg", className: "border-primary font-semibold text-primary" })}>
-                บันทึกร่าง
+              <button type="submit" name="intent" value="draft" disabled={pending || (!!id && !dirty)} className={buttonVariants({ size: "lg" })}>
+                {pending ? "กำลังบันทึก…" : "บันทึกร่าง"}
               </button>
-              <button type="submit" name="intent" value="send" disabled={pending} className={buttonVariants({ size: "lg" })}>
+              <button type="submit" name="intent" value="send" disabled={pending} className={buttonVariants({ size: "lg", className: "bg-svc-sub text-white hover:bg-svc-sub/90" })}>
                 <Send aria-hidden="true" /> ส่งให้ กบท.
               </button>
             </>

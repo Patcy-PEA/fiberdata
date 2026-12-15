@@ -47,6 +47,13 @@ const BLANK_TYPES: ServiceType[] = ["DARK_FIBER", "BANDWIDTH", "SITE", "CONDUIT"
 
 const dots = (n: number) => "…".repeat(n);
 
+/** ชื่อบริษัทในย่อหน้าเปิด: ไม่ซ้ำคำว่า "บริษัท" ถ้าชื่อมีอยู่แล้ว */
+const companyPart = (name: string | undefined | null): IntroPart => {
+  const n = name?.trim();
+  if (!n) return { text: "บริษัท " + dots(14), blank: true };
+  return { text: n.startsWith("บริษัท") ? n : "บริษัท " + n, fill: true };
+};
+
 const MONTHS_TH = ["มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน", "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"];
 
 /** ย่อหน้าเปิดตามแบบฟอร์มเปล่า — ใช้ทั้งไฟล์ส่งออกและตัวอย่างข้อความบนหน้าจอ (c = null → ฟอร์มเปล่า) */
@@ -60,9 +67,9 @@ export function introParts(c: Pick<ConnectionForDoc, "regionCode" | "provinceNam
     t(" จังหวัด "),
     fill(c?.provinceName, 8),
     ...(c?.siteName?.trim() ? [t(" สถานที่ "), fill(c.siteName, 0)] : []),
-    t(" ตามที่ การไฟฟ้าส่วนภูมิภาค (กฟภ.) ได้ร่วมกับเจ้าหน้าที่ ตัวแทน บริษัท "),
-    fill(c?.companyName, 14),
-    ...(c?.repName?.trim() ? [t(" ("), fill(c.repName, 0), t(")")] : []),
+    t(" ตามที่ การไฟฟ้าส่วนภูมิภาค (กฟภ.) ได้ร่วมกับเจ้าหน้าที่ ตัวแทน "),
+    companyPart(c?.companyName),
+    ...(c?.repName?.trim() ? [t(" โดย คุณ "), fill(c.repName, 0)] : []),
     t(" โทร "),
     fill(c?.repPhone, 10),
     t(" ได้เข้าพื้นที่ของ กฟภ. เพื่อยืนยันการเชื่อมต่อระบบสื่อสาร วันที่ "),

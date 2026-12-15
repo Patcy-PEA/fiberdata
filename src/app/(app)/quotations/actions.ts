@@ -12,6 +12,7 @@ import { getStorage, newFileKey } from "@/lib/files/storage";
 import { attachQuotationFilesTx, deleteQuotationFileTx, updateQuotationFileTx } from "@/lib/quotations/files";
 import type { FieldErrors } from "@/lib/contracts/validate";
 import { loadBaseContract, type BaseContractInfo } from "@/lib/quotations/base-contract";
+import { markQuotedTx } from "@/lib/connections/save";
 import { createQuotationTx, deleteQuotationTx, setBillingMonthsTx, updateQuotationTx } from "@/lib/quotations/save";
 import { parseQuotation, type QuotationDraft } from "@/lib/quotations/validate";
 
@@ -72,9 +73,11 @@ export async function saveQuotation(id: string | null, _prev: QuotationFormState
   const prepared = await prepareFiles(fd);
   if ("error" in prepared) return { errors: { file: prepared.error } };
   const { uploads } = prepared;
+  const fromConnection = String(fd.get("fromConnection") ?? "").trim(); // สร้างจากใบยืนยันการเชื่อมต่อ → ผูกใบและเปลี่ยนสถานะเป็น "จัดทำใบเสนอแล้ว"
   const out = await auditedTransaction(actor, async (tx) => {
     const saved = await (id ? updateQuotationTx(tx, id, r.data) : createQuotationTx(tx, r.data));
     if ("id" in saved && uploads.length) await attachQuotationFilesTx(tx, saved.id, uploads, null, actor.actor);
+    if ("id" in saved && !id && fromConnection) await markQuotedTx(tx, fromConnection, saved.id);
     return saved;
   }).catch((e: unknown) => {
     console.error("saveQuotation failed", id, e);

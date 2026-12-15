@@ -37,20 +37,19 @@ async function Detail({ params, searchParams }: { params: Promise<{ id: string }
         canMakeQuotation={canMakeQuotation(user)}
         files={view.files}
         fileMode={fileMode}
+        filesPanel={
+          view.files.length > 0 || (canManage && view.status === "DRAFT") ? (
+            <SegmentFiles
+              route={view.draft.companyName || "ใบยืนยันการเชื่อมต่อ"}
+              files={view.files}
+              canEdit={canManage && view.status === "DRAFT"}
+              multiple
+              subject="ใบยืนยัน"
+              actions={{ attach: attachConnectionFiles.bind(null, view.id), update: updateConnectionFile.bind(null, view.id), remove: deleteConnectionFile.bind(null, view.id) }}
+            />
+          ) : undefined
+        }
       />
-      {/* ฟอร์มที่บริษัทกรอกแล้ว (เขตส่งฟอร์มเปล่าให้บริษัทกรอก แล้วอัปโหลดกลับมาที่นี่) — แนบ/แก้/ลบได้เฉพาะตอนเป็นร่าง */}
-      {(view.files.length > 0 || (canManage && view.status === "DRAFT")) && (
-        <div className="mx-auto mt-5 max-w-[920px]">
-          <SegmentFiles
-            route={view.draft.companyName || "ใบยืนยันการเชื่อมต่อ"}
-            files={view.files}
-            canEdit={canManage && view.status === "DRAFT"}
-            multiple
-            subject="ใบยืนยัน"
-            actions={{ attach: attachConnectionFiles.bind(null, view.id), update: updateConnectionFile.bind(null, view.id), remove: deleteConnectionFile.bind(null, view.id) }}
-          />
-        </div>
-      )}
     </>
   );
 }

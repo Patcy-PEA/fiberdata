@@ -2,7 +2,7 @@
 
 import { Check, Plus, Send, TriangleAlert, Undo2 } from "lucide-react";
 import Link from "next/link";
-import { useActionState, useEffect, useMemo, useState } from "react";
+import { useActionState, useEffect, useMemo, useState, type ReactNode } from "react";
 import { deleteConnection, reopenConnection, saveAndSendConnection, saveConnectionDraft, type ConnectionFormState } from "@/app/(app)/connections/actions";
 import { Field, FormMessage, inputCls } from "@/components/customers/form-bits";
 import { CustomerCombobox } from "@/components/contracts/form/customer-combobox";
@@ -42,6 +42,7 @@ export function ConnectionForm({
   canMakeQuotation,
   files = [],
   fileMode = false,
+  filesPanel,
 }: {
   id: string | null;
   options: ConnectionOptions;
@@ -57,6 +58,8 @@ export function ConnectionForm({
   files?: SegmentFile[];
   /** ใบที่เริ่มจากไฟล์ (มีไฟล์ ไม่มีรายการบริการ): แสดงตัวอย่างไฟล์ + รายละเอียดสั้น ๆ แทนฟอร์มเต็ม */
   fileMode?: boolean;
+  /** แผงไฟล์แนบ (แนบ/ดู/แก้/ลบ) จากหน้าเพจ — วางในฟอร์มให้ใกล้ส่วนลงชื่อ */
+  filesPanel?: ReactNode;
 }) {
   const [d, setD] = useState(initial);
   // ค่าที่บันทึกล่าสุด (ตอน mount; การบันทึกสำเร็จจะ redirect มาหน้านี้ใหม่) — ใช้เช็กว่ามีการแก้ไขที่ยังไม่บันทึก
@@ -172,6 +175,18 @@ export function ConnectionForm({
       </div>
   );
 
+  const filesBlock = filesPanel ? (
+    <section aria-labelledby="h6" className="flex flex-col gap-4">
+      <div>
+        <h3 id="h6" className={heading}>
+          ไฟล์แนบเพิ่มเติม
+        </h3>
+        <p className="mt-1 text-sm text-ink-muted">แนบรายงาน (report) หรือเอกสารประกอบอื่น ๆ ได้ — เห็นตัวอย่างไฟล์ได้จากรายการด้านล่าง</p>
+      </div>
+      {filesPanel}
+    </section>
+  ) : null;
+
   return (
     <form action={run} className="mx-auto flex max-w-[920px] flex-col gap-5" noValidate>
       <input type="hidden" name="payload" value={JSON.stringify(d)} />
@@ -253,9 +268,13 @@ export function ConnectionForm({
               </>
             )}
           </div>
+          {filesBlock}
         </div>
       ) : status !== "DRAFT" ? (
-        <SentSheet d={d} regionCode={options.regions.find((r) => r.id === d.regionId)?.code ?? ""} groups={groups} peaSignatureUrl={peaSignatureUrl} companySignatureUrl={companySignatureUrl} />
+        <div className="flex flex-col gap-5">
+          <SentSheet d={d} regionCode={options.regions.find((r) => r.id === d.regionId)?.code ?? ""} groups={groups} peaSignatureUrl={peaSignatureUrl} companySignatureUrl={companySignatureUrl} />
+          {filesBlock}
+        </div>
       ) : (
       <fieldset disabled={readOnly} className="m-0 min-w-0 border-0 p-0">
         <div className="rounded-2xl border border-divider bg-surface p-5 sm:p-9">
@@ -393,6 +412,8 @@ export function ConnectionForm({
                 ))}
               </div>
             </section>
+
+            {filesBlock}
           </div>
         </div>
       </fieldset>

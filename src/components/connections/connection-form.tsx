@@ -83,6 +83,8 @@ export function ConnectionForm({
   const errors = state.errors ?? {};
   const readOnly = !canManage || status !== "DRAFT";
   const set = (patch: Partial<ConnectionDraft>) => setD((x) => ({ ...x, ...patch }));
+  // ค่าที่เติมให้อัตโนมัติ: ผู้ยืนยันฝั่งบริษัทตามชื่อผู้แทน/ชื่อบริษัทที่เลือก — ตามค่าต่อไปจนกว่าผู้ใช้จะแก้เอง
+  const followSigner = (field: "companySignerName" | "companySignerDivision", prev: string, next: string) => (d[field] === "" || d[field] === prev ? { [field]: next } : {});
   const setLine = (i: number, patch: Partial<ConnectionLineDraft>) => set({ lines: d.lines.map((l, k) => (k === i ? { ...l, ...patch } : l)) });
 
   // ส่งแล้วผิด → เลื่อนไปช่องแรกที่ผิด
@@ -101,7 +103,7 @@ export function ConnectionForm({
 
   const onQuickCreated = (c: { id: string; companyName: string }) => {
     setCustomers((cs) => [...cs.filter((x) => x.id !== c.id), c].sort((a, b) => a.companyName.localeCompare(b.companyName, "th")));
-    set({ customerId: c.id, companyName: c.companyName });
+    set({ customerId: c.id, companyName: c.companyName, ...followSigner("companySignerDivision", d.companyName, c.companyName) });
     setQuickOpen(false);
   };
 
@@ -231,7 +233,7 @@ export function ConnectionForm({
                     invalid={!!errors.companyName}
                     onChange={(customerId) => {
                       const c = customers.find((x) => x.id === customerId);
-                      set({ customerId, companyName: c?.companyName ?? "" });
+                      set({ customerId, companyName: c?.companyName ?? "", ...followSigner("companySignerDivision", d.companyName, c?.companyName ?? "") });
                     }}
                     onCreate={(name) => {
                       setQuickName(name);
@@ -240,7 +242,7 @@ export function ConnectionForm({
                   />
                 </Field>
                 <Field id="repName" label="ผู้แทนบริษัท" error={errors.repName} className="sm:col-span-2">
-                  <input id="repName" value={d.repName} aria-invalid={!!errors.repName} onChange={(e) => set({ repName: e.target.value })} className={field} />
+                  <input id="repName" value={d.repName} aria-invalid={!!errors.repName} onChange={(e) => set({ repName: e.target.value, ...followSigner("companySignerName", d.repName, e.target.value) })} className={field} />
                 </Field>
                 <Field id="repPhone" label="โทร" error={errors.repPhone} className="sm:col-span-1">
                   <input id="repPhone" value={d.repPhone} inputMode="tel" onChange={(e) => set({ repPhone: e.target.value })} className={field} />

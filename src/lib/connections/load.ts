@@ -164,13 +164,15 @@ export type ConnectionOptions = {
   ductRoutes: RouteLite[];
   /** อุปกรณ์ Bandwidth พร้อมเลข port ที่ว่าง (ไม่มีแถวใช้งาน/จอง/ชำรุด) */
   devices: RegistryDevice[];
+  /** เส้นทางในทะเบียน Bandwidth — ใช้เสนอคู่ปลายทาง */
+  bandwidthRoutes: { origin: string; destination: string | null }[];
 };
 
 export type RegistrySegment = SegmentLite & { totalCores: number; freeCores: number[] };
 export type RegistryDevice = { id: string; name: string; siteNames: string[]; portCount: number; freePorts: number[] };
 
 export async function loadConnectionOptions(): Promise<ConnectionOptions> {
-  const [regions, provinces, customers, segmentRows, ductRoutes, deviceRows] = await Promise.all([
+  const [regions, provinces, customers, segmentRows, ductRoutes, deviceRows, bandwidthRoutes] = await Promise.all([
     db.region.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, code: true } }),
     db.province.findMany({ orderBy: { name: "asc" }, select: { name: true, defaultRegionId: true } }),
     db.customer.findMany({ orderBy: { companyName: "asc" }, select: { id: true, companyName: true } }),
@@ -181,6 +183,7 @@ export async function loadConnectionOptions(): Promise<ConnectionOptions> {
     }),
     loadRouteLites(),
     db.bandwidthDevice.findMany({ orderBy: { name: "asc" }, include: { site: { select: { name: true, aliases: { select: { name: true } } } }, ports: { select: { portNo: true } } } }),
+    db.bandwidthRoute.findMany({ where: { deletedAt: null }, select: { origin: true, destination: true } }),
   ]);
   const segments: RegistrySegment[] = segmentRows.map((s) => ({
     id: s.id,
@@ -196,7 +199,7 @@ export async function loadConnectionOptions(): Promise<ConnectionOptions> {
     return { id: d.id, name: d.name, siteNames: [d.site.name, ...d.site.aliases.map((a) => a.name)], portCount: d.portCount, freePorts: Array.from({ length: d.portCount }, (_, i) => i + 1).filter((n) => !used.has(n)) };
   });
   const points = new Set<string>();
-  for (const t of [...segments.flatMap((s) => [s.nodeA, s.nodeB]), ...ductRoutes.flatMap((r) => [r.origin, r.destination]), ...devices.flatMap((d) => d.siteNames)]) if (t?.trim()) points.add(t.trim());
+  for (const t of [...segments.flatMap((s) => [s.nodeA, s.nodeB]), ...ductRoutes.flatMap((r) => [r.origin, r.destination]), ...devices.flatMap((d) => d.siteNames), ...bandwidthRoutes.flatMap((r) => [r.origin, r.destination])]) if (t?.trim()) points.add(t.trim());
   return {
     regions,
     provinces: provinces.map((p) => ({ name: p.name, regionId: p.defaultRegionId })),
@@ -206,6 +209,7 @@ export async function loadConnectionOptions(): Promise<ConnectionOptions> {
     segments,
     ductRoutes,
     devices,
+    bandwidthRoutes,
   };
 }
 

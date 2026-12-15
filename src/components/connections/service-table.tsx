@@ -5,7 +5,7 @@ import { Fragment } from "react";
 import { SERVICE_TINT } from "@/components/contracts/badges";
 import { PointInput } from "@/components/contracts/form/point-input";
 import { CABLE_LABEL } from "@/lib/contracts/labels";
-import { findSegment, pairedEnds } from "@/lib/contracts/routes";
+import { findSegment, pairedEnds, pairedRoutes } from "@/lib/contracts/routes";
 import { findDuctRoute } from "@/lib/ducts/compute";
 import type { ConnectionOptions } from "@/lib/connections/load";
 import { IdentifierPicker } from "./identifier-picker";
@@ -37,7 +37,7 @@ export function ServiceTable({
   items: { line: ConnectionLineDraft; index: number }[];
   errors: Record<string, string>;
   readOnly: boolean;
-  registry: Pick<ConnectionOptions, "points" | "segments" | "ductRoutes" | "devices">;
+  registry: Pick<ConnectionOptions, "points" | "segments" | "ductRoutes" | "devices" | "bandwidthRoutes">;
   onChange: (index: number, patch: Partial<ConnectionLineDraft>) => void;
   onAdd: () => void;
   onRemove: (index: number) => void;
@@ -59,10 +59,12 @@ export function ServiceTable({
     }
     onChange(index, { ...patch, ...auto });
   };
-  const suggest = (line: ConnectionLineDraft) =>
-    fiber
-      ? pairedEnds(registry.segments, serviceType, line.cableType || null, line.origin).map((x) => ({ name: x.name, hint: `มีในระบบ · ${x.distanceKm} กม.` }))
-      : undefined;
+  const wave = serviceType === "WAVELENGTH";
+  const bandwidth = serviceType === "BANDWIDTH";
+  /** ปลายทางที่เชื่อมกับต้นทางนี้อยู่แล้วในทะเบียน (Fiber/Wavelength ใช้เส้นทาง Fiber, Bandwidth ใช้ทะเบียน Bandwidth) */
+  const pairsOf = (line: ConnectionLineDraft): { name: string; distanceKm?: string }[] =>
+    fiber || wave ? pairedEnds(registry.segments, serviceType, line.cableType || null, line.origin) : bandwidth ? pairedRoutes(registry.bandwidthRoutes, line.origin) : [];
+  const suggest = (line: ConnectionLineDraft) => pairsOf(line).map((x) => ({ name: x.name, hint: x.distanceKm ? `มีในระบบ · ${x.distanceKm} กม.` : "มีในระบบ" }));
   // ความกว้างคอลัมน์เป็นสัดส่วนของพื้นที่ตาราง (ไม่บังคับความกว้างขั้นต่ำ) ให้ทั้งตารางพอดีจอ ไม่ต้องเลื่อนขวา
   const total = cols.filter((c) => c.key !== "cableType").reduce((a, c) => a + c.weight, 0);
   return (
@@ -163,8 +165,8 @@ export function ServiceTable({
                   )}
                 </td>
               </tr>
-              {fiber && line.origin.trim() && !line.destination.trim() && (() => {
-                const pairs = pairedEnds(registry.segments, serviceType, line.cableType || null, line.origin);
+              {line.origin.trim() && !line.destination.trim() && (() => {
+                const pairs = pairsOf(line);
                 if (pairs.length === 0) return null;
                 return (
                   <tr>
@@ -173,7 +175,7 @@ export function ServiceTable({
                       <div role="group" aria-label={`ปลายทางที่มีในระบบ แถวที่ ${n + 1}`} className="overflow-hidden rounded-control border border-input bg-surface">
                         <p className="flex items-center gap-3 border-b border-divider bg-brand-purple-soft/50 px-3 py-1.5 text-xs font-medium text-ink-muted">
                           <span className="min-w-0 flex-1">ปลายทาง</span>
-                          <span className="shrink-0">ระยะทาง</span>
+                          <span className="shrink-0">{bandwidth ? "" : "ระยะทาง"}</span>
                         </p>
                         <ul className="divide-y divide-divider">
                           {pairs.slice(0, 5).map((x) => (
@@ -184,7 +186,7 @@ export function ServiceTable({
                                 className="flex min-h-9 w-full items-center gap-3 px-3 text-left text-sm text-ink outline-none hover:bg-brand-purple-soft focus-visible:bg-brand-purple-soft focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                               >
                                 <span className="min-w-0 flex-1 truncate" title={x.name}>{x.name}</span>
-                                <span className="shrink-0 whitespace-nowrap tabular-nums text-ink-muted">{Number(x.distanceKm)} km</span>
+                                {x.distanceKm && <span className="shrink-0 whitespace-nowrap tabular-nums text-ink-muted">{Number(x.distanceKm)} km</span>}
                               </button>
                             </li>
                           ))}

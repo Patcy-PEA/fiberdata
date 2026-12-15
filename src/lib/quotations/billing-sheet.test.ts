@@ -240,6 +240,25 @@ describe("buildBillingSheet — แบ่งยอดเดือนแรกต
     expect(x.summary.firstDue).toBe("502630.81");
   });
 
+  it("หลายระยะ: สัดส่วนการชำระใช้อัตราของระยะล่าสุด แม้เดือนเริ่มเรียกเก็บอยู่ในระยะแรก", () => {
+    const x = ok(
+      buildBillingSheet({
+        ...AMEND,
+        phases: [
+          { start: "2026-01-01", end: "2027-12-31", monthlyTotal: "2100", byService: { DARK_FIBER: "1100", SITE: "1000" } },
+          { start: "2028-01-01", end: "2029-12-31", monthlyTotal: "4000", byService: { DARK_FIBER: "3000", SITE: "1000" } },
+        ],
+        baseRevisions: [{ revisionNo: 1, phases: [{ phaseNo: 1, effectiveStart: "2026-01-01", effectiveEnd: "2027-12-31", monthlyTotal: "1000" }] }],
+        billingStart: "2027-01",
+        paidTo: "2026-12-31",
+      }),
+    );
+    expect(x.summary.firstDueByService.map((s) => [s.key, s.percent])).toEqual([
+      ["DARK_FIBER", "75.00"],
+      ["SITE", "25.00"],
+    ]);
+  });
+
   it("เดือนแรกถูกยกเว้น (ยอด 0) → ทุกประเภท 0.00", () => {
     const exempt = ok(
       buildBillingSheet({

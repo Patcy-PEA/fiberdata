@@ -277,7 +277,13 @@ export function buildBillingSheet(input: SheetInput): SheetResult {
   const arrears = sum(rows.slice(0, rowsIdx).map((r) => r.diff ?? 0));
   // ส่วนปรับยอดที่เป็น 0 ในระยะที่ใช้คิดยอด ไม่ต้องแสดงในสรุป (ยังอยู่ในตารางรายเดือน)
   const shownKeys = keys.filter((k) => k !== "ADJUST" || !monthlyOf(refPhase, k).isZero());
-  const shares = allocate(D(rows[rowsIdx].due ?? 0), shownKeys.map((k) => monthlyOf(refPhase, k)));
+  // สัดส่วนการชำระเดือนแรก = อัตราของระยะล่าสุดของใบเสนอ (ไม่ใช่ระยะที่เดือนนั้นตกอยู่)
+  const lastPhase = dated[dated.length - 1];
+  const lastTotal = D(lastPhase.monthlyTotal);
+  const lastPercent = Object.fromEntries(
+    keys.map((k) => [k, lastTotal.isZero() ? "0.00" : round2(monthlyOf(lastPhase, k).dividedBy(lastTotal).times(100)).toFixed(2)]),
+  );
+  const shares = allocate(D(rows[rowsIdx].due ?? 0), shownKeys.map((k) => monthlyOf(lastPhase, k)));
 
   return {
     ok: true,
@@ -308,7 +314,7 @@ export function buildBillingSheet(input: SheetInput): SheetResult {
       normalMonthly: money(refTotal),
       percentText: shownKeys.map((k) => `${SERVICE_LABEL[k] ?? k} ${percent[k]}%`).join(" · "),
       normalByService: shownKeys.map((k) => ({ key: k, label: SERVICE_LABEL[k] ?? k, amount: money(monthlyOf(refPhase, k)) })),
-      firstDueByService: shownKeys.map((k, i) => ({ key: k, label: SERVICE_LABEL[k] ?? k, percent: percent[k], amount: money(shares[i]) })),
+      firstDueByService: shownKeys.map((k, i) => ({ key: k, label: SERVICE_LABEL[k] ?? k, percent: lastPercent[k], amount: money(shares[i]) })),
     },
     warnings,
   };

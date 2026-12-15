@@ -16,8 +16,11 @@ import { introParts } from "@/lib/connections/document";
 import type { ConnectionOptions } from "@/lib/connections/load";
 import { emptyConnectionLine, groupByService, type ConnectionDraft, type ConnectionLineDraft } from "@/lib/connections/validate";
 import { SERVICE_ORDER, SERVICE_TYPES } from "@/lib/contracts/labels";
+import type { SegmentFile } from "@/lib/fiber/load";
+import { fmtSheetDate } from "@/lib/quotations/billing-sheet";
 import { cn } from "@/lib/utils";
 import { FileMenu } from "./file-menu";
+import { FilePreviews } from "./file-previews";
 import { ServiceTable } from "./service-table";
 import { SentSheet } from "./sent-sheet";
 import { SignatureField } from "./signature-field";
@@ -37,6 +40,8 @@ export function ConnectionForm({
   companySignatureUrl,
   canManage,
   canMakeQuotation,
+  files = [],
+  fileMode = false,
 }: {
   id: string | null;
   options: ConnectionOptions;
@@ -48,6 +53,10 @@ export function ConnectionForm({
   companySignatureUrl: string | null;
   canManage: boolean;
   canMakeQuotation: boolean;
+  /** ไฟล์ที่บริษัทกรอกมา (แนบกับใบ) */
+  files?: SegmentFile[];
+  /** ใบที่เริ่มจากไฟล์ (มีไฟล์ ไม่มีรายการบริการ): แสดงตัวอย่างไฟล์ + รายละเอียดสั้น ๆ แทนฟอร์มเต็ม */
+  fileMode?: boolean;
 }) {
   const [d, setD] = useState(initial);
   // ค่าที่บันทึกล่าสุด (ตอน mount; การบันทึกสำเร็จจะ redirect มาหน้านี้ใหม่) — ใช้เช็กว่ามีการแก้ไขที่ยังไม่บันทึก
@@ -98,6 +107,71 @@ export function ConnectionForm({
     if (r?.message) setNote(r.message);
   };
 
+  const detailsGrid = (
+      <div className="grid gap-4 rounded-xl border border-divider bg-brand-purple-soft/25 p-4 sm:grid-cols-6">
+        <Field id="regionId" label="การไฟฟ้าส่วนภูมิภาค เขต" required error={errors.regionId} className="sm:col-span-2">
+          <FormSelect id="regionId" value={d.regionId} aria-invalid={!!errors.regionId} onChange={(e) => set({ regionId: e.target.value, provinceName: "" })} className={field}>
+            <option value="">เลือกเขต</option>
+            {options.regions.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.code}
+              </option>
+            ))}
+          </FormSelect>
+        </Field>
+        <Field id="provinceName" label="จังหวัด" error={errors.provinceName} className="sm:col-span-2">
+          <FormSelect id="provinceName" value={d.provinceName} aria-invalid={!!errors.provinceName} onChange={(e) => set({ provinceName: e.target.value })} className={field}>
+            <option value="">เลือกจังหวัด</option>
+            {provinces.map((p) => (
+              <option key={p.name} value={p.name}>
+                {p.name}
+              </option>
+            ))}
+          </FormSelect>
+        </Field>
+        <div className="flex flex-col gap-1.5 sm:col-span-2">
+          <span id="lbl-visit" className="text-sm font-medium">
+            เข้าพื้นที่ของ กฟภ. วันที่
+          </span>
+          <DatePicker value={d.visitDate} onChange={(v) => set({ visitDate: v })} labelledBy="lbl-visit" disabled={readOnly} />
+          {errors.visitDate && (
+            <p id="visitDate" className="text-sm text-danger">
+              {errors.visitDate}
+            </p>
+          )}
+        </div>
+        <Field
+          id="companyName"
+          label="ตัวแทน บริษัท"
+          required
+          error={errors.companyName}
+          className="sm:col-span-3"
+          hint={readOnly ? undefined : "พิมพ์ชื่อเพื่อค้นหาบริษัทในระบบ หรือเลือก “+ เพิ่มบริษัทใหม่”"}
+        >
+          <CustomerCombobox
+            id="companyName"
+            customers={customers}
+            value={d.customerId}
+            invalid={!!errors.companyName}
+            onChange={(customerId) => {
+              const c = customers.find((x) => x.id === customerId);
+              set({ customerId, companyName: c?.companyName ?? "", ...followSigner("companySignerDivision", d.companyName, c?.companyName ?? "") });
+            }}
+            onCreate={(name) => {
+              setQuickName(name);
+              setQuickOpen(true);
+            }}
+          />
+        </Field>
+        <Field id="repName" label="ผู้แทนบริษัท" error={errors.repName} className="sm:col-span-2">
+          <input id="repName" value={d.repName} aria-invalid={!!errors.repName} onChange={(e) => set({ repName: e.target.value, ...followSigner("companySignerName", d.repName, e.target.value) })} className={field} />
+        </Field>
+        <Field id="repPhone" label="โทร" error={errors.repPhone} className="sm:col-span-1">
+          <input id="repPhone" value={d.repPhone} inputMode="tel" onChange={(e) => set({ repPhone: e.target.value })} className={field} />
+        </Field>
+      </div>
+  );
+
   return (
     <form action={run} className="mx-auto flex max-w-[920px] flex-col gap-5" noValidate>
       <input type="hidden" name="payload" value={JSON.stringify(d)} />
@@ -106,8 +180,8 @@ export function ConnectionForm({
         <StatusBadge status={status} />
         {sentAt && <span className="text-sm text-ink-muted">ส่งให้ กบท. เมื่อ {new Date(sentAt).toLocaleDateString("th-TH", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Bangkok" })}</span>}
         <div className="ml-auto flex flex-wrap items-center gap-2">
-          {id && !dirty && <FileMenu href={`/api/connections/${id}/export`} label="ส่งออก" icon="download" />}
-          {id && dirty && !readOnly && <span className="text-sm text-ink-muted">บันทึกร่างก่อน จึงจะส่งออกได้</span>}
+          {id && !dirty && !fileMode && <FileMenu href={`/api/connections/${id}/export`} label="ส่งออก" icon="download" />}
+          {id && dirty && !readOnly && !fileMode && <span className="text-sm text-ink-muted">บันทึกร่างก่อน จึงจะส่งออกได้</span>}
           {!readOnly && (
             <>
               <button type="submit" name="intent" value="draft" disabled={pending || (!!id && !dirty)} className={buttonVariants({ size: "lg" })}>
@@ -148,7 +222,39 @@ export function ConnectionForm({
       )}
       <FormMessage message={state.message ?? note ?? undefined} />
 
-      {status !== "DRAFT" ? (
+      {fileMode ? (
+        <div className="flex flex-col gap-5">
+          <FilePreviews files={files} />
+          <div className="rounded-2xl border border-divider bg-surface p-5 sm:p-6">
+            <h3 className={heading}>รายละเอียดเพิ่มเติม</h3>
+            {readOnly ? (
+              <dl className="mt-4 grid gap-x-6 gap-y-3 text-[15px] sm:grid-cols-2">
+                {[
+                  ["เขต", options.regions.find((r) => r.id === d.regionId)?.code ?? ""],
+                  ["จังหวัด", d.provinceName],
+                  ["บริษัท", d.companyName],
+                  ["ผู้แทนบริษัท", d.repName],
+                  ["โทร", d.repPhone],
+                  ["เข้าพื้นที่วันที่", d.visitDate ? fmtSheetDate(d.visitDate) : ""],
+                ].map(([k, v]) => (
+                  <div key={k} className="flex gap-2">
+                    <dt className="shrink-0 text-ink-muted">{k}</dt>
+                    <dd className="font-medium text-primary">{v || "—"}</dd>
+                  </div>
+                ))}
+              </dl>
+            ) : (
+              <>
+                <p className="mt-1 mb-4 text-sm text-ink-muted">กรอกได้ตามต้องการ — ส่งให้ กบท. ได้เลยโดยไม่ต้องกรอกรายการบริการ (ไฟล์ที่แนบคือตัวเอกสาร)</p>
+                <fieldset className="m-0 min-w-0 border-0 p-0">{detailsGrid}</fieldset>
+                <Link href={`/connections/${id}?view=form`} className="mt-4 inline-block text-sm font-medium text-primary underline underline-offset-4">
+                  กรอกรายการบริการในระบบแทน
+                </Link>
+              </>
+            )}
+          </div>
+        </div>
+      ) : status !== "DRAFT" ? (
         <SentSheet d={d} regionCode={options.regions.find((r) => r.id === d.regionId)?.code ?? ""} groups={groups} peaSignatureUrl={peaSignatureUrl} companySignatureUrl={companySignatureUrl} />
       ) : (
       <fieldset disabled={readOnly} className="m-0 min-w-0 border-0 p-0">
@@ -178,68 +284,7 @@ export function ConnectionForm({
                 </h3>
                 <p className="mt-1 text-sm text-ink-muted">กรอกช่องด้านล่าง — ข้อความในเอกสารจะเรียงให้อัตโนมัติ</p>
               </div>
-              <div className="grid gap-4 rounded-xl border border-divider bg-brand-purple-soft/25 p-4 sm:grid-cols-6">
-                <Field id="regionId" label="การไฟฟ้าส่วนภูมิภาค เขต" required error={errors.regionId} className="sm:col-span-2">
-                  <FormSelect id="regionId" value={d.regionId} aria-invalid={!!errors.regionId} onChange={(e) => set({ regionId: e.target.value, provinceName: "" })} className={field}>
-                    <option value="">เลือกเขต</option>
-                    {options.regions.map((r) => (
-                      <option key={r.id} value={r.id}>
-                        {r.code}
-                      </option>
-                    ))}
-                  </FormSelect>
-                </Field>
-                <Field id="provinceName" label="จังหวัด" error={errors.provinceName} className="sm:col-span-2">
-                  <FormSelect id="provinceName" value={d.provinceName} aria-invalid={!!errors.provinceName} onChange={(e) => set({ provinceName: e.target.value })} className={field}>
-                    <option value="">เลือกจังหวัด</option>
-                    {provinces.map((p) => (
-                      <option key={p.name} value={p.name}>
-                        {p.name}
-                      </option>
-                    ))}
-                  </FormSelect>
-                </Field>
-                <div className="flex flex-col gap-1.5 sm:col-span-2">
-                  <span id="lbl-visit" className="text-sm font-medium">
-                    เข้าพื้นที่ของ กฟภ. วันที่
-                  </span>
-                  <DatePicker value={d.visitDate} onChange={(v) => set({ visitDate: v })} labelledBy="lbl-visit" disabled={readOnly} />
-                  {errors.visitDate && (
-                    <p id="visitDate" className="text-sm text-danger">
-                      {errors.visitDate}
-                    </p>
-                  )}
-                </div>
-                <Field
-                  id="companyName"
-                  label="ตัวแทน บริษัท"
-                  required
-                  error={errors.companyName}
-                  className="sm:col-span-3"
-                  hint={readOnly ? undefined : "พิมพ์ชื่อเพื่อค้นหาบริษัทในระบบ หรือเลือก “+ เพิ่มบริษัทใหม่”"}
-                >
-                  <CustomerCombobox
-                    id="companyName"
-                    customers={customers}
-                    value={d.customerId}
-                    invalid={!!errors.companyName}
-                    onChange={(customerId) => {
-                      const c = customers.find((x) => x.id === customerId);
-                      set({ customerId, companyName: c?.companyName ?? "", ...followSigner("companySignerDivision", d.companyName, c?.companyName ?? "") });
-                    }}
-                    onCreate={(name) => {
-                      setQuickName(name);
-                      setQuickOpen(true);
-                    }}
-                  />
-                </Field>
-                <Field id="repName" label="ผู้แทนบริษัท" error={errors.repName} className="sm:col-span-2">
-                  <input id="repName" value={d.repName} aria-invalid={!!errors.repName} onChange={(e) => set({ repName: e.target.value, ...followSigner("companySignerName", d.repName, e.target.value) })} className={field} />
-                </Field>
-                <Field id="repPhone" label="โทร" error={errors.repPhone} className="sm:col-span-1">
-                  <input id="repPhone" value={d.repPhone} inputMode="tel" onChange={(e) => set({ repPhone: e.target.value })} className={field} />
-                </Field>
-              </div>
+              {detailsGrid}
             </section>
 
             <p className="rounded-xl border border-divider bg-surface px-5 py-4 text-[15px] leading-8 [text-indent:2rem]" aria-label="ข้อความในเอกสาร">

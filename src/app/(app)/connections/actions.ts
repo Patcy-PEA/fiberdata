@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { auditedTransaction } from "@/lib/audit";
 import { getCurrentUser } from "@/lib/auth";
+import { db } from "@/lib/db";
 import { canManageConnection } from "@/lib/connections/permissions";
 import { attachConnectionFilesTx, deleteConnectionFileTx, updateConnectionFileTx } from "@/lib/connections/files";
 import type { PendingUpload } from "@/lib/documents/save";
@@ -52,7 +53,9 @@ async function save(id: string | null, intent: "draft" | "send", fd: FormData): 
   if (!actor) return NO_PERMISSION;
   const d = draftOf(fd);
   if (!d) return FAILED;
-  const r = parseConnection(d, intent);
+  // แนบไฟล์ที่บริษัทกรอกมาแล้ว = ส่งได้โดยไม่ต้องกรอกรายการบริการ (ไฟล์คือตัวเอกสาร)
+  const hasFile = id ? (await db.document.count({ where: { connectionId: id } })) > 0 : false;
+  const r = parseConnection(d, intent, { hasFile });
   if (!r.ok) return { errors: r.errors, message: "กรอกข้อมูลให้ครบก่อน — ดูช่องที่ขึ้นสีแดง" };
   const [pea, company] = await Promise.all([storeSignature(r.data.peaSignature), storeSignature(r.data.companySignature)]).catch((e: unknown) => {
     console.error("storeSignature failed", e);

@@ -65,7 +65,7 @@ export async function sendConnectionTx(tx: TX, id: string, summary: { companyNam
     type: "CONNECTION_SENT",
     sendEmail: false,
     dedupeKey: `${sentKey(id)}${now.toISOString()}`,
-    payload: { text: `${summary.companyName} — ใบยืนยันการเชื่อมต่อ ${summary.regionCode} ${summary.provinceName} (${summary.lineCount} รายการ) รอทำใบเสนอ`, todo: true, href: `/connections/${id}` },
+    payload: { text: `${summary.companyName} — ใบยืนยันการเชื่อมต่อ ${summary.regionCode} ${summary.provinceName} (${summary.lineCount ? `${summary.lineCount} รายการ` : "แนบไฟล์"}) รอทำใบเสนอ`, todo: true, href: `/connections/${id}` },
   };
   const [kept] = dropMuted([draft], await loadMuted(tx));
   if (kept) await tx.notification.create({ data: { recipientUnit: kept.recipientUnit, type: kept.type, payload: kept.payload as Prisma.InputJsonObject, sendEmail: false, dedupeKey: kept.dedupeKey } });

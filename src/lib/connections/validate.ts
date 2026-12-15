@@ -152,15 +152,17 @@ function checkSignature(s: SignatureInput, key: string, errors: FieldErrors) {
 
 const blankLine = (l: ConnectionLineDraft) => ![l.origin, l.destination, l.quantity, l.distanceKm, l.circuitCount, l.identifiers, l.note].some((x) => txt(x));
 
-export function parseConnection(d: ConnectionDraft, mode: "draft" | "send"): { ok: true; data: ParsedConnection } | { ok: false; errors: FieldErrors } {
+/** hasFile: ใบนี้แนบไฟล์ที่บริษัทกรอกมาแล้ว — ส่งได้โดยไม่ต้องกรอกจังหวัด/ผู้แทน/วันที่เข้าพื้นที่/รายการบริการ/ติ๊กรับรอง (ไฟล์คือตัวเอกสาร) */
+export function parseConnection(d: ConnectionDraft, mode: "draft" | "send", opts: { hasFile?: boolean } = {}): { ok: true; data: ParsedConnection } | { ok: false; errors: FieldErrors } {
   const errors: FieldErrors = {};
   const send = mode === "send";
+  const full = send && !opts.hasFile; // ตรวจรายละเอียดครบเฉพาะใบที่ไม่มีไฟล์แนบ
   const need = (key: keyof ConnectionDraft, msg: string) => {
     if (!txt(String(d[key]))) errors[key] = msg;
   };
   need("regionId", "เลือกเขต กฟภ.");
   need("companyName", "ระบุชื่อบริษัท");
-  if (send) {
+  if (full) {
     need("provinceName", "ระบุจังหวัด");
     need("repName", "ระบุผู้แทนบริษัท");
     need("visitDate", "ระบุวันที่เข้าพื้นที่");
@@ -171,15 +173,15 @@ export function parseConnection(d: ConnectionDraft, mode: "draft" | "send"): { o
   checkSignature(d.peaSignature, "peaSignature", errors);
   checkSignature(d.companySignature, "companySignature", errors);
 
-  const kept = d.lines.map((l, index) => ({ l, index })).filter(({ l }) => send || !blankLine(l));
-  if (send && kept.length === 0) errors.lines = "เพิ่มรายการใช้บริการอย่างน้อย 1 รายการ";
+  const kept = d.lines.map((l, index) => ({ l, index })).filter(({ l }) => full || !blankLine(l));
+  if (full && kept.length === 0) errors.lines = "เพิ่มรายการใช้บริการอย่างน้อย 1 รายการ";
   const lines: ParsedConnectionLine[] = [];
   kept.forEach(({ l, index }, n) => {
     const p = `lines.${index}`;
     if (!txt(l.origin)) errors[`${p}.origin`] = l.serviceType === "SITE" ? "ระบุสถานที่" : "ระบุต้นทาง";
     const qty = num(l.quantity);
     if (!NUM.test(qty) || Number(qty) <= 0) {
-      if (send || txt(l.quantity)) errors[`${p}.quantity`] = "ใส่จำนวนที่มากกว่า 0";
+      if (full || txt(l.quantity)) errors[`${p}.quantity`] = "ใส่จำนวนที่มากกว่า 0";
     }
     const km = num(l.distanceKm);
     if (txt(l.distanceKm) && !NUM.test(km)) errors[`${p}.distanceKm`] = "ระยะทางต้องเป็นตัวเลข";

@@ -215,6 +215,17 @@ export function ConnectionForm({
                     ))}
                   </FormSelect>
                 </Field>
+                <div className="flex flex-col gap-1.5 sm:col-span-2">
+                  <span id="lbl-visit" className="text-sm font-medium">
+                    เข้าพื้นที่ของ กฟภ. วันที่
+                  </span>
+                  <DatePicker value={d.visitDate} onChange={(v) => set({ visitDate: v })} labelledBy="lbl-visit" disabled={readOnly} />
+                  {errors.visitDate && (
+                    <p id="visitDate" className="text-sm text-danger">
+                      {errors.visitDate}
+                    </p>
+                  )}
+                </div>
                 <Field
                   id="companyName"
                   label="ตัวแทน บริษัท"
@@ -244,17 +255,6 @@ export function ConnectionForm({
                 <Field id="repPhone" label="โทร" error={errors.repPhone} className="sm:col-span-1">
                   <input id="repPhone" value={d.repPhone} inputMode="tel" onChange={(e) => set({ repPhone: e.target.value })} className={field} />
                 </Field>
-                <div className="flex flex-col gap-1.5 sm:col-span-2">
-                  <span id="lbl-visit" className="text-sm font-medium">
-                    เข้าพื้นที่ของ กฟภ. วันที่
-                  </span>
-                  <DatePicker value={d.visitDate} onChange={(v) => set({ visitDate: v })} labelledBy="lbl-visit" disabled={readOnly} />
-                  {errors.visitDate && (
-                    <p id="visitDate" className="text-sm text-danger">
-                      {errors.visitDate}
-                    </p>
-                  )}
-                </div>
               </div>
             </section>
 

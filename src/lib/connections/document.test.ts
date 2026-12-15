@@ -53,6 +53,13 @@ describe("buildConnectionDoc", () => {
     expect(introParts(sample).filter((p) => p.fill).map((p) => p.text)).toContain("นครราชสีมา");
   });
 
+  it("ย่อหน้าเปิด: ช่องที่ไม่ได้กรอกในใบที่กรอกแล้วถูกตัดออก (ไม่มีเส้นประ)", () => {
+    const text = introParts({ ...sample, repPhone: "", provinceName: "" }).map((p) => p.text).join("");
+    expect(text).not.toContain("โทร");
+    expect(text).not.toContain("จังหวัด");
+    expect(text).toContain("เขต กฟฉ.3");
+  });
+
   it("ความกว้างคอลัมน์รวมเท่าตาราง และจำนวนเซลล์ตรงกับหัวตาราง", () => {
     for (const t of buildConnectionDoc(null).tables) {
       expect(t.widths.reduce((a, b) => a + b, 0)).toBe(TABLE_WIDTH);

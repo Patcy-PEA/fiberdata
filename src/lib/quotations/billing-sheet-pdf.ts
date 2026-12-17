@@ -136,7 +136,7 @@ export function billingSheetPdf(meta: { companyName: string; docLabel: string; o
     layout: { hLineWidth: (i: number, node: { table: { body: unknown[] } }) => (i > 0 && i < node.table.body.length ? 0.5 : 0), vLineWidth: () => 0, hLineColor: () => lineColor, paddingLeft: () => 0, paddingRight: () => 0, paddingTop: () => 3, paddingBottom: () => 3 },
   });
   const span = (a: string, b: string) => `${fmtSheetDate(a)} – ${fmtSheetDate(b)}`;
-  const h2 = (text: string): Content => ({ text, bold: true, fontSize: 12, margin: [0, 8, 0, 2] });
+  const h2 = (text: string): Content => ({ text, bold: true, fontSize: 11, margin: [0, 5, 0, 1] });
 
   const firstDueRow = rows.find((r) => r.month === bMonth);
   const split = summary.firstDueByService;
@@ -211,8 +211,8 @@ export function billingSheetPdf(meta: { companyName: string; docLabel: string; o
         ),
       ],
     },
-    layout: { hLineWidth: () => 0.5, vLineWidth: () => 0, hLineColor: () => LINE, paddingLeft: () => 6, paddingRight: () => 6, paddingTop: () => 1.5, paddingBottom: () => 1.5 },
-    fontSize: 10,
+    layout: { hLineWidth: () => 0.5, vLineWidth: () => 0, hLineColor: () => LINE, paddingLeft: () => 6, paddingRight: () => 6, paddingTop: () => 1, paddingBottom: () => 1 },
+    fontSize: 9,
   });
 
   const content: Content[] = [

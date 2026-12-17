@@ -157,7 +157,7 @@ export function billingSheetPdf(meta: { companyName: string; docLabel: string; o
         : []),
       ...(split.length > 1
         ? [
-            { text: multi ? `แบ่งยอดนี้ตามสัดส่วนค่าบริการ\nของระยะที่ ${summary.firstDuePhaseNo}\n(ระยะที่เดือน ${fmtSheetMonth(bMonth!)} ตกอยู่)` : "แบ่งยอดนี้ตามสัดส่วนค่าบริการแต่ละประเภท", fontSize: 9.5, color: MUTED, margin: [0, 6, 0, 3] } as Content,
+            { text: multi ? `แบ่งยอดนี้ตามสัดส่วนค่าบริการ ระยะที่ ${summary.firstDuePhaseNo} (ระยะที่เดือน ${fmtSheetMonth(bMonth!)} ตกอยู่)` : "แบ่งยอดนี้ตามสัดส่วนค่าบริการแต่ละประเภท", fontSize: 9.5, color: MUTED, margin: [0, 6, 0, 3] } as Content,
             {
               stack: split.map((x) => ({ columns: [{ text: `${x.label} · ${x.percent}%`, fontSize: 9.5, color: MUTED }, { text: `${baht(x.amount)} บาท`, bold: true, alignment: "right" }], margin: [0, 2, 0, 0] })),
             } as Content,
@@ -236,12 +236,13 @@ export function billingSheetPdf(meta: { companyName: string; docLabel: string; o
         ...(oldPhases.length ? [h2(meta.oldFeeLabel ? `ค่าบริการเดิม (${meta.oldFeeLabel})` : "ค่าบริการเดิม"), mini(["ช่วงวันที่", "ค่าบริการรายเดือน"], oldPhases.map((o) => [span(o.start, o.end), baht(o.monthly)]), 1)] : []),
         multi ? ({ text: "รายละเอียดอัตราค่าบริการ (แยกระยะ)", bold: true, fontSize: 13, margin: [0, 8, 0, 2] } as Content) : h2("รายละเอียดอัตราค่าบริการ"),
         ...(multi
-          ? phases.flatMap((p, i): Content[] => [...(i ? [{ text: "", margin: [0, 1, 0, 0] } as Content] : []), phaseBlock(p)])
+          ? phases.flatMap((p, i): Content[] => [...(i ? [{ text: "", margin: [0, 1, 0, 0] } as Content] : []), phaseBlock(p), { text: `อัตราค่าบริการต่อเดือน = ${baht(p.monthlyTotal)} บาท`, bold: true, fontSize: 10.5, alignment: "right", margin: [0, 3, 0, 0] } as Content])
           : [
               mini(
                 ["ช่วงวันที่", ...phases[0].byService.map((x) => x.label)],
                 phases.map((p) => [span(p.start, p.end), ...p.byService.map((x) => baht(x.amount))]),
               ),
+              { text: `อัตราค่าบริการต่อเดือน = ${baht(phases[0].monthlyTotal)} บาท`, bold: true, fontSize: 10.5, alignment: "right", margin: [0, 4, 0, 0] } as Content,
             ]),
         { text: "", margin: [0, 2, 0, 0] },
         hero,

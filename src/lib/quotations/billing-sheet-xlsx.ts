@@ -236,8 +236,8 @@ export async function billingSheetXlsx(
   }
   heading(phases.length > 1 ? "ค่าบริการตามเอกสารนี้ (แยกระยะ)" : "ค่าบริการตามเอกสารนี้");
   tableRows(
-    ["ช่วงวันที่", "ค่าบริการรายเดือน", ...(phases[0]?.byService.map((x) => (x.key === "SITE" ? "ค่าอำนวยการสถานที่" : x.label)) ?? [])],
-    phases.map((p) => [span(p.start, p.end), Number(p.monthlyTotal), ...p.byService.map((x) => Number(x.amount))]),
+    ["ช่วงวันที่", ...(phases[0]?.byService.map((x) => (x.key === "SITE" ? "ค่าอำนวยการสถานที่" : x.label)) ?? [])],
+    phases.map((p) => [span(p.start, p.end), ...p.byService.map((x) => Number(x.amount))]),
   );
 
   // หลายระยะ: แจกแจงอัตราของแต่ละระยะ (ดึงจากรายการในใบเสนอ)
@@ -259,10 +259,7 @@ export async function billingSheetXlsx(
   }
 
   // กรอบสรุปการชำระ (เหลืองอ่อนเหมือนหน้าจอ)
-  r += 1;
-  
-  put(`A${r}`, "สรุปการชำระค่าบริการ", { size: 13, color: GREY });
-  r += 1;
+  heading("ประมาณการชำระเงินของบริษัท");
   const boxLine = (label: string, value: ExcelJS.CellValue, o: { note?: string; bold?: boolean; size?: number } = {}) => {
     put(`A${r}`, label, { bold: o.bold, size: o.size });
     put(`B${r}`, value, { bold: true, fmt: typeof value === "string" ? undefined : MONEY, size: o.size, align: "right" });
@@ -280,7 +277,7 @@ export async function billingSheetXlsx(
     r += 1;
     for (const x of summary.firstDueByService) boxLine(`  ${x.label} · ${x.percent}%`, Number(x.amount));
   }
-  boxLine(`ที่ต้องชำระในเดือน ${fmtSheetMonth(months.billingStart)}`, { formula: `MAX(0,${ref("$C$5")})`, result: Number(summary.firstDue ?? 0) }, { bold: true, size: 18 });
+  boxLine(`ที่ต้องชำระในเดือน ${fmtSheetMonth(months.billingStart)}`, { formula: `MAX(0,${ref("$C$5")})`, result: Number(summary.firstDue ?? 0) }, { bold: true, size: 14 });
   if (summary.nextMonth) {
     put(`A${r}`, `และตั้งแต่เดือน ${fmtSheetMonth(summary.nextMonth)} เป็นต้นไป จะเรียกเก็บค่าบริการตามยอดปกติ เป็นเงิน ${summary.normalMonthly} บาทต่อเดือน (ไม่รวมภาษีมูลค่าเพิ่ม)`, { size: 13 });
     r += 1;

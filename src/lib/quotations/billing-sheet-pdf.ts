@@ -234,7 +234,7 @@ export function billingSheetPdf(meta: { companyName: string; docLabel: string; o
           row("หลักประกัน e-LG (10%)", baht(summary.guarantee)),
         ]),
         ...(oldPhases.length ? [h2(meta.oldFeeLabel ? `ค่าบริการเดิม (${meta.oldFeeLabel})` : "ค่าบริการเดิม"), mini(["ช่วงวันที่", "ค่าบริการรายเดือน"], oldPhases.map((o) => [span(o.start, o.end), baht(o.monthly)]), 1)] : []),
-        multi ? ({ text: "ค่าบริการตามเอกสารนี้ (แยกระยะ)", bold: true, fontSize: 13, margin: [0, 8, 0, 2] } as Content) : h2("ค่าบริการตามเอกสารนี้"),
+        multi ? ({ text: "รายละเอียดอัตราค่าบริการ (แยกระยะ)", bold: true, fontSize: 13, margin: [0, 8, 0, 2] } as Content) : h2("รายละเอียดอัตราค่าบริการ"),
         ...(multi
           ? phases.flatMap((p, i): Content[] => [...(i ? [{ text: "", margin: [0, 1, 0, 0] } as Content] : []), phaseBlock(p)])
           : [

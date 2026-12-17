@@ -141,76 +141,50 @@ export function billingSheetPdf(meta: { companyName: string; docLabel: string; o
   const firstDueRow = rows.find((r) => r.month === bMonth);
   const split = summary.firstDueByService;
   const hero: Content = {
-    table: {
-      widths: [W - 8], // เซลล์ pdfmake เติมระยะขอบข้างละ 4 → ขอบขวาตรงกับรายการด้านล่าง
-      body: [
-        [
-          {
-            margin: [18, 5, 18, 5],
-            stack: [
-              ...(summary.arrearsFrom && summary.arrearsTo
-                ? [
-                    list(
-                      [
-                        row(`${isAmend ? "ส่วนต่างย้อนหลัง" : "ค่าบริการย้อนหลัง"} ${fmtSheetMonth(summary.arrearsFrom)} – ${fmtSheetMonth(summary.arrearsTo)}`, baht(summary.arrears), { sub: isAmend ? "ค่าใหม่ − ค่าเดิมที่ชำระไว้ ของแต่ละเดือน" : undefined }),
-                        row(`ค่าบริการเดือน ${fmtSheetMonth(bMonth!)}`, baht(summary.firstMonthCharge)),
-                      ],
-                      CREAM_EDGE,
-                    ),
-                  ]
-                : []),
-              ...(split.length > 1
-                ? [
-                    { text: multi ? `แบ่งยอดนี้ตามสัดส่วนค่าบริการของระยะที่ ${summary.firstDuePhaseNo} (ระยะที่เดือน ${fmtSheetMonth(bMonth!)} ตกอยู่)` : "แบ่งยอดนี้ตามสัดส่วนค่าบริการแต่ละประเภท", fontSize: 9.5, color: MUTED, margin: [0, 6, 0, 3] } as Content,
-                    {
-                      columns: split.map((x) => ({ width: "*", stack: [{ text: `${x.label} · ${x.percent}%`, fontSize: 9.5, color: MUTED }, { text: `${baht(x.amount)} บาท`, bold: true, margin: [0, 1, 0, 0] }] })),
-                    } as Content,
-                  ]
-                : []),
-              { canvas: [{ type: "line" as const, x1: 0, y1: 0, x2: W - 44, y2: 0, lineWidth: 0.8, lineColor: CREAM_EDGE }], margin: [0, 5, 0, 5] as [number, number, number, number] },
-              {
-                columns: [
-                  { stack: [{ text: "ที่ต้องชำระในเดือน", fontSize: 10.5, color: MUTED }, { text: fmtSheetMonth(bMonth!), bold: true, fontSize: 17, margin: [0, 1, 0, 0] }], width: "*" },
-                  { stack: [{ text: baht(summary.firstDue ?? 0), bold: true, fontSize: 24, alignment: "right" }, { text: "บาท (ไม่รวมภาษีมูลค่าเพิ่ม)", fontSize: 9.5, color: MUTED, alignment: "right" }], width: "auto" },
-                ],
-              },
-              ...(firstDueRow?.note === "EXEMPT" ? [{ text: "ยกเว้น — ยอดที่ชำระไว้เกินยกไปหักลบเดือนถัดไป", fontSize: 10, color: MUTED, margin: [0, 6, 0, 0] } as Content] : []),
-              ...(summary.nextMonth
-                ? [{ text: wrap(`และตั้งแต่เดือน ${fmtSheetMonth(summary.nextMonth)} เป็นต้นไป จะเรียกเก็บค่าบริการตามยอดปกติ เป็นเงิน ${baht(summary.normalMonthly)} บาทต่อเดือน\n(ไม่รวมภาษีมูลค่าเพิ่ม)`), fontSize: 10.5, margin: [0, 12, 0, 0] } as Content]
-                : []),
-              ...(summary.nextMonth && summary.normalByService.length > 1
-                ? [
-                    {
-                      table: {
-                        widths: [16, "*", NUM, 54],
-                        body: summary.normalByService.map((x, i) => [
-                          { text: `${i + 1}.`, color: MUTED },
-                          { text: x.label },
-                          { text: baht(x.amount), alignment: "right", bold: true },
-                          { text: "บาท/เดือน", color: MUTED, fontSize: 9.5, margin: [4, 2, 0, 0] },
-                        ]) as TableCell[][],
-                      },
-                      layout: { hLineWidth: (i: number, node: { table: { body: unknown[] } }) => (i > 0 && i < node.table.body.length ? 0.5 : 0), vLineWidth: () => 0, hLineColor: () => CREAM_EDGE, paddingLeft: () => 0, paddingRight: () => 0, paddingTop: () => 1, paddingBottom: () => 1 },
-                      margin: [0, 4, 0, 0],
-                    } as Content,
-                  ]
-                : []),
-            ],
-          },
+    stack: [
+      h2("ประมาณการชำระเงินของบริษัท"),
+
+      ...(summary.arrearsFrom && summary.arrearsTo
+        ? [
+            list(
+              [
+                row(`${isAmend ? "ส่วนต่างย้อนหลัง" : "ค่าบริการย้อนหลัง"} ${fmtSheetMonth(summary.arrearsFrom)} – ${fmtSheetMonth(summary.arrearsTo)}`, baht(summary.arrears), { sub: isAmend ? "ค่าใหม่ − ค่าเดิมที่ชำระไว้ ของแต่ละเดือน" : undefined }),
+                row(`ค่าบริการเดือน ${fmtSheetMonth(bMonth!)}`, baht(summary.firstMonthCharge)),
+              ],
+              CREAM_EDGE,
+            ),
+          ]
+        : []),
+      ...(split.length > 1
+        ? [
+            { text: multi ? `แบ่งยอดนี้ตามสัดส่วนค่าบริการ\nของระยะที่ ${summary.firstDuePhaseNo}\n(ระยะที่เดือน ${fmtSheetMonth(bMonth!)} ตกอยู่)` : "แบ่งยอดนี้ตามสัดส่วนค่าบริการแต่ละประเภท", fontSize: 9.5, color: MUTED, margin: [0, 6, 0, 3] } as Content,
+            {
+              stack: split.map((x) => ({ columns: [{ text: `${x.label} · ${x.percent}%`, fontSize: 9.5, color: MUTED }, { text: `${baht(x.amount)} บาท`, bold: true, alignment: "right" }], margin: [0, 2, 0, 0] })),
+            } as Content,
+          ]
+        : []),
+      { canvas: [{ type: "line" as const, x1: 0, y1: 0, x2: W, y2: 0, lineWidth: 0.5, lineColor: CREAM_EDGE }], margin: [0, 4, 0, 4] as [number, number, number, number] },
+      {
+        columns: [
+          { text: `ที่ต้องชำระในเดือน ${fmtSheetMonth(bMonth!)}`, bold: true, fontSize: 11.5, width: "*" },
+          { stack: [{ text: baht(summary.firstDue ?? 0), bold: true, fontSize: 14, alignment: "right" }, { text: "บาท (ไม่รวมภาษีมูลค่าเพิ่ม)", fontSize: 9.5, color: MUTED, alignment: "right" }], width: "auto" },
         ],
-      ],
-    },
-    layout: { hLineWidth: () => 0.8, vLineWidth: () => 0.8, hLineColor: () => CREAM_EDGE, vLineColor: () => CREAM_EDGE },
+      },
+      ...(firstDueRow?.note === "EXEMPT" ? [{ text: "ยกเว้น — ยอดที่ชำระไว้เกินยกไปหักลบเดือนถัดไป", fontSize: 10, color: MUTED, margin: [0, 6, 0, 0] } as Content] : []),
+      ...(summary.nextMonth
+        ? [{ text: wrap(`และตั้งแต่เดือน ${fmtSheetMonth(summary.nextMonth)} เป็นต้นไป จะเรียกเก็บค่าบริการตามยอดปกติ เป็นเงิน ${baht(summary.normalMonthly)} บาทต่อเดือน\n(ไม่รวมภาษีมูลค่าเพิ่ม)`), fontSize: 10.5, margin: [0, 12, 0, 0] } as Content]
+        : []),
+    ],
   };
 
   // ตารางย่อย: คอลัมน์แรกช่วงวันที่ซ้าย ที่เหลือตัวเลขชิดขวา
-  const mini = (headers: string[], bodyRows: string[][]): Content => ({
+  const mini = (headers: string[], bodyRows: string[][], boldCol = -1): Content => ({
     table: {
       headerRows: 1,
       widths: [128, ...headers.slice(1).map(() => "*")],
       body: [
         headers.map((h, i) => ({ text: h, bold: true, fontSize: 10, fillColor: HEAD, alignment: i === 0 ? "left" : "right" }) as TableCell),
-        ...bodyRows.map((r) => r.map((c, i) => ({ text: c, alignment: i === 0 ? "left" : "right", bold: i === 1, noWrap: i === 0 }) as TableCell)),
+        ...bodyRows.map((r) => r.map((c, i) => ({ text: c, alignment: i === 0 ? "left" : "right", bold: i === boldCol, noWrap: i === 0 }) as TableCell)),
       ],
     },
     layout: { hLineWidth: () => 0.5, vLineWidth: () => 0, hLineColor: () => LINE, paddingLeft: () => 6, paddingRight: () => 6, paddingTop: () => 2, paddingBottom: () => 2 },
@@ -259,14 +233,14 @@ export function billingSheetPdf(meta: { companyName: string; docLabel: string; o
           row("ค่าบริการทั้งสัญญา (ไม่รวม VAT)", baht(summary.contractTotal)),
           row("หลักประกัน e-LG (10%)", baht(summary.guarantee)),
         ]),
-        ...(oldPhases.length ? [h2(meta.oldFeeLabel ? `ค่าบริการเดิม (${meta.oldFeeLabel})` : "ค่าบริการเดิม"), mini(["ช่วงวันที่", "ค่าบริการรายเดือน"], oldPhases.map((o) => [span(o.start, o.end), baht(o.monthly)]))] : []),
-        multi ? ({ text: "ค่าบริการตามเอกสารนี้ (แยกระยะ)", bold: true, fontSize: 13, margin: [0, 8, 0, 2] } as Content) : h2("ค่าบริการตามเอกสารนี้"),
+        ...(oldPhases.length ? [h2(meta.oldFeeLabel ? `ค่าบริการเดิม (${meta.oldFeeLabel})` : "ค่าบริการเดิม"), mini(["ช่วงวันที่", "ค่าบริการรายเดือน"], oldPhases.map((o) => [span(o.start, o.end), baht(o.monthly)]), 1)] : []),
+        multi ? ({ text: "รายละเอียดอัตราค่าบริการ (แยกระยะ)", bold: true, fontSize: 13, margin: [0, 8, 0, 2] } as Content) : h2("รายละเอียดอัตราค่าบริการ"),
         ...(multi
           ? phases.flatMap((p, i): Content[] => [...(i ? [{ text: "", margin: [0, 1, 0, 0] } as Content] : []), phaseBlock(p)])
           : [
               mini(
-                ["ช่วงวันที่", "ค่าบริการรายเดือน", ...phases[0].byService.map((x) => x.label)],
-                phases.map((p) => [span(p.start, p.end), baht(p.monthlyTotal), ...p.byService.map((x) => baht(x.amount))]),
+                ["ช่วงวันที่", ...phases[0].byService.map((x) => x.label)],
+                phases.map((p) => [span(p.start, p.end), ...p.byService.map((x) => baht(x.amount))]),
               ),
             ]),
         { text: "", margin: [0, 2, 0, 0] },

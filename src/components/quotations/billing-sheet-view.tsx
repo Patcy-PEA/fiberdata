@@ -397,7 +397,7 @@ export function BillingSheetView({ data }: { data: SheetPageData }) {
                       </th>
                     )}
                     <th scope="col" className="px-2 py-2 text-right font-medium">
-                      {isAmend ? "ส่วนต่าง" : "ทบเข้ายอดเดือนเริ่มเก็บ"}
+                      {isAmend ? "ส่วนต่าง" : "ค่าบริการย้อนหลัง"}
                     </th>
                     <th scope="col" className="px-2 py-2 text-right font-medium">
                       ที่ต้องชำระ

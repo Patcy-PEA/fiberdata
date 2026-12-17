@@ -242,7 +242,7 @@ export function billingSheetPdf(meta: { companyName: string; docLabel: string; o
                 ["ช่วงวันที่", ...phases[0].byService.map((x) => x.label)],
                 phases.map((p) => [span(p.start, p.end), ...p.byService.map((x) => baht(x.amount))]),
               ),
-              { text: `อัตราค่าบริการต่อเดือน = ${baht(phases[0].monthlyTotal)} บาท`, bold: true, fontSize: 10.5, margin: [0, 4, 0, 0] } as Content,
+              { text: `อัตราค่าบริการต่อเดือน = ${baht(phases[0].monthlyTotal)} บาท`, bold: true, fontSize: 10.5, alignment: "right", margin: [0, 4, 0, 0] } as Content,
             ]),
         { text: "", margin: [0, 2, 0, 0] },
         hero,

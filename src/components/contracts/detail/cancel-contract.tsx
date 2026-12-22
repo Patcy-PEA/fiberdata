@@ -62,7 +62,7 @@ function Cancel({ contractId, contractNo }: { contractId: string; contractNo: st
     >
       <Dialog.Title className="mb-1 text-lg font-semibold">ยกเลิกสัญญา {contractNo}</Dialog.Title>
       <Dialog.Description className="mb-4 text-sm leading-relaxed text-ink-muted">
-        ใช้เมื่อคู่สัญญาแจ้งยกเลิก — ค่าบริการคิดถึงวันก่อนวันที่ยกเลิก core ว่างตั้งแต่วันนั้น ข้อมูลและประวัติยังอยู่ครบ (ถ้าเพิ่มสัญญาผิด ใช้ “ลบสัญญา”)
+        ใช้เมื่อบริษัทแจ้งยกเลิก — ค่าบริการคิดถึงวันก่อนวันที่ยกเลิก core ว่างตั้งแต่วันนั้น ข้อมูลและประวัติยังอยู่ครบ (ถ้าเพิ่มสัญญาผิด ใช้ “ลบสัญญา”)
       </Dialog.Description>
       <form action={formAction} noValidate className="flex flex-col gap-4">
         {state.message && (

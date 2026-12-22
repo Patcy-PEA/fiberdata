@@ -4,6 +4,7 @@ import { D, fromDbDate } from "@/lib/billing";
 import { effectivePhaseIndex } from "@/lib/contracts/cores";
 import type { RegionRef } from "@/lib/customers/compute";
 import { db, type DB, type TX } from "@/lib/db";
+import { pickableDevices, type PickDevice } from "./route-devices";
 
 const byThai = (a: string, b: string) => a.localeCompare(b, "th", { numeric: true });
 const todayBangkok = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date());
@@ -102,7 +103,7 @@ export async function listRoutes(query: RouteQuery, client: DB | TX = db): Promi
 
 /** ตัวเลือกในฟอร์มเส้นทาง: สถานที่ในทะเบียน + เขต (มี id เพราะฟอร์มส่ง regionId) */
 export async function loadRouteFormOptions() {
-  const [sites, regions] = await Promise.all([db.site.findMany({ select: { id: true, name: true, regionId: true, province: true, district: true } }), db.region.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, code: true, office: true, sortOrder: true } })]);
+  const [sites, regions] = await Promise.all([db.site.findMany({ where: { deletedAt: null }, select: { id: true, name: true, regionId: true, province: true, district: true } }), db.region.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, code: true, office: true, sortOrder: true } })]);
   return { sites: sites.sort((a, b) => byThai(a.name, b.name)), regions: regions.map((r) => ({ id: r.id, ...regionRef(r) })) };
 }
 export type RouteFormOptions = Awaited<ReturnType<typeof loadRouteFormOptions>>;
@@ -136,19 +137,22 @@ export type RoutePort = {
   id: string;
   deviceId: string;
   deviceName: string;
+  siteId: string;
   siteName: string;
   portCount: number;
   portNo: number;
   status: BandwidthPortStatus;
   ownerType: AssetOwnerType | null;
   ownerName: string | null;
-  /** ชื่อที่แสดง: บริษัทคู่สัญญา หรือชื่อระบบงาน/ผู้ใช้ — null เมื่อชำรุด/จอง (ไม่มีผู้ใช้) */
+  /** ชื่อที่แสดง: บริษัท หรือชื่อระบบงาน/ผู้ใช้ — null เมื่อชำรุด/จอง (ไม่มีผู้ใช้) */
   owner: string | null;
   contractId: string | null;
   contractNo: string | null;
   serviceType: BandwidthServiceType | null;
   serviceTypeOther: string | null;
   note: string | null;
+  /** คู่ของวงจร (ต้นทาง ↔ ปลายทาง) — ดู pairs.ts */
+  pairKey: string | null;
   updatedBy: string;
   updatedAt: Date;
 };
@@ -201,9 +205,10 @@ export async function getRoute(id: string, client: DB | TX = db): Promise<RouteD
           serviceType: true,
           serviceTypeOther: true,
           note: true,
+          pairKey: true,
           updatedBy: true,
           updatedAt: true,
-          device: { select: { id: true, name: true, portCount: true, site: { select: { name: true } } } },
+          device: { select: { id: true, name: true, portCount: true, siteId: true, site: { select: { name: true } } } },
         },
       },
       _count: { select: { lineItems: true } },
@@ -271,6 +276,7 @@ export async function getRoute(id: string, client: DB | TX = db): Promise<RouteD
     id: p.id,
     deviceId: p.device.id,
     deviceName: p.device.name,
+    siteId: p.device.siteId,
     siteName: p.device.site.name,
     portCount: p.device.portCount,
     portNo: p.portNo,
@@ -283,6 +289,7 @@ export async function getRoute(id: string, client: DB | TX = db): Promise<RouteD
     serviceType: p.serviceType,
     serviceTypeOther: p.serviceTypeOther,
     note: p.note,
+    pairKey: p.pairKey,
     updatedBy: p.updatedBy,
     updatedAt: p.updatedAt,
   }));
@@ -331,8 +338,10 @@ export async function loadAssignDevices() {
         select: {
           portNo: true,
           routeId: true,
+          route: { select: { origin: true, destination: true } },
+          pairKey: true,
           status: true,
-          reservation: { select: { confirmedAt: true } },
+          reservation: { select: { id: true, confirmedAt: true } },
           ownerType: true,
           ownerName: true,
           ownerUnit: true,
@@ -358,8 +367,12 @@ export async function loadAssignDevices() {
       ports: d.ports.map((p) => ({
         portNo: p.portNo,
         routeId: p.routeId,
+        /** ชื่อเส้นทางของ port (ต้นทาง → ปลายทาง) — แผง port ที่เป็นของเส้นทางอื่นแสดงชื่อ */
+        routeName: p.route ? (p.route.destination ? `${p.route.origin} → ${p.route.destination}` : p.route.origin) : null,
+        /** คู่ของวงจร: สอง port ที่ pairKey เท่ากัน */
+        pairKey: p.pairKey,
         status: p.status,
-        /** การจองที่ port นี้อยู่ (รอเชื่อมต่อใช้งาน + ไม่มีสัญญา = สถานะ "จอง" — ดู portState) */
+        /** การจองที่ port นี้อยู่ (รอ กบข. ยืนยันจอง + ไม่มีสัญญา = สถานะ "จอง" — ดู portState) */
         reservation: p.reservation,
         ownerType: p.ownerType,
         owner: p.ownerCustomer?.companyName ?? p.ownerName ?? (p.status === "IN_USE" ? "ผู้ใช้งาน" : null),
@@ -377,6 +390,31 @@ export async function loadAssignDevices() {
     .sort((a, b) => byThai(a.siteName, b.siteName) || byThai(a.name, b.name));
 }
 export type AssignDevice = Awaited<ReturnType<typeof loadAssignDevices>>[number];
+
+/** ชื่อเส้นทางแบบเดียวกับหัวข้อหน้าเส้นทาง (routeId → "ต้นทาง → ปลายทาง") */
+export async function loadRouteNames(routeIds: string[]): Promise<Record<string, string>> {
+  if (!routeIds.length) return {};
+  const routes = await db.bandwidthRoute.findMany({ where: { id: { in: routeIds }, deletedAt: null }, select: { id: true, origin: true, destination: true } });
+  return Object.fromEntries(routes.map((r) => [r.id, r.destination ? `${r.origin} → ${r.destination}` : r.origin]));
+}
+
+/** อุปกรณ์ที่เลือกวาง port ได้ของแต่ละเส้นทาง (routeId → อุปกรณ์) — ใช้แผง "ระบุ port" ในหน้าสัญญา ตรรกะเดียวกับหน้าเส้นทาง */
+export async function loadPortTargets(routeIds: string[]): Promise<Record<string, PickDevice[]>> {
+  if (!routeIds.length) return {};
+  const [routes, all] = await Promise.all([
+    db.bandwidthRoute.findMany({
+      where: { id: { in: routeIds }, deletedAt: null },
+      select: { id: true, origin: true, destination: true, originSite: { select: { id: true, name: true } }, destinationSite: { select: { id: true, name: true } }, ports: { select: { deviceId: true } } },
+    }),
+    loadAssignDevices(),
+  ]);
+  return Object.fromEntries(
+    routes.map((r) => {
+      const ends: RouteEnd[] = [{ role: "ต้นทาง", name: r.originSite?.name ?? r.origin, siteId: r.originSite?.id ?? null }, ...(r.destination ? [{ role: "ปลายทาง" as const, name: r.destinationSite?.name ?? r.destination, siteId: r.destinationSite?.id ?? null }] : [])];
+      return [r.id, pickableDevices({ ends, routePortDeviceIds: r.ports.map((p) => p.deviceId), all, hasContracts: true, canEdit: true })];
+    }),
+  );
+}
 
 /**
  * id ของ port ที่เคยถูก "ล้าง/ลบ" ออกจากเส้นทางนี้ — AuditLog ไม่มีคอลัมน์เส้นทาง แต่แถวที่ถูกลบถูกบันทึกทั้งแถวเป็น oldValue (มี routeId)

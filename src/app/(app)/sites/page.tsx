@@ -20,11 +20,12 @@ async function SitesContent({ searchParams }: { searchParams: PageProps<"/sites"
   await connection(); // ข้อมูลสดทุก request
   const sp = await searchParams;
   const query = { q: one(sp.q), region: one(sp.r), province: one(sp.p) };
-  const { items, regions, provinces } = await listSites(query);
+  const [{ items, regions, provinces }, user] = await Promise.all([listSites(query), getCurrentUser()]);
+  const canEdit = user.role === "KBT" || user.role === "TECH";
   return (
     <div className="flex flex-col gap-4">
       <SiteFilters regions={regions} provinces={provinces} />
-      <SiteList items={items} filtered={!!(query.q || query.region || query.province)} />
+      <SiteList items={items} filtered={!!(query.q || query.region || query.province)} canEdit={canEdit} />
     </div>
   );
 }

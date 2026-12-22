@@ -2,8 +2,8 @@ import type { TX } from "@/lib/db";
 import type { PortInput } from "./validate";
 
 /**
- * ตรวจเส้นทาง / คู่สัญญา / สัญญา: เส้นทางต้องมีและไม่ถูกซ่อน; สัญญา (ถ้ามี) ต้องมีรายการ BANDWIDTH ในฉบับล่าสุดที่ชี้เส้นทางนั้น
- * และเป็นของคู่สัญญานั้น
+ * ตรวจเส้นทาง / บริษัท / สัญญา: เส้นทางต้องมีและไม่ถูกซ่อน; สัญญา (ถ้ามี) ต้องมีรายการ BANDWIDTH ในฉบับล่าสุดที่ชี้เส้นทางนั้น
+ * และเป็นของบริษัทนั้น
  * แยกจาก save.ts เพื่อให้ทั้ง bandwidth/save และ reservations/save ใช้ได้โดยไม่ import วนกัน
  */
 export async function portErrors(tx: TX, d: PortInput) {
@@ -17,10 +17,10 @@ export async function portErrors(tx: TX, d: PortInput) {
     }
   }
   if (d.ownerType !== "CUSTOMER") return null;
-  if (!(await tx.customer.findUnique({ where: { id: d.ownerCustomerId! }, select: { id: true } }))) return { ownerCustomerId: "ไม่พบคู่สัญญานี้" };
+  if (!(await tx.customer.findUnique({ where: { id: d.ownerCustomerId! }, select: { id: true } }))) return { ownerCustomerId: "ไม่พบบริษัทนี้" };
   if (!d.contractId) return null;
   const k = await tx.contract.findUnique({ where: { id: d.contractId }, select: { customerId: true } });
-  if (!k || k.customerId !== d.ownerCustomerId) return { contractId: "สัญญานี้ไม่ใช่ของคู่สัญญาที่เลือก" };
+  if (!k || k.customerId !== d.ownerCustomerId) return { contractId: "สัญญานี้ไม่ใช่ของบริษัทที่เลือก" };
   return null;
 }
 

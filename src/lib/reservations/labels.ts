@@ -15,7 +15,7 @@ export const ORG_KIND_LABEL: Record<ReservationOrgKind, string> = {
 };
 
 export const RESERVATION_STATUS_LABEL: Record<ReservationStatus, string> = {
-  OPEN: "รอเชื่อมต่อใช้งาน",
+  OPEN: "รอ กบข. ยืนยันจอง",
   CONFIRMED: "ยืนยันแล้ว",
   LINKED: "ผูกสัญญาแล้ว",
   CANCELLED: "ยกเลิก",

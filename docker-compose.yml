@@ -1,0 +1,21 @@
+# ฐานข้อมูล PostgreSQL ผ่าน Docker (Windows / Linux / macOS) — ใช้แทน PostgreSQL ติดตั้งเอง
+#   dev :   docker compose up -d --wait db        → DATABASE_URL=postgresql://fiberdata:fiberdata@localhost:5432/fiberdata?schema=public
+#   test:   npm run test:docker                   → สร้าง db-test (port 5433, อยู่ใน RAM) → migrate + seed → vitest → ลบทิ้ง
+services:
+  db:
+    image: postgres:18
+    environment: { POSTGRES_USER: fiberdata, POSTGRES_PASSWORD: fiberdata, POSTGRES_DB: fiberdata }
+    ports: ["5432:5432"]
+    volumes: ["fiberdata-pg:/var/lib/postgresql"]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U fiberdata -d fiberdata"], interval: 2s, timeout: 3s, retries: 30 }
+
+  db-test:
+    image: postgres:18
+    profiles: ["test"]
+    environment: { POSTGRES_USER: fiberdata, POSTGRES_PASSWORD: fiberdata, POSTGRES_DB: fiberdata_test }
+    ports: ["5433:5432"]
+    tmpfs: ["/var/lib/postgresql"]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U fiberdata -d fiberdata_test"], interval: 2s, timeout: 3s, retries: 30 }
+
+volumes:
+  fiberdata-pg:

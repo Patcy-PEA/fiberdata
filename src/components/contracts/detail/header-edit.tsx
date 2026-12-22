@@ -1,10 +1,12 @@
 "use client";
 
+import { FormSelect } from "@/components/ui/form-select";
 import { Pencil } from "lucide-react";
 import { useActionState, useEffect, useState } from "react";
 import { updateContractHeader, type HeaderFormState } from "@/app/(app)/contracts/actions";
 import { CustomerCombobox } from "@/components/contracts/form/customer-combobox";
 import { Field, fieldProps, FormMessage, inputCls } from "@/components/customers/form-bits";
+import { MultiPick } from "@/components/customers/multi-pick";
 import { panelBody, panelFooter, SidePanel } from "@/components/fiber/side-panel";
 import { buttonVariants } from "@/components/ui/button";
 import { SheetClose } from "@/components/ui/sheet";
@@ -16,7 +18,7 @@ export type HeaderValues = {
   contractNo: string;
   customerId: string;
   guaranteeType: GuaranteeType | "";
-  regionId: string;
+  regionIds: string[];
   autoRenewYears: string;
   paymentDays: string;
   note: string;
@@ -39,7 +41,7 @@ export function HeaderEdit({
   initial: HeaderValues;
   customers: { id: string; companyName: string }[];
   regions: { id: string; code: string; office: string }[];
-  /** บริษัทในกลุ่มใช้ร่วมของสัญญานี้ — เป็นคู่สัญญาหลักไม่ได้ */
+  /** บริษัทในกลุ่มใช้ร่วมของสัญญานี้ — เป็นบริษัทหลักไม่ได้ */
   partnerIds: string[];
 }) {
   const [open, setOpen] = useState(false);
@@ -73,7 +75,7 @@ function HeaderForm({
   const [state, formAction, pending] = useActionState<HeaderFormState, FormData>(updateContractHeader.bind(null, contractId), {});
   const [v, setV] = useState(initial);
   const e = state.errors ?? {};
-  const set = (k: keyof HeaderValues) => (x: { target: { value: string } }) => setV({ ...v, [k]: x.target.value });
+  const set = (k: Exclude<keyof HeaderValues, "regionIds">) => (x: { target: { value: string } }) => setV({ ...v, [k]: x.target.value });
 
   useEffect(() => {
     if (state.ok) onDone();
@@ -89,7 +91,7 @@ function HeaderForm({
         <Field id="contractNo" label="เลขที่สัญญา" required hint="เช่น บ.2/2569" error={e.contractNo}>
           <input {...fieldProps("contractNo", e.contractNo)} name="contractNo" value={v.contractNo} onChange={set("contractNo")} maxLength={30} className={field} />
         </Field>
-        <Field id="customerId" label="คู่สัญญา" required error={e.customerId}>
+        <Field id="customerId" label="บริษัท" required error={e.customerId}>
           <CustomerCombobox
             id="customerId"
             customers={customers}
@@ -100,25 +102,28 @@ function HeaderForm({
             describedBy={e.customerId ? "customerId-error" : undefined}
           />
         </Field>
-        <Field id="regionId" label="เขต (กฟภ.)" error={e.regionId}>
-          <select {...fieldProps("regionId", e.regionId)} name="regionId" value={v.regionId} onChange={set("regionId")} className={cn(field, "pr-8")}>
-            <option value="">— ตามช่วงสาย —</option>
-            {regions.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.code} {r.office}
-              </option>
-            ))}
-          </select>
+        <Field id="regionIds" label="เขต (กฟภ.)" hint="เลือกได้หลายเขต · ไม่ระบุ = ตามช่วงสาย" error={e.regionIds}>
+          <MultiPick
+            id="regionIds"
+            name="regionIds"
+            options={regions.map((r) => ({ id: r.id, label: `${r.code} ${r.office}` }))}
+            value={v.regionIds}
+            onChange={(regionIds) => setV({ ...v, regionIds })}
+            addLabel="+ เพิ่มเขต"
+            invalid={!!e.regionIds}
+            describedBy={e.regionIds ? "regionIds-error" : "regionIds-hint"}
+            className="h-11"
+          />
         </Field>
         <Field id="guaranteeType" label="ประเภทหลักประกัน" error={e.guaranteeType}>
-          <select {...fieldProps("guaranteeType", e.guaranteeType)} name="guaranteeType" value={v.guaranteeType} onChange={set("guaranteeType")} className={cn(field, "pr-8")}>
+          <FormSelect {...fieldProps("guaranteeType", e.guaranteeType)} name="guaranteeType" value={v.guaranteeType} onChange={set("guaranteeType")} className={cn(field, "pr-8")}>
             <option value="">— ไม่ระบุ —</option>
             {Object.entries(GUARANTEE_TYPE_LABEL).map(([k, label]) => (
               <option key={k} value={k}>
                 {label}
               </option>
             ))}
-          </select>
+          </FormSelect>
         </Field>
         <Field id="autoRenewYears" label="ต่ออายุอัตโนมัติ (ปี)" error={e.autoRenewYears}>
           <input

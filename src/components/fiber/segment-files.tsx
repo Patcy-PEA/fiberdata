@@ -24,29 +24,35 @@ export type FileActions = {
   remove: (documentId: string) => Promise<FormState>;
 };
 
-export function SegmentFiles({ route, files, canEdit, actions, subject = "เส้นทาง" }: { route: string; files: SegmentFile[]; canEdit: boolean; actions: FileActions; subject?: string }) {
+export function SegmentFiles({ route, files, canEdit, actions, subject = "เส้นทาง", compact = false, multiple = false }: { route: string; files: SegmentFile[]; canEdit: boolean; actions: FileActions; subject?: string; /** ในแผงรายละเอียด — ไม่ใส่กรอบการ์ด หัวข้อเล็ก */ compact?: boolean; /** เลือกหลายไฟล์พร้อมกัน (ไม่มีช่องคำอธิบายตอนแนบ — แก้ทีหลังได้) */ multiple?: boolean }) {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<SegmentFile | null>(null);
   const [viewing, setViewing] = useState<SegmentFile | null>(null);
 
   return (
-    <section aria-labelledby="files-title" className="rounded-card border border-border bg-card shadow-card">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-divider px-5 py-4">
+    <section aria-labelledby="files-title" className={cn(!compact && "rounded-card border border-border bg-card shadow-card")}>
+      <div className={cn("flex flex-wrap items-center justify-between gap-3", compact ? "pb-2" : "border-b border-divider px-5 py-4")}>
         <div>
-          <h2 id="files-title" className="text-lg font-semibold">
-            ไฟล์แนบ
-          </h2>
-          <p className="text-sm text-ink-muted">{files.length ? `${files.length} ไฟล์ · เอกสารและรูปที่เกี่ยวข้อง` : `เอกสารและรูปที่เกี่ยวข้องกับ${subject}`}</p>
+          {compact ? (
+            <h2 id="files-title" className="text-sm font-medium text-ink-muted">
+              ไฟล์แนบ{files.length > 0 && <span className="tabular-nums"> · {files.length} ไฟล์</span>}
+            </h2>
+          ) : (
+            <h2 id="files-title" className="text-lg font-semibold">
+              ไฟล์แนบ
+            </h2>
+          )}
+          {!compact && <p className="text-sm text-ink-muted">{files.length ? `${files.length} ไฟล์ · เอกสารและรูปที่เกี่ยวข้อง` : `เอกสารและรูปที่เกี่ยวข้องกับ${subject}`}</p>}
         </div>
         {canEdit && (
-          <button type="button" onClick={() => setOpen(true)} className={buttonVariants({ variant: "outline" })}>
+          <button type="button" onClick={() => setOpen(true)} className={buttonVariants({ variant: "outline", size: compact ? "sm" : "default" })}>
             <Paperclip aria-hidden="true" /> แนบไฟล์
           </button>
         )}
       </div>
 
       {files.length === 0 ? (
-        <p className="px-5 py-8 text-center text-sm text-ink-muted">ยังไม่มีไฟล์แนบ{canEdit ? " — กด “แนบไฟล์”" : ""}</p>
+        <p className={cn("text-sm text-ink-muted", compact ? "py-2" : "px-5 py-8 text-center")}>ยังไม่มีไฟล์แนบ{canEdit ? " — กด “แนบไฟล์”" : ""}</p>
       ) : (
         <ul className="divide-y divide-divider">
           {files.map((f) => (
@@ -97,7 +103,7 @@ export function SegmentFiles({ route, files, canEdit, actions, subject = "เส
       {canEdit && (
         <>
           <SidePanel open={open} onClose={() => setOpen(false)} eyebrow={route} title="แนบไฟล์">
-            {open && <AttachForm attach={actions.attach} onDone={() => setOpen(false)} />}
+            {open && <AttachForm multiple={multiple} attach={actions.attach} onDone={() => setOpen(false)} />}
           </SidePanel>
           <SidePanel open={editing !== null} onClose={() => setEditing(null)} eyebrow={route} title="แก้ไขคำอธิบายไฟล์">
             {editing && <EditForm key={editing.id} update={actions.update} file={editing} onDone={() => setEditing(null)} />}
@@ -136,7 +142,7 @@ function EditForm({ update, file, onDone }: { update: FileActions["update"]; fil
   );
 }
 
-function AttachForm({ attach, onDone }: { attach: FileActions["attach"]; onDone: () => void }) {
+function AttachForm({ attach, onDone, multiple }: { attach: FileActions["attach"]; onDone: () => void; multiple: boolean }) {
   const [state, formAction, pending] = useActionState<FormState, FormData>(async (prev, fd) => {
     try {
       return await attach(prev, fd);
@@ -155,18 +161,19 @@ function AttachForm({ attach, onDone }: { attach: FileActions["attach"]; onDone:
     <form onSubmit={keepValues(formAction)} noValidate className="flex min-h-0 flex-1 flex-col">
       <div className={panelBody}>
         <FormMessage message={state.message} />
-        <Field id="file" label="ไฟล์" required hint={FILE_HINT} error={e.file}>
+        <Field id="file" label={multiple ? "ไฟล์ (เลือกได้หลายไฟล์)" : "ไฟล์"} required hint={FILE_HINT} error={e.file}>
           <input
             {...fieldProps("file", e.file, FILE_HINT)}
             type="file"
             accept={ACCEPT}
             required
+            multiple={multiple}
             className={cn(inputCls, "h-auto py-2.5 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-brand-purple-tint file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-primary")}
           />
         </Field>
-        <Field id="title" label="คำอธิบาย" hint="เช่น แบบแนวสาย, รูปจุดต่อ, หนังสืออนุมัติ" error={e.title}>
+        {!multiple && (<Field id="title" label="คำอธิบาย" hint="เช่น แบบแนวสาย, รูปจุดต่อ, หนังสืออนุมัติ" error={e.title}>
           <input {...fieldProps("title", e.title, "เช่น แบบแนวสาย, รูปจุดต่อ, หนังสืออนุมัติ")} value={title} onChange={(x) => setTitle(x.target.value)} maxLength={200} className={cn(inputCls, "h-11")} />
-        </Field>
+        </Field>)}
       </div>
       <div className={panelFooter}>
         <SheetClose className={buttonVariants({ variant: "outline", size: "lg" })}>ยกเลิก</SheetClose>

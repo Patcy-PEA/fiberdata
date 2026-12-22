@@ -41,7 +41,7 @@ describe.skipIf(!reachable)("สร้าง/แก้ไขสัญญา (DB)
       guaranteeAmount: "",
       phases: [{ effectiveStart: "01/10/2569", effectiveEnd: "30/09/2572", lines: [df("2", String(freeNo)), line({ serviceType: "SITE", origin: "สฟฟ.ทดสอบ", quantity: "1" })] }],
     };
-    const h = parseHeader({ contractNo: "บ.9999/2569", customerId: customer.id, guaranteeType: "E_LG", regionId: "", autoRenewYears: "", paymentDays: "", note: "ตัวอย่างสำหรับทดสอบ" });
+    const h = parseHeader({ contractNo: "บ.9999/2569", customerId: customer.id, guaranteeType: "E_LG", regionIds: [], autoRenewYears: "", paymentDays: "", note: "ตัวอย่างสำหรับทดสอบ" });
     const r0 = parseRevision(rev0);
     const r1 = parseRevision({ ...rev0, revisionType: "AMENDMENT", note: "เพิ่ม core", phases: [{ ...rev0.phases[0], effectiveStart: "01/01/2570", lines: [df("3", String(freeNo))] }] });
     if (!h.ok || !r0.ok || !r1.ok) throw new Error("parse failed");
@@ -192,7 +192,7 @@ describe.skipIf(!reachable)("สร้าง/แก้ไขสัญญา (DB)
     phases: [{ effectiveStart: "01/10/2569", effectiveEnd: "30/09/2572", lines }],
   });
   const hdr = (no: string, customerId: string) => {
-    const h = parseHeader({ contractNo: no, customerId, guaranteeType: "E_LG", regionId: "", autoRenewYears: "", paymentDays: "", note: "ตัวอย่างสำหรับทดสอบ" });
+    const h = parseHeader({ contractNo: no, customerId, guaranteeType: "E_LG", regionIds: [], autoRenewYears: "", paymentDays: "", note: "ตัวอย่างสำหรับทดสอบ" });
     if (!h.ok) throw new Error("parse header failed");
     return h.data;
   };
@@ -356,7 +356,7 @@ describe.skipIf(!reachable)("สร้าง/แก้ไขสัญญา (DB)
     expect(await db.contract.count()).toBe(before.contracts);
   });
 
-  it("ใช้ร่วมรายแถว: บันทึกคู่ร่วมต่อแถว + รวมที่ฉบับ; ใส่คู่สัญญาของตัวเอง/ไม่รู้จัก → error ราย path ไม่เขียนอะไร", async () => {
+  it("ใช้ร่วมรายแถว: บันทึกคู่ร่วมต่อแถว + รวมที่ฉบับ; ใส่บริษัทของตัวเอง/ไม่รู้จัก → error ราย path ไม่เขียนอะไร", async () => {
     const [own, other, third] = await db.customer.findMany({ take: 3, orderBy: { id: "asc" }, select: { id: true } });
     const before = { contracts: await db.contract.count(), partners: await db.revisionSharePartner.count(), lineShares: await db.lineSharePartner.count(), audit: await db.auditLog.count() };
     let seen: Record<string, unknown> = {};
@@ -387,9 +387,9 @@ describe.skipIf(!reachable)("สร้าง/แก้ไขสัญญา (DB)
     const items = seen.items as { shareRatio: unknown; sharePartners: { customerId: string }[] }[];
     expect(items.map((i) => i.sharePartners.map((p) => p.customerId))).toEqual([[other.id], [other.id, third.id].sort(), []]);
     expect(items.map((i) => (i.shareRatio == null ? null : Number(i.shareRatio)))).toEqual([0.5, 0.333333, null]);
-    expect(seen.own).toEqual({ errors: { "phases.0.lines.0.sharedWith": "คู่สัญญาของฉบับนี้ไม่ต้องเลือกในกลุ่มใช้ร่วม" } });
+    expect(seen.own).toEqual({ errors: { "phases.0.lines.0.sharedWith": "บริษัทของฉบับนี้ไม่ต้องเลือกในกลุ่มใช้ร่วม" } });
     expect(seen.unknown).toEqual({ errors: { "phases.0.lines.1.sharedWith": "ไม่พบบริษัทที่ใช้ร่วม" } });
-    expect(seen.reviseOwn).toEqual({ errors: { "phases.0.lines.0.sharedWith": "คู่สัญญาของฉบับนี้ไม่ต้องเลือกในกลุ่มใช้ร่วม" } });
+    expect(seen.reviseOwn).toEqual({ errors: { "phases.0.lines.0.sharedWith": "บริษัทของฉบับนี้ไม่ต้องเลือกในกลุ่มใช้ร่วม" } });
     expect(seen.written).toBe(0);
     expect(await db.contract.count()).toBe(before.contracts);
     expect(await db.revisionSharePartner.count()).toBe(before.partners);
@@ -408,7 +408,7 @@ describe.skipIf(!reachable)("สร้าง/แก้ไขสัญญา (DB)
       guaranteeAmount: "",
       phases: [{ effectiveStart: "01/10/2569", effectiveEnd: "30/09/2572", lines: [line({ serviceType: "SITE", origin: "สฟฟ.ทดสอบ", quantity: "1" })] }],
     };
-    const h = parseHeader({ contractNo: "บ.9998/2569", customerId: customer.id, guaranteeType: "E_LG", regionId: "", autoRenewYears: "", paymentDays: "", note: "ตัวอย่างสำหรับทดสอบ" });
+    const h = parseHeader({ contractNo: "บ.9998/2569", customerId: customer.id, guaranteeType: "E_LG", regionIds: [], autoRenewYears: "", paymentDays: "", note: "ตัวอย่างสำหรับทดสอบ" });
     const r0 = parseRevision(rev0);
     const r1 = parseRevision({ ...rev0, revisionType: "AMENDMENT", phases: [{ ...rev0.phases[0], effectiveStart: "01/01/2570" }] });
     if (!h.ok || !r0.ok || !r1.ok) throw new Error("parse failed");
@@ -488,7 +488,7 @@ describe.skipIf(!reachable)("สร้าง/แก้ไขสัญญา (DB)
       guaranteeAmount: "",
       phases: [{ effectiveStart: "01/10/2569", effectiveEnd: "30/09/2572", lines: [df("2")] }],
     };
-    const h = parseHeader({ contractNo: "บ.9997/2569", customerId: customer.id, guaranteeType: "E_LG", regionId: "", autoRenewYears: "", paymentDays: "", note: "ตัวอย่างสำหรับทดสอบ" });
+    const h = parseHeader({ contractNo: "บ.9997/2569", customerId: customer.id, guaranteeType: "E_LG", regionIds: [], autoRenewYears: "", paymentDays: "", note: "ตัวอย่างสำหรับทดสอบ" });
     const r0 = parseRevision(rev0);
     const r1 = parseRevision({ ...rev0, revisionType: "AMENDMENT", phases: [{ ...rev0.phases[0], effectiveStart: "01/01/2570", lines: [df("3")] }] });
     // แก้ครั้งที่ 1: กรอกจำนวน core ผิด 3 → 2 และอัตราผิด
@@ -555,7 +555,7 @@ describe.skipIf(!reachable)("สร้าง/แก้ไขสัญญา (DB)
       guaranteeAmount: "",
       phases: [{ effectiveStart: "01/10/2569", effectiveEnd: "30/09/2572", lines: [line({ serviceType: "SITE", origin: "สฟฟ.ทดสอบ", quantity: "1" })] }],
     };
-    const h = parseHeader({ contractNo: "บ.9996/2569", customerId: customer.id, guaranteeType: "E_LG", regionId: "", autoRenewYears: "", paymentDays: "", note: "ตัวอย่างสำหรับทดสอบ" });
+    const h = parseHeader({ contractNo: "บ.9996/2569", customerId: customer.id, guaranteeType: "E_LG", regionIds: [], autoRenewYears: "", paymentDays: "", note: "ตัวอย่างสำหรับทดสอบ" });
     const r0 = parseRevision(rev0);
     const fixed = parseRevision({ ...rev0, note: "แก้ไขหมายเหตุ", documentRefs: "อ้างอิงใหม่" });
     if (!h.ok || !r0.ok || !fixed.ok) throw new Error("parse failed");
@@ -597,7 +597,7 @@ describe.skipIf(!reachable)("สร้าง/แก้ไขสัญญา (DB)
       guaranteeAmount: "",
       phases: [{ effectiveStart: "01/10/2569", effectiveEnd: "30/09/2572", lines: [df("2")] }],
     };
-    const h = parseHeader({ contractNo: "บ.9996/2569", customerId: customer.id, guaranteeType: "E_LG", regionId: "", autoRenewYears: "", paymentDays: "", note: "ตัวอย่างสำหรับทดสอบ" });
+    const h = parseHeader({ contractNo: "บ.9996/2569", customerId: customer.id, guaranteeType: "E_LG", regionIds: [], autoRenewYears: "", paymentDays: "", note: "ตัวอย่างสำหรับทดสอบ" });
     const r0 = parseRevision(rev0);
     const r1 = parseRevision({ ...rev0, revisionType: "AMENDMENT", phases: [{ effectiveStart: "01/01/2570", effectiveEnd: "31/12/2573", lines: [df("3")] }] });
     if (!h.ok || !r0.ok || !r1.ok) throw new Error("parse failed");
@@ -644,7 +644,7 @@ describe.skipIf(!reachable)("สร้าง/แก้ไขสัญญา (DB)
     expect(await db.auditLog.count()).toBe(before.audit);
     expect(await db.coreAssignment.count()).toBe(before.cores);
   });
-  it("แก้ข้อมูลหัวสัญญา: เปลี่ยนเลขที่/หมายเหตุได้ ไม่แตะฉบับ, เลขซ้ำ/คู่ใช้ร่วมเป็นคู่สัญญาไม่ได้, บันทึกประวัติ แล้ว rollback", async () => {
+  it("แก้ข้อมูลหัวสัญญา: เปลี่ยนเลขที่/หมายเหตุได้ ไม่แตะฉบับ, เลขซ้ำ/คู่ใช้ร่วมเป็นบริษัทไม่ได้, บันทึกประวัติ แล้ว rollback", async () => {
     const [customer, partner] = await db.customer.findMany({ select: { id: true }, take: 2 });
     const other = await db.contract.findFirstOrThrow({ select: { contractNo: true } });
     const before = { contracts: await db.contract.count(), audit: await db.auditLog.count() };
@@ -656,7 +656,7 @@ describe.skipIf(!reachable)("สร้าง/แก้ไขสัญญา (DB)
       guaranteeAmount: "",
       phases: [{ effectiveStart: "01/10/2569", effectiveEnd: "30/09/2572", lines: [line({ serviceType: "SITE", origin: "สฟฟ.ทดสอบ", quantity: "1", sharedWith: [partner.id] })] }],
     };
-    const header = { contractNo: "บ.9995/2569", customerId: customer.id, guaranteeType: "E_LG" as const, regionId: "", autoRenewYears: "", paymentDays: "", note: "ตัวอย่างสำหรับทดสอบ" };
+    const header = { contractNo: "บ.9995/2569", customerId: customer.id, guaranteeType: "E_LG" as const, regionIds: [], autoRenewYears: "", paymentDays: "", note: "ตัวอย่างสำหรับทดสอบ" };
     const h = parseHeader(header);
     const r0 = parseRevision(rev0);
     const renamed = parseHeader({ ...header, contractNo: "บ.9994/2569", guaranteeType: "CASH", note: "แก้หมายเหตุ" });
@@ -729,7 +729,7 @@ describe.skipIf(!reachable)("สร้าง/แก้ไขสัญญา (DB)
         },
       ],
     };
-    const h = parseHeader({ contractNo: "บ.9993/2569", customerId: customer.id, guaranteeType: "E_LG", regionId: "", autoRenewYears: "", paymentDays: "", note: "ตัวอย่างสำหรับทดสอบ" });
+    const h = parseHeader({ contractNo: "บ.9993/2569", customerId: customer.id, guaranteeType: "E_LG", regionIds: [], autoRenewYears: "", paymentDays: "", note: "ตัวอย่างสำหรับทดสอบ" });
     const r0 = parseRevision(rev0);
     const r1 = parseRevision({ ...rev0, revisionType: "AMENDMENT", phases: [{ ...rev0.phases[0], effectiveStart: "01/01/2570" }] });
     if (!h.ok || !r0.ok || !r1.ok) throw new Error("parse failed");

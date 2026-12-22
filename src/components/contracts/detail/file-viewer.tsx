@@ -1,6 +1,6 @@
 "use client";
 
-import { Download, FileText, Maximize2, Trash2 } from "lucide-react";
+import { Download, FileText, Trash2 } from "lucide-react";
 import { useState, useTransition } from "react";
 import { deleteDocument } from "@/app/(app)/contracts/document-actions";
 import { buttonVariants } from "@/components/ui/button";
@@ -75,7 +75,7 @@ function Preview({ doc }: { doc: DocumentRow }) {
   return <FilePreview url={`/api/documents/${doc.id}`} fileName={doc.fileName} mimeType={doc.mimeType} frameClass={frameH} />;
 }
 
-/** ซ้าย: ไฟล์ของฉบับที่เลือก + ไฟล์ระดับสัญญา — เปิดดูในหน้า ดาวน์โหลด เต็มจอ ลบ/อัปโหลด (กบท.) */
+/** ซ้าย: ไฟล์ของฉบับที่เลือก + ไฟล์ระดับสัญญา — เปิดดูในหน้า ดาวน์โหลด ลบ/อัปโหลด (กบท.) */
 export function FileViewer({
   docs,
   contractId,
@@ -145,9 +145,6 @@ export function FileViewer({
             </p>
             <a href={`/api/documents/${current.id}?download=1`} className={buttonVariants({ variant: "ghost", size: "sm" })}>
               <Download aria-hidden="true" /> ดาวน์โหลด
-            </a>
-            <a href={`/api/documents/${current.id}`} target="_blank" rel="noopener" className={buttonVariants({ variant: "ghost", size: "sm" })}>
-              <Maximize2 aria-hidden="true" /> เปิดเต็มจอ
             </a>
             {canEdit && <DeleteButton key={current.id} doc={current} />}
           </div>

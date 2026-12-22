@@ -24,7 +24,7 @@ export type SegmentRow = {
   cableType: string | null;
   distanceKm: string;
   totalCores: number;
-  /** จำนวน core ที่สัญญาของคู่สัญญานี้ใช้ในช่วงสายนี้ (ตามรายการบริการ revision ล่าสุด) */
+  /** จำนวน core ที่สัญญาของบริษัทนี้ใช้ในช่วงสายนี้ (ตามรายการบริการ revision ล่าสุด) */
   cores: number;
   region: RegionRef | null;
   contractNos: string[];
@@ -42,16 +42,16 @@ export type CustomerDetail = {
   contacts: { id: string; name: string; role: ContactRole; phone: string | null; email: string | null }[];
   contracts: ContractRow[];
   segments: SegmentRow[];
-  /** เขต/จังหวัดที่กรอกเองในข้อมูลคู่สัญญา ถ้าไม่ได้กรอก = ที่หาจากช่วงสาย Fiber ในสัญญา */
+  /** เขต/จังหวัดที่กรอกเองในข้อมูลบริษัท ถ้าไม่ได้กรอก = ที่หาจากช่วงสาย Fiber ในสัญญา */
   regions: RegionRef[];
   provinces: string[];
-  /** สัญญาของรายอื่นที่มีคู่สัญญานี้ในกลุ่มใช้ร่วม (เตือนก่อนลบ) */
+  /** สัญญาของรายอื่นที่มีบริษัทนี้ในกลุ่มใช้ร่วม (เตือนก่อนลบ) */
   sharedIn: SharedContract[];
 };
 
 const todayIso = (now: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(now);
 
-/** ผู้ลงนาม/พยานไม่แสดงในหน้าคู่สัญญา (เก็บไว้ในฐานข้อมูลสำหรับงานสัญญา) */
+/** ผู้ลงนาม/พยานไม่แสดงในหน้าบริษัท (เก็บไว้ในฐานข้อมูลสำหรับงานสัญญา) */
 const COORDINATOR_ROLES = { role: { notIn: ["SIGNATORY", "WITNESS"] as ContactRole[] } };
 
 const regionRef = (r: { code: string; office: string; sortOrder: number }): RegionRef => ({ code: r.code, office: r.office, index: r.sortOrder });
@@ -85,9 +85,9 @@ export async function listCustomers(query: CustomerQuery, now: Date = new Date()
     // ล่าสุดขึ้นก่อน (แก้ไขล่าสุด) — ชื่อบริษัทเรียงเป็นรอง
     orderBy: [{ updatedAt: "desc" }, { companyName: "asc" }],
     include: {
-      region: true,
+      regions: true,
       _count: { select: { contacts: { where: COORDINATOR_ROLES } } },
-      contracts: { include: { region: true, revisions: latestRevisionInclude } },
+      contracts: { include: { regions: true, revisions: latestRevisionInclude } },
       ductBookings: { select: { route: { select: { region: true } } } },
     },
   });
@@ -97,7 +97,7 @@ export async function listCustomers(query: CustomerQuery, now: Date = new Date()
     const monthly: string[] = [];
     let active = 0;
     for (const k of c.contracts) {
-      if (k.region) regions.set(k.region.code, regionRef(k.region));
+      for (const r of k.regions) regions.set(r.code, regionRef(r));
       const rev = k.revisions[0];
       for (const p of rev?.phases ?? [])
         for (const li of p.lineItems) if (li.fiberSegment?.region) regions.set(li.fiberSegment.region.code, regionRef(li.fiberSegment.region));
@@ -120,7 +120,7 @@ export async function listCustomers(query: CustomerQuery, now: Date = new Date()
       contractCount: c.contracts.length,
       activeContractCount: active,
       monthlyTotal: sum(monthly).toFixed(2),
-      regions: c.region ? [regionRef(c.region)] : [...regions.values()].sort((a, b) => a.index - b.index),
+      regions: c.regions.length ? c.regions.map(regionRef).sort((a, b) => a.index - b.index) : [...regions.values()].sort((a, b) => a.index - b.index),
     };
   });
 
@@ -132,8 +132,8 @@ export async function getCustomer(id: string, now: Date = new Date()): Promise<C
   const c = await db.customer.findUnique({
     where: { id },
     include: {
-      region: true,
-      province: true,
+      regions: true,
+      provinces: true,
       contacts: { where: COORDINATOR_ROLES, orderBy: [{ role: "asc" }, { name: "asc" }] },
       contracts: { orderBy: { contractNo: "asc" }, include: { revisions: latestRevisionInclude } },
     },
@@ -199,8 +199,8 @@ export async function getCustomer(id: string, now: Date = new Date()): Promise<C
     contacts: c.contacts.map((x) => ({ id: x.id, name: x.name, role: x.role, phone: x.phone, email: x.email })),
     contracts,
     segments: [...segments.values()].sort((a, b) => (a.region?.index ?? 99) - (b.region?.index ?? 99) || a.nodeA.localeCompare(b.nodeA, "th")),
-    regions: c.region ? [regionRef(c.region)] : [...regions.values()].sort((a, b) => a.index - b.index),
-    provinces: c.province ? [c.province.name] : [...provinces].sort((a, b) => a.localeCompare(b, "th")),
+    regions: c.regions.length ? c.regions.map(regionRef).sort((a, b) => a.index - b.index) : [...regions.values()].sort((a, b) => a.index - b.index),
+    provinces: c.provinces.length ? c.provinces.map((p) => p.name).sort((a, b) => a.localeCompare(b, "th")) : [...provinces].sort((a, b) => a.localeCompare(b, "th")),
     sharedIn: await findSharedContracts(db, c.id),
   };
 }
@@ -211,7 +211,7 @@ export type LocationOptions = {
   provinces: { id: string; name: string; defaultRegionId: string; regionIds: string[] }[];
 };
 
-/** ตัวเลือกเขต/จังหวัดสำหรับฟอร์มคู่สัญญา */
+/** ตัวเลือกเขต/จังหวัดสำหรับฟอร์มบริษัท */
 export async function loadLocationOptions(): Promise<LocationOptions> {
   const [regions, provinces] = await Promise.all([
     db.region.findMany({ orderBy: { sortOrder: "asc" } }),

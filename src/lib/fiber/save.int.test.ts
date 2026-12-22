@@ -45,6 +45,8 @@ describe.skipIf(!reachable)("fiber save (DB)", () => {
   it("สร้างเส้นทาง: core ว่างครบตามจำนวน หาเขตจากจังหวัด/อำเภอ บันทึก audit; ซ้ำเส้นทางเดิม (กลับทิศ) ไม่ได้", async () => {
     const before = { segments: await db.fiberSegment.count(), audit: await db.auditLog.count() };
     await rolledBack(kbt, async (tx) => {
+      // นับเฉพาะแถว audit ที่เกิดจากการสร้างครั้งนี้ — actor "test-kbt" มีแถวค้างจากการล้างข้อมูลทดสอบ/เทสต์อื่นได้
+      const coreAuditBefore = await tx.auditLog.count({ where: { actor: "test-kbt", entity: "CoreAssignment" } });
       const r = await createSegmentTx(tx, sample);
       if (!("ok" in r)) throw new Error("สร้างไม่สำเร็จ");
       const s = await tx.fiberSegment.findUniqueOrThrow({ where: { id: r.id }, include: { region: true, coreAssignments: true } });
@@ -52,7 +54,7 @@ describe.skipIf(!reachable)("fiber save (DB)", () => {
       expect(s.coreAssignments.map((c) => c.coreNumber).sort((a, b) => a! - b!)).toEqual(Array.from({ length: 12 }, (_, i) => i + 1));
       expect(s.coreAssignments.every((c) => c.status === "FREE")).toBe(true);
       expect(await tx.auditLog.count({ where: { actor: "test-kbt", entity: "FiberSegment", entityId: r.id } })).toBe(1);
-      expect(await tx.auditLog.count({ where: { actor: "test-kbt", entity: "CoreAssignment" } })).toBe(12);
+      expect((await tx.auditLog.count({ where: { actor: "test-kbt", entity: "CoreAssignment" } })) - coreAuditBefore).toBe(12);
       // เพิ่มเส้นทาง/core ว่างไม่แจ้งเตือน (ฝ่ายเทคนิครับแจ้งเฉพาะ ชำรุด / สัญญาใหม่ / เอกสาร / การจอง)
       expect(await tx.notification.count({ where: { payload: { path: ["segmentId"], equals: r.id } } })).toBe(0);
 

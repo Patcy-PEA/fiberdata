@@ -27,7 +27,7 @@ export type PortRow = {
   serviceTypeOther: string | null;
   note: string | null;
   /** การจองที่ port นี้อยู่ — null = ไม่ได้มาจากการจอง (ยังจองไว้อยู่ = มีการจองและยังไม่ผูกสัญญา) */
-  reservation: { id: string; orgName: string; requesterName: string; phone: string | null; reason: string; confirmedAt: Date | null; observed: boolean } | null;
+  reservation: { id: string; orgName: string; requesterName: string; phone: string | null; reason: string; confirmedAt: Date | null; observed: boolean; usedSince: Date | null; connectedAt: Date | null } | null;
   updatedBy: string;
   updatedAt: Date;
 };
@@ -39,8 +39,6 @@ export async function getDevice(id: string) {
       id: true,
       name: true,
       kind: true,
-      standard: true,
-      atOffice: true,
       portCount: true,
       note: true,
       createdBy: true,
@@ -65,7 +63,7 @@ export async function getDevice(id: string) {
           note: true,
           reservationId: true,
           contractId: true,
-          reservation: { select: { id: true, orgName: true, requesterName: true, phone: true, reason: true, confirmedAt: true, observed: true } },
+          reservation: { select: { id: true, orgName: true, requesterName: true, phone: true, reason: true, confirmedAt: true, observed: true, usedSince: true, connectedAt: true } },
           updatedBy: true,
           updatedAt: true,
         },
@@ -82,14 +80,14 @@ export type DeviceDetail = NonNullable<Awaited<ReturnType<typeof getDevice>>>;
 // ───────────── ตัวเลือกในฟอร์ม ─────────────
 
 export async function loadDeviceFormOptions() {
-  const sites = await db.site.findMany({ select: { id: true, name: true } });
+  const sites = await db.site.findMany({ where: { deletedAt: null }, select: { id: true, name: true } });
   return { sites: sites.sort((a, b) => byThai(a.name, b.name)) };
 }
 export type DeviceFormOptions = Awaited<ReturnType<typeof loadDeviceFormOptions>>;
 
 export type PortContractOption = { id: string; contractNo: string; customerId: string; status: ContractStatus };
 
-/** คู่สัญญาทั้งหมด + สัญญาที่มีรายการ Bandwidth (สัญญาที่ยกเลิกไม่แสดง) + เส้นทางในทะเบียน (ไม่รวมที่ซ่อน) */
+/** บริษัททั้งหมด + สัญญาที่มีรายการ Bandwidth (สัญญาที่ยกเลิกไม่แสดง) + เส้นทางในทะเบียน (ไม่รวมที่ซ่อน) */
 export async function loadPortOptions() {
   const [customers, contracts, routes] = await Promise.all([
     db.customer.findMany({ select: { id: true, companyName: true } }),
@@ -155,6 +153,6 @@ export async function loadDeviceTotals() {
     db.bandwidthPort.count(),
     db.bandwidthPort.count({ where: { contractId: null, reservation: { confirmedAt: null } } }),
   ]);
-  // used ไม่รวมที่รอเชื่อมต่อใช้งาน (ใบที่ยืนยันแล้วนับเป็นใช้งาน)
+  // used ไม่รวมที่รอ กบข. ยืนยันจอง (ใบที่ยืนยันแล้วนับเป็นใช้งาน)
   return { devices, ports: ports._sum.portCount ?? 0, used: all - reserved, reserved };
 }

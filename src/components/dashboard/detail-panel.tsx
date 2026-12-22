@@ -6,9 +6,9 @@ import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from "@
 import type { DetailPanel as Panel, DetailRow } from "@/lib/dashboard/types";
 import { cn } from "@/lib/utils";
 import { Diff, HistoryList } from "@/components/history/history-list";
-import { regionBg, TONE_BG } from "./tone";
+import { PASTEL_BARS, regionBg, TONE_BG } from "./tone";
 
-function RowBody({ r }: { r: DetailRow }) {
+function RowBody({ r, i = 0 }: { r: DetailRow; i?: number }) {
   return (
     <>
       <div className="flex items-baseline justify-between gap-3">
@@ -23,7 +23,7 @@ function RowBody({ r }: { r: DetailRow }) {
       {r.barPct !== undefined && (
         <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-divider">
           <span
-            className={cn("block h-full rounded-full", r.regionIndex ? regionBg(r.regionIndex) : TONE_BG[r.tone ?? "navy"])}
+            className={cn("block h-full rounded-full", r.regionIndex ? regionBg(r.regionIndex) : r.tone && r.tone !== "navy" ? TONE_BG[r.tone] : PASTEL_BARS[i % PASTEL_BARS.length])}
             style={{ width: `${r.barPct}%` }}
           />
         </span>
@@ -33,7 +33,7 @@ function RowBody({ r }: { r: DetailRow }) {
 }
 
 /** แถวที่มี children กดเปิดดูรายการย่อยได้ (เช่น เขต → รายชื่อสัญญา/บริษัท) */
-function ExpandableRow({ r }: { r: DetailRow }) {
+function ExpandableRow({ r, i = 0 }: { r: DetailRow; i?: number }) {
   const [open, setOpen] = useState(r.active ?? false);
   const id = useId();
   const has = (r.children?.length ?? 0) > 0;
@@ -48,7 +48,7 @@ function ExpandableRow({ r }: { r: DetailRow }) {
         className="flex w-full items-start gap-2 rounded-md py-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default"
       >
         <span className="min-w-0 flex-1">
-          <RowBody r={r} />
+          <RowBody r={r} i={i} />
         </span>
         <ChevronDown
           aria-hidden="true"
@@ -73,10 +73,10 @@ function RowList({ rows }: { rows: DetailRow[] }) {
     <ul>
       {rows.map((r, i) =>
         r.children ? (
-          <ExpandableRow key={`${i}-${r.label}`} r={r} />
+          <ExpandableRow key={`${i}-${r.label}`} r={r} i={i} />
         ) : (
           <li key={i} className={cn("border-b border-divider py-3", r.active && "-mx-2 rounded-lg bg-brand-purple-soft px-2")}>
-            <RowBody r={r} />
+            <RowBody r={r} i={i} />
           </li>
         ),
       )}
@@ -122,7 +122,7 @@ export function DetailPanel({
 
 
               {panel.big && (
-                <div className="rounded-xl bg-brand-purple-soft px-[18px] py-4">
+                <div className="rounded-xl bg-pastel-purple px-[18px] py-4">
                   <p className="mb-0.5 text-sm text-ink-muted">{panel.big.label}</p>
                   <p className="text-[32px] font-semibold text-primary tabular-nums">
                     {(() => {

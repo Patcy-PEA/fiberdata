@@ -2,27 +2,30 @@ import type { PortCounts } from "@/lib/bandwidth/load";
 import type { PortState } from "@/lib/bandwidth/port-state";
 import { cn } from "@/lib/utils";
 
-/** สีช่อง port ตามสถานะ — ชุดเดียวกับช่อง core (ใช้งาน / กฟภ.ใช้เอง / จอง / ชำรุด / ว่าง) */
+/** สีช่อง port ตามสถานะ — ชุดเดียวกับช่อง core: น้ำเงินเข้ม = บริษัทใช้งาน (CUSTOMER/OTHER ป้ายเดียวกันจึงสีเดียวกัน), เขียวอมฟ้า = กฟภ., ม่วง = จอง เท่านั้น, แดง = ชำรุด, ขาว = ว่าง */
 export const PORT_CELL: Record<PortState, string> = {
   CUSTOMER: "border-primary bg-primary text-white",
   PEA: "border-svc-wl bg-svc-wl text-white",
-  OTHER: "border-brand-purple bg-brand-purple-tint text-primary",
+  OTHER: "border-primary bg-primary text-white",
   RESERVED: "border-brand-purple bg-brand-purple-tint text-primary",
   FAULTY: "border-danger bg-danger text-white",
   FREE: "border-input bg-surface text-ink",
 };
 
+/** กรอบเหลือง "port ของเส้นทางนี้" (เหลืองปุ่มหลัก ไม่ใช่ทองของสถานะ "รอ") — สีพื้นยังเป็นสีสถานะตามมาตรฐาน กรอบบอกแค่ว่าเป็นของเส้นทางที่เปิดอยู่ */
+export const ROUTE_FRAME = "ring-[3px] ring-button-gold ring-offset-2 ring-offset-card";
+
 export const PORT_DOT: Record<PortState, string> = {
   CUSTOMER: "bg-primary",
   PEA: "bg-svc-wl",
-  OTHER: "bg-brand-purple",
+  OTHER: "bg-primary",
   RESERVED: "bg-brand-purple",
   FAULTY: "bg-danger",
   FREE: "border border-ink-subtle/50 bg-surface",
 };
 
 export const portSummary = (c: PortCounts) =>
-  [`คู่สัญญา ${c.customer}`, c.pea ? `ระบบงาน กฟภ. ${c.pea}` : "", c.other ? `อื่น ๆ ${c.other}` : "", c.reserved ? `จอง ${c.reserved}` : "", c.faulty ? `ชำรุด ${c.faulty}` : "", `ว่าง ${c.free}`, `จาก ${c.total} port`]
+  [`บริษัท ${c.customer}`, c.pea ? `ระบบงาน กฟภ. ${c.pea}` : "", c.other ? `อื่น ๆ ${c.other}` : "", c.reserved ? `จอง ${c.reserved}` : "", c.faulty ? `ชำรุด ${c.faulty}` : "", `ว่าง ${c.free}`, `จาก ${c.total} port`]
     .filter(Boolean)
     .join(" · ");
 

@@ -5,7 +5,7 @@ import Link from "next/link";
 import type { DashboardView } from "@/lib/dashboard/types";
 import { cn } from "@/lib/utils";
 import { ClearFilters, Filters, RegionPicker } from "./filters";
-import { regionBg, TONE_BG } from "./tone";
+import { regionBg, regionTint, TONE_BG } from "./tone";
 
 /** กล่องย่อยภายในการ์ด — แยกส่วนรายได้กับสัญญาให้ชัด */
 const subBox = "min-w-0 rounded-card border border-border bg-surface px-5 py-4";
@@ -29,7 +29,7 @@ export function RegionCard({
   return (
     <section
       aria-labelledby="region-title"
-      className="min-w-0 rounded-card border border-brand-purple/25 bg-linear-to-b from-brand-purple-soft to-surface to-[220px] px-6 py-[22px] shadow-card"
+      className={cn("min-w-0 rounded-card border bg-linear-to-b to-surface to-[220px] px-6 py-[22px] shadow-card", r.code ? regionTint(r.index) : "border-brand-purple/25 from-brand-purple-soft")}
     >
       {/* หัวการ์ด: ชื่อ + เลือกเขต */}
       <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
@@ -142,7 +142,7 @@ export function RegionCard({
         {/* สัญญาในเขต (3 รายการแรก) — กล่องแยก, "ดูทั้งหมด" มุมขวาล่าง */}
         <div className={subBox}>
           <h3 className="mb-1 text-base font-semibold">
-            สัญญาในเขต ({r.contractCount})
+            {r.code ? `สัญญาเขต ${r.code}` : "สัญญาทุกเขต"} ({r.contractCount})
           </h3>
           <p className="mb-1 text-sm text-ink-muted">
             3 อันดับแรกตามค่าบริการต่อเดือน

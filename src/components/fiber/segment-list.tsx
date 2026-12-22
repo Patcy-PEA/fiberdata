@@ -1,41 +1,28 @@
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { RegionBadge } from "@/components/customers/badges";
+import { StatCards } from "@/components/shell/stat-cards";
 import { NavIcon } from "@/components/shell/nav-icon";
 import { navItem } from "@/components/shell/nav";
 import { formatKm, totalsOf, type SegmentListItem } from "@/lib/fiber/compute";
 import { CABLE_LABEL } from "@/lib/fiber/labels";
 import { cn } from "@/lib/utils";
-import { CORE_DOT, CoreBar } from "./core-tone";
+import { CoreBar } from "./core-tone";
 
 const COLS = "xl:grid xl:grid-cols-[minmax(0,2.4fr)_72px_96px_88px_minmax(0,1.3fr)_minmax(0,1fr)_20px] xl:items-center xl:gap-4";
 
 const card = "rounded-card border border-border bg-card shadow-card";
 
-/** ยอดรวมของรายการที่แสดง — "รอระบุ" แยกจาก "ว่าง" (REQUIREMENTS §3) */
+/** ยอดรวมของรายการที่แสดง (ตามตัวกรอง) */
 function Totals({ items }: { items: SegmentListItem[] }) {
   const t = totalsOf(items);
   const stats = [
-    { label: "เส้นทาง", value: t.segments.toLocaleString("en-US"), unit: `เส้น · ${formatKm(t.distanceKm)} km`, dot: null },
-    { label: "core ใช้งาน", value: t.cores.inUse.toLocaleString("en-US"), unit: `จาก ${t.cores.total.toLocaleString("en-US")} core`, dot: CORE_DOT.IN_USE },
-    { label: "core รอระบุ", value: t.cores.pending.toLocaleString("en-US"), unit: "core", dot: CORE_DOT.PENDING },
-    { label: "core ว่าง", value: t.cores.free.toLocaleString("en-US"), unit: "core", dot: cn(CORE_DOT.FREE, "ring-1 ring-ink-subtle/40") },
+    { label: "เส้นทางทั้งหมด", value: t.segments.toLocaleString("en-US"), unit: "เส้น" },
+    { label: "core ที่ใช้งาน", value: t.cores.inUse.toLocaleString("en-US"), unit: `จาก ${t.cores.total.toLocaleString("en-US")} core` },
+    { label: "เขตที่เส้นทางเยอะที่สุด", value: t.topRegion?.region.code ?? "—", unit: t.topRegion ? `${t.topRegion.count.toLocaleString("en-US")} เส้น` : "" },
+    { label: "ระยะทางทั้งหมด", value: formatKm(t.distanceKm), unit: "km" },
   ];
-  return (
-    <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      {stats.map((s) => (
-        <div key={s.label} className={cn(card, "px-5 py-4")}>
-          <dt className="mb-1 flex items-center gap-2 text-sm text-ink-muted">
-            {s.dot && <span aria-hidden="true" className={cn("size-2.5 shrink-0 rounded-full", s.dot)} />}
-            {s.label}
-          </dt>
-          <dd className="text-2xl leading-tight font-semibold text-primary tabular-nums">
-            {s.value} <span className="text-sm font-normal text-ink-muted">{s.unit}</span>
-          </dd>
-        </div>
-      ))}
-    </dl>
-  );
+  return <StatCards stats={stats} />;
 }
 
 export function SegmentList({ items, total, filtered }: { items: SegmentListItem[]; total: number; filtered: boolean }) {
@@ -55,7 +42,7 @@ export function SegmentList({ items, total, filtered }: { items: SegmentListItem
     <>
       <Totals items={items} />
       <section aria-label="รายการเส้นทาง Fiber" className={cn(card, "overflow-hidden")}>
-        <div className={`hidden border-b border-divider bg-brand-purple-soft px-5 py-3 text-sm font-medium text-ink-muted ${COLS}`}>
+        <div className={`hidden border-b border-divider bg-[color-mix(in_oklch,var(--color-ink),white_95%)] px-5 py-3 text-[15px] font-medium text-ink-muted ${COLS}`}>
           <span>เส้นทาง (ต้นทาง → ปลายทาง)</span>
           <span className="text-center">เขต</span>
           <span className="text-center">ชนิดสาย</span>
@@ -66,7 +53,6 @@ export function SegmentList({ items, total, filtered }: { items: SegmentListItem
         </div>
         <ul className="divide-y divide-divider">
           {items.map((s) => {
-            const place = [s.district, s.province].filter(Boolean).join(" · ");
             return (
               <li key={s.id}>
                 <Link
@@ -77,7 +63,6 @@ export function SegmentList({ items, total, filtered }: { items: SegmentListItem
                     <p className="font-semibold break-words text-primary">
                       {s.nodeA} <span className="font-normal text-ink-subtle">→</span> {s.nodeB}
                     </p>
-                    {place && <p className="mt-0.5 truncate text-sm text-ink-muted">{place}</p>}
                   </div>
                   <div className={s.region ? "flex xl:justify-center" : "hidden xl:flex xl:justify-center"}>
                     {s.region ? <RegionBadge region={s.region} /> : <span className="text-sm text-ink-subtle">—</span>}

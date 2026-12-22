@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cableAccepts, findSegment, newSegmentCable, normNode, pairedEnds, routeCoreOverflow, routeKey, similarCompanyName, type SegmentLite } from "./routes";
+import { cableAccepts, findSegment, newRoutesOf, newSegmentCable, normNode, pairedEnds, pairedRoutes, routeCoreOverflow, routeKey, similarCompanyName, type SegmentLite } from "./routes";
 
 const seg = (o: Partial<SegmentLite> = {}): SegmentLite => ({ id: "s1", nodeA: "สถานีไฟฟ้าจุน", nodeB: "ODF Outdoor", cableType: "ADSS", distanceKm: "13.717", ...o });
 
@@ -112,5 +112,41 @@ describe("pairedEnds", () => {
   it("ต้นทางว่างหรือไม่มีในระบบ → ไม่มีคำแนะนำ", () => {
     expect(pairedEnds(segs, "DARK_FIBER", "ADSS", "  ")).toEqual([]);
     expect(pairedEnds(segs, "DARK_FIBER", "ADSS", "จุดใหม่")).toEqual([]);
+  });
+});
+
+describe("pairedRoutes — คู่เส้นทางในทะเบียน Bandwidth / ท่อ", () => {
+  const routes = [
+    { origin: "สถานี ก", destination: "สถานี ข", distanceKm: "5" },
+    { origin: "สถานี ค", destination: " สถานี  ก", distanceKm: "8" },
+    { origin: "สถานี ก", destination: null },
+    { origin: "สถานี ข", destination: "สถานี ก", distanceKm: "9" },
+  ];
+  it("คืนปลายอีกด้านไม่ซ้ำ ไม่สนทิศทาง/ช่องว่าง เรียงตามชื่อ และข้ามเส้นทางจุดเดียว", () => {
+    expect(pairedRoutes(routes, "สถานี ก")).toEqual([
+      { name: "สถานี ข", distanceKm: "5" },
+      { name: "สถานี ค", distanceKm: "8" },
+    ]);
+  });
+  it("ต้นทางว่างหรือไม่มีในทะเบียน → ไม่มีคำแนะนำ", () => {
+    expect(pairedRoutes(routes, " ")).toEqual([]);
+    expect(pairedRoutes(routes, "จุดใหม่")).toEqual([]);
+  });
+});
+
+describe("newRoutesOf — เส้นทางใหม่ที่จะสร้างใน Fiber optic", () => {
+  const line = (origin: string, destination: string, o: object = {}) => ({ serviceType: "DARK_FIBER" as const, cableType: "ADSS" as const, origin, destination, ...o });
+  it("ข้ามเส้นทางที่มีในระบบ (ทั้งสองทิศ) และแถวที่ปลายทางยังว่าง", () => {
+    expect(newRoutesOf([line("odf outdoor", "สถานีไฟฟ้าจุน"), line("ก", "")], [seg()])).toEqual([]);
+  });
+  it("ต้น→ปลาย กับ ปลาย→ต้น = เส้นเดียว; ชนิดสายต่างกัน = คนละเส้น", () => {
+    const r = newRoutesOf([line("ก", "ข"), line("ข", "ก"), line("ก", "ข", { cableType: "FIG8" })], []);
+    expect(r).toEqual([
+      { origin: "ก", destination: "ข", cableType: "ADSS" },
+      { origin: "ก", destination: "ข", cableType: "FIG8" },
+    ]);
+  });
+  it("ไม่นับหมวดที่ไม่ใช่ช่วงสาย", () => {
+    expect(newRoutesOf([{ serviceType: "CONDUIT", cableType: null, origin: "ก", destination: "ข" }], [])).toEqual([]);
   });
 });

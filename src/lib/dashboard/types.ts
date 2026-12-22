@@ -1,6 +1,6 @@
 /** ข้อมูลที่ส่งจาก server → client ของหน้า Dashboard (serializable ทั้งหมด) */
 
-export type Tone = "navy" | "gold" | "site" | "duct" | "muted" | "wl" | "opgw";
+export type Tone = "navy" | "gold" | "site" | "duct" | "muted" | "wl" | "opgw" | "pink" | "orange" | "teal" | "yellow" | "blue" | "green" | "purple";
 
 /** แถวประวัติการแก้ไข: ใคร (ซ้าย) · ทำอะไร กับอะไร · ในหน้าไหน · เมื่อไหร่ · ค่าเดิม→ค่าใหม่ */
 export type HistoryItem = {
@@ -14,6 +14,10 @@ export type HistoryItem = {
   relative: string;
   when: string;
   diff?: { before: string; after: string };
+  /** แก้หลายช่องในครั้งเดียว: ช่องละบรรทัด "ช่อง: เดิม → ใหม่" */
+  /** รายละเอียดของรายการที่เพิ่ม: ช่องละบรรทัด "ช่อง: ค่า" */
+  facts?: { label: string; value: string }[];
+  diffs?: { label: string; before: string; after: string }[];
 };
 
 export type DetailRow = {

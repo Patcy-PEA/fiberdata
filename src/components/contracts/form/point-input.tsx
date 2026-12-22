@@ -20,6 +20,7 @@ export function PointInput({
   label,
   suggested,
   inputClassName,
+  disabled,
 }: {
   id: string;
   value: string;
@@ -33,14 +34,16 @@ export function PointInput({
   suggested?: { name: string; hint: string }[];
   /** แทนที่สไตล์ช่องกรอก (ค่าเริ่มต้น = smallInput ในตารางรายการสัญญา) */
   inputClassName?: string;
+  disabled?: boolean;
 }) {
   const hints = new Map((suggested ?? []).map((x) => [x.name, x.hint]));
   const taken = new Set((suggested ?? []).map((x) => normNode(x.name)));
   const items = suggested?.length ? [...suggested.map((x) => x.name), ...points.filter((p) => !taken.has(normNode(p)))] : points;
   return (
-    <Combobox.Root items={items} value={value || null} inputValue={value} onInputValueChange={(v) => onChange(v)} onValueChange={(v) => onChange(v ?? "")} autoHighlight={false}>
+    <Combobox.Root items={items} value={value || null} inputValue={value} onInputValueChange={(v) => onChange(v)} onValueChange={(v) => onChange(v ?? "")} autoHighlight={false} disabled={disabled}>
       <Combobox.Input
         id={id}
+        disabled={disabled}
         aria-label={label}
         aria-invalid={invalid || undefined}
         aria-describedby={describedBy}

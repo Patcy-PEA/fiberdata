@@ -1,6 +1,39 @@
 import { describe, expect, it } from "vitest";
 import { effectivePhaseIndex, planCores } from "./cores";
 import { GUARANTEE_TYPE_LABEL } from "./labels";
+import { formatContractNoInput, formatDmyInput } from "./validate";
+
+describe("formatContractNoInput — เลขที่สัญญาพิมพ์ปีต่อท้ายได้เลย", () => {
+  it("ปี พ.ศ. ต่อท้ายเลขที่ → แทรก /", () => {
+    expect(formatContractNoInput("บ.22568")).toBe("บ.2/2568");
+    expect(formatContractNoInput("บ.12569")).toBe("บ.1/2569");
+    expect(formatContractNoInput("บ.1232569")).toBe("บ.123/2569");
+  });
+  it("ยังไม่ถึงปี / มี / แล้ว / ไม่ใช่ปี → คงเดิม", () => {
+    expect(formatContractNoInput("บ.2256")).toBe("บ.2256");
+    expect(formatContractNoInput("บ.2/2569")).toBe("บ.2/2569");
+    expect(formatContractNoInput("บ.12325")).toBe("บ.12325");
+    expect(formatContractNoInput("บ.2")).toBe("บ.2");
+  });
+});
+
+describe("formatDmyInput — พิมพ์วันที่แบบไม่ต้องใส่ /", () => {
+  it("ตัวเลขล้วนแทรก / ให้เอง", () => {
+    expect(formatDmyInput("1")).toBe("1");
+    expect(formatDmyInput("11022")).toBe("11/02/2");
+    expect(formatDmyInput("11022569")).toBe("11/02/2569");
+    expect(formatDmyInput("110225699")).toBe("11/02/2569");
+  });
+  it("ยึดตาม / ที่พิมพ์เอง และลบ / แล้วยังถูก", () => {
+    expect(formatDmyInput("1/2/2569")).toBe("1/2/2569");
+    expect(formatDmyInput("11/")).toBe("11/");
+    expect(formatDmyInput("11")).toBe("11");
+    expect(formatDmyInput("11/025")).toBe("11/02/5");
+  });
+  it("ตัดอักษรที่ไม่ใช่ตัวเลข", () => {
+    expect(formatDmyInput("ab")).toBe("");
+  });
+});
 import {
   computeLine,
   computePhase,
@@ -188,15 +221,15 @@ describe("parseRevision", () => {
     expect(orderLinesBySection([none, df1, bw1])).toEqual([df1, bw1, none]);
   });
   it("หัวสัญญา: รูปแบบเลขที่ และค่าตั้งต้น", () => {
-    const ok = parseHeader({ contractNo: "บ. 2/2569", customerId: "c", guaranteeType: "E_LG", regionId: "", autoRenewYears: "", paymentDays: "", note: "" });
-    expect(ok).toMatchObject({ ok: true, data: { contractNo: "บ.2/2569", autoRenewYears: 3, paymentDays: 45, regionId: null } });
-    expect(parseHeader({ contractNo: "2/2569", customerId: "", guaranteeType: "", regionId: "", autoRenewYears: "", paymentDays: "0", note: "" })).toMatchObject({
+    const ok = parseHeader({ contractNo: "บ. 2/2569", customerId: "c", guaranteeType: "E_LG", regionIds: [], autoRenewYears: "", paymentDays: "", note: "" });
+    expect(ok).toMatchObject({ ok: true, data: { contractNo: "บ.2/2569", autoRenewYears: 3, paymentDays: 45, regionIds: [] } });
+    expect(parseHeader({ contractNo: "2/2569", customerId: "", guaranteeType: "", regionIds: [], autoRenewYears: "", paymentDays: "0", note: "" })).toMatchObject({
       ok: false,
       errors: { contractNo: expect.any(String), customerId: expect.any(String), paymentDays: expect.any(String) },
     });
   });
   it("หัวสัญญา: หลักประกันเป็นเงินสดได้ และมีชื่อเรียกในรายการประเภท", () => {
-    const cash = parseHeader({ contractNo: "บ.3/2569", customerId: "c", guaranteeType: "CASH", regionId: "", autoRenewYears: "", paymentDays: "", note: "" });
+    const cash = parseHeader({ contractNo: "บ.3/2569", customerId: "c", guaranteeType: "CASH", regionIds: [], autoRenewYears: "", paymentDays: "", note: "" });
     expect(cash).toMatchObject({ ok: true, data: { guaranteeType: "CASH" } });
     expect(GUARANTEE_TYPE_LABEL.CASH).toBe("เงินสด");
   });
@@ -221,11 +254,13 @@ describe("หลักประกันหลายรายการ", () => {
     expect(r.ok && [r.data.guaranteeAmount, r.data.guarantees.length]).toEqual(["1000.00", 0]);
   });
 
-  it("ไม่เลือกประเภท / ยอดว่าง / วันสิ้นสุดก่อนวันเริ่ม → error ราย path", () => {
+  it("หลักประกันไม่บังคับ: แถวไม่ครบ (ไม่เลือกประเภท / ยอดว่าง / ไม่มีวันเริ่ม) ข้ามไป · วันสิ้นสุดก่อนวันเริ่มยังเป็น error", () => {
     const r = parseRevision(draft({ guarantees: [g({ type: "", amount: "" }), g({ validFrom: "01/10/2569", validTo: "01/10/2568" }), g({ validFrom: "" })] }));
     expect(r.ok).toBe(false);
     if (r.ok) return;
-    expect(Object.keys(r.errors).filter((k) => k.startsWith("guarantees."))).toEqual(["guarantees.0.type", "guarantees.0.amount", "guarantees.1.validTo", "guarantees.2.validFrom"]);
+    expect(Object.keys(r.errors).filter((k) => k.startsWith("guarantees."))).toEqual(["guarantees.1.validTo"]);
+    const ok = parseRevision(draft({ guarantees: [g({ type: "", amount: "" }), g({ validFrom: "" })] }));
+    expect(ok.ok && ok.data.guarantees).toEqual([]);
   });
 });
 
@@ -282,8 +317,8 @@ describe("หลักประกันไม่มีวันหมดอา�
     expect(r.data.guarantees).toEqual([{ id: null, type: "CASH", amount: "50000.00", validFrom: "2025-10-01", validTo: null, note: null }]);
   });
 
-  it("ไม่เลือกไม่มีวันหมดอายุ และไม่กรอกวันถึง → error", () => {
+  it("ไม่เลือกไม่มีวันหมดอายุ และไม่กรอกวันถึง → ข้ามแถวนั้น", () => {
     const r = parseRevision(draft({ guarantees: [{ type: "CASH", amount: "50000", validFrom: "01/10/2568", validTo: "", noExpiry: false, note: "" }] }));
-    expect(!r.ok && Object.keys(r.errors)).toEqual(["guarantees.0.validTo"]);
+    expect(r.ok && r.data.guarantees).toEqual([]);
   });
 });

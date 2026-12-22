@@ -23,7 +23,7 @@ export type LineDraft = {
   rate: string;
   /** ว่าง = ใช้ยอดที่คำนวณ */
   monthlyAmount: string;
-  /** id บริษัทที่ใช้ร่วมของแถวนี้ (ไม่รวมคู่สัญญา) — มีอย่างน้อย 1 = ใช้ร่วม; ค่าบริการ = ยอดเต็ม ÷ (1 + จำนวนบริษัท) */
+  /** id บริษัทที่ใช้ร่วมของแถวนี้ (ไม่รวมบริษัท) — มีอย่างน้อย 1 = ใช้ร่วม; ค่าบริการ = ยอดเต็ม ÷ (1 + จำนวนบริษัท) */
   sharedWith: string[];
   /** เก็บไว้แสดงข้อมูลเก่าเท่านั้น — ไม่ใช้คำนวณแล้ว */
   shareRatio: string;
@@ -73,7 +73,8 @@ export type ContractHeaderDraft = {
   contractNo: string;
   customerId: string;
   guaranteeType: GuaranteeType | "";
-  regionId: string;
+  /** เขตของสัญญา (หลายเขตได้) — ว่าง = ตามช่วงสาย */
+  regionIds: string[];
   autoRenewYears: string;
   paymentDays: string;
   note: string;
@@ -126,6 +127,43 @@ export function orderLinesBySection(lines: LineDraft[]): LineDraft[] {
   for (const l of lines) if (l.serviceType && !order.includes(l.serviceType)) order.push(l.serviceType);
   const rank = (t: ServiceType | "") => (t ? order.indexOf(t) : order.length);
   return [...lines].sort((a, b) => rank(a.serviceType) - rank(b.serviceType));
+}
+
+/**
+ * เลขที่สัญญา เช่น "บ.2/2569": เมื่อพิมพ์ปี พ.ศ. 25xx/26xx ต่อท้ายเลขที่ (ไม่มี "/") ระบบแทรก "/" ให้เอง
+ * shortcut: ดูจากปีที่ขึ้นต้นด้วย 25/26 เท่านั้น เลขที่ที่ท้ายด้วย 25xx/26xx โดยไม่ตั้งใจจะถูกแทรก "/" ด้วย
+ */
+export function formatContractNoInput(raw: string): string {
+  if (raw.includes("/")) return raw;
+  const m = raw.match(/^(.*?)(\d+)$/);
+  if (!m || m[2].length < 5) return raw;
+  const year = m[2].slice(-4);
+  if (!/^2[56]\d\d$/.test(year)) return raw;
+  return `${m[1]}${m[2].slice(0, -4)}/${year}`;
+}
+
+/**
+ * พิมพ์วันที่ขณะกรอก: พิมพ์แค่ตัวเลขก็ได้ ระบบแทรก "/" ให้เอง (วว/ดด/ปปปป) — ถ้าพิมพ์ "/" เองก็ยึดตามที่พิมพ์
+ * shortcut: ไม่ตรวจค่าวันที่ระหว่างพิมพ์ (ตรวจตอนบันทึกด้วย parseDmyBE)
+ */
+export function formatDmyInput(raw: string): string {
+  const caps = [2, 2, 4];
+  const parts = [""];
+  for (const c of raw) {
+    if (c === "/") {
+      if (parts[parts.length - 1] !== "" && parts.length < 3) parts.push("");
+      continue;
+    }
+    if (!/\d/.test(c)) continue;
+    let i = parts.length - 1;
+    if (parts[i].length >= caps[i]) {
+      if (parts.length >= 3) continue;
+      parts.push("");
+      i++;
+    }
+    parts[i] += c;
+  }
+  return parts.join("/");
 }
 
 /** "1/10/2568" หรือ "01/10/2568" (พ.ศ.) → "2025-10-01"; ไม่ถูกต้อง → null */
@@ -281,7 +319,7 @@ export type ParsedHeader = {
   contractNo: string;
   customerId: string;
   guaranteeType: GuaranteeType | null;
-  regionId: string | null;
+  regionIds: string[];
   autoRenewYears: number;
   paymentDays: number;
   note: string | null;
@@ -293,7 +331,7 @@ const txt = (s: string) => s.trim() || null;
 
 const cleanPartners = (ids: string[]) => [...new Set(ids.map((x) => x.trim()).filter(Boolean))];
 
-function parseLine(l: LineDraft, i: number, path: string, errors: FieldErrors): ParsedLine | null {
+export function parseLine(l: LineDraft, i: number, path: string, errors: FieldErrors): ParsedLine | null {
   const err = (f: string, m: string) => (errors[`${path}.${f}`] = m);
   if (!l.serviceType) {
     err("serviceType", "เลือกประเภทบริการ");
@@ -349,6 +387,16 @@ function parseLine(l: LineDraft, i: number, path: string, errors: FieldErrors): 
   };
 }
 
+/** แถวหลักประกันที่กรอกครบ (ประเภท ยอด>0 วันเริ่ม และวันสิ้นสุดหรือไม่มีวันหมดอายุ) → null ถ้าไม่ครบ */
+export function parseGuaranteeRow(x: GuaranteeDraft): ParsedGuarantee | null {
+  const amount = parseNum(x.amount);
+  const from = parseDmyBE(x.validFrom);
+  const noExpiry = !!x.noExpiry;
+  const to = noExpiry ? null : parseDmyBE(x.validTo);
+  if (!x.type || !amount || amount.lte(0) || !from || (!noExpiry && !to)) return null;
+  return { id: x.id || null, type: x.type, amount: amount.toFixed(2), validFrom: from, validTo: to, note: txt(x.note) };
+}
+
 export function parseRevision(d: RevisionDraft): Result<ParsedRevision> {
   const errors: FieldErrors = {};
   const signedDate = d.signedDate.trim() ? parseDmyBE(d.signedDate) : null;
@@ -357,17 +405,11 @@ export function parseRevision(d: RevisionDraft): Result<ParsedRevision> {
   if (g === undefined || (g && g.lt(0))) errors.guaranteeAmount = "จำนวนเงินไม่ถูกต้อง";
   const guarantees: ParsedGuarantee[] = [];
   (d.guarantees ?? []).forEach((x, i) => {
-    const path = `guarantees.${i}`;
-    const amount = parseNum(x.amount);
-    const from = parseDmyBE(x.validFrom);
-    const noExpiry = !!x.noExpiry;
-    const to = noExpiry ? null : parseDmyBE(x.validTo);
-    if (!x.type) errors[`${path}.type`] = "เลือกประเภทหลักประกัน";
-    if (!amount || amount.lte(0)) errors[`${path}.amount`] = "ระบุจำนวนเงินมากกว่า 0";
-    if (!from) errors[`${path}.validFrom`] = "ระบุวันเริ่มมีผล (วว/ดด/ปปปป พ.ศ.)";
-    if (!noExpiry && !to) errors[`${path}.validTo`] = "ระบุวันสิ้นสุด (วว/ดด/ปปปป พ.ศ.) หรือเลือกไม่มีวันหมดอายุ";
-    if (from && to && from > to) errors[`${path}.validTo`] = "วันสิ้นสุดต้องไม่ก่อนวันเริ่ม";
-    if (x.type && amount && amount.gt(0) && from && (to || noExpiry)) guarantees.push({ id: x.id || null, type: x.type, amount: amount.toFixed(2), validFrom: from, validTo: to, note: txt(x.note) });
+    // หลักประกันไม่บังคับ: แถวที่กรอกไม่ครบ (ขาดประเภท/ยอด/วันเริ่ม/วันสิ้นสุด) ข้ามไป ไม่บันทึก — มีแต่วันสิ้นสุดก่อนวันเริ่มที่ยังเป็นข้อผิดพลาด
+    const p = parseGuaranteeRow(x);
+    if (!p) return;
+    if (p.validTo && p.validFrom > p.validTo) errors[`guarantees.${i}.validTo`] = "วันสิ้นสุดต้องไม่ก่อนวันเริ่ม";
+    else guarantees.push(p);
   });
   const guaranteeTotal = guarantees.length ? sum(guarantees.map((x) => D(x.amount))) : null;
   if (!d.phases.length) errors.phases = "ต้องมีอย่างน้อย 1 ระยะ";
@@ -418,7 +460,7 @@ export function parseHeader(d: ContractHeaderDraft): Result<ParsedHeader> {
   const no = d.contractNo.trim().replace(/\s+/g, "");
   if (!no) errors.contractNo = "ระบุเลขที่สัญญา";
   else if (!CONTRACT_NO_RE.test(no)) errors.contractNo = "รูปแบบ บ.เลขที่/ปี พ.ศ. เช่น บ.2/2569";
-  if (!d.customerId) errors.customerId = "เลือกคู่สัญญา";
+  if (!d.customerId) errors.customerId = "เลือกบริษัท";
   const years = Number(d.autoRenewYears || 3);
   if (!Number.isInteger(years) || years < 0 || years > 30) errors.autoRenewYears = "จำนวนปี 0–30";
   const days = Number(d.paymentDays || 45);
@@ -430,7 +472,7 @@ export function parseHeader(d: ContractHeaderDraft): Result<ParsedHeader> {
       contractNo: no,
       customerId: d.customerId,
       guaranteeType: d.guaranteeType || null,
-      regionId: d.regionId || null,
+      regionIds: [...new Set(d.regionIds.filter(Boolean))],
       autoRenewYears: years,
       paymentDays: days,
       note: txt(d.note),

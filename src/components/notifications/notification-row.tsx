@@ -18,12 +18,12 @@ export function NotificationRow({ n, variant = "bell", onNavigate }: { n: NotifV
   const { icon: Icon, tone } = CATEGORY_STYLE[n.category];
   const page = variant === "page";
   const open = () => {
-    if (n.unread) void markNotificationRead(n.id, false);
+    if (n.unread) void markNotificationRead(n.ids, false);
     onNavigate?.();
   };
 
   const title = (
-    <p className={cn("min-w-0 flex-1", n.subject ? "truncate" : "line-clamp-2", page ? "text-[15px]" : "text-sm", n.unread ? "font-semibold text-foreground" : "text-ink-muted")} title={n.text}>
+    <p className={cn("min-w-0 flex-1", n.subject || n.who ? "truncate" : "line-clamp-2", page ? "text-[15px]" : "text-sm", n.unread ? "font-semibold text-foreground" : "text-ink-muted")} title={n.text}>
       {n.unread && <span className="sr-only">ยังไม่อ่าน: </span>}
       {n.text}
     </p>
@@ -49,9 +49,14 @@ export function NotificationRow({ n, variant = "bell", onNavigate }: { n: NotifV
               {n.dateLabel}
             </span>
           </div>
+          {n.who && (
+            <p className={cn("mt-0.5 line-clamp-2 text-sm break-words", n.unread ? "font-medium text-foreground" : "text-ink-muted")}>
+              {[n.who.company, n.who.contractNo && `สัญญา ${n.who.contractNo}`, n.who.detail].filter(Boolean).join(" · ")}
+            </p>
+          )}
           {(n.subject || n.actionLabel) && (
             <div className="mt-0.5 flex min-h-6 items-center gap-2">
-              <p className="min-w-0 flex-1 truncate text-xs text-ink-muted" title={n.subject}>
+              <p className="min-w-0 flex-1 line-clamp-2 text-xs text-ink-muted" title={n.subject}>
                 {n.subject}
               </p>
               {n.actionLabel && <ActionChip n={n} page={page} onOpen={open} />}
@@ -62,7 +67,7 @@ export function NotificationRow({ n, variant = "bell", onNavigate }: { n: NotifV
           <button
             type="button"
             disabled={pending}
-            onClick={() => start(async () => void (await markNotificationRead(n.id)))}
+            onClick={() => start(async () => void (await markNotificationRead(n.ids)))}
             aria-label="ทำเครื่องหมายว่าอ่านแล้ว"
             title="ทำเครื่องหมายว่าอ่านแล้ว"
             className="relative z-10 -mr-1 flex size-9 shrink-0 items-center justify-center rounded-control text-ink-muted outline-none hover:bg-brand-purple-tint hover:text-primary focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"

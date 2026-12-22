@@ -15,7 +15,7 @@ export async function backfillBandwidthRoutesTx(tx: TX): Promise<{ routes: numbe
   const lines = await tx.serviceLineItem.findMany({
     where: { serviceType: "BANDWIDTH", bandwidthRouteId: null },
     orderBy: [{ phase: { revision: { contract: { createdAt: "asc" } } } }, { phase: { revision: { contractId: "asc" } } }, { phase: { revision: { revisionNo: "asc" } } }, { phase: { phaseNo: "asc" } }, { lineNo: "asc" }],
-    select: { id: true, origin: true, destination: true, phase: { select: { revision: { select: { contract: { select: { contractNo: true, regionId: true } } } } } } },
+    select: { id: true, origin: true, destination: true, phase: { select: { revision: { select: { contract: { select: { contractNo: true, regions: { select: { id: true } } } } } } } } },
   });
 
   const existing = await tx.bandwidthRoute.findMany({ select: { id: true, origin: true, destination: true, deletedAt: true } });
@@ -41,7 +41,7 @@ export async function backfillBandwidthRoutesTx(tx: TX): Promise<{ routes: numbe
             destination: l.destination,
             originSiteId: sites.get(siteKey(l.origin)) ?? null,
             destinationSiteId: l.destination ? (sites.get(siteKey(l.destination)) ?? null) : null,
-            regionId: c.regionId,
+            regionId: c.regions.length === 1 ? c.regions[0].id : null, // หลายเขต = ไม่รู้ว่าเขตไหน
             note: `สร้างจากสัญญา ${c.contractNo} (ย้ายข้อมูลเดิม)`,
           },
           select: { id: true },

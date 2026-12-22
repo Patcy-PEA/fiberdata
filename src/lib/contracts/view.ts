@@ -2,7 +2,7 @@
 import type { ServiceType } from "@/generated/prisma/enums";
 import { buildTimeline, D, formatBaht, sum } from "@/lib/billing";
 import type { LineItemRow, PhaseRow, RevisionRow } from "./load-detail";
-import { SERVICE_ORDER, SERVICE_TYPE_LABEL } from "./labels";
+import { QUANTITY_UNIT_LABEL, SERVICE_ORDER, SERVICE_TYPE_LABEL } from "./labels";
 
 /** ENDED เกิดได้กรณีเดียว: สัญญาถูกยกเลิก */
 export type VersionState = "EFFECTIVE" | "NOT_STARTED" | "ENDED";
@@ -136,7 +136,9 @@ function rateLabelOf(kind: ServiceGroupKind, lines: LineItemRow[]): string | nul
 
 export function groupServices(phase: PhaseRow, previous: PhaseRow | null, contractId: string): { groups: ServiceGroup[]; total: string } {
   const newIds = previous ? new Set(unmatched(phase.lineItems, previous.lineItems).map((l) => l.id)) : null;
-  const types = [...new Set(phase.lineItems.map((l) => l.serviceType))].sort((a, b) => SERVICE_ORDER[a] - SERVICE_ORDER[b]);
+  // หมวดที่มีรายการล่าสุด (lineNo มากสุด) อยู่บนสุด; เสมอกันตามลำดับหมวดมาตรฐาน
+  const latest = (t: ServiceType) => Math.max(...phase.lineItems.filter((l) => l.serviceType === t).map((l) => l.lineNo));
+  const types = [...new Set(phase.lineItems.map((l) => l.serviceType))].sort((a, b) => latest(b) - latest(a) || SERVICE_ORDER[a] - SERVICE_ORDER[b]);
   const all = sum(phase.lineItems.map((l) => l.monthlyAmount));
   const gap = D(phase.monthlyTotal).minus(all);
   const groups = types.map((serviceType, i): ServiceGroup => {
@@ -149,7 +151,8 @@ export function groupServices(phase: PhaseRow, previous: PhaseRow | null, contra
       kind,
       label: SERVICE_TYPE_LABEL[serviceType],
       rateLabel: rateLabelOf(kind, lines),
-      rows: lines.map((line) => ({ line, isNew: newIds ? newIds.has(line.id) : false, href: serviceHref(line, contractId) })),
+      // รายการล่าสุด (lineNo มากสุด) อยู่บนสุด
+      rows: [...lines].sort((a, b) => b.lineNo - a.lineNo).map((line) => ({ line, isNew: newIds ? newIds.has(line.id) : false, href: serviceHref(line, contractId) })),
       maintenance,
       subtotal: sum([...lines.map((l) => l.monthlyAmount), maintenance ?? 0]).toFixed(2),
     };
@@ -174,11 +177,35 @@ function countByType(lines: LineItemRow[]): TypeCount[] {
   return [...m.entries()].map(([serviceType, count]) => ({ serviceType, count })).sort((a, b) => SERVICE_ORDER[a.serviceType] - SERVICE_ORDER[b.serviceType]);
 }
 
+/** รายการที่จับคู่กันได้ (กุญแจเดียวกัน) แต่จำนวน core / วงจร เปลี่ยน */
+export type LineChange = { serviceType: ServiceType; name: string; deltas: { label: string; unit: string; from: number; to: number }[] };
+
+function changedLines(cur: LineItemRow[], prev: LineItemRow[]): LineChange[] {
+  const queue = new Map<string, LineItemRow[]>();
+  for (const p of prev) queue.set(lineKey(p), [...(queue.get(lineKey(p)) ?? []), p]);
+  const out: LineChange[] = [];
+  for (const c of cur) {
+    const p = queue.get(lineKey(c))?.shift();
+    if (!p) continue;
+    const deltas: LineChange["deltas"] = [];
+    const q0 = Number(p.quantity ?? 0);
+    const q1 = Number(c.quantity ?? 0);
+    const qUnit = c.quantityUnit ? (QUANTITY_UNIT_LABEL[c.quantityUnit as keyof typeof QUANTITY_UNIT_LABEL] ?? "") : "";
+    if (q0 !== q1) deltas.push({ label: c.quantityUnit === "MBPS" ? "ความเร็ว" : "จำนวน", unit: qUnit, from: q0, to: q1 });
+    const n0 = p.circuitCount ?? 1;
+    const n1 = c.circuitCount ?? 1;
+    if (n0 !== n1) deltas.push({ label: "จำนวน", unit: "วงจร", from: n0, to: n1 });
+    if (deltas.length) out.push({ serviceType: c.serviceType, name: [c.origin, c.destination].filter(Boolean).join(" → "), deltas });
+  }
+  return out;
+}
+
 export function changeSummary(cur: PhaseRow, prev: PhaseRow | null) {
   if (!prev) return null;
   return {
     added: countByType(unmatched(cur.lineItems, prev.lineItems)),
     removed: countByType(unmatched(prev.lineItems, cur.lineItems)),
+    changed: changedLines(cur.lineItems, prev.lineItems),
     monthly: D(cur.monthlyTotal).eq(D(prev.monthlyTotal)) ? null : { from: prev.monthlyTotal, to: cur.monthlyTotal },
   };
 }

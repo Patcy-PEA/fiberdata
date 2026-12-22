@@ -105,7 +105,7 @@ describe.skipIf(!reachable)("reservations load (DB)", () => {
       expect(reserved).toEqual([{ deviceId: dev.id, portNo: 3, deviceName: "อุปกรณ์ทดสอบ (ตัวอย่าง)", siteName: site.name, reservationId: portRes, orgName: customer.companyName, customerId: customer.id }]);
     });
   });
-  it("suggestions: ใบจองภายนอกที่เลือกคู่สัญญาเดิม → แนะนำสัญญาเดียวกันที่รอระบุ core บนเส้นทางนั้น (ภายใน/ชื่อพิมพ์เอง/คู่สัญญาอื่น ไม่แนะนำ)", async () => {
+  it("suggestions: ใบจองภายนอกที่เลือกบริษัทเดิม → แนะนำสัญญาเดียวกันที่รอระบุ core บนเส้นทางนั้น (ภายใน/ชื่อพิมพ์เอง/บริษัทอื่น ไม่แนะนำ)", async () => {
     await rolledBack(async (tx) => {
       const a = ok(await createSegmentTx(tx, segment("S")));
       const customer = await tx.customer.create({ data: { companyName: "บริษัท ตัวอย่างแนะนำผูก จำกัด" } });
@@ -124,7 +124,7 @@ describe.skipIf(!reachable)("reservations load (DB)", () => {
 
       const rows = new Map((await reservationsOfSegment(a.id, tx)).map((r) => [r.id, r]));
       // เลือกให้ไม่เกินจำนวนที่รอระบุ (2 จาก 3 core ที่จอง)
-      // ใบที่ยังรอเชื่อมต่อใช้งานยังผูกไม่ได้ → ไม่มีคำแนะนำ
+      // ใบที่ยังรอ กบข. ยืนยันจองยังผูกไม่ได้ → ไม่มีคำแนะนำ
       expect(rows.get(ext)!.suggestions).toEqual([]);
       ok(await confirmReservationTx(tx, ext, "test-tech"));
       rows.clear();

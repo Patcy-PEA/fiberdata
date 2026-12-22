@@ -155,6 +155,35 @@ export async function mergeSitesTx(tx: TX, keepId: string, fromId: string): Prom
   return { ok: true };
 }
 
+/**
+ * ลบสถานที่ที่กรอกผิด/ไม่มีใครใช้ → ลบจริง · มีสัญญา/ไฟล์/ทรัพย์สิน/อุปกรณ์/เส้นทางอ้างถึง → ซ่อน (deletedAt) ให้สัญญาเดิมเปิดดูเป็นประวัติได้
+ * สัญญาที่ใช้งานอยู่ (ฉบับล่าสุด) ยังใช้สถานที่นี้ → ลบ/ซ่อนไม่ได้
+ */
+export async function deleteSiteTx(tx: TX, id: string): Promise<Saved<{ hidden: boolean }>> {
+  const s = await tx.site.findFirst({
+    where: { id, deletedAt: null },
+    select: {
+      _count: { select: { lineItems: true, assets: true, documents: true, bandwidthDevices: true, bandwidthRoutesFrom: true, bandwidthRoutesTo: true } },
+      lineItems: {
+        select: { phase: { select: { revision: { select: { id: true, contract: { select: { contractNo: true, status: true, revisions: { orderBy: { revisionNo: "desc" }, take: 1, select: { id: true } } } } } } } } },
+      },
+    },
+  });
+  if (!s) return MISSING;
+  const revs = s.lineItems.map((l) => l.phase.revision);
+  const active = [...new Set(revs.filter((x) => x.contract.status === "ACTIVE" && x.contract.revisions[0]?.id === x.id).map((x) => x.contract.contractNo))];
+  if (active.length) return { message: `ลบไม่ได้ — สัญญาที่ใช้งานอยู่ยังใช้สถานที่นี้ (${active.join(", ")}) แก้ไขสัญญาให้ไม่ใช้สถานที่นี้ก่อน` };
+
+  if (Object.values(s._count).some((n) => n > 0)) {
+    await tx.site.update({ where: { id }, data: { deletedAt: new Date() } });
+    return { ok: true, hidden: true };
+  }
+  for (const a of await tx.siteAlias.findMany({ where: { siteId: id }, select: { id: true } })) await tx.siteAlias.delete({ where: { id: a.id } });
+  for (const p of await tx.siteDistinctPair.findMany({ where: { OR: [{ siteAId: id }, { siteBId: id }] }, select: { id: true } })) await tx.siteDistinctPair.delete({ where: { id: p.id } });
+  await tx.site.delete({ where: { id } });
+  return { ok: true, hidden: false };
+}
+
 /** ผู้ใช้ยืนยันว่า 2 สถานที่ "ไม่ใช่ที่เดียวกัน" — ไม่แนะนำให้รวมอีก */
 export async function markDistinctTx(tx: TX, a: string, b: string, actor: string): Promise<Saved> {
   if (a === b) return { message: "เลือกสถานที่อื่น" };
@@ -221,21 +250,6 @@ export async function siteForLineTx(tx: TX, origin: string, regionId: string | n
 
 // ───────────── ทรัพย์สิน ─────────────
 
-/** คู่สัญญาที่มีรายการบริการในสถานที่นี้ (ทุกฉบับแก้ไข) — ตัวเลือกเจ้าของทรัพย์สิน */
-export const siteCustomerIds = async (tx: Pick<TX, "customer">, siteId: string): Promise<string[]> =>
-  (
-    await tx.customer.findMany({
-      where: { contracts: { some: { revisions: { some: { phases: { some: { lineItems: { some: { siteId } } } } } } } } },
-      select: { id: true },
-    })
-  ).map((c) => c.id);
-
-async function checkOwner(tx: TX, siteId: string, d: AssetInput): Promise<FieldErrors | null> {
-  if (d.ownerType !== "CUSTOMER" || !d.ownerCustomerId) return null;
-  const ids = await siteCustomerIds(tx, siteId);
-  return ids.includes(d.ownerCustomerId) ? null : { ownerCustomerId: "เลือกได้เฉพาะคู่สัญญาที่ใช้สถานที่นี้" };
-}
-
 const assetData = (d: AssetInput) => ({ name: d.name, detail: d.detail, ownerType: d.ownerType, ownerCustomerId: d.ownerCustomerId, ownerName: d.ownerName, installedAt: new Date(d.installedAt) });
 
 const docData = (siteId: string, assetId: string | null, f: PendingUpload, title: string | null, uploadedBy: string) => ({
@@ -253,8 +267,6 @@ const docData = (siteId: string, assetId: string | null, f: PendingUpload, title
 /** เพิ่มทรัพย์สิน 1 รายการ พร้อมไฟล์แนบ (ไม่บังคับ) */
 export async function addAssetTx(tx: TX, siteId: string, d: AssetInput, files: PendingUpload[], actor: string): Promise<Saved<{ id: string }>> {
   if (!(await exists(tx, siteId))) return MISSING;
-  const bad = await checkOwner(tx, siteId, d);
-  if (bad) return { errors: bad };
   const a = await tx.siteAsset.create({ data: { ...assetData(d), siteId, createdBy: actor }, select: { id: true } });
   for (const f of files) await tx.document.create({ data: docData(siteId, a.id, f, null, actor) });
   return { ok: true, id: a.id };
@@ -264,8 +276,6 @@ const assetOf = (tx: TX, siteId: string, assetId: string) => tx.siteAsset.findFi
 
 export async function updateAssetTx(tx: TX, siteId: string, assetId: string, d: AssetInput): Promise<Saved> {
   if (!(await assetOf(tx, siteId, assetId))) return ASSET_MISSING;
-  const bad = await checkOwner(tx, siteId, d);
-  if (bad) return { errors: bad };
   await tx.siteAsset.update({ where: { id: assetId }, data: assetData(d) });
   return { ok: true };
 }

@@ -19,7 +19,7 @@ export type ContractsDeleted = {
  * - core ที่มีเลขของรายการบริการ → ปล่อยกลับเป็น "ว่าง" (ช่วงสายไม่ถูกลบ)
  * - core "รอระบุ" (แถวไม่มีเลขที่สร้างตามสัญญา) → ลบ
  * - ท่อย่อยที่ไม่เหลือการจอง → กลับเป็น "ว่าง"
- * customerId: ลบคู่สัญญาด้วย → รวมการจอง/เอกสาร/กลุ่มใช้ร่วมที่ผูกกับคู่สัญญานั้นโดยตรง
+ * customerId: ลบบริษัทด้วย → รวมการจอง/เอกสาร/กลุ่มใช้ร่วมที่ผูกกับบริษัทนั้นโดยตรง
  */
 export async function deleteContractsTx(tx: TX, contractIds: string[], customerId?: string): Promise<ContractsDeleted> {
   const byCustomer = <T extends object>(clause: T) => (customerId ? [clause] : []);
@@ -63,7 +63,7 @@ export async function deleteContractsTx(tx: TX, contractIds: string[], customerI
     if (freed.length) await tx.subDuct.updateMany({ where: { id: { in: freed } }, data: { status: "FREE" } });
   }
 
-  // port Bandwidth: ลบคู่สัญญาด้วย → port ของคู่สัญญานั้นกลับเป็นว่าง; ลบแค่สัญญา → port ยังเป็นของคู่สัญญา แต่ตัดสัญญา/วงจรออก
+  // port Bandwidth: ลบบริษัทด้วย → port ของบริษัทนั้นกลับเป็นว่าง; ลบแค่สัญญา → port ยังเป็นของบริษัท แต่ตัดสัญญา/วงจรออก
   // port ที่จองไว้: เก็บ reservationId ก่อนเขียน แล้ว sync สถานะการจองหลังเขียน
   const portReservations = await reservationIdsOfPortsTx(tx, { OR: [...byCustomer({ ownerCustomerId: customerId }), { contractId: { in: contractIds } }] });
   if (customerId) await tx.bandwidthPort.deleteMany({ where: { ownerCustomerId: customerId } });

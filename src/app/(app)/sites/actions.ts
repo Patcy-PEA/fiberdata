@@ -12,6 +12,7 @@ import {
   attachSiteFileTx,
   createSiteTx,
   deleteAssetTx,
+  deleteSiteTx,
   deleteSiteFileTx,
   markDistinctTx,
   mergeSitesTx,
@@ -93,6 +94,17 @@ export async function updateSite(id: string, _prev: FormState, fd: FormData): Pr
   const result = await auditedTransaction({ ...actor, reason: "แก้ไขข้อมูลสถานที่" }, (tx) => updateSiteTx(tx, id, parsed.data)).catch(logged("updateSite"));
   if (result && "ok" in result) refresh();
   return stateOf(result, fd);
+}
+
+/** ลบสถานที่ที่ไม่มีใครใช้ · มีสัญญา/ไฟล์อ้างถึง → ซ่อน — backToList: จากหน้ารายละเอียดให้กลับไปหน้ารายการ */
+export async function deleteSite(id: string, backToList: boolean): Promise<FormState> {
+  const actor = await editor();
+  if (!actor) return READ_ONLY;
+  const result = await auditedTransaction({ ...actor, reason: "ลบ/ซ่อนสถานที่" }, (tx) => deleteSiteTx(tx, id)).catch(logged("deleteSite"));
+  if (!result || !("ok" in result)) return stateOf(result);
+  if (backToList) redirect("/sites");
+  refresh();
+  return { ok: true };
 }
 
 export async function updateMaintenance(id: string, _prev: FormState, fd: FormData): Promise<FormState> {

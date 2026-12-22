@@ -55,7 +55,7 @@ export function RouteList({ items, total, filtered }: { items: RouteListItem[]; 
     <>
       <Totals items={items} />
       <section aria-label="รายการจุดท่อร้อยสาย" className={cn(card, "overflow-hidden")}>
-        <div className={`hidden border-b border-divider bg-brand-purple-soft px-5 py-3 text-sm font-medium text-ink-muted ${COLS}`}>
+        <div className={`hidden border-b border-divider bg-[color-mix(in_oklch,var(--color-ink),white_95%)] px-5 py-3 text-[15px] font-medium text-ink-muted ${COLS}`}>
           <span>จุด/เส้นทาง (ต้นทาง → ปลายทาง)</span>
           <span className="text-center">เขต</span>
           <span className="text-right">ระยะทาง</span>
@@ -82,7 +82,6 @@ export function RouteList({ items, total, filtered }: { items: RouteListItem[]; 
                       <span className="ml-2 inline-flex h-5 items-center rounded-full bg-brand-purple-tint px-2 align-middle text-xs font-medium text-primary">จุดเดียว</span>
                     )}
                   </p>
-                  {r.province && <p className="mt-0.5 truncate text-sm text-ink-muted">{r.province}</p>}
                 </div>
                 <div className={r.region ? "flex xl:justify-center" : "hidden xl:flex xl:justify-center"}>
                   {r.region ? <RegionBadge region={r.region} /> : <span className="text-sm text-ink-subtle">—</span>}

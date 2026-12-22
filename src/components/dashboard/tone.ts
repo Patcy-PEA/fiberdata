@@ -9,6 +9,14 @@ export const TONE_BG: Record<Tone, string> = {
   muted: "bg-ink-subtle",
   wl: "bg-svc-wl",
   opgw: "bg-svc-opgw",
+  // พาสเทลประจำกลุ่มบริการ (กราฟรายได้/การ์ดเขต)
+  pink: "bg-pastel-pink-bar",
+  yellow: "bg-pastel-yellow-bar",
+  orange: "bg-pastel-orange-bar",
+  teal: "bg-pastel-teal-bar",
+  blue: "bg-pastel-blue-bar",
+  green: "bg-pastel-green-bar",
+  purple: "bg-pastel-purple-bar",
 };
 
 export const TONE_CHIP: Record<Tone, string> = {
@@ -19,13 +27,47 @@ export const TONE_CHIP: Record<Tone, string> = {
   muted: "bg-divider text-ink-muted",
   wl: "bg-svc-wl/15 text-svc-wl",
   opgw: "bg-svc-opgw/15 text-svc-opgw",
+  pink: "bg-pastel-pink text-pastel-pink-ink",
+  yellow: "bg-pastel-yellow text-pastel-yellow-ink",
+  orange: "bg-pastel-orange text-pastel-orange-ink",
+  teal: "bg-pastel-teal text-pastel-teal-ink",
+  blue: "bg-pastel-blue text-pastel-blue-ink",
+  green: "bg-pastel-green text-pastel-green-ink",
+  purple: "bg-pastel-purple text-pastel-purple-ink",
 };
+
+/** พื้นไอคอนการ์ด KPI แบบพาสเทลหลายสี — ใช้วนตามลำดับการ์ด (ชมพู เหลือง ฟ้า เขียว ม่วง) */
+export const KPI_CHIPS = [
+  "bg-pastel-pink text-pastel-pink-ink",
+  "bg-pastel-yellow text-pastel-yellow-ink",
+  "bg-pastel-blue text-pastel-blue-ink",
+  "bg-pastel-green text-pastel-green-ink",
+  "bg-pastel-purple text-pastel-purple-ink",
+];
+
+/** แท่งในแผงรายละเอียดที่ไม่ได้ระบุสี — วนพาสเทลตามลำดับแถว */
+export const PASTEL_BARS = [
+  "bg-pastel-purple-bar",
+  "bg-pastel-blue-bar",
+  "bg-pastel-green-bar",
+  "bg-pastel-yellow-bar",
+  "bg-pastel-pink-bar",
+];
 
 /** สีประจำ 12 เขต (index 1–12 = Region.sortOrder) — เขียนเต็มเพื่อให้ Tailwind สแกนเจอ */
 const REGION_BG = [
   "bg-region-1", "bg-region-2", "bg-region-3", "bg-region-4", "bg-region-5", "bg-region-6",
   "bg-region-7", "bg-region-8", "bg-region-9", "bg-region-10", "bg-region-11", "bg-region-12",
 ];
+/** พื้นการ์ดข้อมูลเขต: ไล่เฉดอ่อนมากจากสีประจำเขต + ขอบสีเดียวกัน (เขียนเต็มเพื่อให้ Tailwind สแกนเจอ) */
+const REGION_TINT = [
+  "border-region-1/25 from-region-1/10", "border-region-2/25 from-region-2/10", "border-region-3/25 from-region-3/10",
+  "border-region-4/25 from-region-4/10", "border-region-5/25 from-region-5/10", "border-region-6/25 from-region-6/10",
+  "border-region-7/25 from-region-7/10", "border-region-8/25 from-region-8/10", "border-region-9/25 from-region-9/10",
+  "border-region-10/25 from-region-10/10", "border-region-11/25 from-region-11/10", "border-region-12/25 from-region-12/10",
+];
+export const regionTint = (index: number) => REGION_TINT[(index - 1) % 12] ?? "border-brand-purple/25 from-brand-purple-soft";
+
 export const regionBg = (index: number) => REGION_BG[(index - 1) % 12] ?? "bg-primary";
 
 export const ICONS: Record<IconKey, string> = {

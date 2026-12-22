@@ -10,7 +10,7 @@ import { CREATE_ID, CREATE_ITEM_CLASS, createLabel, withCreateItem, type Custome
 export { CREATE_ID, createLabel, withCreateItem, type Customer };
 
 /**
- * เลือกคู่สัญญาแบบพิมพ์ค้นหา — พิมพ์ส่วนใดของชื่อบริษัทก็ได้ รายการที่ตรงขึ้นข้างล่าง (คีย์บอร์ด ↑↓ Enter ได้)
+ * เลือกบริษัทแบบพิมพ์ค้นหา — พิมพ์ส่วนใดของชื่อบริษัทก็ได้ รายการที่ตรงขึ้นข้างล่าง (คีย์บอร์ด ↑↓ Enter ได้)
  * ใช้ Combobox ของ Base UI (ARIA combobox ครบ) แทน <select>
  */
 export function CustomerCombobox({
@@ -30,11 +30,11 @@ export function CustomerCombobox({
   onChange: (customerId: string) => void;
   invalid?: boolean;
   describedBy?: string;
-  /** พิมพ์ชื่อที่ยังไม่มี → แสดงรายการ "+ เพิ่มคู่สัญญาใหม่" ท้ายลิสต์ */
+  /** พิมพ์ชื่อที่ยังไม่มี → แสดงรายการ "+ เพิ่มบริษัทใหม่" ท้ายลิสต์ */
   onCreate?: (typed: string) => void;
   /** id ที่ซ่อนจากรายการ (เช่น บริษัทที่อยู่ในกลุ่มใช้ร่วมแล้ว) */
   exclude?: string[];
-  /** ข้อความรายการ "เพิ่มใหม่" (ค่าเริ่มต้น = เพิ่มคู่สัญญาใหม่) */
+  /** ข้อความรายการ "เพิ่มใหม่" (ค่าเริ่มต้น = เพิ่มบริษัทใหม่) */
   createText?: (typed: string) => string;
 }) {
   const selected = customers.find((c) => c.id === value) ?? null;

@@ -1,5 +1,6 @@
 "use client";
 
+import { FormSelect } from "@/components/ui/form-select";
 import { Pencil, Plus } from "lucide-react";
 import { useActionState, useEffect, useState } from "react";
 import { createDevice, type FormState, updateDevice } from "@/app/(app)/bandwidth/actions";
@@ -13,13 +14,13 @@ import { DEFAULT_PORTS, DEVICE_KIND_LABEL, MAX_PORTS } from "@/lib/bandwidth/sta
 import { cn } from "@/lib/utils";
 
 export type SiteChoice = { role: string; name: string; siteId: string | null };
-export type DeviceFormValues = { siteId: string; kind: BandwidthDeviceKind; name: string; standard: boolean; atOffice: boolean; portCount: number; note: string | null };
+export type DeviceFormValues = { siteId: string; kind: BandwidthDeviceKind; name: string; portCount: number; note: string | null };
 
 const choice =
   "flex min-h-11 cursor-pointer items-center gap-2.5 rounded-control border border-input bg-surface px-3.5 text-sm has-checked:border-brand-purple has-checked:bg-brand-purple-soft has-checked:font-semibold has-checked:text-primary has-focus-visible:ring-2 has-focus-visible:ring-ring";
 
 /** ปุ่ม + แผงฟอร์มอุปกรณ์: ไม่มี deviceId = เพิ่มอุปกรณ์ใหม่ */
-export function DeviceFormButton({ deviceId, initial, options, defaultSiteId, siteChoices, defaultKind }: { deviceId?: string; initial?: DeviceFormValues; options: DeviceFormOptions; /** เพิ่มอุปกรณ์จากหน้าจุด — เลือกสถานที่ให้ล่วงหน้า */ defaultSiteId?: string; /** เพิ่มจากหน้าวงจร — เลือกสถานที่ได้เฉพาะปลายของวงจร (แทนรายการสถานที่ทั้งระบบ) */ siteChoices?: SiteChoice[]; /** ชนิดเริ่มต้นตอนเพิ่มใหม่ (วงจรของคู่สัญญา → Access Switch) */ defaultKind?: BandwidthDeviceKind }) {
+export function DeviceFormButton({ deviceId, initial, options, defaultSiteId, siteChoices, defaultKind }: { deviceId?: string; initial?: DeviceFormValues; options: DeviceFormOptions; /** เพิ่มอุปกรณ์จากหน้าจุด — เลือกสถานที่ให้ล่วงหน้า */ defaultSiteId?: string; /** เพิ่มจากหน้าวงจร — เลือกสถานที่ได้เฉพาะปลายของวงจร (แทนรายการสถานที่ทั้งระบบ) */ siteChoices?: SiteChoice[]; /** ชนิดเริ่มต้นตอนเพิ่มใหม่ (วงจรของบริษัท → Access Switch) */ defaultKind?: BandwidthDeviceKind }) {
   const [open, setOpen] = useState(false);
   const editing = !!deviceId;
   return (
@@ -39,24 +40,17 @@ function DeviceForm({ deviceId, initial, options, defaultSiteId, siteChoices, de
   const e = state.errors ?? {};
   const firstSite = siteChoices?.find((c) => c.siteId)?.siteId ?? null;
   const [kind, setKind] = useState<BandwidthDeviceKind>(initial?.kind ?? defaultKind ?? "ROUTER");
-  const [standard, setStandard] = useState(initial?.standard ?? true);
-  const [atOffice, setAtOffice] = useState(initial?.atOffice ?? false);
   const [portCount, setPortCount] = useState(String(initial?.portCount ?? DEFAULT_PORTS[defaultKind ?? "ROUTER"]));
 
   useEffect(() => {
     if (state.ok) onDone();
   }, [state, onDone]);
 
-  // เลือกชนิด/มาตรฐาน → ตั้งจำนวน port ตามมาตรฐาน (แก้เองต่อได้)
+  // เลือกชนิด → ตั้งจำนวน port เริ่มต้นของชนิดนั้น (แก้เองต่อได้)
   const pickKind = (k: BandwidthDeviceKind) => {
     setKind(k);
-    if (standard) setPortCount(String(DEFAULT_PORTS[k]));
+    setPortCount(String(DEFAULT_PORTS[k]));
   };
-  const pickStandard = (on: boolean) => {
-    setStandard(on);
-    if (on) setPortCount(String(DEFAULT_PORTS[kind]));
-  };
-  const countHint = standard ? `มาตรฐาน กฟภ. ${DEFAULT_PORTS[kind]} port — เพิ่ม/ลดได้` : `1–${MAX_PORTS} port`;
 
   return (
     <form onSubmit={keepValues(formAction)} noValidate className="flex min-h-0 flex-1 flex-col">
@@ -80,7 +74,7 @@ function DeviceForm({ deviceId, initial, options, defaultSiteId, siteChoices, de
           </fieldset>
         ) : (
         <Field id="siteId" label="สถานที่ติดตั้ง" required error={e.siteId}>
-          <select {...fieldProps("siteId", e.siteId)} defaultValue={initial?.siteId ?? defaultSiteId ?? ""} required className={cn(inputCls, "h-11 pr-8")}>
+          <FormSelect {...fieldProps("siteId", e.siteId)} defaultValue={initial?.siteId ?? defaultSiteId ?? ""} required className={cn(inputCls, "h-11 pr-8")}>
             <option value="" disabled>
               — เลือกสถานที่ —
             </option>
@@ -89,7 +83,7 @@ function DeviceForm({ deviceId, initial, options, defaultSiteId, siteChoices, de
                 {s.name}
               </option>
             ))}
-          </select>
+          </FormSelect>
         </Field>
         )}
 
@@ -112,34 +106,9 @@ function DeviceForm({ deviceId, initial, options, defaultSiteId, siteChoices, de
           <input {...fieldProps("name", e.name)} defaultValue={initial?.name ?? ""} maxLength={200} placeholder={kind === "ROUTER" ? "เช่น IP Access Router ตู้ที่ 1" : "เช่น OT Switch ตู้ที่ 1"} className={cn(inputCls, "h-11")} />
         </Field>
 
-        <label className={cn(choice, "items-start py-3")}>
-          <input type="checkbox" name="standard" value="1" checked={standard} onChange={(x) => pickStandard(x.target.checked)} className="mt-0.5 accent-primary" />
-          <span>
-            ใช้ค่ามาตรฐาน กฟภ.
-            <span className="block text-sm font-normal text-ink-muted">จำนวน port และชื่อการใช้งานแนะนำแต่ละ port (เป็นคำแนะนำ ย้าย/เปลี่ยนการใช้งานได้)</span>
-          </span>
-        </label>
-
-        {standard && kind === "ROUTER" && (
-          <fieldset className="flex flex-col gap-2">
-            <legend className="mb-2 text-sm font-medium">ติดตั้งที่ (ชื่อแนะนำตามตารางมาตรฐาน)</legend>
-            <div className="grid grid-cols-2 gap-2">
-              {[
-                [false, "สถานีไฟฟ้า"],
-                [true, "สำนักงานการไฟฟ้า"],
-              ].map(([v, label]) => (
-                <label key={String(v)} className={choice}>
-                  <input type="radio" name="atOffice" value={v ? "1" : ""} checked={atOffice === v} onChange={() => setAtOffice(v as boolean)} className="accent-primary" />
-                  {label}
-                </label>
-              ))}
-            </div>
-          </fieldset>
-        )}
-
-        <Field id="portCount" label="จำนวน port" required hint={countHint} error={e.portCount}>
+        <Field id="portCount" label="จำนวน port" required hint={`1–${MAX_PORTS} port`} error={e.portCount}>
           <input
-            {...fieldProps("portCount", e.portCount, countHint)}
+            {...fieldProps("portCount", e.portCount, `1–${MAX_PORTS} port`)}
             value={portCount}
             onChange={(x) => setPortCount(x.target.value)}
             inputMode="numeric"

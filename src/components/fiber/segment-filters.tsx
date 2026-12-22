@@ -58,7 +58,7 @@ export function SegmentFilters({ regions }: { regions: RegionRef[] }) {
           type="search"
           value={q}
           onChange={(e) => onSearch(e.target.value)}
-          placeholder="ค้นหาต้นทาง ปลายทาง จังหวัด หรือคู่สัญญา"
+          placeholder="ค้นหาต้นทาง ปลายทาง จังหวัด หรือบริษัท"
           className={cn(
             "h-10 w-full rounded-control border border-input bg-surface pl-10 text-sm text-ink outline-none placeholder:text-ink-subtle hover:border-brand-purple/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 [&::-webkit-search-cancel-button]:hidden",
             any ? "pr-32" : "pr-3",

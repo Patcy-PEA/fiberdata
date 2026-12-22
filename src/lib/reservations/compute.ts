@@ -16,7 +16,7 @@ type CoreHold = { status: CoreStatus; serviceLineItemId: string | null; reservat
 /** core ที่ใบจองยังถืออยู่โดยไม่มีสัญญา: รอยืนยัน (RESERVED) หรือยืนยันแล้วของใบภายนอก (IN_USE ไม่มีรายการบริการ) */
 export const isHeldCore = (c: CoreHold) => c.reservationId != null && c.serviceLineItemId == null && (c.status === "RESERVED" || c.status === "IN_USE");
 
-/** core ของใบจองที่ยังรอเชื่อมต่อใช้งาน */
+/** core ของใบจองที่ยังรอ กบข. ยืนยันจอง */
 export const isPendingCore = (c: CoreHold) => c.status === "RESERVED" && c.reservationId != null;
 
 /**
@@ -63,7 +63,7 @@ export function planReservePorts(portCount: number, used: number[], numbers: num
   return { ok: true, plan: { numbers } };
 }
 
-/** ผู้ใช้งาน port ที่ได้จากการจอง: มีคู่สัญญา → CUSTOMER; ไม่มี → ภายใน=PEA / ภายนอก=OTHER (เก็บชื่อหน่วยงาน) */
+/** ผู้ใช้งาน port ที่ได้จากการจอง: มีบริษัท → CUSTOMER; ไม่มี → ภายใน=PEA / ภายนอก=OTHER (เก็บชื่อหน่วยงาน) */
 export function portOwnerOf(i: ReservationInput): { ownerType: AssetOwnerType; ownerCustomerId: string | null; ownerName: string | null } {
   if (i.customerId) return { ownerType: "CUSTOMER", ownerCustomerId: i.customerId, ownerName: null };
   return { ownerType: i.orgKind === "INTERNAL" ? "PEA" : "OTHER", ownerCustomerId: null, ownerName: i.orgName };

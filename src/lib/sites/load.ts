@@ -5,13 +5,15 @@ import { effectivePhaseIndex } from "@/lib/contracts/cores";
 import type { RegionRef } from "@/lib/customers/compute";
 import { db } from "@/lib/db";
 import { loadProvinceRules, type SegmentFormOptions } from "@/lib/fiber/load";
-import { siteCustomerIds } from "./save";
 import { pairKey, similarSites, siteKey } from "./validate";
+
+/** สถานที่ที่แสดง/นับในหน้าสถานที่: ไม่ซ่อน และไม่ใช่ชื่อบริษัท (ขึ้นต้น "บริษัท" — ลูกค้าไม่ใช่สถานีไฟฟ้า) */
+const LISTED = { deletedAt: null, NOT: { name: { startsWith: "บริษัท" } } } as const;
 
 /** สถานที่ที่อาจซ้ำกัน (ชื่อต่างกันที่คำ/เลข) — ให้ผู้ใช้ตัดสินใจรวมเอง */
 async function loadSimilarity() {
   const [sites, pairs] = await Promise.all([
-    db.site.findMany({ select: { id: true, name: true, nameKey: true, aliases: { select: { nameKey: true } } } }),
+    db.site.findMany({ where: LISTED, select: { id: true, name: true, nameKey: true, aliases: { select: { nameKey: true } } } }),
     db.siteDistinctPair.findMany({ select: { siteAId: true, siteBId: true } }),
   ]);
   const similar = similarSites(
@@ -121,10 +123,14 @@ export type SiteListItem = {
   /** ตู้ที่เช่าในสัญญาที่ใช้งานอยู่ */
   cabinets: number;
   assets: number;
+  /** ทรัพย์สินที่เป็นของ กฟภ. (ส่วนที่เหลือ = ของบริษัท/อื่น ๆ) */
+  peaAssets: number;
   /** แก้ไขล่าสุด: ข้อมูลสถานที่ / ทรัพย์สิน / ไฟล์ */
   updatedAt: Date;
   /** จำนวนสถานที่อื่นที่อาจเป็นที่เดียวกัน */
   maybeDuplicates: number;
+  /** มีสัญญา/ไฟล์/ทรัพย์สิน/อุปกรณ์อ้างถึง → ปุ่มนี้ซ่อน (ไม่ใช่ลบจริง) */
+  keepsHistory: boolean;
 };
 
 export type SiteQuery = { q?: string; region?: string; province?: string };
@@ -133,12 +139,13 @@ export async function listSites(query: SiteQuery): Promise<{ items: SiteListItem
   const today = todayBangkok();
   const { similar } = await loadSimilarity();
   const rows = await db.site.findMany({
+    where: LISTED,
     include: {
       region: true,
+      _count: { select: { documents: true, bandwidthDevices: true, bandwidthRoutesFrom: true, bandwidthRoutesTo: true } },
       lineItems: lineOfSite,
-      assets: { orderBy: { updatedAt: "desc" }, take: 1, select: { updatedAt: true } },
+      assets: { orderBy: { updatedAt: "desc" }, select: { updatedAt: true, ownerType: true } },
       documents: { orderBy: { uploadedAt: "desc" }, take: 1, select: { uploadedAt: true } },
-      _count: { select: { assets: true } },
     },
   });
   const all: SiteListItem[] = rows.map((s) => {
@@ -152,9 +159,11 @@ export async function listSites(query: SiteQuery): Promise<{ items: SiteListItem
       contractNos: contracts.map((c) => c.contractNo),
       currentContracts: contracts.filter((c) => c.current).length,
       cabinets: contracts.filter((c) => c.status === "ACTIVE").reduce((n, c) => n + c.cabinets, 0),
-      assets: s._count.assets,
+      assets: s.assets.length,
+      peaAssets: s.assets.filter((a) => a.ownerType === "PEA").length,
       updatedAt: new Date(Math.max(...times.map((d) => d.getTime()))),
       maybeDuplicates: similar.get(s.id)?.length ?? 0,
+      keepsHistory: s.lineItems.length + s.assets.length + s._count.documents + s._count.bandwidthDevices + s._count.bandwidthRoutesFrom + s._count.bandwidthRoutesTo > 0,
     };
   });
 
@@ -182,7 +191,7 @@ export type SiteAssetRow = {
   ownerCustomerId: string | null;
   /** ชื่อที่แสดง: กฟภ. / ชื่อบริษัท / ชื่อที่กรอกเอง */
   ownerLabel: string;
-  /** กฟภ. = หน่วยงาน, อื่น ๆ = ชื่อที่กรอก (null เมื่อเป็นคู่สัญญา) */
+  /** กฟภ. = หน่วยงาน, อื่น ๆ = ชื่อที่กรอก (null เมื่อเป็นบริษัท) */
   ownerName: string | null;
   /** วันที่ติดตั้งอุปกรณ์ "YYYY-MM-DD" (ค.ศ.) */
   installedAt: string;
@@ -205,10 +214,16 @@ export type SiteDetail = {
   maintenanceUpdatedBy: string | null;
   createdAt: Date;
   updatedAt: Date;
+  /** ซ่อนแล้ว — ดูได้อย่างเดียว */
+  deleted: boolean;
+  /** มีสัญญา/ไฟล์/ทรัพย์สิน/อุปกรณ์อ้างถึง → ปุ่มนี้ซ่อน (ไม่ใช่ลบจริง) */
+  keepsHistory: boolean;
+  /** เหตุผลที่ซ่อนแทนลบ เช่น "เส้นทาง Bandwidth 1 เส้น" — ไว้บอกผู้ใช้ในกล่องยืนยัน */
+  historyReasons: string[];
   contracts: SiteContract[];
   assets: SiteAssetRow[];
   maintenanceFiles: SiteFile[];
-  /** ตัวเลือกเจ้าของทรัพย์สินแบบคู่สัญญา */
+  /** ตัวเลือกเจ้าของทรัพย์สินแบบบริษัท */
   owners: { id: string; companyName: string; contractNos: string[] }[];
   /** ชื่ออื่นของสถานที่ (จากการรวม / เปลี่ยนชื่อ) */
   aliases: string[];
@@ -233,6 +248,7 @@ export async function getSite(id: string): Promise<SiteDetail | null> {
     where: { id },
     include: {
       region: true,
+      _count: { select: { bandwidthDevices: true, bandwidthRoutesFrom: true, bandwidthRoutesTo: true } },
       lineItems: lineOfSite,
       assets: { orderBy: [{ installedAt: "desc" }, { createdAt: "desc" }], include: { ownerCustomer: { select: { companyName: true } }, documents: { orderBy: { uploadedAt: "desc" } } } },
       documents: { where: { siteAssetId: null }, orderBy: { uploadedAt: "desc" } },
@@ -243,8 +259,8 @@ export async function getSite(id: string): Promise<SiteDetail | null> {
   const { similar, all } = await loadSimilarity();
   const contracts = contractsOf(s.lineItems, todayBangkok());
 
-  const ownerIds = await siteCustomerIds(db, s.id);
-  const owners = (await db.customer.findMany({ where: { id: { in: ownerIds } }, select: { id: true, companyName: true } }))
+  // เจ้าของทรัพย์สินเลือกได้ทุกบริษัท (ไม่ต้องมีสัญญาที่สถานที่นี้); ที่ใช้สถานที่นี้แสดงเลขสัญญาให้
+  const owners = (await db.customer.findMany({ select: { id: true, companyName: true } }))
     .map((c) => ({
       ...c,
       contractNos: [...new Set(s.lineItems.filter((l) => l.phase.revision.contract.customer.id === c.id).map((l) => l.phase.revision.contract.contractNo))].sort(byThai),
@@ -258,6 +274,15 @@ export async function getSite(id: string): Promise<SiteDetail | null> {
     province: s.province,
     district: s.district,
     mapUrl: s.mapUrl,
+    deleted: s.deletedAt !== null,
+    keepsHistory: s.lineItems.length + s.assets.length + s.documents.length + s._count.bandwidthDevices + s._count.bandwidthRoutesFrom + s._count.bandwidthRoutesTo > 0,
+    historyReasons: [
+      s.lineItems.length ? `รายการในสัญญา ${s.lineItems.length} รายการ` : null,
+      s.assets.length ? `ทรัพย์สิน ${s.assets.length} รายการ` : null,
+      s.documents.length ? `ไฟล์แนบ ${s.documents.length} ไฟล์` : null,
+      s._count.bandwidthDevices ? `อุปกรณ์ Bandwidth ${s._count.bandwidthDevices} เครื่อง` : null,
+      s._count.bandwidthRoutesFrom + s._count.bandwidthRoutesTo ? `เส้นทาง Bandwidth ${s._count.bandwidthRoutesFrom + s._count.bandwidthRoutesTo} เส้น` : null,
+    ].filter((x): x is string => !!x),
     latitude: s.latitude?.toString() ?? null,
     longitude: s.longitude?.toString() ?? null,
     maintenanceNote: s.maintenanceNote,
@@ -272,7 +297,7 @@ export async function getSite(id: string): Promise<SiteDetail | null> {
       detail: a.detail,
       ownerType: a.ownerType,
       ownerCustomerId: a.ownerCustomerId,
-      ownerLabel: a.ownerType === "PEA" ? "กฟภ." : a.ownerType === "CUSTOMER" ? (a.ownerCustomer?.companyName ?? "คู่สัญญา") : (a.ownerName ?? "อื่น ๆ"),
+      ownerLabel: a.ownerType === "PEA" ? "กฟภ." : a.ownerType === "CUSTOMER" ? (a.ownerCustomer?.companyName ?? "บริษัท") : (a.ownerName ?? "อื่น ๆ"),
       ownerName: a.ownerName,
       installedAt: a.installedAt.toISOString().slice(0, 10),
       createdAt: a.createdAt,

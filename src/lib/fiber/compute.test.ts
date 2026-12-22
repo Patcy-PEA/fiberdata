@@ -49,7 +49,7 @@ describe("filterSegments", () => {
   ];
   const ids = (q: Parameters<typeof filterSegments>[1]) => filterSegments(items, q).map((s) => s.id);
 
-  it("ค้นจากจุดต้นทาง/ปลายทาง จังหวัด เลขที่สัญญา ชื่อคู่สัญญา (ไม่สนช่องว่าง)", () => {
+  it("ค้นจากจุดต้นทาง/ปลายทาง จังหวัด เลขที่สัญญา ชื่อบริษัท (ไม่สนช่องว่าง)", () => {
     expect(ids({ q: "เกาะสี ชัง" })).toEqual(["b"]);
     expect(ids({ q: "ชลบุรี" })).toEqual(["b"]);
     expect(ids({ q: "บ.2/2569" })).toEqual(["a"]);
@@ -70,6 +70,14 @@ describe("filterSegments", () => {
     const t = totalsOf(items);
     expect(t).toMatchObject({ segments: 3, distanceKm: 31.041 });
     expect(t.cores).toMatchObject({ total: 72, inUse: 1, pending: 1, free: 71 });
+    expect(t.topRegion?.count).toBeGreaterThan(0);
+  });
+  it("totalsOf หาเขตที่เส้นทางเยอะสุด (เสมอ → เลขน้อย) และ null เมื่อไม่มีเขต", () => {
+    const rg = (code: string, index: number) => ({ code, office: "x", index });
+    const mk = (region: ReturnType<typeof rg> | null) => ({ ...items[0], region });
+    expect(totalsOf([mk(rg("กฟฉ.3", 6)), mk(rg("กฟก.1", 1)), mk(rg("กฟฉ.3", 6))]).topRegion).toMatchObject({ count: 2, region: { code: "กฟฉ.3" } });
+    expect(totalsOf([mk(rg("กฟฉ.3", 6)), mk(rg("กฟก.1", 1))]).topRegion?.region.code).toBe("กฟก.1");
+    expect(totalsOf([mk(null)]).topRegion).toBeNull();
   });
   it("formatKm ตัดศูนย์ท้าย", () => {
     expect(formatKm("10.900")).toBe("10.9");
@@ -99,7 +107,7 @@ describe("planLineCores", () => {
     r[10] = used(11, "L");
     expect(planLineCores(r, "L", [], 24)).toEqual({ ok: true, plan: { claim: [], release: ["c4", "c11"], removePending: [], createPending: 2 } });
   });
-  it("core ที่จอง: รอเชื่อมต่อใช้งานผูกไม่ได้; ยืนยันแล้ว (ใช้งานไม่มีสัญญา) และจองแบบเดิมผูกได้", () => {
+  it("core ที่จอง: รอ กบข. ยืนยันจองผูกไม่ได้; ยืนยันแล้ว (ใช้งานไม่มีสัญญา) และจองแบบเดิมผูกได้", () => {
     const r = [...rows];
     r[4] = { ...free(5), status: "RESERVED", reservationId: "r1" };
     r[5] = { ...free(6), status: "IN_USE", reservationId: "r1" };

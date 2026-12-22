@@ -167,9 +167,9 @@ export function AssignForm({
             const disabled = !selectable || (!on && full);
             const ownHold = held && isOwnHold(c, line.companyName);
             const label = held
-              ? `core ${c.number} — จอง${c.reservation ? `: ${c.reservation.orgName}` : ""}${ownHold ? " — ของคู่สัญญานี้" : ""}`
+              ? `core ${c.number} — จอง${c.reservation ? `: ${c.reservation.orgName}` : ""}${ownHold ? " — ของบริษัทนี้" : ""}`
               : waiting
-                ? `core ${c.number} — รอเชื่อมต่อใช้งาน เลือกไม่ได้`
+                ? `core ${c.number} — รอ กบข. ยืนยันจอง เลือกไม่ได้`
                 : `core ${c.number}${selectable ? "" : ` — ${CORE_STATUS_LABEL[c.status]} เลือกไม่ได้`}`;
             return (
               <li key={c.number}>

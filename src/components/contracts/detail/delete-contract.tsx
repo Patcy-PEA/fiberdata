@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 
 const dangerBtn = "bg-danger text-white hover:bg-danger/85 aria-expanded:bg-danger/85";
 
-/** การ์ดลบสัญญา (เฉพาะ กบท., กรณีเพิ่มสัญญาผิด) — แบบเดียวกับลบคู่สัญญา: กดแล้วเด้ง modal ยืนยันอีกครั้ง */
+/** การ์ดลบสัญญา (เฉพาะ กบท., กรณีเพิ่มสัญญาผิด) — แบบเดียวกับลบบริษัท: กดแล้วเด้ง modal ยืนยันอีกครั้ง */
 export function DeleteContract({
   action,
   contractNo,

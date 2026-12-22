@@ -1,6 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
-import { formatBaht, fromDbDate, Money, monthsBetween, sum, type YearMonth } from "@/lib/billing";
+import { formatBaht, fromDbDate, Money, monthsBetween, sum, type ServiceType, type YearMonth } from "@/lib/billing";
 import { formatDmyBE, formatFullDateTh } from "@/lib/format";
 import {
   aggregateRevenue,
@@ -32,7 +32,9 @@ import {
 import { loadHistory } from "@/lib/history/load";
 import type { DashboardView, DetailPanel, DetailRow, Tone, TrendPoint } from "./types";
 
-const GROUP_TONE: Record<ServiceGroup, Tone> = { fiber: "navy", bw: "gold", site: "site", duct: "wl" };
+/** สีประจำประเภทบริการ (ชุดเดียวกับหน้าสัญญา — SERVICE_DOT) */
+const TYPE_TONE: Record<ServiceType, Tone> = { DARK_FIBER: "yellow", SUBMARINE: "blue", OPGW: "orange", WAVELENGTH: "teal", BANDWIDTH: "pink", SITE: "purple", CONDUIT: "green" };
+const GROUP_TONE: Record<ServiceGroup, Tone> = { fiber: "yellow", bw: "pink", site: "purple", duct: "green" };
 
 /** ประวัติที่ดึงมาทั้งหมด (แสดงเต็มในแผง "ประวัติทั้งหมด"; การ์ดหน้าแรกแสดงแค่บางส่วน) */
 const HISTORY_LIMIT = 50;
@@ -64,7 +66,7 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
       orderBy: { contractNo: "asc" },
       include: {
         customer: true,
-        region: { select: { code: true } },
+        regions: { select: { code: true } },
         revisions: {
           include: {
             phases: {
@@ -80,8 +82,8 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
 
   // ───── สัญญา → ContractIn ─────
   const contracts: ContractIn[] = contractsRaw.map((c) => {
-    // เขตของสัญญา = เขตของช่วงสายที่ใช้ ∪ เขตหลักของสัญญา (สำหรับสัญญาที่ไม่มีช่วงสาย เช่น Bandwidth อย่างเดียว)
-    const regionCodes = new Set<string>(c.region ? [c.region.code] : []);
+    // เขตของสัญญา = เขตของช่วงสายที่ใช้ ∪ เขตของสัญญา (สำหรับสัญญาที่ไม่มีช่วงสาย เช่น Bandwidth อย่างเดียว)
+    const regionCodes = new Set<string>(c.regions.map((r) => r.code));
     for (const r of c.revisions)
       for (const p of r.phases) for (const li of p.lineItems) if (li.fiberSegment?.region) regionCodes.add(li.fiberSegment.region.code);
     return {
@@ -204,7 +206,7 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
   }));
   const coreAll = summarizeCores(segIn);
 
-  // ───── สัญญา / คู่สัญญา ─────
+  // ───── สัญญา / บริษัท ─────
   const newThisYear = scoped.filter((c) => c.signedDate && toBE(Number(c.signedDate.slice(0, 4))) === kYear);
   const newPrevYear = scoped.filter((c) => c.signedDate && toBE(Number(c.signedDate.slice(0, 4))) === kYear - 1).length;
   const parties = new Map(scoped.map((c) => [c.customerId, c]));
@@ -393,11 +395,11 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
     groupCounts.set(label, (groupCounts.get(label) ?? 0) + 1);
   }
   panels.party = {
-    eyebrow: "คู่สัญญา",
-    title: "คู่สัญญาตามกลุ่ม",
+    eyebrow: "บริษัท",
+    title: "บริษัทตามกลุ่ม",
     subtitle: regionLabel,
-    big: { label: "จำนวนคู่สัญญา", value: fmtInt(parties.size) },
-    rowsTitle: "กลุ่มคู่สัญญา",
+    big: { label: "จำนวนบริษัท", value: fmtInt(parties.size) },
+    rowsTitle: "กลุ่มบริษัท",
     rows: [...groupCounts.entries()]
       .sort((a, b) => b[1] - a[1])
       .map(([label, n]) => ({ label, value: `${n} ราย`, barPct: pct(n, parties.size), tone: "navy" as Tone })),
@@ -433,6 +435,25 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
       emptyRowsText: "ไม่มีรายได้จากบริการนี้ในขอบเขตที่เลือก",
       note: dataNote,
     };
+    // กลุ่มที่มีหลายประเภท (Fiber optic): แจกแจงรายได้แยกตามประเภท (Dark Fiber / Submarine / OPGW / Wavelength) แสดงก่อนรายชื่อสัญญา
+    if (g.types.length > 1) {
+      const byType = g.types.map((t) => ({
+        t,
+        v: sum(cardScoped.flatMap((c) => periodMonths.map((m) => perContract.get(c.id)?.get(m)?.[t] ?? new Money(0)))),
+        n: cardScoped.filter((c) => periodMonths.some((m) => !(perContract.get(c.id)?.get(m)?.[t] ?? new Money(0)).isZero())).length,
+      }));
+      const groupSum = sum(byType.map((x) => x.v));
+      const panel = panels[`svc:${g.key}`];
+      panel.sections = [{ title: panel.rowsTitle!, rows: panel.rows! }];
+      panel.rowsTitle = "แยกตามประเภทบริการ";
+      panel.rows = byType.map((x) => ({
+        label: SERVICE_LABEL[x.t],
+        value: fmtBahtTh(x.v),
+        sub: x.v.isZero() ? "ไม่มีรายได้ในช่วงนี้" : `${pct(x.v.toNumber(), groupSum.toNumber())}% ของ ${g.label} · ${fmtInt(x.n)} สัญญา`,
+        barPct: pct(x.v.toNumber(), groupSum.toNumber()),
+        tone: TYPE_TONE[x.t],
+      }));
+    }
   }
 
   panels.core = {
@@ -505,7 +526,7 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
       icon: "doc",
       tone: "navy",
     },
-    { id: "party", label: "จำนวนคู่สัญญา", value: fmtInt(parties.size), deltaTone: "none", note: "บริษัท / หน่วยงาน", icon: "org", tone: "navy" },
+    { id: "party", label: "จำนวนบริษัท", value: fmtInt(parties.size), deltaTone: "none", note: "บริษัท / หน่วยงาน", icon: "org", tone: "navy" },
   ];
 
   // ───── การ์ดข้อมูลเขต + รายได้ตามประเภทบริการ (ใช้ตัวกรองเดียวกัน: เขต/ทุกเขต + ช่วงเวลา) ─────
@@ -537,7 +558,7 @@ export async function loadDashboard(q: DashboardQuery, now: Date = new Date()): 
     stats: [
       { k: revenueLabel, v: fmtShortTh(periodTotal) },
       { k: "จำนวนสัญญา", v: fmtInt(cardScoped.length) },
-      { k: "คู่สัญญา", v: fmtInt(new Set(cardScoped.map((c) => c.customerId)).size) },
+      { k: "บริษัท", v: fmtInt(new Set(cardScoped.map((c) => c.customerId)).size) },
       { k: "ใช้ core", v: scopeCore.total ? `${pct(scopeCore.inUse, scopeCore.total)}%` : "—" },
     ],
     topContracts: scopeRows.slice(0, 3),

@@ -1,5 +1,6 @@
 "use client";
 
+import { FormSelect } from "@/components/ui/form-select";
 import { useActionState, useEffect, useRef } from "react";
 import type { FormState } from "@/app/(app)/ducts/actions";
 import { CancelButton, serializeForm } from "@/components/customers/cancel-button";
@@ -75,13 +76,13 @@ export function RouteForm({
           />
         </Field>
         <Field id="mainDucts" label="จำนวนท่อใหญ่" required hint="ท่อใหญ่ละ 3 ท่อย่อย" error={e.mainDucts}>
-          <select {...fieldProps("mainDucts", e.mainDucts, "ท่อใหญ่ละ 3 ท่อย่อย")} defaultValue={val("mainDucts", String(initial.mainDucts))} className={cn(inputCls, "h-11 pr-8")}>
+          <FormSelect {...fieldProps("mainDucts", e.mainDucts, "ท่อใหญ่ละ 3 ท่อย่อย")} defaultValue={val("mainDucts", String(initial.mainDucts))} className={cn(inputCls, "h-11 pr-8")}>
             {MAIN_DUCT_OPTIONS.map((n) => (
               <option key={n} value={n}>
                 {n} ท่อ ({n * 3} ท่อย่อย)
               </option>
             ))}
-          </select>
+          </FormSelect>
         </Field>
       </div>
 

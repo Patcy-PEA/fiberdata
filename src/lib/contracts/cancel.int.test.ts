@@ -27,7 +27,7 @@ describe.skipIf(!reachable)("ยกเลิกสัญญา (DB)", () => {
     });
     const free = seg.coreAssignments[0];
     const before = { contracts: await db.contract.count(), audit: await db.auditLog.count(), cores: await db.coreAssignment.count() };
-    const h = parseHeader({ contractNo: "บ.9992/2569", customerId: customer.id, guaranteeType: "E_LG", regionId: "", autoRenewYears: "", paymentDays: "", note: "ตัวอย่างสำหรับทดสอบ" });
+    const h = parseHeader({ contractNo: "บ.9992/2569", customerId: customer.id, guaranteeType: "E_LG", regionIds: [], autoRenewYears: "", paymentDays: "", note: "ตัวอย่างสำหรับทดสอบ" });
     const r0 = parseRevision({
       revisionType: "ORIGINAL",
       signedDate: "01/10/2569",

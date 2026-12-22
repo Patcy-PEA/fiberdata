@@ -11,13 +11,17 @@ import { getCurrentUser } from "@/lib/auth";
 import { phasesToDraft } from "@/lib/contracts/draft";
 import { getContract } from "@/lib/contracts/load-detail";
 import { loadContractFormOptions, loadRevisionInputs } from "@/lib/contracts/load-form";
+import { loadQuotation } from "@/lib/quotations/load";
+import { draftToContractPhases } from "@/lib/quotations/to-contract";
 import { reviseContract } from "../../actions";
 
 export const metadata: Metadata = { title: "เพิ่มเอกสารการเปลี่ยนแปลง · Fiber Data" };
 
-async function Revise({ params }: PageProps<"/contracts/[id]/revise">) {
+const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) || undefined;
+
+async function Revise({ params, searchParams }: PageProps<"/contracts/[id]/revise">) {
   await connection();
-  const { id } = await params;
+  const [{ id }, sp] = await Promise.all([params, searchParams]);
   const [c, user] = await Promise.all([getContract(id), getCurrentUser()]);
   if (!c) notFound();
   const back = `/contracts/${c.id}`;
@@ -30,7 +34,7 @@ async function Revise({ params }: PageProps<"/contracts/[id]/revise">) {
       >
         <ChevronLeft className="size-4" aria-hidden="true" /> {c.contractNo}
       </Link>
-      <PageHeader title={`เพิ่มเอกสารการเปลี่ยนแปลง ${c.contractNo}`} description={`${c.customer.companyName} · ตั้งต้นจากรายการของครั้งล่าสุด`} />
+      <PageHeader title={`เพิ่มเอกสารการเปลี่ยนแปลง ${c.contractNo}`} description={`${c.customer.companyName} · ตั้งต้นจากรายการของครั้งล่าสุด (หรือจากใบเสนอถ้าเปิดจากใบเสนอ)`} />
     </>
   );
   if (user.role !== "KBT") return (<>{header}<ReadOnly backHref={back} /></>);
@@ -38,6 +42,10 @@ async function Revise({ params }: PageProps<"/contracts/[id]/revise">) {
 
   const [options, previous] = await Promise.all([loadContractFormOptions(), loadRevisionInputs(c.id)]);
   const latest = c.revisions[0];
+  // เปิดจากใบเสนอ (?quotation=) ที่เสนอแก้ไขสัญญานี้ → นำรายการของใบเสนอมาตั้งต้นแทนรายการครั้งล่าสุด
+  const qid = one(sp.quotation);
+  const quote = qid ? await loadQuotation(qid) : null;
+  const fromQuote = quote && quote.baseContractId === c.id && quote.revisionType !== "ORIGINAL" ? quote : null;
   return (
     <>
       {header}
@@ -49,7 +57,8 @@ async function Revise({ params }: PageProps<"/contracts/[id]/revise">) {
         submitLabel="บันทึกเอกสารการเปลี่ยนแปลง"
         nextRevisionNo={(latest?.revisionNo ?? -1) + 1}
         previous={previous}
-        initialPhases={latest ? phasesToDraft(latest) : []}
+        initialPhases={fromQuote ? draftToContractPhases(fromQuote.phases) : latest ? phasesToDraft(latest) : []}
+        initialRevisionType={fromQuote ? (fromQuote.revisionType as "AMENDMENT" | "ATTACHMENT_CHANGE") : undefined}
         customerId={c.customer.id}
       />
     </>

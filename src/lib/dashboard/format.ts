@@ -36,9 +36,12 @@ export const CUSTOMER_GROUP_LABEL: Record<string, string> = {
 };
 
 export const ENTITY_LABEL: Record<string, string> = {
-  Customer: "คู่สัญญา",
+  Customer: "บริษัท",
   CustomerContact: "ผู้ประสานงาน",
   Contract: "สัญญา",
+  Quotation: "ใบเสนอค่าบริการ",
+  QuotationPhase: "ระยะของใบเสนอ",
+  QuotationLine: "รายการค่าบริการในใบเสนอ",
   ContractRevision: "การแก้ไขสัญญา",
   RevisionPhase: "ระยะของสัญญา",
   ServiceLineItem: "รายการบริการ",
@@ -87,7 +90,7 @@ export const FIELD_LABEL: Record<string, string> = {
   deletedAt: "ลบเส้นทาง",
   provinceId: "จังหวัด",
   regionId: "เขต",
-  customerGroup: "กลุ่มคู่สัญญา",
+  customerGroup: "กลุ่มบริษัท",
   name: "ชื่อ",
   nameKey: "ชื่อ (สำหรับจับคู่)",
   province: "จังหวัด",
@@ -100,7 +103,7 @@ export const FIELD_LABEL: Record<string, string> = {
   maintenanceUpdatedBy: "ผู้แก้ไขการบำรุงรักษา",
   detail: "รายละเอียด",
   ownerType: "เจ้าของทรัพย์สิน",
-  ownerCustomerId: "คู่สัญญาเจ้าของทรัพย์สิน",
+  ownerCustomerId: "บริษัทเจ้าของทรัพย์สิน",
   ownerName: "ชื่อเจ้าของทรัพย์สิน",
   installedAt: "วันที่ติดตั้งอุปกรณ์",
   siteId: "สถานที่",

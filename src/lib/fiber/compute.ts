@@ -50,7 +50,7 @@ export type SegmentListItem = {
   province: string | null;
   district: string | null;
   cores: CoreCounts;
-  /** สัญญา/คู่สัญญาที่ใช้เส้นทางนี้ (ฉบับแก้ไขล่าสุดของแต่ละสัญญา) */
+  /** สัญญา/บริษัทที่ใช้เส้นทางนี้ (ฉบับแก้ไขล่าสุดของแต่ละสัญญา) */
   contractNos: string[];
   companies: string[];
 };
@@ -59,7 +59,7 @@ export type FiberQuery = { q?: string; region?: string; cable?: string; usage?: 
 
 const squash = (s: string) => s.toLowerCase().replace(/\s+/g, "");
 
-/** กรองรายการเส้นทาง — ค้นจุดต้นทาง/ปลายทาง จังหวัด อำเภอ เลขที่สัญญา ชื่อคู่สัญญา; เขต; ชนิดสาย; การใช้งาน */
+/** กรองรายการเส้นทาง — ค้นจุดต้นทาง/ปลายทาง จังหวัด อำเภอ เลขที่สัญญา ชื่อบริษัท; เขต; ชนิดสาย; การใช้งาน */
 export function filterSegments(items: SegmentListItem[], query: FiberQuery): SegmentListItem[] {
   const q = squash(query.q?.trim() ?? "");
   return items.filter((s) => {
@@ -76,17 +76,33 @@ export function filterSegments(items: SegmentListItem[], query: FiberQuery): Seg
   });
 }
 
-export type FiberTotals = { segments: number; distanceKm: number; cores: CoreCounts };
+export type FiberTotals = {
+  segments: number;
+  distanceKm: number;
+  cores: CoreCounts;
+  /** เขตที่มีเส้นทางมากที่สุด (เสมอกัน → เขตเลขน้อยกว่า; ไม่มีเขต → null) */
+  topRegion: { region: RegionRef; count: number } | null;
+};
 
 /** ยอดรวมของรายการที่แสดง (ระยะทางปัด 3 ตำแหน่ง — ไม่ใช่ตัวเงิน) */
 export function totalsOf(items: SegmentListItem[]): FiberTotals {
   const cores: CoreCounts = { total: 0, inUse: 0, reserved: 0, internal: 0, faulty: 0, free: 0, pending: 0 };
   let km = 0;
+  const byRegion = new Map<string, { region: RegionRef; count: number }>();
   for (const s of items) {
     km += Number(s.distanceKm);
+    if (s.region) {
+      const e = byRegion.get(s.region.code) ?? { region: s.region, count: 0 };
+      e.count += 1;
+      byRegion.set(s.region.code, e);
+    }
     for (const k of Object.keys(cores) as (keyof CoreCounts)[]) cores[k] += s.cores[k];
   }
-  return { segments: items.length, distanceKm: Math.round(km * 1000) / 1000, cores };
+  const topRegion = [...byRegion.values()].reduce<{ region: RegionRef; count: number } | null>(
+    (m, e) => (!m || e.count > m.count || (e.count === m.count && e.region.index < m.region.index) ? e : m),
+    null,
+  );
+  return { segments: items.length, distanceKm: Math.round(km * 1000) / 1000, cores, topRegion };
 }
 
 /** "10.347" → "10.347", "10.900" → "10.9" */
@@ -98,7 +114,7 @@ export type CoreRow = { id: string; coreNumber: number | null; status: CoreStatu
 
 /**
  * core ที่สัญญาผูกได้: ว่าง / "จอง" แบบเดิม (ไม่มีการจองในระบบ) / core ของใบภายนอกที่ กบข. ยืนยันแล้ว (ใช้งาน ไม่มีสัญญา)
- * core ที่รอเชื่อมต่อใช้งาน (จอง + มีการจอง) ผูกไม่ได้
+ * core ที่รอ กบข. ยืนยันจอง (จอง + มีการจอง) ผูกไม่ได้
  */
 export const isClaimableCore = (c: Pick<CoreRow, "status" | "serviceLineItemId" | "reservationId">) =>
   !c.serviceLineItemId && ((c.status === "FREE" && !c.reservationId) || (c.status === "RESERVED" && !c.reservationId) || (c.status === "IN_USE" && !!c.reservationId));

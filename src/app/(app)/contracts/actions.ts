@@ -9,7 +9,7 @@ import { createContractTx, deleteRevisionTx, editRevisionTx, reviseContractTx, u
 import { cancelContractTx, reactivateContractTx } from "@/lib/contracts/cancel";
 import { deleteContractsTx } from "@/lib/contracts/delete";
 import { getStorage } from "@/lib/files/storage";
-import { parseDmyBE, parseHeader, parseRevision, type AttachmentDraft, type ContractHeaderDraft, type FieldErrors, type GuaranteeDraft, type RevisionDraft } from "@/lib/contracts/validate";
+import { parseDmyBE, parseGuaranteeRow, parseHeader, parseRevision, type AttachmentDraft, type ContractHeaderDraft, type FieldErrors, type GuaranteeDraft, type RevisionDraft } from "@/lib/contracts/validate";
 
 
 /** ผลของ action ที่ใช้กับ useActionState — ฟอร์มเก็บค่าใน state ของตัวเอง จึงไม่ต้องคืนค่าที่กรอก */
@@ -64,7 +64,12 @@ const MAX_ATTACHMENTS = 20;
 /** ไฟล์แนบหลายไฟล์ — error ราย path "attachments.i" (ฟอร์มแสดงที่ไฟล์นั้น) */
 /** ไฟล์ของหลักประกันทุกแถว → ไฟล์แนบของฉบับ (guaranteeIndex = ลำดับแถว) */
 function guaranteeFiles(list: GuaranteeDraft[] | undefined): AttachmentDraft[] {
-  return (list ?? []).flatMap((g, i) => (g.files ?? []).map((f) => ({ ...f, kind: "GUARANTEE" as const, annexNo: "", title: "", guaranteeIndex: i }) as AttachmentDraft));
+  // ลำดับนับเฉพาะแถวที่บันทึกจริง (แถวกรอกไม่ครบถูกข้าม) — ไฟล์ของแถวที่ถูกข้ามยังแนบกับฉบับ แต่ไม่ผูกกับหลักประกันใด
+  let kept = 0;
+  return (list ?? []).flatMap((g) => {
+    const index = parseGuaranteeRow(g) ? kept++ : null;
+    return (g.files ?? []).map((f) => ({ ...f, kind: "GUARANTEE" as const, annexNo: "", title: "", guaranteeIndex: index }) as AttachmentDraft);
+  });
 }
 
 function parseAttachments(list: unknown): { data: RevisionAttachment[]; errors: FieldErrors } {
@@ -83,14 +88,20 @@ function parseAttachments(list: unknown): { data: RevisionAttachment[]; errors: 
 export async function createContract(_prev: ContractFormState, fd: FormData): Promise<ContractFormState> {
   const actor = await kbtActor("สร้างสัญญาใหม่");
   if (!actor) return NO_PERMISSION;
-  const p = payload<{ header: ContractHeaderDraft; revision: RevisionDraft; attachments?: AttachmentDraft[] }>(fd);
+  const p = payload<{ header: ContractHeaderDraft; revision: RevisionDraft; attachments?: AttachmentDraft[]; quotationId?: string }>(fd);
   if (!p) return FAILED;
   const h = parseHeader(p.header);
   const r = parseRevision({ ...p.revision, revisionType: "ORIGINAL" });
   const a = parseAttachments([...(p.attachments ?? []), ...guaranteeFiles(p.revision.guarantees)]);
   if (!h.ok || !r.ok || Object.keys(a.errors).length) return { errors: { ...(h.ok ? {} : h.errors), ...(r.ok ? {} : r.errors), ...a.errors } };
 
-  const out = await auditedTransaction(actor, (tx) => createContractTx(tx, h.data, r.data, todayIso(), a.data)).catch((e: unknown) => {
+  const out = await auditedTransaction(actor, async (tx) => {
+    const res = await createContractTx(tx, h.data, r.data, todayIso(), a.data);
+    // สร้างจากใบเสนอ → ผูกใบเสนอกับสัญญา (ใบที่ผูกสัญญาแล้วไม่ถูกเปลี่ยน)
+    if ("id" in res && typeof p.quotationId === "string" && p.quotationId)
+      await tx.quotation.updateMany({ where: { id: p.quotationId, contractId: null }, data: { contractId: res.id } });
+    return res;
+  }).catch((e: unknown) => {
     console.error("createContract failed", e);
     return null;
   });
@@ -179,7 +190,7 @@ export async function updateContractHeader(contractId: string, _prev: HeaderForm
     contractNo: str("contractNo"),
     customerId: str("customerId"),
     guaranteeType: str("guaranteeType") as ContractHeaderDraft["guaranteeType"],
-    regionId: str("regionId"),
+    regionIds: fd.getAll("regionIds").filter((x): x is string => typeof x === "string"),
     autoRenewYears: str("autoRenewYears"),
     paymentDays: str("paymentDays"),
     note: str("note"),

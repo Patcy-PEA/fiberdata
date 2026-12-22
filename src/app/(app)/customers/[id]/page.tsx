@@ -1,4 +1,4 @@
-import { ChevronLeft, Pencil } from "lucide-react";
+import { ChevronLeft, Pencil, Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -15,11 +15,12 @@ import { getCurrentUser } from "@/lib/auth";
 import { getCustomer, type ContractRow, type CustomerDetail, type SegmentRow } from "@/lib/customers/load";
 import { GROUP_LABEL } from "@/lib/customers/labels";
 import { formatTaxId } from "@/lib/customers/validate";
+import { loadQuotations, type QuotationListItem } from "@/lib/quotations/load";
 import { formatDateTimeBE, formatDmyBE } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { deleteCustomer } from "../actions";
 
-export const metadata: Metadata = { title: "คู่สัญญา · Fiber Data" };
+export const metadata: Metadata = { title: "บริษัท · Fiber Data" };
 
 const CABLE_LABEL: Record<string, string> = { ADSS: "ADSS", FIG8: "Fig-8", OPGW: "OPGW", SUBMARINE: "Submarine" };
 const card = "rounded-card border border-border bg-card shadow-card";
@@ -33,7 +34,7 @@ function BackLink() {
       href="/customers"
       className="mb-2 inline-flex min-h-10 items-center gap-1 rounded-control px-1.5 text-sm font-medium text-ink-muted outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <ChevronLeft className="size-4" aria-hidden="true" /> คู่สัญญาทั้งหมด
+      <ChevronLeft className="size-4" aria-hidden="true" /> บริษัททั้งหมด
     </Link>
   );
 }
@@ -57,7 +58,7 @@ function CompanyInfo({ c }: { c: CustomerDetail }) {
       </h2>
       <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
         <Info label="เลขประจำตัวผู้เสียภาษี">{c.taxId ? <span className="tabular-nums">{formatTaxId(c.taxId)}</span> : <Empty />}</Info>
-        <Info label="กลุ่มคู่สัญญา">{c.customerGroup ? GROUP_LABEL[c.customerGroup] : <Empty />}</Info>
+        <Info label="กลุ่มบริษัท">{c.customerGroup ? GROUP_LABEL[c.customerGroup] : <Empty />}</Info>
         <Info label="จังหวัด">{c.provinces.length ? c.provinces.join(", ") : <Empty>—</Empty>}</Info>
         <Info label="ที่อยู่" className="sm:col-span-2 lg:col-span-3">
           {c.address ? <span className="whitespace-pre-line">{c.address}</span> : <Empty />}
@@ -87,7 +88,7 @@ function Stats({ c }: { c: CustomerDetail }) {
           </p>
         </div>
       ))}
-      {/* เขต/จังหวัด: จากช่วงสาย Fiber ในสัญญาของคู่สัญญา (ข้อมูลคู่สัญญาไม่มีเขตโดยตรง และที่อยู่มักเป็นสำนักงานใหญ่) */}
+      {/* เขต/จังหวัด: จากช่วงสาย Fiber ในสัญญาของบริษัท (ข้อมูลบริษัทไม่มีเขตโดยตรง และที่อยู่มักเป็นสำนักงานใหญ่) */}
       <div className={cn(card, "px-5 py-4")}>
         <p className="mb-1.5 text-sm text-ink-muted">เขตที่ใช้บริการ</p>
         {c.regions.length ? (
@@ -152,6 +153,47 @@ function Contracts({ rows, companyName }: { rows: ContractRow[]; companyName: st
   );
 }
 
+function Quotations({ rows, customerId, canEdit }: { rows: QuotationListItem[]; customerId: string; canEdit: boolean }) {
+  return (
+    <section aria-labelledby="quotations-title" className={card}>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-divider px-5 py-4">
+        <div>
+          <h2 id="quotations-title" className="text-lg font-semibold">
+            ใบเสนอค่าบริการ
+          </h2>
+          <p className="text-sm text-ink-muted">{rows.length ? `${rows.length} ฉบับ · ไม่รวม VAT` : "ยังไม่มีใบเสนอ"}</p>
+        </div>
+        {canEdit && (
+          <Link href={`/quotations/new?customer=${customerId}`} className={buttonVariants({ variant: "outline" })}>
+            <Plus aria-hidden="true" /> เพิ่มใบเสนอ
+          </Link>
+        )}
+      </div>
+      {rows.length > 0 && (
+        <ul className="divide-y divide-divider">
+          {rows.map((q) => (
+            <li key={q.id}>
+              <Link href={`/quotations/${q.id}`} className={rowLink}>
+                <div className="min-w-0 flex-1 basis-56">
+                  <p className="font-semibold text-primary">{q.letterNo ?? "ยังไม่ระบุเลขที่หนังสือ"}</p>
+                  <p className="mt-1 text-sm text-ink-muted tabular-nums">{q.letterDate ? formatDmyBE(q.letterDate) : "ยังไม่ระบุวันที่"}</p>
+                </div>
+                <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:flex-col sm:items-end sm:text-right">
+                  <span className="text-sm">{q.docTitle} · {q.made ? "จัดทำแล้ว" : "ยังไม่จัดทำ"}</span>
+                  <p className="text-sm">
+                    <span className="font-semibold text-primary tabular-nums">{formatBaht(q.monthlyTotal)}</span>
+                    <span className="text-ink-muted"> บาท/เดือน</span>
+                  </p>
+                </div>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 function Routes({ rows }: { rows: SegmentRow[] }) {
   return (
     <section aria-labelledby="routes-title" className={card}>
@@ -203,31 +245,34 @@ function Routes({ rows }: { rows: SegmentRow[] }) {
 async function CustomerContent({ params }: { params: PageProps<"/customers/[id]">["params"] }) {
   await connection();
   const { id } = await params;
-  const [c, user] = await Promise.all([getCustomer(id), getCurrentUser()]);
+  const [c, user, quotations] = await Promise.all([getCustomer(id), getCurrentUser(), loadQuotations({ customerId: id })]);
   if (!c) notFound();
   const canEdit = user.role === "KBT";
 
   const actions = canEdit && (
-    <Link href={`/customers/${c.id}/edit`} className={buttonVariants({ size: "lg" })}>
-      <Pencil aria-hidden="true" /> แก้ไข
-    </Link>
+    <>
+      <Link href={`/customers/${c.id}/edit`} className={buttonVariants({ size: "lg" })}>
+        <Pencil aria-hidden="true" /> แก้ไข
+      </Link>
+      <DeleteCustomer action={deleteCustomer.bind(null, c.id)} companyName={c.companyName} contractCount={c.contracts.length} sharedIn={c.sharedIn} />
+    </>
   );
 
   return (
     <>
       <BackLink />
-      <PageHeader title={c.companyName} description={c.customerGroup ? `คู่สัญญากลุ่ม ${GROUP_LABEL[c.customerGroup]}` : "ข้อมูลบริษัท ผู้ประสานงาน สัญญา และเส้นทางที่ใช้"} actions={actions} />
+      <PageHeader title={c.companyName} description={c.customerGroup ? `บริษัทกลุ่ม ${GROUP_LABEL[c.customerGroup]}` : "ข้อมูลบริษัท ผู้ประสานงาน สัญญา และเส้นทางที่ใช้"} actions={actions} />
       <div className="flex flex-col gap-5">
         <Stats c={c} />
         <CompanyInfo c={c} />
         <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
           <div className="flex min-w-0 flex-col gap-5">
             <Contracts rows={c.contracts} companyName={c.companyName} />
+            <Quotations rows={quotations} customerId={c.id} canEdit={canEdit} />
             <Routes rows={c.segments} />
           </div>
           <div className="flex min-w-0 flex-col gap-5">
             <Contacts customerId={c.id} customerName={c.companyName} contacts={c.contacts} canEdit={canEdit} />
-            {canEdit && <DeleteCustomer action={deleteCustomer.bind(null, c.id)} companyName={c.companyName} contractCount={c.contracts.length} sharedIn={c.sharedIn} />}
           </div>
         </div>
       </div>
@@ -241,7 +286,7 @@ export default function CustomerPage({ params }: PageProps<"/customers/[id]">) {
       fallback={
         <>
           <BackLink />
-          <PageHeader title="คู่สัญญา" />
+          <PageHeader title="บริษัท" />
           <DetailSkeleton />
         </>
       }

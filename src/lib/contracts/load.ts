@@ -17,7 +17,7 @@ export async function listContracts(query: ContractQuery, now: Date = new Date()
   const rows = await db.contract.findMany({
     include: {
       customer: { select: { id: true, companyName: true } },
-      region: true,
+      regions: true,
       revisions: {
         orderBy: { revisionNo: "desc" },
         take: 1,
@@ -35,7 +35,7 @@ export async function listContracts(query: ContractQuery, now: Date = new Date()
     const rev = k.revisions[0];
     const regions = new Map<string, RegionRef>();
     const services = new Set<ServiceType>();
-    if (k.region) regions.set(k.region.code, regionRef(k.region));
+    for (const r of k.regions) regions.set(r.code, regionRef(r));
     for (const p of rev?.phases ?? [])
       for (const li of p.lineItems) {
         services.add(li.serviceType);
@@ -58,6 +58,7 @@ export async function listContracts(query: ContractQuery, now: Date = new Date()
       revisionNo: rev?.revisionNo ?? 0,
       serviceTypes: [...services].sort((a, b) => SERVICE_ORDER[a] - SERVICE_ORDER[b]),
       regions: [...regions.values()].sort((a, b) => a.index - b.index),
+      phaseCount: rev?.phases.length ?? 0,
       monthlyTotal: rev ? currentMonthly(rev.phases, today) : null,
     };
   });

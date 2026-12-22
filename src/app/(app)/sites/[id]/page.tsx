@@ -1,4 +1,4 @@
-import { ChevronLeft, ExternalLink } from "lucide-react";
+import { ChevronLeft, ExternalLink, Trash2 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -6,6 +6,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { SiteDevicesCard } from "@/components/bandwidth/site-devices-card";
 import { ContractStatusBadge, RegionBadge } from "@/components/customers/badges";
+import { ConfirmDelete } from "@/components/customers/confirm-delete";
 import { DetailSkeleton } from "@/components/fiber/skeleton";
 import { PageHeader } from "@/components/shell/page-header";
 import { AssetsCard } from "@/components/sites/assets-card";
@@ -14,9 +15,12 @@ import { MaintenanceCard } from "@/components/sites/maintenance-card";
 import { SiteFormButton } from "@/components/sites/site-form";
 import { buttonVariants } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth";
+import { deleteSite } from "../actions";
+import { HistoryCard } from "@/components/history/history-list";
 import { loadSiteDevices } from "@/lib/bandwidth/load";
+import { loadHistory } from "@/lib/history/load";
 import { formatBaht } from "@/lib/billing";
-import { formatDateTimeBE } from "@/lib/format";
+import {  } from "@/lib/format";
 import { getSite, loadSiteFormOptions, type SiteContract, type SiteDetail } from "@/lib/sites/load";
 import { mapFieldValue, mapLink } from "@/lib/sites/validate";
 import { cn } from "@/lib/utils";
@@ -125,18 +129,16 @@ function Contracts({ rows }: { rows: SiteContract[] }) {
   );
 }
 
+/** ข้อมูลสถานที่ — แบบกะทัดรัด (ชื่อ/เขต/จังหวัด/แผนที่เรียงแถวเดียวในจอกว้าง) วางไว้บนสุดของคอลัมน์หลัก */
 function SiteInfo({ s }: { s: SiteDetail }) {
   const link = mapLink(s);
   const hasPoint = !!(s.latitude && s.longitude);
   return (
-    <section aria-labelledby="info-title" className={cn(card, "px-5 py-5 sm:px-6")}>
-      <h2 id="info-title" className="mb-4 text-lg font-semibold">
-        ข้อมูลสถานที่
-      </h2>
-      <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
-        <Info label="ชื่อสถานที่" className="sm:col-span-2">
-          {s.name}
-        </Info>
+    <section aria-labelledby="info-title" className="rounded-card border border-border bg-card shadow-card">
+      <div className="border-b border-divider px-5 py-4">
+        <h2 id="info-title" className="text-lg font-semibold">ข้อมูลสถานที่</h2>
+      </div>
+      <dl className="grid gap-x-5 gap-y-4 px-5 py-4 sm:grid-cols-3">
         <Info label="การไฟฟ้าเขต">
           {s.region ? (
             <span className="inline-flex flex-wrap items-center gap-2">
@@ -146,21 +148,23 @@ function SiteInfo({ s }: { s: SiteDetail }) {
             <Empty />
           )}
         </Info>
+        <Info label="จังหวัด / อำเภอ">{s.province || s.district ? [s.province, s.district].filter(Boolean).join(" / ") : <Empty />}</Info>
+        <Info label="Google Map">
+          {hasPoint ? <span className="tabular-nums">{`${s.latitude}, ${s.longitude}`}</span> : link ? "มีลิงก์แผนที่" : <Empty />}
+          {link && (
+            <>
+              {" "}
+              <a href={link} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-primary underline decoration-brand-purple/40 decoration-dashed underline-offset-4 hover:text-brand-purple">
+                <ExternalLink className="size-3.5" aria-hidden="true" /> เปิด
+              </a>
+            </>
+          )}
+        </Info>
         {s.aliases.length > 0 && (
-          <Info label="ชื่ออื่น (จากการรวม / เปลี่ยนชื่อ)" className="sm:col-span-2">
-            <ul className="flex flex-col gap-0.5">
-              {s.aliases.map((a) => (
-                <li key={a} className="text-base">
-                  {a}
-                </li>
-              ))}
-            </ul>
+          <Info label="ชื่ออื่น (จากการรวม / เปลี่ยนชื่อ)" className="sm:col-span-3">
+            {s.aliases.join(" · ")}
           </Info>
         )}
-        <Info label="จังหวัด / อำเภอ">{s.province || s.district ? [s.province, s.district].filter(Boolean).join(" / ") : <Empty />}</Info>
-        <Info label="Google Map" className="sm:col-span-2">
-          {hasPoint ? <span className="tabular-nums">{`${s.latitude}, ${s.longitude}`}</span> : link ? "มีลิงก์แผนที่" : <Empty />}
-        </Info>
       </dl>
       {hasPoint && (
         <iframe
@@ -168,17 +172,9 @@ function SiteInfo({ s }: { s: SiteDetail }) {
           src={`https://maps.google.com/maps?q=${s.latitude},${s.longitude}&z=15&output=embed`}
           loading="lazy"
           referrerPolicy="no-referrer-when-downgrade"
-          className="mt-4 aspect-video w-full rounded-card border border-border bg-cream"
+          className="mt-3 h-40 w-full rounded-card border border-border bg-cream"
         />
       )}
-      {link && (
-        <a href={link} target="_blank" rel="noopener noreferrer" className={cn(buttonVariants({ variant: "outline" }), "mt-3")}>
-          <ExternalLink aria-hidden="true" /> เปิดใน Google Maps
-        </a>
-      )}
-      <p className="mt-5 border-t border-divider pt-3 text-sm text-ink-subtle">
-        สร้างเมื่อ {formatDateTimeBE(s.createdAt)} · แก้ไขล่าสุด {formatDateTimeBE(s.updatedAt)}
-      </p>
     </section>
   );
 }
@@ -188,12 +184,24 @@ async function SiteContent({ params }: { params: PageProps<"/sites/[id]">["param
   const { id } = await params;
   const [s, user, devices] = await Promise.all([getSite(id), getCurrentUser(), loadSiteDevices(id)]);
   if (!s) notFound();
+  // AuditLog ไม่มีคอลัมน์บอกสถานที่ → ตัวสถานที่เอง + ทรัพย์สินที่มีอยู่ (id) + แถวสร้าง/ลบทรัพย์สินที่บันทึก siteId ไว้ในค่า
+  const history = await loadHistory(
+    {
+      OR: [
+        { entity: "Site", entityId: s.id },
+        { entity: "SiteAsset", entityId: { in: s.assets.map((a) => a.id) } },
+        { entity: "SiteAsset", newValue: { path: ["siteId"], equals: s.id } },
+        { entity: "SiteAsset", oldValue: { path: ["siteId"], equals: s.id } },
+      ],
+    },
+    20,
+  );
   // สิทธิ์: กบท. และ กบข./กดส. (เจ้าหน้าที่เขต) แก้ไขได้ ผู้บริหารดูอย่างเดียว
-  const canEdit = user.role === "KBT" || user.role === "TECH";
+  const canEdit = (user.role === "KBT" || user.role === "TECH") && !s.deleted;
   const options = canEdit ? await loadSiteFormOptions() : null;
   // หัวหน้า: เขต · จังหวัด / อำเภอ — เห็นที่ตั้งโดยไม่ต้องเลื่อนไปดูการ์ดข้อมูลสถานที่
   const place = [s.province, s.district].filter(Boolean).join(" / ");
-  const description = ["สถานที่ติดตั้งอุปกรณ์", s.region ? `${s.region.code} ${s.region.office}` : null, place || null].filter(Boolean).join(" · ");
+  const description = ["สถานที่ติดตั้งอุปกรณ์", s.deleted ? "ซ่อนแล้ว (ดูเป็นประวัติอย่างเดียว)" : null, s.region ? `${s.region.code} ${s.region.office}` : null, place || null].filter(Boolean).join(" · ");
   const link = mapLink(s);
 
   const actions = (
@@ -210,6 +218,21 @@ async function SiteContent({ params }: { params: PageProps<"/sites/[id]">["param
           initial={{ name: s.name, regionId: s.region?.id ?? null, province: s.province, district: s.district, map: mapFieldValue(s) }}
         />
       )}
+      {canEdit && (
+        <ConfirmDelete
+          action={deleteSite.bind(null, s.id, true)}
+          title={s.keepsHistory ? "ยืนยันซ่อนสถานที่นี้?" : "ยืนยันลบสถานที่นี้?"}
+          description={`${s.name}${s.keepsHistory ? ` จะถูกซ่อนจากรายการและตัวเลือก (ซ่อนแทนลบ เพราะมี ${s.historyReasons.join(", ")} อ้างถึงอยู่) แต่ข้อมูลเดิมยังเปิดดูได้เป็นประวัติ` : " จะถูกลบออกจากระบบ"} — ประวัติการลบจะถูกบันทึกไว้`}
+          confirmLabel={s.keepsHistory ? "ยืนยันซ่อน" : "ยืนยันลบ"}
+          pendingLabel={s.keepsHistory ? "กำลังซ่อน…" : "กำลังลบ…"}
+          trigger={
+            <>
+              <Trash2 aria-hidden="true" /> {s.keepsHistory ? "ซ่อน" : "ลบ"}
+            </>
+          }
+          triggerClassName={buttonVariants({ variant: "outline", size: "lg" })}
+        />
+      )}
     </>
   );
 
@@ -221,6 +244,7 @@ async function SiteContent({ params }: { params: PageProps<"/sites/[id]">["param
         <Stats s={s} />
         <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
           <div className="flex min-w-0 flex-col gap-5">
+            <SiteInfo s={s} />
             <AssetsCard siteId={s.id} siteName={s.name} assets={s.assets} owners={s.owners} canEdit={canEdit} />
             <MaintenanceCard
               siteId={s.id}
@@ -235,8 +259,8 @@ async function SiteContent({ params }: { params: PageProps<"/sites/[id]">["param
           <div className="flex min-w-0 flex-col gap-5">
             <Contracts rows={s.contracts} />
             <SiteDevicesCard devices={devices} />
-            <SiteInfo s={s} />
             {canEdit && <DuplicatesCard siteId={s.id} siteName={s.name} similar={s.similar} others={s.others} />}
+            <HistoryCard items={history.map((e) => e.item)} preview={5} />
           </div>
         </div>
       </div>

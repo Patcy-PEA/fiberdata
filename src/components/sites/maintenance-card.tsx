@@ -44,12 +44,12 @@ export function MaintenanceCard({
         </div>
         {canEdit && (
           <button type="button" onClick={() => setOpen(true)} className={buttonVariants({ variant: "outline" })}>
-            <Pencil aria-hidden="true" /> แก้ไขรายละเอียด
+            <Pencil aria-hidden="true" /> แก้ไข
           </button>
         )}
       </div>
       <div className="px-5 py-4 sm:px-6">
-        {note ? <p className="text-base leading-relaxed break-words whitespace-pre-line">{note}</p> : <p className="text-sm text-ink-muted">ยังไม่มีรายละเอียดการบำรุงรักษา{canEdit ? " — กด “แก้ไขรายละเอียด”" : ""}</p>}
+        {note ? <p className="text-base leading-relaxed break-words whitespace-pre-line">{note}</p> : <p className="text-sm text-ink-muted">ยังไม่มีรายละเอียดการบำรุงรักษา{canEdit ? " — กด “แก้ไข”" : ""}</p>}
         {updatedAt && (
           <p className="mt-3 text-sm text-ink-subtle">
             แก้ไขล่าสุด {formatDateTimeBE(updatedAt)}

@@ -20,7 +20,7 @@ const textBlock = (src: Source, name: string) => {
 };
 const orNull = (s: string) => (s === "" ? null : s);
 
-export type DeviceInput = { siteId: string; kind: BandwidthDeviceKind; name: string; standard: boolean; atOffice: boolean; portCount: number; note: string | null };
+export type DeviceInput = { siteId: string; kind: BandwidthDeviceKind; name: string; portCount: number; note: string | null };
 
 export function parseDevice(src: Source): Parsed<DeviceInput> {
   const errors: FieldErrors = {};
@@ -38,8 +38,7 @@ export function parseDevice(src: Source): Parsed<DeviceInput> {
   const note = textBlock(src, "note");
   if (note.length > 1000) errors.note = "หมายเหตุยาวเกิน 1,000 ตัวอักษร";
   if (Object.keys(errors).length) return { ok: false, errors };
-  const standard = text(src, "standard") === "1";
-  return { ok: true, data: { siteId, kind, name, standard, atOffice: standard && kind === "ROUTER" && text(src, "atOffice") === "1", portCount, note: orNull(note) } };
+  return { ok: true, data: { siteId, kind, name, portCount, note: orNull(note) } };
 }
 
 export type PortInput = {
@@ -79,7 +78,7 @@ export function parsePort(src: Source): Parsed<PortInput> {
   const routeId = orNull(text(src, "routeId"));
   if (ownerType === "CUSTOMER") {
     ownerCustomerId = orNull(text(src, "ownerCustomerId"));
-    if (!ownerCustomerId) errors.ownerCustomerId = "เลือกคู่สัญญา";
+    if (!ownerCustomerId) errors.ownerCustomerId = "เลือกบริษัท";
     contractId = orNull(text(src, "contractId"));
   } else if (ownerType === "PEA" || ownerType === "OTHER") {
     ownerName = orNull(text(src, "ownerName"));

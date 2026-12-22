@@ -3,7 +3,7 @@ import { fromDbDate } from "@/lib/billing";
 
 export type RegionRef = { code: string; office: string; index: number };
 
-/** สถานะคู่สัญญาคำนวณจากสัญญา (ไม่ได้กรอกเอง) */
+/** สถานะบริษัทคำนวณจากสัญญา (ไม่ได้กรอกเอง) */
 export type DerivedStatus = "ACTIVE" | "INACTIVE" | "NONE";
 
 /** มีสัญญาใช้งานอย่างน้อย 1 ฉบับ → ใช้งาน; มีสัญญาแต่ไม่มีฉบับที่ใช้งาน → ยกเลิกสัญญา; ยังไม่มีสัญญา → NONE */
@@ -41,7 +41,7 @@ export function currentMonthly(phases: Phase[], today: string): string | null {
   return (first && today < first ? sorted[0] : sorted.at(-1)!).monthlyTotal.toString();
 }
 
-/** กรองรายการคู่สัญญา (pure) — ค้นชื่อ/เลขผู้เสียภาษี, กลุ่ม, เขต, สถานะ */
+/** กรองรายการบริษัท (pure) — ค้นชื่อ/เลขผู้เสียภาษี, กลุ่ม, เขต, สถานะ */
 export function filterCustomers(items: CustomerListItem[], query: CustomerQuery): CustomerListItem[] {
   const q = query.q?.trim().toLowerCase().replace(/[\s-]/g, "") ?? "";
   return items.filter((c) => {

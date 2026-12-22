@@ -5,6 +5,7 @@ import { useActionState, useEffect, useState } from "react";
 import { releaseInternalCore, setCoreStatus, setCoreStatuses, type FormState } from "@/app/(app)/fiber/actions";
 import { createCoreReservation, createObservedCoreUsage } from "@/app/(app)/reservations/actions";
 import { Field, fieldProps, FormMessage, inputCls } from "@/components/customers/form-bits";
+import { BeDateInput } from "@/components/reservations/be-date-input";
 import { CancelReserveButton, CancelUseButton } from "@/components/reservations/cancel-use";
 import { ReservationForm } from "@/components/reservations/reservation-form";
 import { buttonVariants } from "@/components/ui/button";
@@ -14,24 +15,30 @@ import type { CoreCounts } from "@/lib/fiber/compute";
 import { CORE_STATUS_LABEL, SETTABLE_CORE_STATUSES } from "@/lib/fiber/labels";
 import { RESERVABLE_CORE_STATUSES } from "@/lib/reservations/compute";
 import type { CoreCell } from "@/lib/fiber/load";
-import { formatDateTimeBE, formatDmyBE } from "@/lib/format";
+import { formatDateTh, formatDateTimeBE, formatDmyBE } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { CORE_CELL, CORE_DOT, CoreStatusBadge } from "./core-tone";
 import { keepValues, panelBody, panelFooter, SidePanel } from "./side-panel";
 
 /** ช่อง core กว้างอย่างน้อย 44px (touch target) — จำนวนคอลัมน์ปรับตามความกว้าง */
 export const coreGridCls = "grid grid-cols-[repeat(auto-fill,minmax(44px,1fr))] gap-2";
+
+/** วันที่ ว/ด/ปปปป (พ.ศ.) ตามเวลาไทย */
+function bkkDmyBE(d: Date) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Bangkok", day: "2-digit", month: "2-digit", year: "numeric" }).formatToParts(d).map((x) => [x.type, x.value]));
+  return `${p.day}/${p.month}/${Number(p.year) + 543}`;
+}
 export const coreCellCls = "flex aspect-square min-h-11 w-full items-center justify-center rounded-control border text-sm font-semibold tabular-nums";
 
 type Customers = { id: string; companyName: string }[];
 
 /** core ที่ใบจองถืออยู่โดยยังไม่มีสัญญา (รอยืนยัน = จอง, ยืนยันแล้ว = ใช้งาน) */
 const heldOf = (c: CoreCell) => (c.reservation && !c.holder && (c.status === "RESERVED" || c.status === "IN_USE") ? c.reservation : null);
-/** core ของใบที่ยังรอเชื่อมต่อใช้งาน */
+/** core ของใบที่ยังรอ กบข. ยืนยันจอง */
 const isPending = (c: CoreCell) => c.status === "RESERVED" && !!c.reservation;
 
 const cellLabel = (c: CoreCell) =>
-  `core ${c.number} — ${CORE_STATUS_LABEL[c.status]}${c.holder ? ` · ${c.holder.companyName} (${c.holder.contractNo})` : c.usedBy ? ` · ${c.usedBy}` : ""}${isPending(c) ? " · รอเชื่อมต่อใช้งาน" : ""}`;
+  `core ${c.number} — ${CORE_STATUS_LABEL[c.status]}${c.holder ? ` · ${c.holder.companyName} (${c.holder.contractNo})` : c.usedBy ? ` · ${c.usedBy}` : ""}${isPending(c) ? " · รอ กบข. ยืนยันจอง" : ""}`;
 
 /** core ที่จอง/บันทึกบริษัทใช้งานได้ — ว่าง/กฟภ.ใช้เอง/ชำรุด ที่ไม่ผูกสัญญาและไม่ถูกใบจองถืออยู่ (ตรงกับกฎฝั่งเซิร์ฟเวอร์) */
 const isReservable = (c: CoreCell) => !c.holder && !c.reservation && RESERVABLE_CORE_STATUSES.includes(c.status);
@@ -232,6 +239,21 @@ function CorePanel({
     if (state.ok) onDone();
   }, [state, onDone]);
 
+  const lossRow = (
+    <div>
+      <dt className="mb-1 text-sm text-ink-muted">ผล Loss ล่าสุด</dt>
+      <dd className="tabular-nums">
+        {cell.lastLoss ? (
+          <>
+            <span className="font-medium">{cell.lastLoss.lossDb} dB</span> <span className="text-sm text-ink-muted">· ทดสอบ {formatDmyBE(cell.lastLoss.measuredAt)}</span>
+          </>
+        ) : (
+          <span className="text-ink-subtle">ยังไม่มีผลทดสอบ</span>
+        )}
+      </dd>
+    </div>
+  );
+
   const info = (
     <dl className="flex flex-col gap-4">
       <div>
@@ -259,6 +281,12 @@ function CorePanel({
             <div>
               <dt className="mb-1 text-sm text-ink-muted">เบอร์ติดต่อ</dt>
               <dd className="tabular-nums">{held.phone}</dd>
+            </div>
+          )}
+          {(held.connectedAt ?? held.usedSince) && (
+            <div>
+              <dt className="mb-1 text-sm text-ink-muted">{held.connectedAt ? "เชื่อมต่อใช้งานเมื่อ" : "วันที่ใช้งาน"}</dt>
+              <dd>{formatDateTh(new Date((held.connectedAt ?? held.usedSince)!))}</dd>
             </div>
           )}
           <div>
@@ -293,18 +321,12 @@ function CorePanel({
           )}
         </>
       )}
-      <div>
-        <dt className="mb-1 text-sm text-ink-muted">ผล Loss ล่าสุด</dt>
-        <dd className="tabular-nums">
-          {cell.lastLoss ? (
-            <>
-              <span className="font-medium">{cell.lastLoss.lossDb} dB</span> <span className="text-sm text-ink-muted">· ทดสอบ {formatDmyBE(cell.lastLoss.measuredAt)}</span>
-            </>
-          ) : (
-            <span className="text-ink-subtle">ยังไม่มีผลทดสอบ</span>
-          )}
-        </dd>
-      </div>
+      {lossRow}
+      {held?.confirmedAt && (
+        <div className="text-sm text-ink-muted">
+          {held.confirmedBy ?? "-"} · {bkkDmyBE(held.confirmedAt)}
+        </div>
+      )}
     </dl>
   );
 
@@ -323,7 +345,7 @@ function CorePanel({
         <div className={panelBody}>
           <p className="rounded-control bg-brand-purple-soft px-4 py-3 text-sm leading-relaxed text-ink-muted">
             {waiting
-              ? "รอเชื่อมต่อใช้งาน — ยืนยันหรือไม่รับได้จากปุ่ม “รอดำเนินการ”"
+              ? "รอ กบข. ยืนยันจอง — ยืนยันหรือไม่รับได้จากปุ่ม “รอดำเนินการ”"
               : held.observed
                 ? "บริษัทนี้ใช้ core นี้อยู่แล้ว — รอ กบท. ผูกสัญญา"
                 : "กบข./กดส. ยืนยันแล้ว — core นี้ใช้งานอยู่ รอ กบท. ผูกสัญญา"}
@@ -364,16 +386,21 @@ function CorePanel({
           {cell.status === "PEA_INTERNAL" ? (
             <>
               <p className="rounded-control bg-brand-purple-soft px-4 py-3 text-sm leading-relaxed text-ink-muted">กฟภ. ใช้งาน core นี้ — ยกเลิกการใช้งานก่อนจึงจะเปลี่ยนสถานะได้</p>
+              {/* โครงเดียวกับแผงบริษัทใช้งาน: สถานะ → หน่วยงาน → ผู้บันทึก → เหตุผล → Loss → ผู้บันทึก · วันที่ ท้ายแผง */}
               <dl className="flex flex-col gap-4">
                 <div>
                   <dt className="mb-1.5 text-sm text-ink-muted">สถานะปัจจุบัน</dt>
                   <dd>
-                    <CoreStatusBadge status={cell.status} tone="border-primary bg-primary text-white" />
+                    <CoreStatusBadge status={cell.status} />
                   </dd>
                 </div>
                 <div>
                   <dt className="mb-1 text-sm text-ink-muted">หน่วยงานที่ใช้งาน</dt>
                   <dd className="font-medium break-words">{cell.usedBy ?? "-"}</dd>
+                </div>
+                <div>
+                  <dt className="mb-1 text-sm text-ink-muted">วันที่ใช้งาน</dt>
+                  <dd>{cell.usedSince ? formatDateTh(cell.usedSince) : "-"}</dd>
                 </div>
                 <div>
                   <dt className="mb-1 text-sm text-ink-muted">ผู้บันทึก</dt>
@@ -383,8 +410,13 @@ function CorePanel({
                   <dt className="mb-1 text-sm text-ink-muted">เหตุผล</dt>
                   <dd className="break-words whitespace-pre-line">{cell.statusReason ?? "-"}</dd>
                 </div>
+                {lossRow}
+                {cell.statusAt && (
+                  <div className="text-sm text-ink-muted">
+                    {cell.statusBy ?? "-"} · {bkkDmyBE(cell.statusAt)}
+                  </div>
+                )}
               </dl>
-              {record}
             </>
           ) : (
             <>
@@ -444,6 +476,11 @@ function CorePanel({
         {status === "PEA_INTERNAL" && (
           <Field id="usedBy" label="ผู้ใช้งาน" required error={e.usedBy}>
             <input {...fieldProps("usedBy", e.usedBy)} value={usedBy} onChange={(x) => setUsedBy(x.target.value)} maxLength={200} placeholder="เช่น กฟจ.ตัวอย่าง แผนกสื่อสาร" className={cn(inputCls, "h-11")} />
+          </Field>
+        )}
+        {status === "PEA_INTERNAL" && (
+          <Field id="usedSince" label="วันที่ใช้งาน" required hint="ว/ด/ปปปป (พ.ศ.) — วันที่ กฟภ. เริ่มใช้งาน" error={e.usedSince}>
+            <BeDateInput id="usedSince" name="usedSince" />
           </Field>
         )}
         {status && status !== "FREE" && (
@@ -610,6 +647,11 @@ function BulkPanel({
         {status === "PEA_INTERNAL" && (
           <Field id="usedBy" label="ผู้ใช้งาน" required error={e.usedBy}>
             <input {...fieldProps("usedBy", e.usedBy)} value={usedBy} onChange={(x) => setUsedBy(x.target.value)} maxLength={200} placeholder="เช่น กฟจ.ตัวอย่าง แผนกสื่อสาร" className={cn(inputCls, "h-11")} />
+          </Field>
+        )}
+        {status === "PEA_INTERNAL" && (
+          <Field id="usedSince" label="วันที่ใช้งาน" required hint="ว/ด/ปปปป (พ.ศ.) — วันที่ กฟภ. เริ่มใช้งาน" error={e.usedSince}>
+            <BeDateInput id="usedSince" name="usedSince" />
           </Field>
         )}
         {status && status !== "FREE" && (

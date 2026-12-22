@@ -30,56 +30,45 @@ const ACTION_CHIP: Record<HistoryItem["action"], string> = {
   แก้ไข: "bg-brand-gold/25 text-primary",
 };
 
-const initials = (actor: string) =>
-  actor
-    .split(/[^\p{L}\p{N}]+/u)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((s) => s[0])
-    .join("")
-    .toUpperCase() || "?";
-
 /**
- * ประวัติการแก้ไข: ซ้าย = ใคร (บัญชี + หน่วยงาน) · ขวา = บรรทัดเดียวตอบ ทำอะไร (ประเภท) กับอะไร ที่หน้าไหน เมื่อไหร่
- * แล้วตามด้วยค่าเดิม→ค่าใหม่ (ถ้ามี) · แสดงอย่างเดียว ไม่มีการกดแถว
+ * ประวัติการแก้ไข: แถวคั่นเส้นบาง ไม่มีกรอบซ้อนในการ์ด
+ * บรรทัดบน = ป้ายทำอะไร + หัวเรื่อง · ขวาสุด = หน้าที่แก้ (จุดสี)
+ * ถัดลงมา = บริษัท/สัญญา/ช่องอื่นในบรรทัดเดียว · การเปลี่ยนค่า (ถ้ามี) · ท้ายแถว = โดยใคร · เมื่อไหร่ · แสดงอย่างเดียว ไม่มีการกดแถว
  */
 export function HistoryList({ items }: { items: HistoryItem[] }) {
   return (
-    <ul>
-      {items.map((h) => {
-        const body = (
-          <>
-            <span className="flex w-[68px] shrink-0 flex-col items-center gap-1 text-center">
-              <span aria-hidden="true" className="flex size-9 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">
-                {initials(h.actor)}
-              </span>
-              <span className="w-full text-xs leading-tight font-medium break-all">{h.actor}</span>
-              <span className="text-xs text-ink-muted">{h.unit}</span>
+    <ul className="divide-y divide-divider">
+      {items.map((h) => (
+        <li key={h.id} className="py-3">
+          <div className="flex items-start justify-between gap-3">
+            <p className="min-w-0 text-sm leading-snug font-semibold break-words">
+              <span className={cn("mr-2 inline-block rounded-full px-2 py-0.5 align-middle text-xs font-semibold", ACTION_CHIP[h.action])}>{h.action}</span>
+              {h.what}
+            </p>
+            <span className="flex shrink-0 items-center gap-1.5 pt-0.5 text-xs text-ink-muted">
+              <span aria-hidden="true" className={cn("size-2 rounded-full", TONE_BG[h.tone])} />
+              {h.page}
             </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm leading-relaxed">
-                <span className={cn("mr-1.5 inline-block rounded-full px-2 py-0.5 text-xs font-semibold", ACTION_CHIP[h.action])}>{h.action}</span>
-                <span className="font-medium break-words">{h.what}</span>
-                {/* · ติดกับข้อความถัดไป (nowrap) ไม่ให้ค้างท้ายบรรทัด */}
-                <span className="whitespace-nowrap text-ink-muted">
-                  {" "}
-                  ·{" "}
-                  <span aria-hidden="true" className={cn("mr-1 inline-block size-2 rounded-full align-middle", TONE_BG[h.tone])} />
-                  {h.page}
-                </span>
-                <span className="whitespace-nowrap text-ink-muted"> · {h.relative}</span>
-              </span>
-              {h.diff && <Diff className="mt-2" before={h.diff.before} after={h.diff.after} />}
-              <span className="mt-1 block text-xs text-ink-muted">{h.when}</span>
-            </span>
-          </>
-        );
-        return (
-          <li key={h.id} className="flex items-start gap-3 border-b border-divider py-3.5 last:border-b-0">
-            {body}
-          </li>
-        );
-      })}
+          </div>
+          {/* บริษัท = ชื่อบริษัทเอง · สัญญา = "สัญญา บ.x/yyyy" · ช่องอื่น = "ช่อง: ค่า" */}
+          {h.facts && h.facts.length > 0 && (
+            <p className="mt-1 text-sm break-words">{h.facts.map((f) => (f.label === "บริษัท" ? f.value : f.label === "สัญญา" ? `สัญญา ${f.value}` : `${f.label}: ${f.value}`)).join(" · ")}</p>
+          )}
+          {h.diffs?.map((d, i) => (
+            // ป้ายซ้ำได้ (เช่นหลายช่องที่ไม่มีป้ายไทย = "ข้อมูลอื่น") จึงใช้ลำดับร่วมด้วย
+            <p key={`${i}-${d.label}`} className="mt-1 text-sm break-words">
+              <span className="text-ink-muted">{d.label}: </span>
+              <span className="text-danger">{d.before}</span>
+              <ArrowRight className="mx-1 inline size-3.5 align-text-bottom text-ink-muted" aria-label="เปลี่ยนเป็น" />
+              <span className="font-semibold text-success">{d.after}</span>
+            </p>
+          ))}
+          {h.diff && <Diff className="mt-2" before={h.diff.before} after={h.diff.after} />}
+          <p className="mt-1 text-xs text-ink-muted">
+            {h.actor} ({h.unit}) · {h.when} ({h.relative})
+          </p>
+        </li>
+      ))}
     </ul>
   );
 }

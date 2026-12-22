@@ -1,5 +1,6 @@
 "use client";
 
+import { FormSelect } from "@/components/ui/form-select";
 import { Dialog } from "@base-ui/react/dialog";
 import { Pencil, Plus } from "lucide-react";
 import { useActionState, useState } from "react";
@@ -44,14 +45,14 @@ export function UserDialog({ user }: { user?: UserRow }) {
             </Field>
             <div className="grid grid-cols-2 gap-3">
               <Field id="role" label="สิทธิ์" required error={e.role}>
-                <select {...fieldProps("role", e.role)} defaultValue={val("role", user?.role ?? "")} className={cn(inputCls, "h-11")}>
+                <FormSelect {...fieldProps("role", e.role)} defaultValue={val("role", user?.role ?? "")} className={cn(inputCls, "h-11")}>
                   <option value="">เลือก…</option>
                   {ROLES.map((r) => (
                     <option key={r.value} value={r.value}>
                       {r.label}
                     </option>
                   ))}
-                </select>
+                </FormSelect>
               </Field>
             </div>
             <Field id="unitName" label="หน่วยงาน (ชื่อกอง)" required error={e.unitName}>

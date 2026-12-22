@@ -7,6 +7,7 @@ import { Suspense } from "react";
 import { deleteRoute } from "@/app/(app)/bandwidth/actions";
 import { DeviceFormButton } from "@/components/bandwidth/device-form";
 import { RouteFormButton } from "@/components/bandwidth/route-form";
+import { UnpairedPorts } from "@/components/bandwidth/route-pairs";
 import { RoutePorts } from "@/components/bandwidth/route-ports";
 import { ContractStatusBadge, RegionBadge } from "@/components/customers/badges";
 import { ConfirmDelete } from "@/components/customers/confirm-delete";
@@ -17,10 +18,15 @@ import { buttonVariants } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth";
 import { loadRouteHistory } from "@/lib/bandwidth/history";
 import { loadDeviceFormOptions, loadPortOptions } from "@/lib/bandwidth/load";
+import { pairPortText, routePairs } from "@/lib/bandwidth/pairs";
+import { portState } from "@/lib/bandwidth/port-state";
+import { pickableDevices } from "@/lib/bandwidth/route-devices";
 import { getRoute, loadAssignDevices, loadRouteFormOptions, type RouteContract, type RouteDetail } from "@/lib/bandwidth/load-routes";
-import { loadOpenReservedPorts } from "@/lib/reservations/load";
+import { OpenReservationsSection } from "@/components/reservations/reservation-card";
+import { canConfirm } from "@/lib/reservations/compute";
+import { loadOpenReservedPorts, reservationsOfRoute } from "@/lib/reservations/load";
 import { formatBaht } from "@/lib/billing";
-import { formatDateTimeBE, formatDmyBE } from "@/lib/format";
+import { formatDateTimeBE } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "เส้นทาง Bandwidth · Fiber Data" };
@@ -121,9 +127,6 @@ function Contracts({ rows }: { rows: RouteContract[] }) {
                   </p>
                   <p className="text-sm break-words text-ink-muted">{k.companyName}</p>
                   {k.sharedWith.length > 0 && <p className="mt-1 text-sm break-words text-ink-muted">ใช้ร่วมกับ {k.sharedWith.join(", ")}</p>}
-                  <p className="mt-1 text-sm text-ink-muted tabular-nums">
-                    ลงนาม {formatDmyBE(k.signedDate)} · เริ่ม–สิ้นสุด {formatDmyBE(k.startDate)} – {formatDmyBE(k.endDate)}
-                  </p>
                 </div>
                 <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:flex-col sm:items-end sm:text-right">
                   <ContractStatusBadge status={k.status} />
@@ -159,6 +162,27 @@ async function RouteContent({ params }: { params: PageProps<"/bandwidth/routes/[
       r.ports.map((p) => p.id),
     ),
   ]);
+  // อุปกรณ์ที่แสดงในตาราง port (ปลายเส้นทาง) — ใบจอง/กฟภ. ใช้งาน ของ port เหล่านั้นแสดงในหัวข้อ "การจองและการใช้งาน" เหมือนหน้าอุปกรณ์
+  const shown = r.sitesLinked ? pickableDevices({ ends: r.ends, routePortDeviceIds: r.ports.map((p) => p.deviceId), all: devices, hasContracts: r.contracts.length > 0, canEdit }) : [];
+  const reservations = await reservationsOfRoute(r.id, shown.map((d) => d.id));
+  // ไม่ผูกสถานที่ (shown ว่าง) = เฉพาะ port ของเส้นทางนี้
+  const used = (shown.length ? shown.flatMap((d) => d.ports.map((p) => ({ p, at: `${d.name} · port ${p.portNo}` }))) : r.ports.map((p) => ({ p, at: `${p.deviceName} · port ${p.portNo}` }))).map(({ p, at }) => ({ s: portState(p), name: p.owner, at, reservationId: (p as { reservation?: { id?: string } | null }).reservation?.id ?? null, contract: p.contractId && p.contractNo ? { id: p.contractId, no: p.contractNo } : null }));
+  // บริษัทใช้งานก่อน แล้วท้ายสุด กฟภ. ใช้งาน (ผู้ใช้สั่ง)
+  const peaUsers = [
+    ...used.filter((u) => u.s === "CUSTOMER" || u.s === "OTHER").map((u) => ({ name: u.name, at: u.at, kind: "COMPANY" as const, contract: u.contract, reservationId: u.reservationId })),
+    ...used.filter((u) => u.s === "PEA").map((u) => ({ name: u.name, at: u.at, reservationId: u.reservationId })),
+  ];
+    // port ของเส้นทางสองปลายที่ยังไม่ครบคู่ (จุดเดียวใช้ port เดียว ไม่จับคู่)
+  const pairData = r.destination ? routePairs(r.ports, r.originSite?.id ?? null, r.destinationSite?.id ?? null) : null;
+  // port คู่ของทุกเส้นทางบนอุปกรณ์ทั้งหมด (แผง port ของเส้นทางอื่นก็บอกว่าคู่กับ port ไหน)
+  const partners: Record<string, string> = {};
+  const byKey = new Map<string, { id: string; text: string; no: number }[]>();
+  for (const d of devices) for (const p of d.ports) if (p.pairKey) byKey.set(p.pairKey, [...(byKey.get(p.pairKey) ?? []), { id: d.id, no: p.portNo, text: pairPortText({ siteName: d.siteName, deviceName: d.name, portNo: p.portNo }) }]);
+  for (const g of byKey.values()) {
+    if (g.length !== 2) continue;
+    partners[`${g[0].id}:${g[0].no}`] = g[1].text;
+    partners[`${g[1].id}:${g[1].no}`] = g[0].text;
+  }
   const title = r.destination ? `${r.origin} → ${r.destination}` : `${r.origin} (จุดเดียว)`;
   const description = ["เส้นทาง Bandwidth", r.region ? `${r.region.code} ${r.region.office}` : null, r.province].filter(Boolean).join(" · ");
   const stats = [
@@ -219,7 +243,31 @@ async function RouteContent({ params }: { params: PageProps<"/bandwidth/routes/[
           </div>
         </dl>
         <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-          <RoutePorts routeId={r.id} ends={r.ends} ports={r.ports} devices={devices} contracts={r.contracts} reserved={reserved} customers={portOptions?.customers ?? []} canEdit={canEdit} />
+          <div className="flex min-w-0 flex-col gap-5">
+            <RoutePorts routeId={r.id} routeName={r.destination ? `${r.origin} → ${r.destination}` : r.origin} ends={r.ends} ports={r.ports} devices={devices} contracts={r.contracts} reserved={reserved} customers={portOptions?.customers ?? []} canEdit={canEdit} partners={partners} sites={routeOptions?.sites ?? []} />
+            {pairData && (
+              <UnpairedPorts
+                routeId={r.id}
+                data={pairData}
+                canEdit={canEdit}
+                devicesA={shown.filter((d) => d.siteId === r.originSite?.id)}
+                devicesZ={shown.filter((d) => d.siteId === r.destinationSite?.id)}
+                endA={{ name: r.origin, siteId: r.originSite?.id ?? null }}
+                endZ={{ name: r.destination ?? "", siteId: r.destinationSite?.id ?? null }}
+                sites={routeOptions?.sites ?? []}
+              />
+            )}
+            <div className="flex flex-col gap-3 empty:hidden">
+              <OpenReservationsSection
+                rows={reservations}
+                customers={portOptions?.customers ?? []}
+                canEdit={canEdit}
+                mayConfirm={canConfirm(user.role)}
+                viewerId={user.id}
+                peaUsers={peaUsers}
+              />
+            </div>
+          </div>
           <div className="flex min-w-0 flex-col gap-5">
             <Contracts rows={r.contracts} />
             <RouteInfo r={r} canEdit={canEdit} />

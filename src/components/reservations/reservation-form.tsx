@@ -11,6 +11,7 @@ import { SheetClose } from "@/components/ui/sheet";
 import { ORG_KIND_LABEL } from "@/lib/reservations/labels";
 import type { ReservationInput } from "@/lib/reservations/validate";
 import { cn } from "@/lib/utils";
+import { BeDateInput } from "./be-date-input";
 
 type Customers = { id: string; companyName: string }[];
 
@@ -94,7 +95,7 @@ export function ReservationForm({
           )}
         </fieldset>
         {orgKind === "EXTERNAL" && (
-          <Field id="customerId" label="คู่สัญญา (พิมพ์ค้นหา)" error={e.customerId}>
+          <Field id="customerId" label="บริษัท (พิมพ์ค้นหา)" error={e.customerId}>
             <input type="hidden" name="customerId" value={customerId} />
             <CustomerCombobox
               id="customerId"
@@ -106,12 +107,12 @@ export function ReservationForm({
                 setOrgName(typed);
               }}
               invalid={!!e.customerId}
-              createText={(t) => (t ? `ใช้ชื่อ “${t}” (ไม่ใช่คู่สัญญาเดิม)` : "ไม่ใช่คู่สัญญาเดิม — พิมพ์ชื่อเอง")}
+              createText={(t) => (t ? `ใช้ชื่อ “${t}” (ไม่ใช่บริษัทเดิม)` : "ไม่ใช่บริษัทเดิม — พิมพ์ชื่อเอง")}
             />
           </Field>
         )}
         <Field id="orgName" label="ชื่อหน่วยงาน" required error={e.orgName}>
-          {/* ช่องที่ disabled ไม่ถูกส่งไปกับฟอร์ม — ส่งชื่อคู่สัญญาผ่าน hidden input (server ใช้ชื่อจากคู่สัญญาอยู่แล้ว) */}
+          {/* ช่องที่ disabled ไม่ถูกส่งไปกับฟอร์ม — ส่งชื่อบริษัทผ่าน hidden input (server ใช้ชื่อจากบริษัทอยู่แล้ว) */}
           {customer && <input type="hidden" name="orgName" value={customer.companyName} />}
           <input
             {...fieldProps("orgName", e.orgName)}
@@ -135,7 +136,15 @@ export function ReservationForm({
             />
           </Field>
         )}
-        <Field id="reason" label={observed ? "รายละเอียดที่พบ" : "เหตุผลการจอง"} required error={e.reason}>
+        {observed && !initial && (
+          <>
+            <Field id="usedSince" label="วันที่ใช้งาน" required error={e.usedSince}>
+              <BeDateInput id="usedSince" name="usedSince" />
+            </Field>
+            <p className="-mt-2 text-xs text-ink-muted">วันที่บริษัทเริ่มใช้งาน — ว/ด/ปปปป (พ.ศ.)</p>
+          </>
+        )}
+        <Field id="reason" label={observed ? "รายละเอียดที่พบ (ไม่บังคับ)" : "เหตุผลการจอง"} required={!observed} error={e.reason}>
           <textarea {...fieldProps("reason", e.reason)} defaultValue={initial?.reason ?? ""} rows={3} maxLength={500} className={cn(inputCls, "min-h-24 py-2.5 leading-relaxed")} />
         </Field>
       </div>

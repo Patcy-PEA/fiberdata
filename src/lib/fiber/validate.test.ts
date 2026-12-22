@@ -47,20 +47,26 @@ describe("parseCoreStatus", () => {
     expect(parseCoreStatus(src({ status: "RESERVED", statusReason: "จองให้งานทดสอบ" }))).toEqual({ ok: false, errors: { status: "กรุณาเลือกสถานะ" } });
   });
   it("ว่าง: ไม่ต้องมีเหตุผล และล้างเหตุผล/ผู้ใช้ที่ส่งมา", () => {
-    expect(parseCoreStatus(src({ status: "FREE", statusReason: "เดิม", usedBy: "เดิม" }))).toEqual({ ok: true, data: { status: "FREE", statusReason: null, usedBy: null } });
+    expect(parseCoreStatus(src({ status: "FREE", statusReason: "เดิม", usedBy: "เดิม", usedSince: "11/02/2569" }))).toEqual({ ok: true, data: { status: "FREE", statusReason: null, usedBy: null, usedSince: null } });
   });
   it("ชำรุด: บังคับเหตุผล ไม่เก็บผู้ใช้", () => {
     expect(parseCoreStatus(src({ status: "FAULTY", statusReason: " " }))).toMatchObject({ ok: false, errors: { statusReason: "กรุณาระบุเหตุผล" } });
-    expect(parseCoreStatus(src({ status: "FAULTY", statusReason: "สายขาดช่วงเสาที่ 12", usedBy: "x" }))).toEqual({ ok: true, data: { status: "FAULTY", statusReason: "สายขาดช่วงเสาที่ 12", usedBy: null } });
+    expect(parseCoreStatus(src({ status: "FAULTY", statusReason: "สายขาดช่วงเสาที่ 12", usedBy: "x", usedSince: "11/02/2569" }))).toEqual({ ok: true, data: { status: "FAULTY", statusReason: "สายขาดช่วงเสาที่ 12", usedBy: null, usedSince: null } });
     expect(parseCoreStatus(src({ status: "FAULTY", statusReason: "ก".repeat(501) })).ok).toBe(false);
   });
   it("กฟภ.ใช้เอง: บังคับทั้งผู้ใช้และเหตุผล", () => {
     expect(parseCoreStatus(src({ status: "PEA_INTERNAL", statusReason: "SCADA" }))).toMatchObject({ ok: false, errors: { usedBy: expect.any(String) } });
-    expect(parseCoreStatus(src({ status: "PEA_INTERNAL", usedBy: "กฟจ.ตัวอย่าง" }))).toMatchObject({ ok: false, errors: { statusReason: expect.any(String) } });
-    expect(parseCoreStatus(src({ status: "PEA_INTERNAL", usedBy: " กฟจ.ตัวอย่าง ", statusReason: "สื่อสาร SCADA" }))).toEqual({
+    expect(parseCoreStatus(src({ status: "PEA_INTERNAL", usedBy: "กฟจ.ตัวอย่าง", usedSince: "11/02/2569" }))).toMatchObject({ ok: false, errors: { statusReason: expect.any(String) } });
+    expect(parseCoreStatus(src({ status: "PEA_INTERNAL", usedBy: "กฟจ.ตัวอย่าง", statusReason: "สื่อสาร SCADA" }))).toMatchObject({ ok: false, errors: { usedSince: expect.any(String) } });
+    expect(parseCoreStatus(src({ status: "PEA_INTERNAL", usedBy: " กฟจ.ตัวอย่าง ", statusReason: "สื่อสาร SCADA", usedSince: "11/02/2569" }))).toEqual({
       ok: true,
-      data: { status: "PEA_INTERNAL", statusReason: "สื่อสาร SCADA", usedBy: "กฟจ.ตัวอย่าง" },
+      data: { status: "PEA_INTERNAL", statusReason: "สื่อสาร SCADA", usedBy: "กฟจ.ตัวอย่าง", usedSince: expect.any(Date) },
     });
+  });
+  it("กฟภ.ใช้เอง: วันที่ใช้งานต้องเป็นวันที่ พ.ศ. ที่ถูกต้อง", () => {
+    const base = { status: "PEA_INTERNAL", usedBy: "กฟจ.ตัวอย่าง", statusReason: "สื่อสาร SCADA" };
+    expect(parseCoreStatus(src({ ...base, usedSince: "31/02/2569" }))).toMatchObject({ ok: false, errors: { usedSince: expect.any(String) } });
+    expect(parseCoreStatus(src({ ...base, usedSince: "" }))).toMatchObject({ ok: false, errors: { usedSince: expect.any(String) } });
   });
 });
 

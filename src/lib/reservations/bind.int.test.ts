@@ -41,7 +41,7 @@ const sample: SegmentInput = {
   note: null,
 };
 
-/** เส้นทางใหม่ + ตัวช่วยจองให้คู่สัญญา A / สร้างสัญญาของคู่สัญญา B ที่ใช้ 1 core บนเส้นทางนั้น (coreNumbers = "" → รอระบุ) */
+/** เส้นทางใหม่ + ตัวช่วยจองให้บริษัท A / สร้างสัญญาของบริษัท B ที่ใช้ 1 core บนเส้นทางนั้น (coreNumbers = "" → รอระบุ) */
 async function setup(tx: TX) {
   const [a, b] = await tx.customer.findMany({ select: { id: true }, orderBy: { id: "asc" }, take: 2 });
   const s = await createSegmentTx(tx, sample);
@@ -52,7 +52,7 @@ async function setup(tx: TX) {
     return r.id;
   };
   const createContract = async (coreNumbers = "") => {
-    const h = parseHeader({ contractNo: "บ.9981/2569", customerId: b.id, guaranteeType: "E_LG", regionId: "", autoRenewYears: "", paymentDays: "", note: "ตัวอย่างสำหรับทดสอบ" });
+    const h = parseHeader({ contractNo: "บ.9981/2569", customerId: b.id, guaranteeType: "E_LG", regionIds: [], autoRenewYears: "", paymentDays: "", note: "ตัวอย่างสำหรับทดสอบ" });
     const rev = parseRevision({
       revisionType: "ORIGINAL",
       signedDate: "01/10/2569",
@@ -93,7 +93,7 @@ describe.skipIf(!reachable)("ผูกสัญญากับ core ที่จ
     });
   });
 
-  it("(e) core ที่รอเชื่อมต่อใช้งานผูกสัญญาไม่ได้: ระบุเลขในแผงได้ error / ระบุในสัญญาตกเป็นรอระบุ core ไม่เปลี่ยน", async () => {
+  it("(e) core ที่รอ กบข. ยืนยันจองผูกสัญญาไม่ได้: ระบุเลขในแผงได้ error / ระบุในสัญญาตกเป็นรอระบุ core ไม่เปลี่ยน", async () => {
     await rolledBack(async (tx) => {
       const t = await setup(tx);
       const rid = await t.reserveForA([5]);

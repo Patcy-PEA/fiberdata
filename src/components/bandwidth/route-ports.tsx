@@ -1,9 +1,10 @@
 "use client";
 
+import { FormSelect } from "@/components/ui/form-select";
 import { Clock3 } from "lucide-react";
 import Link from "next/link";
 import { useActionState, useEffect, useState, useTransition } from "react";
-import { clearPort, saveRoutePort, type FormState } from "@/app/(app)/bandwidth/actions";
+import { clearPort, linkRouteEnd, linkRouteEndNewSite, saveRoutePort, saveRoutePorts, type FormState } from "@/app/(app)/bandwidth/actions";
 import { bindReservedPort, createObservedPortUsage, createPortReservation } from "@/app/(app)/reservations/actions";
 import { Field, fieldProps, FormMessage, inputCls } from "@/components/customers/form-bits";
 import { keepValues, panelBody, panelFooter, SidePanel } from "@/components/fiber/side-panel";
@@ -12,12 +13,17 @@ import { SheetClose } from "@/components/ui/sheet";
 import type { BandwidthServiceType } from "@/generated/prisma/enums";
 import type { AssignDevice, RouteContract, RouteEnd, RoutePort } from "@/lib/bandwidth/load-routes";
 import { ReservationForm } from "@/components/reservations/reservation-form";
-import { heldByReservation, PORT_REASON_HINT, PORT_STATE_LABEL, portState, SETTABLE_PORT_STATES, type PortState, type SettablePortState } from "@/lib/bandwidth/port-state";
-import { DEFAULT_PORTS, DEVICE_KIND_LABEL, NEW_DEVICE_PREFIX, SERVICE_TYPE_LABEL, SERVICE_TYPES } from "@/lib/bandwidth/standard";
+import { bulkPickable, heldByReservation, PORT_REASON_HINT, PORT_STATE_LABEL, portState, SETTABLE_PORT_STATES, type PortState, type SettablePortState } from "@/lib/bandwidth/port-state";
+import { pickableDevices } from "@/lib/bandwidth/route-devices";
+import { DEVICE_KIND_LABEL, NEW_DEVICE_PREFIX, SERVICE_TYPE_LABEL, SERVICE_TYPES } from "@/lib/bandwidth/standard";
 import { formatDateTimeBE } from "@/lib/format";
+import type { PairPort } from "@/lib/bandwidth/pairs";
 import type { ReservedPort } from "@/lib/reservations/load";
 import { cn } from "@/lib/utils";
-import { PORT_CELL, PORT_DOT } from "./port-tone";
+import { PairEditSheet } from "./pair-edit-sheet";
+import { PairPortSheet } from "./pair-port-sheet";
+import { PickPortSheet } from "./pick-port-sheet";
+import { PORT_CELL, PORT_DOT, ROUTE_FRAME } from "./port-tone";
 
 const card = "rounded-card border border-border bg-card shadow-card";
 const choice =
@@ -37,11 +43,12 @@ function StatusBadge({ state, className }: { state: PortState; className?: strin
 
 /**
  * ตาราง port ของอุปกรณ์ (แบบเดียวกับตาราง core ของ Fiber) ในหน้าเส้นทาง:
- * ช่องเข้ม = เส้นทางนี้ใช้, ช่องม่วงอ่อน = ผู้ใช้อื่น, ช่องแดง = ชำรุด, ช่องม่วงเส้นประ = จอง, ช่องว่าง = ยังว่าง — กดช่องเพื่อดูรายละเอียด/กำหนดสถานะ
+ * สีพื้นตามสถานะมาตรฐาน (น้ำเงินเข้ม = บริษัทใช้งาน, เขียวอมฟ้า = กฟภ. ใช้งาน, ม่วง = จอง, แดง = ชำรุด, ขาว = ว่าง) และ port ของเส้นทางนี้มีกรอบเหลืองรอบช่อง — กดช่องเพื่อดูรายละเอียด/กำหนดสถานะ
  * อุปกรณ์ที่เลือกได้ = อุปกรณ์ที่ปลายเส้นทางที่ผูกสถานที่แล้ว; ถ้าไม่มีปลายผูกเลยแสดงอุปกรณ์ทั้งหมด (ไม่ให้ตัน)
  */
 export function RoutePorts({
   routeId,
+  routeName,
   ends,
   ports,
   devices: all,
@@ -49,85 +56,80 @@ export function RoutePorts({
   reserved,
   customers,
   canEdit,
+  partners = {},
+  sites = [],
 }: {
   routeId: string;
+  /** ชื่อเส้นทางแสดงในแผงระบุ port */
+  routeName: string;
   ends: RouteEnd[];
   ports: RoutePort[];
   devices: AssignDevice[];
   contracts: RouteContract[];
-  /** คู่สัญญาทั้งหมด — ใช้ในฟอร์มใบจอง (เลือกบริษัทผู้ขอ) */
+  /** บริษัททั้งหมด — ใช้ในฟอร์มใบจอง (เลือกบริษัทผู้ขอ) */
   customers: { id: string; companyName: string }[];
   /** port ที่ กบข. ยืนยันการจองแล้วและยังไม่ผูกสัญญา (ทุกอุปกรณ์) — port ที่รอยืนยันผูกไม่ได้ */
   reserved: ReservedPort[];
   canEdit: boolean;
+  /** "deviceId:portNo" → port คู่ของวงจร (อีกปลาย) */
+  partners?: Record<string, string>;
+  /** สถานที่ทั้งหมด — ผูกสถานที่ให้ปลายที่ยังไม่ผูก (เลือกได้จากช่องอุปกรณ์) */
+  sites?: { id: string; name: string }[];
 }) {
   const linked = ends.some((e) => e.siteId);
-  const real = (
-    linked
-      ? [
-          ...ends.flatMap((e) => (e.siteId ? all.filter((d) => d.siteId === e.siteId).map((d) => ({ ...d, role: e.role as string })) : [])),
-          // อุปกรณ์ที่ไม่ได้อยู่ที่ปลายเส้นทางแต่มี port ของเส้นทางนี้อยู่ (เช่น ผูกมือภายหลัง) ต้องเลือกดูได้
-          ...all.filter((d) => ports.some((p) => p.deviceId === d.id)).map((d) => ({ ...d, role: "" })),
-        ]
-      : all.map((d) => ({ ...d, role: "" }))
-  ).filter((d, i, a) => a.findIndex((x) => x.id === d.id) === i);
-  // ยังไม่มีอุปกรณ์แต่เส้นทางมีสัญญาใช้ (ลูกค้าต่อที่ OT Switch) → แสดง Access Switch 48 port เริ่มต้นให้กำหนดได้เลย; ระบบสร้างอุปกรณ์จริงตอนบันทึก port แรก
-  const defaultEnd = canEdit && contracts.length > 0 && real.length === 0 ? ends.find((e) => e.siteId) : undefined;
-  const devices = defaultEnd
-    ? [{ id: `${NEW_DEVICE_PREFIX}${defaultEnd.siteId}`, name: "OT Switch", kind: "ACCESS_SWITCH" as const, siteId: defaultEnd.siteId!, siteName: defaultEnd.name, portCount: DEFAULT_PORTS.ACCESS_SWITCH, ports: [] as DevicePort[], role: defaultEnd.role as string }]
-    : real;
+  const devices = pickableDevices({ ends, routePortDeviceIds: ports.map((p) => p.deviceId), all, hasContracts: contracts.length > 0, canEdit });
   const first = devices.find((d) => d.id === ports[0]?.deviceId) ?? devices.find((d) => d.kind === "ACCESS_SWITCH") ?? devices[0];
   const [deviceId, setDeviceId] = useState(first?.id ?? "");
   const [openNo, setOpenNo] = useState<number | null>(null);
   // กด "ระบุ port" ของสัญญา → แผงเลือก port ว่างจากตาราง (เลือกได้หลาย port ตามจำนวนวงจรที่ยังขาด) → บันทึก (ผู้ใช้งานมาจากสัญญา จึงไม่ต้องกรอกอะไรอีก)
   const [pickFor, setPickFor] = useState<string | null>(null);
-  const [picked, setPicked] = useState<number[]>([]);
-  const [pickErr, setPickErr] = useState("");
-  const [saving, startSaving] = useTransition();
-  const closePick = () => {
-    setPickFor(null);
-    setPicked([]);
-    setPickErr("");
-  };
-  // บันทึกทีละ port (แต่ละ port เป็น transaction + audit log ของตัวเอง); พลาดตัวไหนหยุดและแสดงข้อผิดพลาด ตัวที่บันทึกแล้วคงอยู่ (เอาออกจากรายการที่เลือก)
-  const assignAll = (contractId: string, deviceId: string, nos: number[]) =>
-    startSaving(async () => {
-      const done: number[] = [];
-      for (const portNo of nos) {
-        const fd = new FormData();
-        fd.set("deviceId", deviceId);
-        fd.set("portNo", String(portNo));
-        fd.set("contractId", contractId);
-        const r = await saveRoutePort(routeId, true, {}, fd);
-        if (!r.ok) {
-          setPicked((cur) => cur.filter((n) => !done.includes(n)));
-          setPickErr(`port ${portNo}: ${r.message ?? Object.values(r.errors ?? {})[0] ?? "บันทึกไม่สำเร็จ"}${done.length ? ` (บันทึกแล้ว ${done.length} port)` : ""}`);
-          return;
-        }
-        done.push(portNo);
-      }
-      closePick();
-    });
+  // port ที่กำลังเลือกคู่ให้ (กดจากแผง port) → แผงเลือก port อีกปลาย
+  const [pairFor, setPairFor] = useState<{ port: PairPort; side: "ต้นทาง" | "ปลายทาง" } | null>(null);
+  // แก้ไขคู่ของ port ที่จับคู่แล้ว (ต้องระบุเหตุผล)
+  const [editPair, setEditPair] = useState<{ port: PairPort; side: "ต้นทาง" | "ปลายทาง"; partner: string } | null>(null);
   // อุปกรณ์ที่เลือกหายไปหลังบันทึก (อุปกรณ์เริ่มต้นกลายเป็นของจริง) → กลับไปตัวแรก
+  // เลือกหลาย port (เหมือนเลือกหลาย core ของ Fiber): เปิดโหมด → กดเลือก port → "กำหนดสถานะ n port"
+  const [multi, setMulti] = useState(false);
+  const [rawPicks, setPicks] = useState<number[]>([]);
+  const [bulkNumbers, setBulkNumbers] = useState<number[]>([]);
+  const [bulkOpen, setBulkOpen] = useState(false);
   const device = devices.find((d) => d.id === deviceId) ?? first;
+  // ปลายที่ยังไม่ผูกสถานที่ (อีกปลายผูกแล้ว) — แสดงในช่องอุปกรณ์ด้วย เลือกแล้วผูกสถานที่ได้ทันที (ไม่ต้องไป "แก้ไขเส้นทาง")
+  const unlinked = canEdit && linked ? ends.filter((e) => !e.siteId && e.name) : [];
+  const unlinkedEnd = unlinked.find((e) => `${UNLINKED}${e.role}` === deviceId);
   const isNewDevice = !!device?.id.startsWith(NEW_DEVICE_PREFIX);
   const byNo = new Map((device?.ports ?? []).map((p) => [p.portNo, p]));
   const cells = device ? Array.from({ length: device.portCount }, (_, i) => i + 1) : [];
-  /** สถานะที่แสดงในตาราง: port ในใช้งานของเส้นทางนี้ = เข้ม, ของคนอื่น = ม่วงอ่อน, ชำรุด/จอง ตามสถานะ */
+  /** สีพื้น = สถานะตามมาตรฐาน (บริษัทใช้งานทุกเส้นทาง = น้ำเงินเข้ม); port ของเส้นทางนี้แยกด้วยกรอบ (mine) ไม่ใช่สี */
   const stateOf = (n: number): PortState => {
+    const s = portState(byNo.get(n)); // ชำรุด / จอง (ตั้งจากแผง หรือการจอง reservationId ถือไว้ที่ยังไม่ผูกสัญญา)
+    return s === "OTHER" ? "CUSTOMER" : s;
+  };
+  const mine = (n: number) => byNo.get(n)?.routeId === routeId;
+  /** ผูกกับเส้นทางอื่นแล้ว → แสดงจาง ให้ port ของเส้นทางนี้เด่น (ยังกดดูรายละเอียดได้); port ที่ยังไม่ผูกเส้นทาง (เช่น ใบจองที่ยืนยันแล้วรอผูก) ไม่จาง */
+  const elsewhere = (n: number) => {
     const p = byNo.get(n);
-    if (!p) return "FREE";
-    const s = portState(p); // ชำรุด / จอง (ตั้งจากแผง หรือการจอง reservationId ถือไว้ที่ยังไม่ผูกสัญญา)
-    if (s === "FAULTY" || s === "RESERVED" || s === "PEA") return s;
-    return p.routeId === routeId ? "CUSTOMER" : "OTHER";
+    return !!p && p.status === "IN_USE" && !!p.routeId && p.routeId !== routeId;
   };
   // port ที่การจองถือไว้ของอุปกรณ์ที่เลือก (ชื่อหน่วยงานที่จอง) + ที่ผูกได้ = อุปกรณ์ที่ปลายเส้นทาง (server ตรวจซ้ำ)
   const held = new Map(reserved.filter((r) => r.deviceId === device?.id).map((r) => [r.portNo, r]));
   const bindable = reserved.filter((r) => devices.some((d) => d.id === r.deviceId));
+  const pickable = (n: number) => bulkPickable(byNo.get(n), routeId, canEdit, held.has(n));
+  // เลือกค้างไว้แล้ว port เปลี่ยนสถานะ/อุปกรณ์เปลี่ยน → ตัด port ที่เลือกไม่ได้แล้วออกเอง
+  const picks = rawPicks.filter((n) => n <= (device?.portCount ?? 0) && pickable(n));
+  const togglePicking = () => {
+    setMulti((v) => !v);
+    setPicks([]);
+  };
+  const togglePick = (n: number) => setPicks((cur) => (cur.includes(n) ? cur.filter((x) => x !== n) : [...cur, n].sort((a, b) => a - b)));
+  const bulkDone = () => {
+    setBulkOpen(false);
+    setMulti(false);
+    setPicks([]);
+  };
   const count = (s: PortState) => cells.filter((n) => stateOf(n) === s).length;
   const legend = [
-    ["CUSTOMER", "เส้นทางนี้"],
-    ["OTHER", "ผู้ใช้อื่น"],
+    ["CUSTOMER", "บริษัทใช้งาน"],
     ["RESERVED", "จอง"],
     ["PEA", "กฟภ. ใช้งาน"],
     ["FAULTY", "ชำรุด"],
@@ -139,8 +141,6 @@ export function RoutePorts({
   const waiting = contracts.filter((k) => given(k) < need(k));
   const waitingPorts = waiting.reduce((s, k) => s + need(k) - given(k), 0);
   const picking = contracts.find((k) => k.id === pickFor);
-  /** จำนวน port ที่สัญญานี้ยังขาด = เลือกได้ไม่เกินนี้ (1 วงจร = 1 port) */
-  const left = picking ? Math.max(1, need(picking) - given(picking)) : 0;
   const free = count("FREE");
   const open = openNo ? byNo.get(openNo) : undefined;
 
@@ -163,22 +163,38 @@ export function RoutePorts({
             <label htmlFor="device" className="sr-only">
               อุปกรณ์
             </label>
-            <select id="device" value={device.id} onChange={(e) => setDeviceId(e.target.value)} className={cn(inputCls, "h-10 w-auto max-w-full pr-8 text-sm")}>
+            <FormSelect id="device" value={unlinkedEnd ? deviceId : device.id} onChange={(e) => { setDeviceId(e.target.value); setPicks([]); }} className={cn(inputCls, "h-10 w-auto max-w-full pr-8 text-sm")}>
               {devices.map((d) => (
                 <option key={d.id} value={d.id}>
                   {d.role ? `${d.role}: ` : ""}
                   {d.siteName} · {d.name} ({DEVICE_KIND_LABEL[d.kind]})
                 </option>
               ))}
-            </select>
-            {isNewDevice ? (
+              {unlinked.map((e) => (
+                <option key={e.role} value={`${UNLINKED}${e.role}`}>
+                  {e.role}: {e.name} (ยังไม่ผูกสถานที่)
+                </option>
+              ))}
+            </FormSelect>
+            {unlinkedEnd ? null : isNewDevice ? (
               <span className="text-sm text-ink-muted">ยังไม่มีอุปกรณ์ — กำหนด port แรกแล้วระบบสร้าง Access Switch 48 port ที่ {device.siteName} ให้</span>
             ) : (
               <Link href={`/bandwidth/devices/${device.id}`} className="text-sm font-medium text-primary underline-offset-4 hover:underline">
                 ดูอุปกรณ์นี้
               </Link>
             )}
+            {!unlinkedEnd && (
             <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-muted">
+              <li className="flex items-center gap-1.5">
+                <span aria-hidden="true" className="size-3 rounded-[4px] bg-surface ring-2 ring-button-gold ring-offset-1 ring-offset-card" />
+                เส้นทางนี้ (กรอบ) <span className="font-semibold text-ink tabular-nums">{cells.filter(mine).length}</span>
+              </li>
+              {cells.some(elsewhere) && (
+                <li className="flex items-center gap-1.5">
+                  <span aria-hidden="true" className="size-3 rounded-[4px] bg-primary opacity-35" />
+                  เส้นทางอื่น (จาง) <span className="font-semibold text-ink tabular-nums">{cells.filter(elsewhere).length}</span>
+                </li>
+              )}
               {legend
                 .filter(([k]) => count(k) > 0 || k === "CUSTOMER" || k === "FREE")
                 .map(([k, label]) => (
@@ -188,20 +204,33 @@ export function RoutePorts({
                   </li>
                 ))}
             </ul>
+            )}
           </div>
-          <ul className="grid grid-cols-[repeat(auto-fill,minmax(56px,1fr))] gap-2" aria-label={`port ทั้ง ${device.portCount} port`}>
+          {unlinkedEnd ? (
+            <LinkEnd routeId={routeId} end={unlinkedEnd} sites={sites} onLinked={(siteId) => setDeviceId(`${NEW_DEVICE_PREFIX}${siteId}`)} />
+          ) : (
+          <>
+          {canEdit && (
+            <div className="mb-3 flex justify-end">
+              <button type="button" aria-pressed={multi} onClick={togglePicking} className={cn(buttonVariants({ variant: "outline", size: "lg" }), multi && "border-brand-purple bg-brand-purple-soft text-primary")}>
+                {multi ? "เลิกเลือก" : "เลือกหลาย port"}
+              </button>
+            </div>
+          )}
+          <ul className="grid grid-cols-[repeat(auto-fill,minmax(56px,1fr))] gap-2" aria-label={multi ? "เลือก port ที่จะกำหนดสถานะ" : `port ทั้ง ${device.portCount} port`}>
             {cells.map((n) => {
               const p = byNo.get(n);
-              const label = held.has(n) ? `port ${n} — จอง: ${held.get(n)!.orgName}` : p ? `port ${n} — ${ownerLabel(p)}${p.contractNo ? ` (${p.contractNo})` : ""}` : `port ${n} — ว่าง`;
+              const label = held.has(n) ? `port ${n} — ${heldByReservation(p ?? {}) ? "จอง" : "บริษัทใช้งาน"}: ${held.get(n)!.orgName}` : p ? `port ${n} — ${ownerLabel(p)}${p.contractNo ? ` (${p.contractNo})` : ""}${mine(n) ? " · เส้นทางนี้" : ""}${partners[`${device.id}:${n}`] ? ` · คู่กับ ${partners[`${device.id}:${n}`]}` : ""}` : `port ${n} — ว่าง`;
               return (
                 <li key={n}>
                   <button
                     type="button"
-                    onClick={() => setOpenNo(n)}
-                    aria-label={label}
+                    onClick={() => (multi ? togglePick(n) : setOpenNo(n))}
+                    aria-label={multi && !pickable(n) ? `${label} — เลือกไม่ได้` : label}
+                    aria-pressed={multi && pickable(n) ? picks.includes(n) : undefined}
                     title={label}
-                    disabled={!canEdit && !p}
-                    className={cn("flex h-14 w-full items-center justify-center rounded-control border text-base font-semibold tabular-nums outline-none transition-shadow hover:shadow-card-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2", PORT_CELL[stateOf(n)])}
+                    disabled={multi ? !pickable(n) : !canEdit && !p}
+                    className={cn("flex h-14 w-full items-center justify-center rounded-control border text-base font-semibold tabular-nums outline-none transition-shadow hover:shadow-card-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2", PORT_CELL[stateOf(n)], mine(n) && ROUTE_FRAME, elsewhere(n) && "opacity-35 hover:opacity-70", multi && (picks.includes(n) ? "ring-2 ring-brand-purple" : !pickable(n) && "cursor-not-allowed opacity-45"))}
                   >
                     {n}
                   </button>
@@ -209,6 +238,32 @@ export function RoutePorts({
               );
             })}
           </ul>
+          {multi && (
+            <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-control border border-brand-purple/40 bg-brand-purple-soft px-4 py-3">
+              <p className="min-w-0 flex-1 basis-48 text-sm tabular-nums" aria-live="polite">
+                {picks.length ? (
+                  <>
+                    เลือกแล้ว <span className="font-semibold text-primary">{picks.length}</span> port <span className="text-ink-muted">· port {picks.join(", ")}</span>
+                  </>
+                ) : (
+                  <span className="text-ink-muted">กดเลือก port ที่จะกำหนดสถานะหรือจอง (port ที่ผูกสัญญา อยู่ในใบจอง หรือเป็นของเส้นทางอื่น เลือกไม่ได้)</span>
+                )}
+              </p>
+              <button
+                type="button"
+                disabled={!picks.length}
+                onClick={() => {
+                  setBulkNumbers(picks);
+                  setBulkOpen(true);
+                }}
+                className={buttonVariants({ size: "lg" })}
+              >
+                กำหนดสถานะ {picks.length} port
+              </button>
+            </div>
+          )}
+          </>
+          )}
         </>
       )}
 
@@ -237,11 +292,7 @@ export function RoutePorts({
                 {canEdit && device && free > 0 && (
                   <button
                     type="button"
-                    onClick={() => {
-                      setPicked([]);
-                      setPickErr("");
-                      setPickFor(k.id);
-                    }}
+                    onClick={() => setPickFor(k.id)}
                     className={cn(buttonVariants({ variant: "outline" }), "shrink-0")}>
                     ระบุ port
                   </button>
@@ -252,83 +303,46 @@ export function RoutePorts({
         </div>
       )}
 
-      {ports.length > 0 && (
-        <div className="mt-5 border-t border-divider pt-4">
-          <p className="mb-2 text-sm font-medium">port ที่เส้นทางนี้ใช้ ({ports.length})</p>
-          <ul className="flex flex-col gap-1 text-sm">
-            {ports.map((p) => {
-              const extra = [p.status === "IN_USE" ? p.owner : PORT_STATE_LABEL[portState(p)], serviceText(p), p.note].filter(Boolean).join(" · ");
-              return (
-                <li key={`${p.deviceId}-${p.portNo}`}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setDeviceId(p.deviceId);
-                      setOpenNo(p.portNo);
-                    }}
-                    className="text-left break-words text-primary underline-offset-4 hover:underline"
-                  >
-                    {p.siteName} · {p.deviceName} port {p.portNo}
-                  </button>
-                  {extra && <span className="text-ink-muted"> — {extra}</span>}
-                </li>
-              );
-            })}
-          </ul>
-        </div>
+      {picking && device && (
+        <PickPortSheet
+          key={picking.id}
+          open
+          onClose={() => setPickFor(null)}
+          routeId={routeId}
+          routeName={routeName}
+          contract={picking}
+          left={Math.max(1, need(picking) - given(picking))}
+          devices={devices}
+          initialDeviceId={device.id}
+        />
       )}
 
-      <SidePanel open={!!picking && !!device} onClose={closePick} eyebrow={picking ? `${picking.companyName} · ${picking.contractNo}` : undefined} title="ระบุ port">
-        {picking && device && (
-          <div className="flex min-h-0 flex-1 flex-col">
-            <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-6 py-5">
-              <p className="text-sm text-ink-muted">
-                เลือก port ว่างบน {device.siteName} · {device.name} ที่สัญญานี้ใช้ — เลือกได้หลาย port (สัญญานี้ยังขาด {left} port: 1 วงจร = 1 port) แล้วกดบันทึก · แก้ service type/หมายเหตุภายหลังได้ที่ช่อง port · เปลี่ยนอุปกรณ์ได้ที่ช่องเลือกอุปกรณ์ด้านนอก
-              </p>
-              <p className="text-sm font-medium tabular-nums">
-                เลือกแล้ว {picked.length} จาก {left} port{picked.length ? ` (${[...picked].sort((a, b) => a - b).join(", ")})` : ""}
-              </p>
-              {pickErr && (
-                <p role="alert" className="text-sm text-danger">
-                  {pickErr}
-                </p>
-              )}
-              <ul className="grid grid-cols-[repeat(auto-fill,minmax(48px,1fr))] gap-2" aria-label="เลือก port">
-                {cells.map((n) => {
-                  const taken = byNo.has(n);
-                  const on = picked.includes(n);
-                  return (
-                    <li key={n}>
-                      <button
-                        type="button"
-                        disabled={taken || saving || (!on && picked.length >= left)}
-                        aria-pressed={on}
-                        onClick={() => setPicked((cur) => (cur.includes(n) ? cur.filter((x) => x !== n) : [...cur, n]))}
-                        aria-label={taken ? `port ${n} — ไม่ว่าง` : `port ${n} — ${on ? "เลือกอยู่" : "ว่าง"}`}
-                        className={cn(
-                          "flex h-12 w-full items-center justify-center rounded-control border text-base font-semibold tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                          on ? "border-primary bg-primary text-white ring-2 ring-primary/30" : PORT_CELL[stateOf(n)],
-                          (taken || (!on && picked.length >= left)) && "opacity-50",
-                        )}
-                      >
-                        {n}
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-            <div className={cn(panelFooter, "mt-auto")}>
-              <SheetClose className={buttonVariants({ variant: "outline", size: "lg" })}>ยกเลิก</SheetClose>
-              <button type="button" disabled={saving || picked.length === 0} onClick={() => assignAll(picking.id, device.id, [...picked].sort((a, b) => a - b))} className={buttonVariants({ size: "lg" })}>
-                {saving ? "กำลังบันทึก…" : picked.length ? `บันทึก ${picked.length} port` : "บันทึก"}
-              </button>
-            </div>
-          </div>
-        )}
-      </SidePanel>
+      {editPair && (
+        <PairEditSheet
+          key={editPair.port.id}
+          routeId={routeId}
+          port={editPair.port}
+          side={editPair.side}
+          partner={editPair.partner}
+          candidates={ports.filter((x) => x.status === "IN_USE" && x.siteId !== editPair.port.siteId && x.pairKey !== editPair.port.pairKey)}
+          onClose={() => setEditPair(null)}
+        />
+      )}
 
-      <SidePanel open={openNo !== null && !!device} onClose={() => setOpenNo(null)} eyebrow="รายละเอียด port" title={openNo ? `port ${openNo}` : "port"}>
+      {pairFor && (
+        <PairPortSheet
+          key={pairFor.port.id}
+          routeId={routeId}
+          port={pairFor.port}
+          side={pairFor.side}
+          devices={devices.filter((d) => d.role && d.role !== pairFor.side)}
+          otherEnd={ends.find((e) => e.role !== pairFor.side) ?? { name: "", siteId: null }}
+          sites={sites}
+          onClose={() => setPairFor(null)}
+        />
+      )}
+
+      <SidePanel open={openNo !== null && !!device} onClose={() => setOpenNo(null)} eyebrow={device?.role ? `${device.role} · ${device.siteName} · ${device.name}` : device ? `${device.siteName} · ${device.name}` : "รายละเอียด port"} title={openNo ? `port ${openNo}` : "port"}>
         {/* key = เลข port เท่านั้น: อุปกรณ์เริ่มต้น (new:…) กลายเป็นของจริงตอนบันทึกครั้งแรก ถ้า key ตามอุปกรณ์แผงจะถูกสร้างใหม่ก่อนปิด */}
         {openNo && device && (
           <PortPanel
@@ -341,12 +355,89 @@ export function RoutePorts({
             customers={customers}
             canEdit={canEdit}
             held={held.get(openNo)}
+            partner={partners[`${device.id}:${openNo}`]}
+            endRole={device.role as "ต้นทาง" | "ปลายทาง" | undefined}
+            onPair={
+              ends.length > 1 && device.role && open
+                ? () => {
+                    const row = ports.find((x) => x.deviceId === device.id && x.portNo === openNo);
+                    if (!row) return;
+                    setPairFor({ port: row, side: device.role as "ต้นทาง" | "ปลายทาง" });
+                    setOpenNo(null);
+                  }
+                : undefined
+            }
+            onEditPair={
+              ends.length > 1 && device.role && open
+                ? () => {
+                    const row = ports.find((x) => x.deviceId === device.id && x.portNo === openNo);
+                    if (!row) return;
+                    setEditPair({ port: row, side: device.role as "ต้นทาง" | "ปลายทาง", partner: partners[`${device.id}:${openNo}`] ?? "" });
+                    setOpenNo(null);
+                  }
+                : undefined
+            }
             bindable={bindable}
             onDone={() => setOpenNo(null)}
           />
         )}
       </SidePanel>
+
+      {canEdit && device && (
+        <SidePanel open={bulkOpen} onClose={() => setBulkOpen(false)} eyebrow={`port ${bulkNumbers.join(", ")}`} title="กำหนดสถานะหลาย port">
+          {bulkOpen && <BulkPortPanel routeId={routeId} device={device} numbers={bulkNumbers} byNo={byNo} customers={customers} onDone={bulkDone} />}
+        </SidePanel>
+      )}
     </section>
+  );
+}
+
+const UNLINKED = "unlinked:";
+const NEW_SITE = "__new_site__";
+
+/** ปลายเส้นทางที่ยังไม่ผูกสถานที่: เลือกสถานที่แล้วผูก → มีอุปกรณ์ให้กำหนด port ที่ปลายนั้น (ไม่มีอุปกรณ์ = Access Switch 48 port สร้างให้ตอนกำหนด port แรก) */
+function LinkEnd({ routeId, end, sites, onLinked }: { routeId: string; end: RouteEnd; sites: { id: string; name: string }[]; onLinked: (siteId: string) => void }) {
+  // ชื่อปลายตรงกับสถานที่ในทะเบียน = เลือกไว้; ไม่ตรง = ค่าเริ่มต้น "เพิ่มสถานที่ใหม่ชื่อนี้"
+  const [siteId, setSiteId] = useState(sites.find((s) => s.name === end.name)?.id ?? NEW_SITE);
+  const [msg, setMsg] = useState<string>();
+  const [saving, start] = useTransition();
+  return (
+    <div className="flex flex-col gap-3 rounded-control border border-dashed border-border px-4 py-5">
+      <p className="text-sm">
+        <span className="font-medium">
+          {end.role} “{end.name}”
+        </span>{" "}
+        <span className="text-ink-muted">ยังไม่ผูกสถานที่ในทะเบียน จึงยังไม่มีอุปกรณ์ให้เลือก port — เพิ่มเป็นสถานที่ใหม่ หรือเลือกสถานที่ที่มีอยู่แล้วกดผูก</span>
+      </p>
+      <div className="flex flex-wrap items-end gap-3">
+        <label htmlFor="link-site" className="sr-only">
+          สถานที่{end.role}
+        </label>
+        <FormSelect id="link-site" value={siteId} onChange={(e) => setSiteId(e.target.value)} className={cn(inputCls, "h-11 min-w-64 flex-1 pr-8 text-sm")}>
+          <option value={NEW_SITE}>+ เพิ่มสถานที่ใหม่ “{end.name}”</option>
+          {sites.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.name}
+            </option>
+          ))}
+        </FormSelect>
+        <button
+          type="button"
+          disabled={!siteId || saving}
+          onClick={() =>
+            start(async () => {
+              const r = siteId === NEW_SITE ? await linkRouteEndNewSite(routeId, end.role, end.name) : await linkRouteEnd(routeId, end.role, siteId);
+              if (r.ok && r.siteId) onLinked(r.siteId);
+              else setMsg(r.message ?? Object.values(r.errors ?? {})[0]);
+            })
+          }
+          className={buttonVariants({ size: "lg" })}
+        >
+          {saving ? "กำลังบันทึก…" : siteId === NEW_SITE ? "เพิ่มสถานที่และผูก" : `ผูกสถานที่${end.role}`}
+        </button>
+      </div>
+      <FormMessage message={msg} />
+    </div>
   );
 }
 
@@ -360,6 +451,10 @@ function PortPanel({
   customers,
   canEdit,
   held,
+  partner,
+  onPair,
+  onEditPair,
+  endRole,
   bindable,
   onDone,
 }: {
@@ -372,6 +467,13 @@ function PortPanel({
   canEdit: boolean;
   /** port นี้ถูกการจองถือไว้ (ยังไม่ผูกสัญญา) */
   held: ReservedPort | undefined;
+  /** port คู่ของวงจร (อีกปลาย) */
+  partner?: string;
+  /** กดแล้วเปิดแผงเลือก port อีกปลายให้ port นี้ (เฉพาะ port ของเส้นทางนี้ที่ยังไม่มีคู่ในเส้นทางสองปลาย) */
+  onPair?: () => void;
+  onEditPair?: () => void;
+  /** ปลายของอุปกรณ์ที่เลือก (ต้นทาง/ปลายทาง) */
+  endRole?: "ต้นทาง" | "ปลายทาง";
   /** port ที่จองไว้ซึ่งผูกกับเส้นทางนี้ได้ (อุปกรณ์ที่ปลายเส้นทาง) */
   bindable: ReservedPort[];
   onDone: () => void;
@@ -424,8 +526,32 @@ function PortPanel({
           <dt className="mb-1 text-sm text-ink-muted">เส้นทาง</dt>
           <dd>
             <Link href={`/bandwidth/routes/${p.routeId}`} className="rounded-sm font-medium text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
-              ดูเส้นทางของ port นี้
+              {p.routeName ?? "ดูเส้นทางของ port นี้"}
             </Link>
+          </dd>
+        </div>
+      )}
+      {canEdit && onPair && p?.routeId === routeId && p.status === "IN_USE" && !partner && (
+        <div>
+          <dt className="mb-1 text-sm text-ink-muted">วงจร</dt>
+          <dd className="flex flex-col items-start gap-2">
+            <span className="text-sm text-ink-muted">ยังไม่มีคู่ — เลือก port ที่อีกปลายของเส้นทางให้เป็นวงจรเดียวกัน</span>
+            <button type="button" onClick={onPair} className={buttonVariants({ variant: "outline" })}>
+              เลือก port {endRole === "ต้นทาง" ? "ปลายทาง" : "ต้นทาง"}ให้คู่กัน
+            </button>
+          </dd>
+        </div>
+      )}
+      {p?.routeId && partner && (
+        <div>
+          <dt className="mb-1 text-sm text-ink-muted">คู่กับ (อีกปลายของวงจร)</dt>
+          <dd className="flex flex-col items-start gap-2">
+            <span className="font-medium break-words">{partner}</span>
+            {canEdit && onEditPair && (
+              <button type="button" onClick={onEditPair} className={buttonVariants({ variant: "outline" })}>
+                แก้ไขคู่
+              </button>
+            )}
           </dd>
         </div>
       )}
@@ -455,8 +581,8 @@ function PortPanel({
       <>
         <div className={panelBody}>
           {info}
-          <p className="text-sm text-ink-muted">port นี้จองไว้ให้ {held.orgName}</p>
-          {canEdit && <ReservedPicker routeId={routeId} contracts={contracts} rows={bindable.some((r) => r.deviceId === held.deviceId && r.portNo === held.portNo) ? [held] : []} onDone={onDone} />}
+          <p className="text-sm text-ink-muted">{!p || heldByReservation(p) ? `port นี้จองไว้ให้ ${held.orgName}` : `${held.orgName} ใช้งาน port นี้อยู่ — ยังไม่ได้ผูกกับสัญญา`}</p>
+          {canEdit && (!p || heldByReservation(p)) && <ReservedPicker routeId={routeId} contracts={contracts} rows={bindable.some((r) => r.deviceId === held.deviceId && r.portNo === held.portNo) ? [held] : []} onDone={onDone} />}
         </div>
         <div className={panelFooter}>
           <SheetClose className={buttonVariants({ variant: "outline", size: "lg" })}>ปิด</SheetClose>
@@ -487,7 +613,7 @@ function PortPanel({
           {info}
           {canEdit && p?.status === "IN_USE" && (
             <p className="rounded-control bg-brand-purple-soft px-4 py-3 text-sm leading-relaxed text-ink-muted">
-              {heldByReservation(p) ? "port นี้อยู่ในใบจองที่รอเชื่อมต่อใช้งาน — จัดการที่หน้าการจอง ผูกเข้าสัญญาได้หลังยืนยัน" : "port นี้ใช้งานตามเส้นทางอื่น — เปลี่ยนสถานะได้ที่หน้าเส้นทางนั้น"}
+              {heldByReservation(p) ? "port นี้อยู่ในใบจองที่รอ กบข. ยืนยันจอง — จัดการที่หน้าการจอง ผูกเข้าสัญญาได้หลังยืนยัน" : "port นี้ใช้งานตามเส้นทางอื่น — เปลี่ยนสถานะได้ที่หน้าเส้นทางนั้น"}
             </p>
           )}
         </div>
@@ -518,16 +644,14 @@ function PortPanel({
   // บน port ว่าง "จอง" = ใบจองจริง และ "บริษัทใช้งาน" = บันทึกการใช้งาน (หน่วยงานภายนอกใช้อยู่แล้ว ผูกสัญญาทีหลัง) — ทั้งสองเป็นของระบบการจอง
   // เหมือนแผง core ของ Fiber และหน้าอุปกรณ์; ต้องมีอุปกรณ์จริง (อุปกรณ์เริ่มต้น new:… ยังไม่มีให้ผูกใบ) — ถ้าสัญญาของเส้นทางนี้ใช้ ให้กด "ระบุ port" ในกล่องรอระบุ port
   // port ที่ชำรุด/ใช้งานอยู่จองไม่ได้ จึงไม่แสดงตัวเลือก "จอง" ยกเว้นป้าย "จอง" แบบเดิม (status RESERVED) ที่ยังแก้/ปลดได้
-  const virtualDevice = device.id.startsWith(NEW_DEVICE_PREFIX);
   const choices = (
     <fieldset className="flex flex-col gap-2 border-t border-divider pt-5" aria-describedby={e.status ? "status-error" : undefined}>
       <legend className="float-left mb-2 w-full text-sm font-medium">กำหนดสถานะ</legend>
       <div className="grid grid-cols-2 gap-2">
         {SETTABLE_PORT_STATES.filter((s) => s !== "RESERVED" || !p || p.status === "RESERVED").map((s) => {
-          const noReserve = (s === "RESERVED" || s === "CUSTOMER") && !p && virtualDevice;
           return (
-            <label key={s} className={cn(choice, noReserve && "cursor-not-allowed opacity-50")} title={noReserve ? "ต้องมีอุปกรณ์จริงก่อน — กด “ระบุ port” ในกล่องรอระบุ port หรือ “เพิ่มอุปกรณ์”" : undefined}>
-              <input type="radio" name="radio" value={s} checked={radio === s} disabled={noReserve} onChange={() => setRadio(s)} className="accent-primary" />
+                        <label key={s} className={choice}>
+              <input type="radio" name="radio" value={s} checked={radio === s} onChange={() => setRadio(s)} className="accent-primary" />
               {s === "RESERVED" && p ? "จอง (ป้ายเดิม)" : PORT_STATE_LABEL[s]}
             </label>
           );
@@ -541,7 +665,7 @@ function PortPanel({
     </fieldset>
   );
 
-  // port ว่าง + เลือก "จอง" → ฟอร์มใบจองจริง (ผู้ขอ/หน่วยงาน/เหตุผล + แนบเอกสาร) ขึ้นในแผงการจอง รอเชื่อมต่อใช้งาน แล้วผูกสัญญา;
+  // port ว่าง + เลือก "จอง" → ฟอร์มใบจองจริง (ผู้ขอ/หน่วยงาน/เหตุผล + แนบเอกสาร) ขึ้นในแผงการจอง รอ กบข. ยืนยันจอง แล้วผูกสัญญา;
   // เลือก "บริษัทใช้งาน" → ฟอร์ม "บันทึกการใช้งาน" (หน่วยงานภายนอกใช้อยู่แล้ว ยังไม่มีสัญญา — ยืนยันทันที ผูกสัญญาภายหลังที่ "ใช้ port ที่จองไว้") เหมือนแผง core ของ Fiber
   if (!p && (radio === "RESERVED" || radio === "CUSTOMER")) {
     const seen = radio === "CUSTOMER";
@@ -562,6 +686,8 @@ function PortPanel({
         withFiles
       >
         <input type="hidden" name="ports" value={String(portNo)} />
+        {/* บันทึก "บริษัทใช้งาน" จากหน้าเส้นทาง = port ของเส้นทางนี้ (กรอบเหลือง + จับคู่ปลายทางได้) */}
+        <input type="hidden" name="routeId" value={routeId} />
       </ReservationForm>
     );
   }
@@ -592,15 +718,15 @@ function PortPanel({
         {radio === "CUSTOMER" && (
           <>
             {contracts.length > 0 && (
-              <Field id="contractId" label="สัญญา" hint="ผู้ใช้งาน = คู่สัญญาของสัญญาที่เลือก · ไม่เลือก = หน่วยงานอื่นที่ใช้อยู่ (กรอกชื่อ)" error={e.contractId}>
-                <select {...fieldProps("contractId", e.contractId)} value={contractId} onChange={(x) => setContractId(x.target.value)} className={cn(inputCls, "h-11 pr-8")}>
+              <Field id="contractId" label="สัญญา" hint="ผู้ใช้งาน = บริษัทของสัญญาที่เลือก · ไม่เลือก = หน่วยงานอื่นที่ใช้อยู่ (กรอกชื่อ)" error={e.contractId}>
+                <FormSelect {...fieldProps("contractId", e.contractId)} value={contractId} onChange={(x) => setContractId(x.target.value)} className={cn(inputCls, "h-11 pr-8")}>
                   <option value="">— ไม่ผูกสัญญา (กรอกชื่อ) —</option>
                   {contracts.map((k) => (
                     <option key={k.id} value={k.id}>
                       {k.contractNo} · {k.companyName}
                     </option>
                   ))}
-                </select>
+                </FormSelect>
               </Field>
             )}
             {!contractId && (
@@ -613,14 +739,14 @@ function PortPanel({
         {inUse && (
           <>
             <Field id="serviceType" label="Service type" error={e.serviceType}>
-              <select {...fieldProps("serviceType", e.serviceType)} value={serviceType} onChange={(x) => setServiceType(x.target.value as BandwidthServiceType | "")} className={cn(inputCls, "h-11 pr-8")}>
+              <FormSelect {...fieldProps("serviceType", e.serviceType)} value={serviceType} onChange={(x) => setServiceType(x.target.value as BandwidthServiceType | "")} className={cn(inputCls, "h-11 pr-8")}>
                 <option value="">— ไม่ระบุ —</option>
                 {SERVICE_TYPES.map((s) => (
                   <option key={s} value={s}>
                     {SERVICE_TYPE_LABEL[s]}
                   </option>
                 ))}
-              </select>
+              </FormSelect>
             </Field>
             {serviceType === "OTHER" && (
               <Field id="serviceTypeOther" label="ระบุ service type" required error={e.serviceTypeOther}>
@@ -656,15 +782,153 @@ function PortPanel({
   );
 }
 
+type BulkChoice = "FREE" | "PEA" | "FAULTY" | "RESERVE" | "OBSERVED";
+const BULK_LABEL: Record<BulkChoice, string> = { FREE: "ว่าง", PEA: "กฟภ. ใช้งาน", FAULTY: "ชำรุด", RESERVE: "จอง", OBSERVED: "บริษัทใช้งาน" };
+
+/**
+ * กำหนดสถานะ/จอง/บันทึก "บริษัทใช้งาน" หลาย port พร้อมกัน (เหมือน BulkPanel ของ core หน้า Fiber)
+ * ว่าง/กฟภ. ใช้งาน/ชำรุด = บันทึกทุก port ในครั้งเดียว (ผิดที่ port ใด = ไม่เปลี่ยนเลย); จอง/บริษัทใช้งาน = ใบจอง/บันทึกการใช้งานใบเดียวครอบทุก port (เฉพาะเมื่อทุก port ที่เลือกว่าง)
+ */
+function BulkPortPanel({
+  routeId,
+  device,
+  numbers,
+  byNo,
+  customers,
+  onDone,
+}: {
+  routeId: string;
+  device: AssignDevice;
+  numbers: number[];
+  byNo: Map<number, DevicePort>;
+  customers: { id: string; companyName: string }[];
+  onDone: () => void;
+}) {
+  const [state, formAction, pending] = useActionState<FormState, FormData>(saveRoutePorts.bind(null, routeId, device.id, numbers), {});
+  const allFree = numbers.every((n) => !byNo.has(n));
+  const options: BulkChoice[] = allFree ? ["PEA", "FAULTY", "RESERVE", "OBSERVED"] : ["FREE", "PEA", "FAULTY"];
+  const [choice_, setChoice] = useState<BulkChoice | null>(null);
+  const [serviceType, setServiceType] = useState<BandwidthServiceType | "">("");
+
+  useEffect(() => {
+    if (state.ok) onDone();
+  }, [state, onDone]);
+
+  const e = state.errors ?? {};
+  const list = `port ${numbers.join(", ")}`;
+  const reserveMode = choice_ === "RESERVE" || choice_ === "OBSERVED";
+  const info = (
+    <p className="text-sm tabular-nums">
+      เลือกแล้ว <span className="font-semibold text-primary">{numbers.length}</span> port <span className="text-ink-muted">· {list}</span>
+    </p>
+  );
+  const picker = (
+    <fieldset className="flex flex-col gap-2 border-t border-divider pt-5" aria-describedby={e.status ? "status-error" : undefined}>
+      <legend className="float-left mb-2 w-full text-sm font-medium">กำหนดสถานะ</legend>
+      <div className="grid grid-cols-2 gap-2">
+        {options.map((s) => (
+          <label key={s} className={choice}>
+            <input type="radio" name="bulkStatus" value={s} checked={choice_ === s} onChange={() => setChoice(s)} className="accent-primary" />
+            {BULK_LABEL[s]}
+          </label>
+        ))}
+      </div>
+      {e.status && (
+        <p id="status-error" className="text-sm text-danger">
+          {e.status}
+        </p>
+      )}
+    </fieldset>
+  );
+
+  if (reserveMode) {
+    const seen = choice_ === "OBSERVED";
+    return (
+      <ReservationForm
+        action={seen ? createObservedPortUsage.bind(null, device.id) : createPortReservation.bind(null, device.id)}
+        customers={customers}
+        itemsText={seen ? `บันทึกว่า ${list} มีบริษัทใช้งานอยู่` : `จอง ${list}`}
+        submitLabel={seen ? "บันทึกการใช้งาน" : `จอง ${numbers.length} port`}
+        onDone={onDone}
+        header={
+          <>
+            {info}
+            {picker}
+          </>
+        }
+        observed={seen}
+        withFiles
+      >
+        <input type="hidden" name="ports" value={numbers.join(",")} />
+        {/* บริษัทใช้งานที่บันทึกจากหน้าเส้นทาง = port ของเส้นทางนี้ (เหมือนแผง port เดียว) */}
+        <input type="hidden" name="routeId" value={routeId} />
+      </ReservationForm>
+    );
+  }
+
+  const inUse = choice_ === "PEA";
+  return (
+    <form onSubmit={keepValues(formAction)} noValidate className="flex min-h-0 flex-1 flex-col">
+      <div className={panelBody}>
+        {info}
+        <FormMessage message={state.message} />
+        {picker}
+        {choice_ && <input type="hidden" name="status" value={choice_ === "FREE" ? "FREE" : choice_ === "FAULTY" ? "FAULTY" : "IN_USE"} />}
+        {inUse && <input type="hidden" name="ownerType" value="PEA" />}
+        {inUse && (
+          <>
+            <Field id="ownerUnit" label="ผู้ใช้งาน" required hint="หน่วยงาน/ผู้รับผิดชอบ" error={e.ownerUnit}>
+              <input {...fieldProps("ownerUnit", e.ownerUnit)} maxLength={200} placeholder="เช่น กฟจ.ตัวอย่าง แผนกสื่อสาร" className={cn(inputCls, "h-11")} />
+            </Field>
+            <Field id="ownerName" label="ระบบงาน" required error={e.ownerName}>
+              <input {...fieldProps("ownerName", e.ownerName)} maxLength={200} placeholder="เช่น CSCS/SCPS, Teleprotection, AMI" className={cn(inputCls, "h-11")} />
+            </Field>
+            <Field id="serviceType" label="Service type" error={e.serviceType}>
+              <FormSelect {...fieldProps("serviceType", e.serviceType)} value={serviceType} onChange={(x) => setServiceType(x.target.value as BandwidthServiceType | "")} className={cn(inputCls, "h-11 pr-8")}>
+                <option value="">— ไม่ระบุ —</option>
+                {SERVICE_TYPES.map((s) => (
+                  <option key={s} value={s}>
+                    {SERVICE_TYPE_LABEL[s]}
+                  </option>
+                ))}
+              </FormSelect>
+            </Field>
+            {serviceType === "OTHER" && (
+              <Field id="serviceTypeOther" label="ระบุ service type" required error={e.serviceTypeOther}>
+                <input {...fieldProps("serviceTypeOther", e.serviceTypeOther)} maxLength={200} placeholder="เช่น MPLS-TP, E1 over IP" className={cn(inputCls, "h-11")} />
+              </Field>
+            )}
+          </>
+        )}
+        {(inUse || choice_ === "FAULTY") && (
+          <Field id="note" label={inUse ? "หมายเหตุ" : "เหตุผล"} required={!inUse} error={e.note}>
+            <textarea {...fieldProps("note", e.note)} rows={3} maxLength={500} placeholder={choice_ === "FAULTY" ? PORT_REASON_HINT.FAULTY : undefined} className={cn(inputCls, "min-h-24 py-2.5 leading-relaxed")} />
+          </Field>
+        )}
+        <p className="text-sm leading-relaxed text-ink-muted">
+          เปลี่ยนสถานะทุก port ที่เลือกพร้อมกัน — ถ้ามี port ใดเปลี่ยนไม่ได้ ระบบจะไม่เปลี่ยนเลย
+          {allFree ? " · “จอง” และ “บริษัทใช้งาน” ใช้ได้เมื่อทุก port ที่เลือกว่าง" : " · ถ้าเลือก port ที่ไม่ว่างปนอยู่ “จอง” และ “บริษัทใช้งาน” จะไม่แสดง (กำหนดทีละ port ในแผงของ port นั้น)"}
+        </p>
+      </div>
+      <div className={panelFooter}>
+        <SheetClose className={buttonVariants({ variant: "outline", size: "lg" })}>ยกเลิก</SheetClose>
+        <button type="submit" disabled={pending || !choice_} className={buttonVariants({ size: "lg" })}>
+          {pending ? "กำลังบันทึก…" : `บันทึกสถานะ ${numbers.length} port`}
+        </button>
+      </div>
+    </form>
+  );
+}
+
 /**
  * "ใช้ port ที่จองไว้" — ผูก port ที่จองกับเส้นทางนี้ + สัญญาที่เลือก (การจองเป็น "ผูกสัญญาแล้ว")
- * การจองของคู่สัญญาเดียวกับสัญญาที่เลือกขึ้นก่อนและเน้น; ของหน่วยงานอื่นเตือนแต่ยังผูกได้ (เช่น จองในนามหน่วยงานย่อย/ชื่อสะกดต่างกัน)
+ * การจองของบริษัทเดียวกับสัญญาที่เลือกขึ้นก่อนและเน้น; ของหน่วยงานอื่นเตือนแต่ยังผูกได้ (เช่น จองในนามหน่วยงานย่อย/ชื่อสะกดต่างกัน)
  */
 function ReservedPicker({ routeId, contracts, rows, onDone }: { routeId: string; contracts: RouteContract[]; rows: ReservedPort[]; onDone: () => void }) {
   const [pending, start] = useTransition();
   const [message, setMessage] = useState<string>();
-  // สัญญาเดียว → เลือกให้; หลายสัญญา → ให้ผู้ใช้เลือก
-  const [contractId, setContractId] = useState(contracts.length === 1 ? contracts[0].id : "");
+  // ไม่เลือกสัญญาให้อัตโนมัติ (สัญญาเดียวก็ไม่) — port ที่จองอาจเป็นของบริษัทอื่น ผู้ใช้ต้องเลือกเองว่าจะผูกกับสัญญาไหน
+  const [contractId, setContractId] = useState("");
   const customerId = contracts.find((k) => k.id === contractId)?.customerId;
   const sorted = [...rows].sort((a, b) => Number(!!customerId && b.customerId === customerId) - Number(!!customerId && a.customerId === customerId));
   const bind = (r: ReservedPort) =>
@@ -687,14 +951,14 @@ function ReservedPicker({ routeId, contracts, rows, onDone }: { routeId: string;
           <label htmlFor="reserved-contract" className="sr-only">
             สัญญาที่จะผูก
           </label>
-          <select id="reserved-contract" value={contractId} onChange={(x) => setContractId(x.target.value)} className={cn(inputCls, "h-11 pr-8")}>
+          <FormSelect id="reserved-contract" value={contractId} onChange={(x) => setContractId(x.target.value)} className={cn(inputCls, "h-11 pr-8")}>
             <option value="">— เลือกสัญญาที่จะผูก —</option>
             {contracts.map((k) => (
               <option key={k.id} value={k.id}>
                 {k.contractNo} · {k.companyName}
               </option>
             ))}
-          </select>
+          </FormSelect>
           {!sorted.length && <p className="text-sm text-ink-muted">ไม่มี port ที่ กบข. ยืนยันการจองแล้วในอุปกรณ์ปลายเส้นทางนี้ (port ที่รอยืนยันผูกไม่ได้)</p>}
           <ul className="flex flex-col gap-2 empty:hidden">
             {sorted.map((r) => {
@@ -715,9 +979,9 @@ function ReservedPicker({ routeId, contracts, rows, onDone }: { routeId: string;
                     </span>
                     <span className={cn("break-words", match ? "text-primary" : "text-ink-muted")}>
                       จองโดย {r.orgName}
-                      {match && " · คู่สัญญาของสัญญาที่เลือก"}
+                      {match && " · บริษัทของสัญญาที่เลือก"}
                     </span>
-                    {contractId && !match && <span className="text-ink">ไม่ใช่คู่สัญญาของสัญญาที่เลือก — ตรวจสอบให้แน่ใจก่อนผูก (ผูกได้)</span>}
+                    {contractId && !match && <span className="text-ink">ไม่ใช่บริษัทของสัญญาที่เลือก — ตรวจสอบให้แน่ใจก่อนผูก (ผูกได้)</span>}
                   </button>
                 </li>
               );

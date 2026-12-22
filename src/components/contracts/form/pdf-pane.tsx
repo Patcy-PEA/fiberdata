@@ -1,6 +1,7 @@
 "use client";
 
-import { FileText, Loader2, Plus, Upload, X } from "lucide-react";
+import { FormSelect } from "@/components/ui/form-select";
+import { FileText, Loader2, PanelLeftClose, Plus, Upload, X } from "lucide-react";
 import { useId, useRef, useState, useTransition } from "react";
 import { uploadPending } from "@/app/(app)/contracts/document-actions";
 import { inputCls } from "@/components/customers/form-bits";
@@ -32,6 +33,21 @@ function checkFile(f: File): string | null {
 const kindLabel = (a: AttachmentDraft) =>
   a.kind === "OTHER" && a.title.trim() ? a.title.trim() : DOCUMENT_KIND_LABEL[a.kind] + (a.kind === "ANNEX" && a.annexNo ? ` ${a.annexNo}` : "");
 
+/** ปุ่มไอคอนซ่อนแผงไฟล์ — อยู่มุมบนขวาของแผง */
+function HideButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label="ซ่อนไฟล์แนบ"
+      title="ซ่อนไฟล์แนบ"
+      className="inline-flex size-9 shrink-0 items-center justify-center rounded-control text-ink-muted outline-none hover:bg-brand-purple-soft hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <PanelLeftClose className="size-4" aria-hidden="true" />
+    </button>
+  );
+}
+
 /**
  * แผงไฟล์ข้างฟอร์มสัญญา — แนบได้หลายไฟล์ (สัญญา ผนวก e-LG จดหมาย …) อัปโหลดไว้ก่อน (ยังไม่สร้าง Document)
  * แล้วเปิดดูไฟล์ที่เลือกค้างไว้ขณะกรอก; ตอนบันทึก ฟอร์มส่ง key ทุกไฟล์ไปสร้าง Document ผูกกับฉบับใน transaction เดียวกัน
@@ -42,12 +58,15 @@ export function PdfPane({
   onChange,
   defaultKind = "CONTRACT",
   errors = {},
+  onHide,
 }: {
   value: AttachmentDraft[];
   onChange: (next: AttachmentDraft[]) => void;
   defaultKind?: DocumentKind;
   /** error จาก server: "attachments" (ทั้งชุด) และ "attachments.i" (รายไฟล์) */
   errors?: Record<string, string>;
+  /** ซ่อนแผงไฟล์ (ไฟล์ที่แนบไว้ยังอยู่) — ฟอร์มแสดงแถบเปิดกลับแทน */
+  onHide?: () => void;
 }) {
   const id = useId();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -140,6 +159,7 @@ export function PdfPane({
 
       {value.length === 0 ? (
         <div className="p-3">
+          {onHide && <HideButton onClick={onHide} />}
           <button
             type="button"
             disabled={uploading > 0}
@@ -173,10 +193,13 @@ export function PdfPane({
             <h2 className="text-sm font-medium text-ink-muted">
               ไฟล์แนบ <span className="tabular-nums">({value.length})</span>
             </h2>
-            <button type="button" disabled={uploading > 0} onClick={() => inputRef.current?.click()} className={buttonVariants({ variant: "outline", size: "sm" })}>
-              {uploading > 0 ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Plus aria-hidden="true" />}
-              {uploading > 0 ? `กำลังอัปโหลด ${uploading} ไฟล์…` : "เพิ่มไฟล์"}
-            </button>
+            <div className="flex items-center gap-1">
+              <button type="button" disabled={uploading > 0} onClick={() => inputRef.current?.click()} className={buttonVariants({ variant: "outline", size: "sm" })}>
+                {uploading > 0 ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Plus aria-hidden="true" />}
+                {uploading > 0 ? `กำลังอัปโหลด ${uploading} ไฟล์…` : "เพิ่มไฟล์"}
+              </button>
+              {onHide && <HideButton onClick={onHide} />}
+            </div>
           </div>
           <ul className="flex flex-wrap gap-1.5" aria-label="ไฟล์ที่แนบ">
             {value.map((a, i) => {
@@ -232,7 +255,7 @@ export function PdfPane({
                   <label htmlFor={`${id}-kind`} className={label}>
                     ประเภท
                   </label>
-                  <select
+                  <FormSelect
                     id={`${id}-kind`}
                     value={current.kind}
                     onChange={(e) => {
@@ -247,20 +270,20 @@ export function PdfPane({
                         {v === "OTHER" ? "อื่น ๆ (ระบุเอง)" : l}
                       </option>
                     ))}
-                  </select>
+                  </FormSelect>
                 </div>
                 {current.kind === "ANNEX" && (
                   <div>
                     <label htmlFor={`${id}-annex`} className={label}>
                       เลขผนวก
                     </label>
-                    <select id={`${id}-annex`} value={current.annexNo || "1"} onChange={(e) => setCurrent({ annexNo: e.target.value })} className={cn(field, "pr-8")}>
+                    <FormSelect id={`${id}-annex`} value={current.annexNo || "1"} onChange={(e) => setCurrent({ annexNo: e.target.value })} className={cn(field, "pr-8")}>
                       {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
                         <option key={n} value={String(n)}>
                           {n}
                         </option>
                       ))}
-                    </select>
+                    </FormSelect>
                   </div>
                 )}
                 {current.kind === "OTHER" && (

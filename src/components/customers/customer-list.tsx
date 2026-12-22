@@ -19,21 +19,21 @@ export function CustomerList({ items, total, filtered }: { items: CustomerListIt
         <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-2xl bg-brand-purple-tint text-primary">
           <NavIcon d={USERS_ICON} size={22} />
         </div>
-        <p className="mb-1 text-lg font-semibold">{filtered ? "ไม่พบคู่สัญญาตามตัวกรอง" : "ยังไม่มีข้อมูลคู่สัญญา"}</p>
-        <p className="text-sm text-ink-muted">{filtered ? "ลองเปลี่ยนคำค้นหรือล้างตัวกรอง" : "เพิ่มคู่สัญญารายแรกด้วยปุ่ม “เพิ่มคู่สัญญา”"}</p>
+        <p className="mb-1 text-lg font-semibold">{filtered ? "ไม่พบบริษัทตามตัวกรอง" : "ยังไม่มีข้อมูลบริษัท"}</p>
+        <p className="text-sm text-ink-muted">{filtered ? "ลองเปลี่ยนคำค้นหรือล้างตัวกรอง" : "เพิ่มบริษัทรายแรกด้วยปุ่ม “เพิ่มบริษัท”"}</p>
       </div>
     );
   }
 
   return (
-    <section aria-label="รายการคู่สัญญา" className="overflow-hidden rounded-card border border-border bg-card shadow-card">
-      <div className={`hidden border-b border-divider bg-brand-purple-soft px-5 py-3 text-sm font-medium text-ink-muted ${COLS}`}>
+    <section aria-label="รายการบริษัท" className="overflow-hidden rounded-card border border-border bg-card shadow-card">
+      <div className={`hidden border-b border-divider bg-[color-mix(in_oklch,var(--color-ink),white_95%)] px-5 py-3 text-[15px] font-medium text-ink-muted ${COLS}`}>
         <span>บริษัท</span>
         {/* หัวคอลัมน์กึ่งกลาง ข้อมูลในแถวกึ่งกลางตาม — ยกเว้นบริษัทชิดซ้าย (ชื่อยาว + บรรทัดรอง) */}
-        <span className="text-center">กลุ่มคู่สัญญา</span>
+        <span className="text-center">กลุ่มบริษัท</span>
         <span className="text-center">เขต</span>
         <span className="text-center">สัญญา</span>
-        <span className="text-center">ค่าบริการ</span>
+        <span className="text-center">ค่าบริการ/เดือน</span>
         <span />
       </div>
       <ul className="divide-y divide-divider">
@@ -49,7 +49,7 @@ export function CustomerList({ items, total, filtered }: { items: CustomerListIt
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-1.5 xl:block xl:text-center">
-                {c.customerGroup ? <GroupChip label={GROUP_LABEL[c.customerGroup]} /> : <span className="text-sm text-ink-subtle">ไม่ระบุกลุ่ม</span>}
+                {c.customerGroup ? <GroupChip group={c.customerGroup} label={GROUP_LABEL[c.customerGroup]} /> : <span className="text-sm text-ink-subtle">ไม่ระบุกลุ่ม</span>}
               </div>
               <div className={c.regions.length ? "flex flex-wrap gap-1 xl:justify-center" : "hidden xl:flex xl:justify-center"}>
                 {c.regions.length ? c.regions.map((r) => <RegionBadge key={r.code} region={r} />) : <span className="text-sm text-ink-subtle">—</span>}
@@ -63,7 +63,7 @@ export function CustomerList({ items, total, filtered }: { items: CustomerListIt
               <p className="text-sm whitespace-nowrap tabular-nums xl:text-center">
                 <span className="text-ink-muted xl:hidden">ค่าบริการ </span>
                 <span className="font-semibold whitespace-nowrap text-primary tabular-nums">{formatBaht(c.monthlyTotal)}</span>
-                <span className="text-ink-muted"> บาท/เดือน</span>
+                <span className="text-ink-muted"> บาท<span className="xl:hidden">/เดือน</span></span>
               </p>
               <ChevronRight
                 className="absolute top-4 right-4 size-5 text-ink-subtle transition-transform group-hover:translate-x-0.5 xl:static"

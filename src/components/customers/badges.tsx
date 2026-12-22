@@ -1,7 +1,8 @@
-import { regionBg } from "@/components/dashboard/tone";
-import type { ContractStatus } from "@/generated/prisma/enums";
+import { regionBg, TONE_CHIP } from "@/components/dashboard/tone";
+import type { ContractStatus, CustomerGroup } from "@/generated/prisma/enums";
 import type { DerivedStatus, RegionRef } from "@/lib/customers/compute";
 import { CONTRACT_STATUS_LABEL, STATUS_LABEL } from "@/lib/customers/labels";
+import type { Tone } from "@/lib/dashboard/types";
 import { cn } from "@/lib/utils";
 
 const pill = "inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium whitespace-nowrap";
@@ -9,7 +10,6 @@ const pill = "inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full px-2.5 
 export function CustomerStatusBadge({ status }: { status: DerivedStatus }) {
   return (
     <span className={cn(pill, status === "ACTIVE" ? "bg-success/10 text-success" : "bg-divider text-ink-muted")}>
-      <span aria-hidden="true" className={cn("size-1.5 rounded-full", status === "ACTIVE" ? "bg-success" : "bg-ink-subtle")} />
       {STATUS_LABEL[status]}
     </span>
   );
@@ -34,6 +34,16 @@ export function RegionBadge({ region }: { region: RegionRef }) {
   );
 }
 
-export function GroupChip({ label }: { label: string }) {
-  return <span className={cn(pill, "bg-brand-purple-tint text-primary")}>{label}</span>;
+/** สีประจำกลุ่มบริษัท — พาสเทลชุดเดียวกับการ์ดบน Dashboard */
+const GROUP_TONE: Record<CustomerGroup, Tone> = {
+  ELECTRICITY_USER: "yellow",
+  PARALLEL_GENERATOR: "orange",
+  GOVERNMENT: "teal",
+  OPERATOR: "blue",
+  SPP: "green",
+  VSPP: "purple",
+};
+
+export function GroupChip({ group, label }: { group: CustomerGroup; label: string }) {
+  return <span className={cn(pill, TONE_CHIP[GROUP_TONE[group]])}>{label}</span>;
 }

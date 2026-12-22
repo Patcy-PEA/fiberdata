@@ -1,5 +1,5 @@
 /**
- * ตรวจและแปลงข้อมูลจากฟอร์มคู่สัญญา/ผู้ประสานงาน (pure — มี unit test)
+ * ตรวจและแปลงข้อมูลจากฟอร์มบริษัท/ผู้ประสานงาน (pure — มี unit test)
  * ค่าว่างแปลงเป็น null เพื่อเก็บลงฟิลด์ optional
  */
 import type { ContactRole, CustomerGroup } from "@/generated/prisma/enums";
@@ -13,9 +13,9 @@ export type CustomerInput = {
   taxId: string | null;
   customerGroup: CustomerGroup | null;
   address: string | null;
-  /** เขต/จังหวัดของคู่สัญญา (ไม่บังคับ) — action ตรวจว่ามีอยู่จริงในฐานข้อมูล; สถานะไม่อยู่ในฟอร์ม เพราะคำนวณจากสัญญา */
-  regionId: string | null;
-  provinceId: string | null;
+  /** เขต/จังหวัดของบริษัท (ไม่บังคับ หลายค่าได้) — action ตรวจว่ามีอยู่จริงในฐานข้อมูล; สถานะไม่อยู่ในฟอร์ม เพราะคำนวณจากสัญญา */
+  regionIds: string[];
+  provinceIds: string[];
 };
 
 export type ContactInput = {
@@ -25,7 +25,7 @@ export type ContactInput = {
   email: string | null;
 };
 
-type Source = { get(name: string): unknown };
+type Source = { get(name: string): unknown; getAll?(name: string): unknown[] };
 
 const text = (src: Source, name: string) => {
   const v = src.get(name);
@@ -34,6 +34,11 @@ const text = (src: Source, name: string) => {
 const textBlock = (src: Source, name: string) => {
   const v = src.get(name);
   return typeof v === "string" ? v.trim() : "";
+};
+/** ค่าซ้ำหลายตัวของช่องเดียว (FormData.getAll) ตัดค่าว่าง/ซ้ำ; Source ที่ไม่มี getAll ใช้ค่าเดียว */
+const texts = (src: Source, name: string): string[] => {
+  const all = src.getAll ? src.getAll(name) : [src.get(name)];
+  return [...new Set(all.flatMap((v) => (typeof v === "string" && v.trim() ? [v.trim()] : [])))];
 };
 const orNull = (s: string) => (s === "" ? null : s);
 const oneOf = <K extends string>(xs: { value: K }[], v: string): K | undefined => xs.find((x) => x.value === v)?.value;
@@ -64,16 +69,16 @@ export function parseCustomer(src: Source): Parsed<CustomerInput> {
 
   const groupRaw = text(src, "customerGroup");
   const customerGroup = groupRaw ? oneOf(CUSTOMER_GROUPS, groupRaw) ?? null : null;
-  if (groupRaw && !customerGroup) errors.customerGroup = "กลุ่มคู่สัญญาไม่ถูกต้อง";
+  if (groupRaw && !customerGroup) errors.customerGroup = "กลุ่มบริษัทไม่ถูกต้อง";
 
   const address = orNull(textBlock(src, "address"));
   if (address && address.length > 1000) errors.address = "ที่อยู่ยาวเกิน 1,000 ตัวอักษร";
 
-  const regionId = orNull(text(src, "regionId"));
-  const provinceId = orNull(text(src, "provinceId"));
+  const regionIds = texts(src, "regionIds");
+  const provinceIds = texts(src, "provinceIds");
 
   if (Object.keys(errors).length) return { ok: false, errors };
-  return { ok: true, data: { companyName, taxId, customerGroup, address, regionId, provinceId } };
+  return { ok: true, data: { companyName, taxId, customerGroup, address, regionIds, provinceIds } };
 }
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

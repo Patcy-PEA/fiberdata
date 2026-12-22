@@ -19,7 +19,10 @@
     "contracts:check": "tsx scripts/validate-contracts.ts",
     "files:cleanup": "tsx scripts/cleanup-uploads.ts",
     "sites:dedupe": "tsx scripts/sites-dedupe.ts",
-    "db:backfill-bw-routes": "tsx scripts/backfill-bandwidth-routes.ts"
+    "db:backfill-bw-routes": "tsx scripts/backfill-bandwidth-routes.ts",
+    "db:export": "node scripts/db-export.mjs",
+    "db:restore-check": "node scripts/db-restore-check.mjs",
+    "test:docker": "node scripts/test-docker.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
@@ -28,8 +31,11 @@
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "decimal.js": "^10.6.0",
+    "docx": "^9.16.2",
+    "exceljs": "^4.4.0",
     "lucide-react": "^1.70.0",
     "next": "16.4.5",
+    "pdfmake": "^0.3.16",
     "pg": "^8.23.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
@@ -40,6 +46,7 @@
   "devDependencies": {
     "@tailwindcss/turbopack": "^4",
     "@types/node": "^26.6.6",
+    "@types/pdfmake": "^0.3.5",
     "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",

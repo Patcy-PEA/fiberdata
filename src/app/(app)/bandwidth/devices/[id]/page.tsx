@@ -16,6 +16,7 @@ import { buttonVariants } from "@/components/ui/button";
 import type { ContractStatus } from "@/generated/prisma/enums";
 import { getCurrentUser } from "@/lib/auth";
 import { getDevice, loadDeviceFormOptions, loadPortOptions, type DeviceDetail } from "@/lib/bandwidth/load";
+import { portState } from "@/lib/bandwidth/port-state";
 import { DEVICE_KIND_LABEL } from "@/lib/bandwidth/standard";
 import { formatDateTimeBE } from "@/lib/format";
 import { reservationsOfDevice } from "@/lib/reservations/load";
@@ -41,7 +42,7 @@ function Stats({ d }: { d: DeviceDetail }) {
   const c = d.counts;
   const stats = [
     { label: "port ทั้งหมด", value: c.total, dot: null },
-    { label: "คู่สัญญา", value: c.customer, dot: "bg-primary" },
+    { label: "บริษัท", value: c.customer, dot: "bg-primary" },
     { label: "ระบบงาน กฟภ. / อื่น ๆ", value: c.pea + c.other, dot: "bg-svc-wl" },
     { label: "จอง", value: c.reserved, dot: "bg-brand-purple" },
     { label: "ว่าง", value: c.free, dot: null },
@@ -127,10 +128,6 @@ function DeviceInfo({ d }: { d: DeviceDetail }) {
           <dd>{DEVICE_KIND_LABEL[d.kind]}</dd>
         </div>
         <div className={row}>
-          <dt className="mb-1 text-sm text-ink-muted">ชื่อการใช้งานแนะนำ</dt>
-          <dd>{d.standard ? (d.kind === "ROUTER" ? `มาตรฐาน กฟภ. · ${d.atOffice ? "สำนักงานการไฟฟ้า" : "สถานีไฟฟ้า"}` : "มาตรฐาน กฟภ.") : <span className="text-ink-subtle">ไม่ใช้</span>}</dd>
-        </div>
-        <div className={row}>
           <dt className="mb-1 text-sm text-ink-muted">การไฟฟ้าเขต</dt>
           <dd>
             {d.site.region ? (
@@ -195,7 +192,7 @@ async function DeviceContent({ params }: { params: PageProps<"/bandwidth/devices
       <DeviceFormButton
         deviceId={d.id}
         options={formOptions}
-        initial={{ siteId: d.site.id, kind: d.kind, name: d.name, standard: d.standard, atOffice: d.atOffice, portCount: d.portCount, note: d.note }}
+        initial={{ siteId: d.site.id, kind: d.kind, name: d.name, portCount: d.portCount, note: d.note }}
       />
     </>
   );
@@ -211,10 +208,10 @@ async function DeviceContent({ params }: { params: PageProps<"/bandwidth/devices
             <h2 id="ports-title" className="text-lg font-semibold">
               การใช้งาน port
             </h2>
-            <p className="mb-4 text-sm text-ink-muted">{canEdit ? "กด port เพื่อกำหนดว่าใครใช้ (คู่สัญญา/สัญญา/เส้นทาง หรือระบบงาน กฟภ.) ย้าย หรือล้าง · จองหลาย port ได้จากปุ่มด้านขวา" : "กด port เพื่อดูผู้ใช้งาน"}</p>
+            <p className="mb-4 text-sm text-ink-muted">{canEdit ? "กด port เพื่อกำหนดว่าใครใช้ (บริษัท/สัญญา/เส้นทาง หรือระบบงาน กฟภ.) ย้าย หรือล้าง · จองหลาย port ได้จากปุ่มด้านขวา" : "กด port เพื่อดูผู้ใช้งาน"}</p>
             <PortGrid device={d} ports={d.ports} counts={d.counts} options={portOptions} canReserve={canEdit} customers={customers} />
             <div className="mt-5 flex flex-col gap-3 empty:hidden">
-              <OpenReservationsSection rows={reservations} customers={customers} canEdit={canEdit} mayConfirm={canConfirm(user.role)} />
+              <OpenReservationsSection rows={reservations} customers={customers} canEdit={canEdit} mayConfirm={canConfirm(user.role)} viewerId={user.id} peaUsers={d.ports.filter((p) => portState(p) === "PEA").map((p) => ({ name: p.ownerName, at: `port ${p.portNo}` }))} />
             </div>
           </section>
           <div className="flex min-w-0 flex-col gap-5">

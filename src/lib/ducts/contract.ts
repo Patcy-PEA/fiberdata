@@ -46,7 +46,7 @@ export async function ductRouteErrors(tx: TX, rev: ParsedRevision): Promise<Fiel
  * รายการ CONDUIT ที่ยังไม่ผูกจุด → จับคู่จุดเดิม (ไม่สนทิศทาง/ช่องว่าง/ตัวพิมพ์); ไม่พบ → สร้างจุดใหม่ 1 ท่อใหญ่ + 3 ท่อย่อย
  * ต้องเรียกหลังตรวจข้อมูลผ่านแล้วเท่านั้น (ไม่สร้างจุดถ้าจะ return error)
  */
-export async function resolveDuctRoutesTx(tx: TX, rev: ParsedRevision, ctx: { regionId: string | null; contractNo: string }): Promise<ParsedRevision> {
+export async function resolveDuctRoutesTx(tx: TX, rev: ParsedRevision, ctx: { regionId: string | null; contractNo: string; source?: string }): Promise<ParsedRevision> {
   const todo = rev.phases.flatMap((p) => p.lines).filter((l) => l.serviceType === "CONDUIT" && !l.conduitRouteId);
   if (!todo.length) return rev;
   const lites = await loadLites(tx);
@@ -55,7 +55,7 @@ export async function resolveDuctRoutesTx(tx: TX, rev: ParsedRevision, ctx: { re
     let hit = findDuctRoute(lites, l.origin, l.destination);
     if (!hit) {
       const created = await tx.conduitRoute.create({
-        data: { origin: l.origin, destination: l.destination, distanceKm: l.distanceKm ?? "0", regionId: ctx.regionId, note: `สร้างจากสัญญา ${ctx.contractNo} — รอข้อมูลจริง` },
+        data: { origin: l.origin, destination: l.destination, distanceKm: l.distanceKm ?? "0", regionId: ctx.regionId, note: `สร้างจาก${ctx.source ?? "สัญญา"} ${ctx.contractNo} — รอข้อมูลจริง` },
         select: { id: true },
       });
       await createMainDuct(tx, created.id, 1);

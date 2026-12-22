@@ -2,7 +2,7 @@
  * จับคู่ "ต้นทาง → ปลายทาง" ที่พิมพ์ในฟอร์มกับเส้นทาง (FiberSegment) ที่มีในระบบ — pure ใช้ได้ทั้ง client และ server
  */
 import type { CableType, ServiceType } from "@/generated/prisma/enums";
-import { ROUTE_TYPES } from "./validate";
+import { FIBER_TYPES, ROUTE_TYPES } from "./validate";
 
 export type SegmentLite = { id: string; nodeA: string; nodeB: string; cableType: CableType | null; distanceKm: string };
 
@@ -56,6 +56,23 @@ export function pairedEnds(segments: SegmentLite[], serviceType: ServiceType, li
   return [...out.values()].sort((a, b) => a.name.localeCompare(b.name, "th"));
 }
 
+/**
+ * ปลายทางที่เชื่อมกับต้นทางนี้อยู่แล้วในทะเบียน Bandwidth / ท่อร้อยสาย (ไม่สนทิศทาง/ช่องว่าง/ตัวพิมพ์) — เส้นทางจุดเดียว (ไม่มีปลายทาง) ไม่นับ
+ * distanceKm มีเฉพาะทะเบียนที่เก็บระยะ (ท่อร้อยสาย)
+ */
+export function pairedRoutes(routes: { origin: string; destination: string | null; distanceKm?: string }[], origin: string): { name: string; distanceKm?: string }[] {
+  const o = normNode(origin);
+  if (!o) return [];
+  const out = new Map<string, { name: string; distanceKm?: string }>();
+  for (const r of routes) {
+    if (!r.destination?.trim()) continue;
+    const other = normNode(r.origin) === o ? r.destination : normNode(r.destination) === o ? r.origin : null;
+    if (other == null || normNode(other) === o || out.has(normNode(other))) continue;
+    out.set(normNode(other), { name: other.trim(), distanceKm: r.distanceKm });
+  }
+  return [...out.values()].sort((a, b) => a.name.localeCompare(b.name, "th"));
+}
+
 /** ชนิดสายของเส้นทางใหม่ที่ระบบสร้างให้ */
 export function newSegmentCable(serviceType: ServiceType, lineCable: CableType | null): CableType | null {
   switch (serviceType) {
@@ -84,6 +101,28 @@ export const similarCompanyName = (a: string, b: string): boolean => {
 
 /** จำนวน core ของเส้นทางใหม่ที่ระบบสร้างให้ */
 export const NEW_SEGMENT_CORES = 24;
+
+/** registry = ฐานข้อมูลที่จะสร้างเส้นทางใหม่ (ไม่ระบุ = Fiber optic); destination ว่าง = จุดเดียว (Bandwidth/ท่อ) */
+export type NewRoute = { origin: string; destination: string; cableType: CableType | null; registry?: "FIBER" | "BANDWIDTH" | "CONDUIT"; distanceKm?: string | null };
+
+/**
+ * เส้นทางใหม่ที่จะถูกสร้างใน Fiber optic เมื่อบันทึกสัญญา (แถวช่วงสายที่ไม่มีในระบบ) — ต้น→ปลาย กับ ปลาย→ต้น ชนิดสายเดียวกันนับเป็นเส้นเดียว
+ * ใช้กฎเดียวกับที่ server สร้างจริง (findSegment + newSegmentCable)
+ */
+export function newRoutesOf(
+  lines: { serviceType: ServiceType; cableType: CableType | null; origin: string; destination: string; fiberSegmentId?: string | null; distanceKm?: string }[],
+  segments: SegmentLite[],
+): NewRoute[] {
+  const out = new Map<string, NewRoute>();
+  for (const l of lines) {
+    if (!FIBER_TYPES.includes(l.serviceType) || l.fiberSegmentId || !l.origin.trim() || !l.destination.trim()) continue;
+    if (findSegment(segments, l.serviceType, l.cableType, l.origin, l.destination)) continue;
+    const cableType = newSegmentCable(l.serviceType, l.cableType);
+    const key = `${routeKey(l.origin, l.destination)}|${cableType ?? ""}`;
+    if (!out.has(key)) out.set(key, { origin: l.origin.trim(), destination: l.destination.trim(), cableType, ...(l.distanceKm?.trim() ? { distanceKm: l.distanceKm.trim() } : {}) });
+  }
+  return [...out.values()];
+}
 
 export type CoreOverflowLine = {
   serviceType: ServiceType;

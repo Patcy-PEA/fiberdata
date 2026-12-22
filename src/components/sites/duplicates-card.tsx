@@ -1,5 +1,6 @@
 "use client";
 
+import { FormSelect } from "@/components/ui/form-select";
 import { Merge } from "lucide-react";
 import Link from "next/link";
 import { useActionState, useState, type ReactNode } from "react";
@@ -117,14 +118,14 @@ function MergeOther({ siteId, siteName, others }: { siteId: string; siteName: st
   return (
     <div className="flex flex-col gap-3 border-t border-divider px-5 py-4">
       <Field id="fromId" label="รวมสถานที่อื่นเข้ามา" hint={hint}>
-        <select {...fieldProps("fromId", undefined, hint)} value={fromId} onChange={(x) => setFromId(x.target.value)} className={cn(inputCls, "h-11 pr-8")}>
+        <FormSelect {...fieldProps("fromId", undefined, hint)} value={fromId} onChange={(x) => setFromId(x.target.value)} className={cn(inputCls, "h-11 pr-8")}>
           <option value="">— เลือกสถานที่ —</option>
           {others.map((o) => (
             <option key={o.id} value={o.id}>
               {o.name}
             </option>
           ))}
-        </select>
+        </FormSelect>
       </Field>
       <div>
         {from ? (

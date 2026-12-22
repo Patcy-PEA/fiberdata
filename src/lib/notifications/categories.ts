@@ -5,7 +5,7 @@
 import type { OrgUnit } from "@/generated/prisma/enums";
 import type { NotificationType } from "./rules";
 
-export type NotifCategory = "TO_LINK" | "TO_CONFIRM" | "RESERVATION" | "CHANGE" | "FAULT" | "CONTRACT" | "DOCUMENT" | "DUE" | "OTHER";
+export type NotifCategory = "TO_QUOTE" | "TO_LINK" | "TO_CONFIRM" | "RESERVATION" | "CHANGE" | "FAULT" | "CONTRACT" | "DOCUMENT" | "DUE" | "OTHER";
 
 /** เก็บแจ้งเตือนย้อนหลัง (เดือน) — เกินนี้ไม่แสดงและถูกลบโดยงานประจำวัน */
 export const RETENTION_MONTHS = 3;
@@ -13,6 +13,7 @@ export const RETENTION_MONTHS = 3;
 export const BELL_LIMIT = 10;
 
 export const CATEGORY_LABEL: Record<NotifCategory, string> = {
+  TO_QUOTE: "รอทำใบเสนอ",
   TO_LINK: "รอผูกสัญญา",
   TO_CONFIRM: "รอยืนยันการจอง",
   RESERVATION: "การจอง",
@@ -26,13 +27,14 @@ export const CATEGORY_LABEL: Record<NotifCategory, string> = {
 
 /** ปุ่มจัดการของหมวดที่ต้องทำต่อ */
 export const CATEGORY_ACTION: Partial<Record<NotifCategory, string>> = {
+  TO_QUOTE: "ทำใบเสนอ",
   TO_LINK: "ผูกสัญญา",
   TO_CONFIRM: "ยืนยันการจอง",
 };
 
 /** หมวดที่แสดงเป็นแท็บของแต่ละหน่วยงาน (เรียงตามความเร่งด่วน) — "อื่น ๆ" ต่อท้ายเมื่อมีรายการ */
 export const CATEGORIES_BY_UNIT: Record<OrgUnit, NotifCategory[]> = {
-  KBT: ["TO_LINK", "RESERVATION", "CHANGE", "DUE"],
+  KBT: ["TO_QUOTE", "TO_LINK", "RESERVATION", "CHANGE", "DUE"],
   KBK: ["TO_CONFIRM", "FAULT", "CONTRACT", "DOCUMENT"],
   KDS: ["FAULT", "CONTRACT", "DOCUMENT"],
   KPR: ["CONTRACT"],
@@ -56,6 +58,8 @@ export function categoryOf(type: string, unit: OrgUnit, payload: { todo?: unknow
       return todo ? "TO_LINK" : "RESERVATION";
     case "RESERVATION_REJECTED":
       return "RESERVATION";
+    case "CONNECTION_SENT":
+      return "TO_QUOTE";
     case "ASSET_CHANGED":
       return "CHANGE";
     case "FAULT":

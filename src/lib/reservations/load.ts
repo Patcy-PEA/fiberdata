@@ -8,7 +8,7 @@ import { isHeldCore } from "./compute";
 /** รายการที่จอง 1 รายการ (core หรือ port) — id = id ของแถว; open = ใบยังถืออยู่ (ไม่มีสัญญา) ยกเลิกจองได้ */
 export type ReservationItem = { id: string; label: string; href: string; open: boolean };
 
-/** สัญญาของคู่สัญญาเดียวกันที่ยังรอระบุ core บนเส้นทางที่จองไว้ — href เปิดแผงระบุเลข core พร้อมเลือก core ที่จองไว้ให้ */
+/** สัญญาของบริษัทเดียวกันที่ยังรอระบุ core บนเส้นทางที่จองไว้ — href เปิดแผงระบุเลข core พร้อมเลือก core ที่จองไว้ให้ */
 export type ReservationSuggestion = { href: string; contractNo: string; pending: number; cores: number[] };
 
 export type ReservationRow = {
@@ -25,6 +25,11 @@ export type ReservationRow = {
   createdBy: string;
   /** กบข./กดส. ยืนยันเมื่อ/โดย (ว่าง = รอยืนยัน) */
   confirmedAt: Date | null;
+  /** แผนเชื่อมต่อใช้งาน (ตอนยืนยันการจอง) / วันที่เชื่อมต่อจริง (ตอนกดเชื่อมต่อใช้งาน) */
+  connectDate: Date | null;
+  connectedAt: Date | null;
+  /** วันที่บริษัทเริ่มใช้งาน (ใบ observed) */
+  usedSince: Date | null;
   confirmedBy: string | null;
   /** เหตุผลที่ไม่รับ */
   decisionNote: string | null;
@@ -55,6 +60,9 @@ const rowSelect = {
   createdAt: true,
   createdBy: true,
   confirmedAt: true,
+  connectDate: true,
+  connectedAt: true,
+  usedSince: true,
   confirmedBy: true,
   decisionNote: true,
   observed: true,
@@ -80,7 +88,7 @@ function toRow({ cores, ports, contractId, documents, ...r }: Raw, contractNos: 
 }
 
 /**
- * ใบจอง Fiber ที่ยังเปิดและเลือกคู่สัญญาเดิมไว้ → หา "รอระบุ" (core ไม่มีเลข) ของสัญญาคู่สัญญาเดียวกันบนเส้นทางเดียวกับ core ที่จอง
+ * ใบจอง Fiber ที่ยังเปิดและเลือกบริษัทเดิมไว้ → หา "รอระบุ" (core ไม่มีเลข) ของสัญญาบริษัทเดียวกันบนเส้นทางเดียวกับ core ที่จอง
  * shortcut: จับคู่ด้วย customerId อย่างเดียว (ใบจองที่พิมพ์ชื่อเองไม่มีคำแนะนำ)
  */
 async function lineSuggestions(client: Client, rows: Raw[]): Promise<Map<string, ReservationSuggestion[]>> {
@@ -137,6 +145,9 @@ export const reservationsOfSegment = (segmentId: string, client: Client = db) =>
 
 /** การจองที่ยังถือ port ในอุปกรณ์นี้ (รอยืนยัน / ยืนยันแล้วรอผูกสัญญา) */
 export const reservationsOfDevice = (deviceId: string, client: Client = db) => find(client, { status: { in: ["OPEN", "CONFIRMED"] }, ports: { some: { deviceId } } });
+
+/** การจองที่ยังถือ port บนเส้นทาง Bandwidth นี้ หรือบนอุปกรณ์ที่แสดงในหน้าเส้นทาง (รอยืนยัน / ยืนยันแล้วรอผูกสัญญา) */
+export const reservationsOfRoute = (routeId: string, deviceIds: string[], client: Client = db) => find(client, { status: { in: ["OPEN", "CONFIRMED"] }, ports: { some: { OR: [{ routeId }, { deviceId: { in: deviceIds } }] } } });
 
 const byThai = (a: string, b: string) => a.localeCompare(b, "th", { numeric: true });
 

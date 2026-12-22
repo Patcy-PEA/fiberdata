@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { cancelReservation, cancelUsageItem, releaseReservationItem, type FormState } from "@/app/(app)/reservations/actions";
+import { cancelConnection, cancelReservation, cancelUsageItem, releaseReservationItem, type FormState } from "@/app/(app)/reservations/actions";
 import { Field, fieldProps, FormMessage, inputCls } from "@/components/customers/form-bits";
 import { keepValues, panelBody, panelFooter, SidePanel } from "@/components/fiber/side-panel";
 import { buttonVariants } from "@/components/ui/button";
@@ -25,6 +25,8 @@ type Cfg = {
   dismissLabel: string;
   action: (prev: FormState, fd: FormData) => Promise<FormState>;
   onDone?: () => void;
+  /** ขนาดปุ่มที่กด (ค่าเริ่มต้น lg) */
+  triggerSize?: "sm" | "lg";
 };
 
 function CancelWithReason(c: Cfg) {
@@ -40,7 +42,7 @@ function CancelWithReason(c: Cfg) {
   };
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} aria-label={c.ariaLabel} className={cn(buttonVariants({ variant: "outline", size: "lg" }), "text-danger hover:text-danger")}>
+      <button type="button" onClick={() => setOpen(true)} aria-label={c.ariaLabel} className={cn(buttonVariants({ variant: "outline", size: c.triggerSize ?? "lg" }), "text-danger hover:text-danger")}>
         {c.trigger}
       </button>
       <SidePanel open={open} onClose={() => setOpen(false)} eyebrow={c.orgName} title={c.title}>
@@ -94,7 +96,7 @@ export function CancelUseButton({ reservationId, itemId, itemLabel, orgName, onD
   );
 }
 
-/** core/port ที่จองไว้ (รอเชื่อมต่อใช้งาน) → ว่าง */
+/** core/port ที่จองไว้ (รอ กบข. ยืนยันจอง) → ว่าง */
 export function CancelReserveButton({ reservationId, itemId, itemLabel, orgName, onDone }: ItemProps) {
   return (
     <CancelWithReason
@@ -109,6 +111,27 @@ export function CancelReserveButton({ reservationId, itemId, itemLabel, orgName,
       pendingLabel="กำลังยกเลิก…"
       dismissLabel="ไม่ยกเลิก"
       action={releaseReservationItem.bind(null, reservationId, itemId)}
+      onDone={onDone}
+    />
+  );
+}
+
+/** ใบที่ยืนยันแล้วรอเชื่อมต่อใช้งาน → ยกเลิกการเชื่อมต่อ: ทั้งใบกลับเป็นว่าง พร้อมเหตุผลใน audit log */
+export function CancelConnectionButton({ reservationId, orgName, onDone }: { reservationId: string; orgName: string; onDone?: () => void }) {
+  return (
+    <CancelWithReason
+      trigger="ยกเลิกการเชื่อมต่อ"
+      triggerSize="sm"
+      ariaLabel={`ยกเลิกการเชื่อมต่อ ${orgName}`}
+      title="ยกเลิกการเชื่อมต่อ"
+      orgName={orgName}
+      hint="รายการ core/port ทั้งใบจะกลับเป็นว่าง — เหตุผลบันทึกไว้ในประวัติ (audit log)"
+      fieldLabel="เหตุผลที่ยกเลิกการเชื่อมต่อ"
+      placeholder="เช่น บริษัทยังไม่พร้อมเชื่อมต่อ / เลื่อนการเชื่อมต่อออกไป"
+      submitLabel="ยืนยันยกเลิกการเชื่อมต่อ"
+      pendingLabel="กำลังยกเลิก…"
+      dismissLabel="ไม่ยกเลิก"
+      action={cancelConnection.bind(null, reservationId)}
       onDone={onDone}
     />
   );
